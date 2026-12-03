@@ -132,7 +132,8 @@ from `--file-access` and `--allow-root`; default
    The base directory comes from the private `SelectBaseDirectory(root, originDefault)`, which
    returns the root when set and otherwise the origin default (the configuration file's
    directory for table jobs, the working directory for the command-line job).
-8. Open the log file if `--log` was supplied.
+8. Open the log file if `--log` was supplied. `OpenLogFile` first calls `PathHelpers.CreateParentDirectory`, so a
+   log file in a folder that does not exist yet can be written.
 
 - *Parameters*: `string[] args` — command-line arguments to parse.
 - *Returns*: `Context` — a fully initialized instance.
@@ -145,7 +146,16 @@ when `--input`/`--output` is combined with configuration tables, or when a colum
 not match the table. Throws `InvalidOperationException` when the `--root` directory is invalid or
 missing, the `--root` or `--config` path is malformed (reported by `PathResolver` as
 `Invalid --root option '...': ...` or `Invalid config file path '...': ...`), the configuration
-file is invalid, or the log file cannot be opened.
+file is invalid, or the folder of the log file cannot be created or the file cannot be opened
+(`Failed to open log file '{path}': {detail}`).
+
+Argument errors are created without a parameter name, so their messages are exactly the text shown
+to the user, with no `(Parameter 'args')` suffix. A value option (for example `--log`, `--output`,
+or `--section`) never takes one of the tool's own option names as its value: the private
+`GetRequiredStringArgument` checks the next token against the exact list of known options
+(`KnownOptions`) and reports it as a missing value (`{option} requires {description}`), so
+`--log --silent` is an error rather than a log file named `--silent`. Any other value, including
+one that starts with `-`, is accepted.
 
 **ParseColumnWidths** (private, in `ArgumentParser`): splits the `--column-widths` value on `,`,
 trims each item, and parses it with `NumberStyles.None` and the invariant culture, which rejects
@@ -236,6 +246,7 @@ case rule), without duplicates. An input whose path cannot be read is skipped.
   the formatting precedence layers.
 - **PathResolver** — Utilities unit; resolves `--config` and `--root`.
 - **FileAccessPolicy** — Files unit; the policy built from `--file-access` and `--allow-root`.
+- **PathHelpers** — Utilities unit; `CreateParentDirectory` creates the folder of the log file.
 
 #### Callers
 

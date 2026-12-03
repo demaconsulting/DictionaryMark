@@ -334,3 +334,28 @@ not exist, and a table whose output is `../out/d.md` must report their failures 
 denied`), keeping `file-access-denied` and the job label; neither the console output nor the `--log` file may contain
 the temporary folder or the working directory. This scenario is tested by
 `DictionaryMark_FileAccess_DeniedAndMissingConfigPathsAsProcess_ShowNoHostPath`.
+
+**DictionaryMark_OutputFiles_MissingFolder_CreatesFolders**: The tool runs `--validate` with `--log`
+and `--results` paths below folders that do not exist. Exit code must be 0 and both files must be
+written into the new folders.
+This scenario is tested by `DictionaryMark_OutputFiles_MissingFolder_CreatesFolders`.
+
+**DictionaryMark_LogFlag_FolderCannotBeCreated_ReportsError**: The tool runs with a `--log` path whose
+parent is an existing file. Exit code must be 1 and the output must be one `Error: Failed to open log
+file` line, without `Unexpected error`.
+This scenario is tested by `DictionaryMark_LogFlag_FolderCannotBeCreated_ReportsError`.
+
+**DictionaryMark_ResultsFlag_FolderCannotBeCreated_ReportsError**: The tool runs `--validate` with a
+`--results` path whose parent is an existing file. The tests must run, `Error: Failed to write results
+file:` must be reported, and the exit code must be 1, without `Unexpected error`.
+This scenario is tested by `DictionaryMark_ResultsFlag_FolderCannotBeCreated_ReportsError`.
+
+**DictionaryMark_OutputFlag_FolderCannotBeCreated_ReportsError**: The tool generates a dictionary into
+an `--output` path whose parent is an existing file. `Error: Failed to write output file` must be
+reported and the exit code must be 1, without `Unexpected error`.
+This scenario is tested by `DictionaryMark_OutputFlag_FolderCannotBeCreated_ReportsError`.
+
+**DictionaryMark_LogFlag_FollowedByOption_ReportsMissingValue**: The tool runs with `--log --silent`
+in an empty folder. Exit code must be 1, the output must be exactly `Error: --log requires a filename
+argument`, and no file may be created.
+This scenario is tested by `DictionaryMark_LogFlag_FollowedByOption_ReportsMissingValue`.

@@ -93,3 +93,25 @@ This scenario is tested by `Program_Run_WithConfigTables_InvokesDictionaryGenera
 
 The help scenario `Program_Run_WithHelpFlag_DisplaysUsageInformation` also asserts that the usage
 text lists `--config <file>`, `--column-widths <w1,w2[,w3]>` and `--root <dir>`.
+
+**Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName**: `Program.Main` is invoked with
+`["--invalid-argument"]`. Exit code must be 1 and standard error must be exactly
+`Error: Unsupported argument '--invalid-argument'`, with no `(Parameter 'args')` suffix.
+This scenario is tested by `Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName`.
+
+**Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne**: `Program.Main` is invoked with a
+`--log` path whose parent is an existing file, so the log folder cannot be created. Exit code must
+be 1 and standard error must be a single `Error: Failed to open log file` line, not a crash.
+This scenario is tested by `Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne`.
+
+**Program_IsExpectedError_ExpectedFailure_ReturnsTrue**: `Program.IsExpectedError` is called with
+one exception of every expected kind (argument, operation, I/O and its subclasses, access, format,
+invalid data, and YamlDotNet's `YamlException`). Each must be classed as expected. Only the
+classification is verified here; the report and exit code are verified end to end by the
+`Program_Main_*` scenarios.
+This scenario is tested by `Program_IsExpectedError_ExpectedFailure_ReturnsTrue`.
+
+**Program_IsExpectedError_UnexpectedFailure_ReturnsFalse**: `Program.IsExpectedError` is called with
+a `NullReferenceException`. It must not be classed as expected, so a defect stays on the
+unexpected-error path.
+This scenario is tested by `Program_IsExpectedError_UnexpectedFailure_ReturnsFalse`.

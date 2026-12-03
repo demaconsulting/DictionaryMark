@@ -56,8 +56,8 @@ shows.
 
 **Results files.** `--results <file>` also writes the outcome, and the
 extension chooses the format: `.trx` writes a Visual Studio TRX file and
-`.xml` writes JUnit XML, both readable by CI test-report tasks. The
-folder of the file must exist. Any other extension, or a file that
+`.xml` writes JUnit XML, both readable by CI test-report tasks. A
+missing folder of the file is created. Any other extension, or a file that
 cannot be written, is an error after the tests ran, as
 [[#bad-extension]] shows.
 

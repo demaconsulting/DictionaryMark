@@ -74,3 +74,27 @@ supplying `null` as `basePath` throws `ArgumentNullException`. This scenario is 
 **PathHelpers_SafePathCombine_NullRelativePath_ThrowsArgumentNullException**: Verifies that
 supplying `null` as `relativePath` throws `ArgumentNullException`. This scenario is tested by
 `PathHelpers_SafePathCombine_NullRelativePath_ThrowsArgumentNullException`.
+
+**PathHelpers_CreateParentDirectory_MissingFolder_CreatesFolder**: Verifies that every missing
+folder of an output file path is created and the file itself is not. This scenario is tested by
+`PathHelpers_CreateParentDirectory_MissingFolder_CreatesFolder`.
+
+**PathHelpers_CreateParentDirectory_ExistingFolder_KeepsContents**: Verifies that an existing folder
+and its files are left unchanged. This scenario is tested by
+`PathHelpers_CreateParentDirectory_ExistingFolder_KeepsContents`.
+
+**PathHelpers_CreateParentDirectory_FolderIsFile_ThrowsIOException**: Verifies that a path whose
+parent is an existing file throws `IOException`. This scenario is tested by
+`PathHelpers_CreateParentDirectory_FolderIsFile_ThrowsIOException`.
+
+**PathHelpers_CreateParentDirectory_NullPath_ThrowsArgumentNullException**: Verifies that a null path
+throws `ArgumentNullException`. This scenario is tested by
+`PathHelpers_CreateParentDirectory_NullPath_ThrowsArgumentNullException`.
+
+**PathHelpers_CreateParentDirectory_EmptyPath_ThrowsArgumentException**: Verifies that an empty or
+blank path throws `ArgumentException`. This scenario is tested by
+`PathHelpers_CreateParentDirectory_EmptyPath_ThrowsArgumentException`.
+
+**PathHelpers_CreateParentDirectory_MalformedPath_ThrowsArgumentException**: Verifies that a path
+with a null character throws `ArgumentException`, which callers report as an error. This scenario
+is tested by `PathHelpers_CreateParentDirectory_MalformedPath_ThrowsArgumentException`.

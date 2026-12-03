@@ -27,7 +27,10 @@ optionally writes a results file.
 Throws `ArgumentNullException` when `context` is null.
 
 **PrintValidationHeader** *(private)*: Writes a Markdown table of system information (tool
-version, machine name, OS, .NET runtime, timestamp) to `context`.
+version, machine name, OS, .NET runtime, timestamp) to `context`. The rows are collected first;
+the name column is as wide as its longest entry (at least 19 characters) and the value column as
+wide as its longest value (at least 50 characters), and the header, separator, and every row are
+padded to those two widths, so every line of the table has the same width.
 
 - *Parameters*: `Context context` — output channel.
 - *Returns*: `void`.
@@ -139,7 +142,8 @@ the file-access confinement of configuration-table outputs on each deployment pl
 
 **WriteResultsFile** *(private)*: Serializes `testResults` to the path in `context.ResultsFile`.
 Supports `.trx` (TRX format) and `.xml` (JUnit format). Calls `context.WriteError` for
-unsupported extensions.
+unsupported extensions. Calls `PathHelpers.CreateParentDirectory` before writing, so the folder
+of the results file is created when it does not exist.
 
 - *Parameters*: `Context context` — provides `ResultsFile` path and error channel;
   `TestResults testResults` — results to serialize.
@@ -156,7 +160,9 @@ unsupported extensions.
   test methods.
 - Unsupported results file extension — `WriteResultsFile` calls `context.WriteError` (setting
   exit code to 1) rather than throwing.
-- Serialization errors from `TrxSerializer` or `JUnitSerializer` — caught within
+- Serialization errors from `TrxSerializer` or `JUnitSerializer`, and a results folder or file
+  that cannot be created or written (`IOException`, `UnauthorizedAccessException`, or a malformed
+  path's `ArgumentException` or `NotSupportedException`) — caught within
   `WriteResultsFile` by a top-level `catch (Exception)` handler; `context.WriteError` is called
   with the error message, setting the exit code to 1. No exception propagates to `Program.Main`.
 
@@ -168,6 +174,8 @@ unsupported extensions.
   tool path.
 - **TemporaryDirectory** — Utilities subsystem; creates temp folders and resolves safe self-test
   file paths.
+- **PathHelpers** — Utilities subsystem; `CreateParentDirectory` creates the folder of the results
+  file.
 - **DemaConsulting.TestResults** — OTS package; `TestResults` and `TestResult` types accumulate
   self-test outcomes; `TrxSerializer` and `JUnitSerializer` serialize results.
 

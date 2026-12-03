@@ -382,8 +382,12 @@ internal sealed partial class Context : IDisposable
     ///     Opens the log file for writing
     /// </summary>
     /// <param name="logFile">Log file path</param>
+    /// <remarks>
+    ///     The folder of the log file is created when it does not exist.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when the file at <paramref name="logFile"/> cannot be opened for writing, wrapping
+    ///     Thrown when the folder cannot be created or the file at <paramref name="logFile"/> cannot be opened for
+    ///     writing, wrapping
     ///     any underlying file-system exception (e.g. <see cref="IOException"/>,
     ///     <see cref="UnauthorizedAccessException"/>).
     /// </exception>
@@ -391,6 +395,9 @@ internal sealed partial class Context : IDisposable
     {
         try
         {
+            // Create the folder of the log file when it does not exist
+            PathHelpers.CreateParentDirectory(logFile);
+
             // Open with AutoFlush enabled so log entries are immediately written to disk
             // even if the application terminates unexpectedly before Dispose is called
             _logWriter = new StreamWriter(logFile, append: false) { AutoFlush = true };
@@ -411,6 +418,41 @@ internal sealed partial class Context : IDisposable
     {
         /// <summary>Description of a valid --column-widths value, used in error messages.</summary>
         private const string ColumnWidthsDescription = "2 or 3 comma-separated positive integers (e.g. 25,75)";
+
+        /// <summary>
+        ///     Every option name the parser accepts; keep in step with <see cref="ParseArgument"/> and
+        ///     <see cref="ParseFormattingArgument"/>.
+        /// </summary>
+        /// <remarks>
+        ///     An option that takes a value must not swallow another option of the tool as that value
+        ///     (for example <c>--log --silent</c>), so the next token is checked against this exact list.
+        ///     Other values that start with <c>-</c> are still accepted.
+        /// </remarks>
+        private static readonly HashSet<string> KnownOptions = new(StringComparer.Ordinal)
+        {
+            "-v", "--version",
+            "-?", "-h", "--help",
+            "--silent",
+            "--validate",
+            "--log",
+            "--results", "--result",
+            "-i", "--input",
+            "-o", "--output",
+            "--config",
+            "--root",
+            FileAccessOption,
+            AllowRootOption,
+            "--depth",
+            "-f", "--format",
+            "-s", "--section",
+            "--term-header",
+            "--use-header",
+            "--where-header",
+            "--kind",
+            "--def-header", "--definition-header",
+            "--sort",
+            "--column-widths"
+        };
 
         /// <summary>
         ///     Gets a value indicating whether the version flag was specified.
@@ -540,7 +582,7 @@ internal sealed partial class Context : IDisposable
                 case "--config":
                     if (ConfigPath != null)
                     {
-                        throw new ArgumentException("--config can only be specified once", nameof(args));
+                        throw new ArgumentException("--config can only be specified once");
                     }
 
                     ConfigPath = GetRequiredStringArgument(arg, args, index, "a config file path");
@@ -575,13 +617,13 @@ internal sealed partial class Context : IDisposable
         {
             if (RootDirectory != null)
             {
-                throw new ArgumentException("--root can only be specified once", nameof(args));
+                throw new ArgumentException("--root can only be specified once");
             }
 
             var value = GetRequiredStringArgument(arg, args, index, "a directory path");
             if (string.IsNullOrWhiteSpace(value))
             {
-                throw new ArgumentException("--root requires a non-empty directory path", nameof(args));
+                throw new ArgumentException("--root requires a non-empty directory path");
             }
 
             return value;
@@ -610,7 +652,7 @@ internal sealed partial class Context : IDisposable
                     {
                         "table" => OutputFormat.Table,
                         "bullets" => OutputFormat.Bullets,
-                        _ => throw new ArgumentException($"{arg} requires 'table' or 'bullets'", nameof(args))
+                        _ => throw new ArgumentException($"{arg} requires 'table' or 'bullets'")
                     }
                 },
                 "-s" or "--section" => Formatting with
@@ -635,7 +677,7 @@ internal sealed partial class Context : IDisposable
                     {
                         "terms" => InputKind.Terms,
                         "deprecated" => InputKind.Deprecated,
-                        _ => throw new ArgumentException($"{arg} requires 'terms' or 'deprecated'", nameof(args))
+                        _ => throw new ArgumentException($"{arg} requires 'terms' or 'deprecated'")
                     }
                 },
                 "--def-header" or "--definition-header" => Formatting with
@@ -648,14 +690,15 @@ internal sealed partial class Context : IDisposable
                     {
                         "file" => SortOrder.FileOrder,
                         "alpha" => SortOrder.Alphabetical,
-                        _ => throw new ArgumentException($"{arg} requires 'file' or 'alpha'", nameof(args))
+                        _ => throw new ArgumentException($"{arg} requires 'file' or 'alpha'")
                     }
                 },
                 "--column-widths" => Formatting with
                 {
                     ColumnWidths = ParseColumnWidths(GetRequiredStringArgument(arg, args, index, ColumnWidthsDescription))
                 },
-                _ => throw new ArgumentException($"Unsupported argument '{arg}'", nameof(args))
+                // No parameter name: Program prints the message, which must not end in "(Parameter 'args')"
+                _ => throw new ArgumentException($"Unsupported argument '{arg}'")
             };
 
             return index + 1;
@@ -681,7 +724,7 @@ internal sealed partial class Context : IDisposable
             {
                 if (!int.TryParse(item.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var width) || width <= 0)
                 {
-                    throw new ArgumentException($"--column-widths requires {ColumnWidthsDescription}", nameof(value));
+                    throw new ArgumentException($"--column-widths requires {ColumnWidthsDescription}");
                 }
 
                 widths.Add(width);
@@ -689,7 +732,7 @@ internal sealed partial class Context : IDisposable
 
             if (widths.Count is < 2 or > 3)
             {
-                throw new ArgumentException($"--column-widths requires {ColumnWidthsDescription}", nameof(value));
+                throw new ArgumentException($"--column-widths requires {ColumnWidthsDescription}");
             }
 
             return widths;
@@ -703,11 +746,15 @@ internal sealed partial class Context : IDisposable
         /// <param name="index">Current index</param>
         /// <param name="description">Description of what's required</param>
         /// <returns>Argument value</returns>
+        /// <exception cref="ArgumentException">
+        ///     Thrown when the value is missing or is one of the tool's own option names.
+        /// </exception>
         private static string GetRequiredStringArgument(string arg, string[] args, int index, string description)
         {
-            if (index >= args.Length)
+            // A missing value, or another option of the tool in its place, is a missing value
+            if (index >= args.Length || KnownOptions.Contains(args[index]))
             {
-                throw new ArgumentException($"{arg} requires {description}", nameof(args));
+                throw new ArgumentException($"{arg} requires {description}");
             }
 
             return args[index];
@@ -728,7 +775,7 @@ internal sealed partial class Context : IDisposable
             var value = GetRequiredStringArgument(arg, args, index, description);
             if (!int.TryParse(value, out var result) || result < min || result > max)
             {
-                throw new ArgumentException($"{arg} requires an integer between {min} and {max} for {description}", nameof(args));
+                throw new ArgumentException($"{arg} requires an integer between {min} and {max} for {description}");
             }
 
             return result;

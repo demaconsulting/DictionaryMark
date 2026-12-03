@@ -3,6 +3,7 @@ package DictionaryMark_Context {
     private import DictionaryMark_TableJob::*;
     private import DictionaryMark_PathResolver::*;
     private import DictionaryMark_FileAccessPolicy::*;
+    private import DictionaryMark_PathHelpers::*;
     private import SoftwareItemMetadata::*;
 
     part def Context {
@@ -26,4 +27,7 @@ package DictionaryMark_Context {
 
     // Context builds the file-access policy of the run from --file-access and --allow-root
     dependency Context to FileAccessPolicy;
+
+    // Context creates the missing folder of the log file before opening it
+    dependency Context to PathHelpers;
 }

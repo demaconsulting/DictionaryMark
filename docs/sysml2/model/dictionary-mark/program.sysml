@@ -12,4 +12,7 @@ package DictionaryMark_Program {
             requirementFiles = ("docs/reqstream/dictionary-mark/program.yaml");
         }
     }
+
+    // Program reports YAML parser errors that reach it as expected errors
+    dependency Program to OtsDependencies::YamlDotNet;
 }

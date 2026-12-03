@@ -67,9 +67,17 @@ selection, output formatting, and operational mode.
   `..` segments are supported before the first wildcard. Missing output directories are created.
   All file I/O uses UTF-8 encoding without BOM. Input errors are strict: a missing file, an empty
   glob match, an undefined `${VAR}` reference, an entry without a definition, or an invalid
-  `--kind` value is reported as an error and produces no output. Argument and configuration
-  errors are found before `--silent` and `--log` take effect, so they are always printed and never
-  logged. The `help` command is accepted as the first argument (see *Help Command*).
+  `--kind` value is reported as an error and produces no output. The missing folder of an output, `--log`, or
+  `--results` file is created before the file is written. The `help` command is accepted as the first argument (see
+  *Help Command*).
+- *Error reporting and `--silent`/`--log`*: argument and configuration errors, and a log file
+  that cannot be opened, are found while the `Context` is being created, before `--silent` and
+  `--log` take effect, so they are always printed to stderr and never logged. Every error found
+  after that (a job that fails, a results file that cannot be written) is reported through
+  `Context.WriteError`: `--silent` hides it from the console, `--log` records it, and the exit
+  code is 1 either way. An expected failure that escapes to `Program.Main` is printed to stderr
+  as `Error: {message}` like an argument error. A value option never takes another option of the
+  tool as its value, so `--log --silent` is a missing-value error.
 
 **Help Command**: Built-in help, answered from help cards embedded in the tool assembly.
 
@@ -166,7 +174,9 @@ The system has two security boundaries:
    defaults) and its base directory (see the precedence below). When no `--root` is given and the configuration file
    has a `root` key, the command-line job is marked so that its relative paths are judged. Any validation failure stops
    the
-   run here with exit code 1.
+   run here with exit code 1. An expected failure that escapes to `Program.Main` (an argument, operation,
+   file-system, bad-data, or YAML parser exception) is written to stderr as `Error: {message}` and causes exit
+   code 1; any other exception is written as `Unexpected error: {message}` and re-thrown.
 3. If `--validate` is present, `Validation.Run` executes in-process self-tests and the tool exits.
    `context.HeadingDepth` controls the Markdown heading level of the validation report header.
 4. `DictionaryGenerator` runs every job in turn, continuing after a failed job. For each job:
@@ -205,6 +215,9 @@ Base directory for relative input patterns and output paths:
   read up to 16 MiB.
 - **Output size**: no enforced limit; formatted output is buffered in memory before writing.
 - **Encoding**: all file I/O uses UTF-8 without BOM.
+- **Output folders**: every output path (Markdown output, log file, results file) is passed to
+  `PathHelpers.CreateParentDirectory` before the file is written, so a missing folder is created the same way for
+  every output, and a folder that cannot be created is reported as an error with exit code 1.
 - **Exit-code contract**: exit code 0 means no errors recorded; exit code 1 means at least one
   error was written via `context.WriteError`. The `help` command has its own exit codes; see
   *Help Command*.

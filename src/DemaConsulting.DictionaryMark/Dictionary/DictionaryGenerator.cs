@@ -249,15 +249,11 @@ internal static class DictionaryGenerator
             }
         }
 
-        // Create missing parent directories and write the file
+        // Create missing parent directories and write the file; a folder that cannot be created (IOException,
+        // UnauthorizedAccessException, or a malformed path's ArgumentException or NotSupportedException) fails the job
         try
         {
-            var directory = Path.GetDirectoryName(fullPath);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
+            PathHelpers.CreateParentDirectory(fullPath);
             File.WriteAllText(fullPath, output);
             return true;
         }

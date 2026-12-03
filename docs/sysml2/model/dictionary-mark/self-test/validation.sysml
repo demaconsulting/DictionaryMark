@@ -1,4 +1,5 @@
 package DictionaryMark_Validation {
+    private import DictionaryMark_PathHelpers::*;
     private import SoftwareItemMetadata::*;
 
     part def Validation {
@@ -15,4 +16,7 @@ package DictionaryMark_Validation {
 
     // Validation records the self-test outcomes and writes them as a TRX or JUnit results file
     dependency Validation to OtsDependencies::TestResults;
+
+    // Validation creates the missing folder of the results file before writing it
+    dependency Validation to PathHelpers;
 }
