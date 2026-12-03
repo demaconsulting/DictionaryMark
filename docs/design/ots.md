@@ -26,15 +26,14 @@ SBOM generated during each build is the authoritative source for currently pinne
 
 ## General Integration Approach
 
-All four OTS packages are consumed through their published NuGet APIs without wrapper or adapter
-layers, keeping integration code minimal and direct. Each integration point is contained within a
-specific unit: YamlDotNet in `YamlDictionaryLoader`, Microsoft.Extensions.FileSystemGlobbing in
-`GlobMatcher`, DemaConsulting.TestResults in `Validation`, and DemaConsulting.HelpCards in
-`HelpCommand`. This containment means that any
-future replacement or upgrade affects at most one unit per OTS item. Exceptions surfaced by OTS
-calls are either re-thrown as-is or wrapped in an `InvalidOperationException` with a descriptive
-message before propagating to the caller. The test project also uses the test helpers of
-DemaConsulting.HelpCards to validate the help cards and run their examples.
+All four OTS packages are consumed through their published NuGet APIs without wrapper or adapter layers, keeping
+integration code minimal and direct. Each integration point is contained within a few units: YamlDotNet in
+`YamlDictionaryLoader` and `ConfigFile` (parsing), with `DictionaryGenerator` and `Program` only catching its
+`YamlException`; Microsoft.Extensions.FileSystemGlobbing in `GlobMatcher`; DemaConsulting.TestResults in `Validation`;
+and DemaConsulting.HelpCards in `HelpCommand`. Each unit declares its dependency in the SysML2 model, so a future
+replacement or upgrade affects only the units listed there. Exceptions surfaced by OTS calls are either re-thrown as-is
+or wrapped in an `InvalidOperationException` with a descriptive message before propagating to the caller. The test
+project also uses the test helpers of DemaConsulting.HelpCards to validate the help cards and run their examples.
 
 ## Qualification Strategy
 

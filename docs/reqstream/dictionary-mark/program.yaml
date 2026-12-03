@@ -91,6 +91,8 @@ sections:
               The `Program_Main_*` tests verify the report and exit code end to end with an argument
               failure and a file failure; the `Program_IsExpectedError_*` tests verify which failure
               types take that same path.
+            children:
+              - DictionaryMark-OTS-YamlDotNet
             tests:
               - Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName
               - Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne

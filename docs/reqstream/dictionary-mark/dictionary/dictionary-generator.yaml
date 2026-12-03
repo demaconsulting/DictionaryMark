@@ -15,6 +15,9 @@ sections:
                 justification: |
                   The generator must discover all matching YAML files and load their entries before
                   any processing can occur. This is the foundational step of the generation pipeline.
+                  A file the YAML parser rejects is reported as a job error from the parser's exception.
+                children:
+                  - DictionaryMark-OTS-YamlDotNet
                 tests:
                   - DictionaryGenerator_Generate_NoInputPatterns_ReportsError
                   - DictionaryGenerator_Generate_SingleYamlFile_WritesToStdout

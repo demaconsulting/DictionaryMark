@@ -107,8 +107,8 @@ directory, and optional table jobs.
 
 ## Dependencies
 
-- **YamlDotNet**: used for YAML parsing in `YamlDictionaryLoader` and `ConfigFile` — see
-  *YamlDotNet*
+- **YamlDotNet**: used for YAML parsing in `YamlDictionaryLoader` and `ConfigFile`; `DictionaryGenerator`
+  and `Program` report its `YamlException` as an error — see *YamlDotNet*
 - **Microsoft.Extensions.FileSystemGlobbing**: used for glob-pattern file matching in `GlobMatcher` —
   see *FileSystemGlobbing*
 - **DemaConsulting.TestResults**: used for structured test-result reporting in `Validation` —

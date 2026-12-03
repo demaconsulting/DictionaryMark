@@ -100,6 +100,8 @@ sections:
                 title: The Validation unit shall write TRX-format results when a .trx results file is specified.
                 justification: |
                   TRX format is widely used in MSTest-compatible toolchains and CI pipelines.
+                children:
+                  - DictionaryMark-OTS-TestResults
                 tests:
                   - Validation_Run_WithTrxResultsFile_WritesTrxFile
 
@@ -108,6 +110,8 @@ sections:
                 justification: |
                   JUnit XML is the most widely supported test results interchange format,
                   enabling integration with a broad range of CI/CD and reporting tools.
+                children:
+                  - DictionaryMark-OTS-TestResults
                 tests:
                   - Validation_Run_WithXmlResultsFile_WritesXmlFile
 
