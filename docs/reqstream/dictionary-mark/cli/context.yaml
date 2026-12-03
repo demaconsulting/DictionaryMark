@@ -54,6 +54,7 @@ sections:
                 tests:
                   - Context_Create_ResultsFlag_SetsResultsFile
                   - Context_Create_ResultAliasFlag_SetsResultsFile
+                  - Context_Create_ResultsFlag_DashPrefixedValue_SetsResultsFile
 
               - id: DictionaryMark-Context-ResultsFlagMissing
                 title: >-
@@ -84,6 +85,11 @@ sections:
                   Providing clear feedback for invalid arguments helps users quickly correct mistakes.
                 tests:
                   - Context_Create_UnknownArgument_ThrowsArgumentException
+                  - Context_Create_UnknownArgument_MessageHasNoParameterName
+                  - Context_Create_InvalidFormatValue_MessageHasNoParameterName
+                  - Context_Create_LogFlag_FollowedByOption_ThrowsArgumentException
+                  - Context_Create_ResultsFlag_FollowedByOption_ThrowsArgumentException
+                  - Context_Create_OutputFlag_FollowedByShortOption_ThrowsArgumentException
                   - Context_Create_InputFlag_WithoutValue_ThrowsArgumentException
                   - Context_Create_OutputFlag_WithoutValue_ThrowsArgumentException
                   - Context_Create_FormatFlag_InvalidValue_ThrowsArgumentException
@@ -116,6 +122,8 @@ sections:
                 tests:
                   - Context_Create_LogFlag_OpensLogFile
                   - Context_WriteError_WritesToLogFile
+                  - Context_Create_LogFlag_MissingFolder_CreatesLogFile
+                  - Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException
 
               - id: DictionaryMark-Context-KindOptions
                 title: >-

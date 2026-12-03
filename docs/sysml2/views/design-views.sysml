@@ -33,4 +33,9 @@ package DictionaryMarkDesignViews {
     view FilesView {
         expose FilesSubsystem;
     }
+
+    view ToolchainView : InterconnectionView {
+        expose OtsTools::Toolchain;
+        filter not (@SysML::Documentation);
+    }
 }

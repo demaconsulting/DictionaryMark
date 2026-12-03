@@ -392,3 +392,36 @@ reported before the config file is loaded. This scenario is tested by
 **Context_Create_RootsWithConfig_DefaultRootsIncludeConfigFolder**: Test that --file-access roots without --allow-root
 allows the working directory and the config file's folder. This scenario is tested by
 `Context_Create_RootsWithConfig_DefaultRootsIncludeConfigFolder`.
+
+**Context_Create_UnknownArgument_MessageHasNoParameterName**: Verifies that the message of the
+`ArgumentException` for an unknown argument is exactly `Unsupported argument '--unknown'`. This
+scenario is tested by `Context_Create_UnknownArgument_MessageHasNoParameterName`.
+
+**Context_Create_InvalidFormatValue_MessageHasNoParameterName**: Verifies that an invalid `--format`
+value is reported exactly as `--format requires 'table' or 'bullets'`. This scenario is tested by
+`Context_Create_InvalidFormatValue_MessageHasNoParameterName`.
+
+**Context_Create_LogFlag_FollowedByOption_ThrowsArgumentException**: Verifies that `--log --silent`
+is reported as `--log requires a filename argument` instead of taking `--silent` as the file name.
+This scenario is tested by `Context_Create_LogFlag_FollowedByOption_ThrowsArgumentException`.
+
+**Context_Create_ResultsFlag_FollowedByOption_ThrowsArgumentException**: Verifies that
+`--results --validate` is reported as a missing results file name. This scenario is tested by
+`Context_Create_ResultsFlag_FollowedByOption_ThrowsArgumentException`.
+
+**Context_Create_OutputFlag_FollowedByShortOption_ThrowsArgumentException**: Verifies that a short
+option of the tool (`-i`) in place of the `--output` value is reported as a missing output path.
+This scenario is tested by `Context_Create_OutputFlag_FollowedByShortOption_ThrowsArgumentException`.
+
+**Context_Create_ResultsFlag_DashPrefixedValue_SetsResultsFile**: Verifies that a value that starts
+with `-` but is not an option of the tool (`-results.trx`) is still accepted as the results file.
+This scenario is tested by `Context_Create_ResultsFlag_DashPrefixedValue_SetsResultsFile`.
+
+**Context_Create_LogFlag_MissingFolder_CreatesLogFile**: Verifies that `--log` below a folder that
+does not exist creates the folder and writes the log file. This scenario is tested by
+`Context_Create_LogFlag_MissingFolder_CreatesLogFile`.
+
+**Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException**: Verifies that a
+`--log` path whose parent is an existing file throws `InvalidOperationException` starting with
+`Failed to open log file`. This scenario is tested by
+`Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException`.

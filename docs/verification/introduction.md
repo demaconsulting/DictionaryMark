@@ -41,22 +41,31 @@ Local items:
     - **FileAccessPolicy**: the file-access policy and its built-in modes.
     - **RealPath**: operating-system facts of an open file.
 
-OTS items:
+Runtime OTS items:
 
-- **BuildMark**: build-notes documentation tool.
 - **DemaConsulting.HelpCards**: built-in help library.
 - **DemaConsulting.TestResults**: TRX and JUnit XML test results library.
-- **FileAssert**: document assertion tool.
 - **Microsoft.Extensions.FileSystemGlobbing**: glob pattern matching for file system paths.
+- **YamlDotNet**: YAML parsing library.
+
+OTS tools:
+
+- **BuildMark**: build-notes documentation tool.
+- **CanvasNet**: diagram and image rendering tool.
+- **FileAssert**: document assertion tool.
+- **LintMark**: Markdown lint and auto-fix tool.
 - **Pandoc**: Markdown-to-HTML conversion tool.
 - **ReqStream**: requirements traceability tool.
 - **ReviewMark**: file review enforcement tool.
 - **SarifMark**: SARIF report conversion tool.
 - **SonarMark**: SonarCloud quality report tool.
+- **SonarScanner**: SonarCloud static analysis scanner.
+- **SysML2Tools**: architecture model validation and diagram rendering tool.
+- **TextLint**: spell-checking tool.
 - **VersionMark**: tool-version documentation tool.
 - **WeasyPrint**: HTML-to-PDF conversion tool.
 - **xUnit**: unit-testing framework.
-- **YamlDotNet**: YAML parsing library.
+- **YamlLint**: YAML lint and auto-fix tool.
 
 The following topics are out of scope:
 
@@ -82,6 +91,12 @@ OTS items have integration/usage design documentation parallel to system folders
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md`
+
+OTS tools have the same artifacts in `ots/tools/` sub-folders:
+
+- Requirements: `docs/reqstream/ots/tools/{tool-name}.yaml`
+- Design: `docs/design/ots/tools/{tool-name}.md`
+- Verification: `docs/verification/ots/tools/{tool-name}.md`
 
 Shared Packages have integration/usage design documentation parallel to system and OTS folders:
 

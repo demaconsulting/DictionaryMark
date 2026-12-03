@@ -7,8 +7,8 @@
 `Program` provides the application entry point (`Main`) and the internal execution entry point
 (`Run`). `Main` first offers the arguments to `HelpCommand`, which answers the `help` command;
 otherwise it creates a `Context` from the CLI arguments, calls `Run`, and returns
-`context.ExitCode`. Expected exceptions (`ArgumentException`, `InvalidOperationException`) are
-caught in `Main` and mapped to exit code 1 without a stack trace. `Program.Version` reads the
+`context.ExitCode`. Expected failures (see `IsExpectedError`) are caught in `Main` and mapped to
+exit code 1 without a stack trace. `Program.Version` reads the
 assembly informational version attribute, falling back to `AssemblyVersion` then `"0.0.0"`.
 
 ### Data Model
@@ -24,14 +24,29 @@ the value more than once should store the result locally.
 The `help` command is not an option, so `Context.Create` would reject it; when the help command
 answers, `Main` returns its exit code (see *Help Command* in the system design). Otherwise `Main`
 creates a `Context` from `args`, calls `Run(context)`, and returns `context.ExitCode`. Catches
-`ArgumentException` and `InvalidOperationException` from `Context.Create`, writes to stderr,
-returns 1. Re-throws any other exception after writing to stderr.
+any exception for which `IsExpectedError` returns true, writes `"Error: {message}"` to stderr,
+and returns 1. Writes any other exception to stderr as `"Unexpected error: {message}"` and
+re-throws it.
 
 - *Parameters*: `string[] args` — command-line arguments passed by the .NET runtime.
 - *Returns*: `int` — exit code (0 = success, 1 = error, or the exit code of the help command).
 - *Preconditions*: None.
 - *Postconditions*: Returns 0 when no errors were recorded; returns 1 when any error was recorded
   or an expected exception was caught.
+
+**IsExpectedError**: Classifies an exception that reached `Main`.
+
+- *Parameters*: `Exception ex` — the exception; not null.
+- *Returns*: `bool` — true for `ArgumentException`, `InvalidOperationException`, `IOException`
+  (and its subclasses, such as `FileNotFoundException`), `UnauthorizedAccessException`,
+  `FormatException`, `InvalidDataException`, and YamlDotNet's `YamlException`; false otherwise.
+- *Preconditions*: None.
+- *Postconditions*: None; the method has no side effects.
+
+The listed failures are caused by what the user supplied (arguments, files, or YAML data), so
+they are reported as a plain error rather than as a defect. DictionaryMark parses YAML with
+YamlDotNet and has no network code, so `YamlException` is its only parser exception and no
+HTTP exception applies.
 
 **Run**: Internal execution entry point. Performs priority-ordered dispatch based on context flags.
 
@@ -77,8 +92,9 @@ no instance is created). Otherwise writes a hint directing the user to `--input`
 
 Two layers:
 
-1. Expected errors — `ArgumentException` and `InvalidOperationException` from `Context.Create`
-   caught in `Main`, written to stderr, mapped to exit code 1 (no stack trace).
+1. Expected errors — exceptions for which `IsExpectedError` returns true (argument, operation,
+   file-system, bad-data, and YAML parser exceptions), caught in `Main`, written to stderr as
+   `"Error: {message}"`, mapped to exit code 1 (no stack trace).
 2. Unexpected errors — Any other exception written to stderr then re-thrown so the .NET runtime
    can record it.
 
@@ -96,6 +112,7 @@ internally via `context.WriteError`.
 - **Validation** — SelfTest subsystem; invoked when `--validate` is specified.
 - **DictionaryGenerator** — Dictionary subsystem; invoked when `--input` patterns or
   configuration-file tables are specified.
+- **YamlDotNet** — runtime OTS; `YamlException` is classed as an expected error.
 
 ### Callers
 

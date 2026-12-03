@@ -63,7 +63,7 @@ path) with `resolver.CheckOutputPath(pathText)` when the job has a resolver and 
 (`job.IsJudged` of the expanded output path; before anything is created), because
 normalization can hide a never-list path (on Linux and macOS a leading `//` collapses to `/`), then use the
 normalized path to create missing parent directories with
-`Directory.CreateDirectory`, and write via `File.WriteAllText`; otherwise write via `context.WriteLine`. The base
+`PathHelpers.CreateParentDirectory`, and write via `File.WriteAllText`; otherwise write via `context.WriteLine`. The base
 directory may be a root directory, the configuration file's directory, or the working directory; the generator does
 not distinguish them.
 
@@ -170,7 +170,8 @@ Error cases:
   `"Error: {message}"`, which for a malformed path reads
   `"Error: Invalid output path '{file}': {message}"` with the output path as written.
 - **I/O or access error writing output** — `IOException`, `UnauthorizedAccessException` or a
-  path-validation exception from `Directory.CreateDirectory` or `File.WriteAllText`. A path that
+  path-validation exception (`ArgumentException`, `NotSupportedException`, `PathTooLongException`) from
+  `PathHelpers.CreateParentDirectory` or `File.WriteAllText`. A path that
   normalizes cleanly can still be rejected on write, for example a wildcard in a Windows file name.
   Reports `"Error: Failed to write output file '{file}': {message}"` with the output path as
   written (and, for a judged output, the operating system's quotation of its full path replaced by it).
@@ -190,6 +191,7 @@ two files by full path, redacted to the written text for judged files.
   `root` key) and check the judged output path.
 - **PathResolver** — Utilities subsystem; expands and roots the input patterns of a configuration-table job and
   resolves the output path against the job's base directory.
+- **PathHelpers** — Utilities subsystem; `CreateParentDirectory` creates the folder of each output file.
 - **YamlDictionaryLoader** — Dictionary subsystem unit; loads approved-term and deprecated-term entries
   from each YAML file.
 - **ConflictDetector** — Dictionary subsystem unit; detects term conflicts across loaded entries.

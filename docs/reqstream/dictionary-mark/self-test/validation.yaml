@@ -15,6 +15,7 @@ sections:
                   deployment environment, satisfying tool qualification requirements.
                 tests:
                   - Validation_Run_WithSilentContext_PrintsSummary
+                  - Validation_Run_InformationTable_AllRowsHaveSameWidth
                   - Validation_Run_WithSilentContext_ExitCodeIsZero
                   - Validation_Run_NullContext_ThrowsArgumentNullException
 
@@ -99,6 +100,8 @@ sections:
                 title: The Validation unit shall write TRX-format results when a .trx results file is specified.
                 justification: |
                   TRX format is widely used in MSTest-compatible toolchains and CI pipelines.
+                children:
+                  - DictionaryMark-OTS-TestResults
                 tests:
                   - Validation_Run_WithTrxResultsFile_WritesTrxFile
 
@@ -107,6 +110,8 @@ sections:
                 justification: |
                   JUnit XML is the most widely supported test results interchange format,
                   enabling integration with a broad range of CI/CD and reporting tools.
+                children:
+                  - DictionaryMark-OTS-TestResults
                 tests:
                   - Validation_Run_WithXmlResultsFile_WritesXmlFile
 
@@ -147,3 +152,14 @@ sections:
                   so file-access confinement must be confirmed on each deployment platform.
                 tests:
                   - Validation_Run_WithSilentContext_FileAccessRootsTestPasses
+
+              - id: DictionaryMark-Validation-ResultsFolder
+                title: >-
+                  The Validation class shall create the missing folder of the results file, and report an
+                  error with exit code 1 when the results file cannot be written.
+                justification: |
+                  CI pipelines collect results from folders such as `artifacts/results/` that may not exist
+                  yet; a results file that cannot be written must be reported, not lost silently.
+                tests:
+                  - Validation_Run_WithResultsFileInMissingFolder_WritesFile
+                  - Validation_Run_WithResultsFolderBlockedByFile_ReportsError

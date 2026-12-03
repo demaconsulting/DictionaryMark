@@ -105,3 +105,15 @@ scenario is tested by `Validation_Run_WithSilentContext_ConfigTablesTestPasses`.
 
 **Validation_Run_WithSilentContext_FileAccessRootsTestPasses**: Test that Run includes a file-access roots test that
 passes. This scenario is tested by `Validation_Run_WithSilentContext_FileAccessRootsTestPasses`.
+
+**Validation_Run_InformationTable_AllRowsHaveSameWidth**: Verifies that the header, separator, and
+all five rows of the system information table have the same width and the same column break.
+This scenario is tested by `Validation_Run_InformationTable_AllRowsHaveSameWidth`.
+
+**Validation_Run_WithResultsFileInMissingFolder_WritesFile**: Verifies that a `--results` path below
+a folder that does not exist creates the folder, writes the TRX file, and leaves the exit code at 0.
+This scenario is tested by `Validation_Run_WithResultsFileInMissingFolder_WritesFile`.
+
+**Validation_Run_WithResultsFolderBlockedByFile_ReportsError**: Verifies that a `--results` path
+whose parent is an existing file is reported as `Error: Failed to write results file:` with exit
+code 1. This scenario is tested by `Validation_Run_WithResultsFolderBlockedByFile_ReportsError`.

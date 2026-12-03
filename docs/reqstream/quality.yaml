@@ -67,6 +67,7 @@ sections:
           - DictionaryMark-OTS-SarifMark
           - DictionaryMark-OTS-SarifMark-Enforcement
           - DictionaryMark-OTS-SonarMark
+          - DictionaryMark-OTS-SonarScanner-Analysis
 
       - id: DictionaryMark-Quality-PeerReview
         title: >-
@@ -109,6 +110,9 @@ sections:
           - DictionaryMark-OTS-Pandoc
           - DictionaryMark-OTS-WeasyPrint
           - DictionaryMark-OTS-FileAssert
+          - DictionaryMark-OTS-CanvasNet-PandocFilter
+          - DictionaryMark-OTS-CanvasNet-Render
+          - DictionaryMark-OTS-SysML2Tools-Render
 
       - id: DictionaryMark-Quality-TestInfrastructure
         title: >-
@@ -125,7 +129,6 @@ sections:
         children:
           - DictionaryMark-OTS-xUnit-Execute
           - DictionaryMark-OTS-xUnit-Report
-          - DictionaryMark-OTS-TestResults
 
       - id: DictionaryMark-Quality-RequirementsTraceability
         title: >-
@@ -144,3 +147,23 @@ sections:
           - DictionaryMark-OTS-ReqStream
           - DictionaryMark-OTS-ReqStream-Enforcement
           - DictionaryMark-OTS-ReqStream-Lint
+
+      - id: DictionaryMark-Quality-Linting
+        title: >-
+          The repository's YAML, Markdown, spelling, and architecture model shall be
+          linted on every CI run, and any finding shall fail the build.
+        justification: |
+          Malformed YAML, inconsistent Markdown, spelling errors, and unresolved references in
+          the architecture model undermine the configuration and the compliance documents that
+          maintainers and reviewers rely on. CI only lints and fails on findings; repairing
+          fixable problems is a local step that developers run before committing.
+          This requirement is satisfied by its children: it is a non-requirement grouping
+          node, and verification evidence is carried by each atomic child requirement's tests.
+        tags: [quality]
+        children:
+          - DictionaryMark-OTS-YamlLint-Lint
+          - DictionaryMark-OTS-YamlLint-Fix
+          - DictionaryMark-OTS-LintMark-Lint
+          - DictionaryMark-OTS-LintMark-Fix
+          - DictionaryMark-OTS-TextLint-SpellCheck
+          - DictionaryMark-OTS-SysML2Tools-Lint

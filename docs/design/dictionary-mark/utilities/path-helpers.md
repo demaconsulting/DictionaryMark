@@ -5,8 +5,9 @@
 #### Purpose
 
 `PathHelpers.SafePathCombine` combines a base path with a relative path and verifies that the
-resolved result remains within the base directory, preventing path-traversal attacks. No
-file-system I/O is performed — only string-level path normalization. `PathHelpers` is a static
+resolved result remains within the base directory, preventing path-traversal attacks; it performs
+no file-system I/O, only string-level path normalization. `PathHelpers.CreateParentDirectory`
+creates the missing folder of an output file before the file is written. `PathHelpers` is a static
 class.
 
 #### Data Model
@@ -31,6 +32,21 @@ form via `Path.GetFullPath`. (4) Call `Path.GetRelativePath(base, combined)` —
 starts with `..` or is rooted, the combined path escapes the base and `ArgumentException` is
 thrown. (5) Return the combined path when the check passes.
 
+**CreateParentDirectory**: Creates the folder that will hold an output file.
+
+- *Parameters*: `string filePath` — path of the output file, absolute or relative to the
+  current directory.
+- *Returns*: `void`.
+- *Preconditions*: `filePath` is non-null and not empty or blank.
+- *Postconditions*: The folder of `filePath` exists; the file itself is not created.
+
+Steps: (1) reject a null, empty, or blank path via `ArgumentException.ThrowIfNullOrWhiteSpace`;
+(2) resolve the path with `Path.GetFullPath` and take its folder with `Path.GetDirectoryName`,
+returning when there is none (a root path); (3) call `Directory.CreateDirectory`, which creates
+every missing folder and leaves an existing folder unchanged. Every output path the tool writes
+(Markdown output, log file, results file) passes through this method, so a missing output folder
+is handled in one place.
+
 #### Error Handling
 
 - `ArgumentNullException` — thrown when `basePath` or `relativePath` is null.
@@ -41,15 +57,26 @@ thrown. (5) Return the combined path when the check passes.
 - `PathTooLongException` — thrown when the combined or resolved path exceeds the system-defined
   maximum length.
 
+`CreateParentDirectory` throws `ArgumentNullException` for a null path and `ArgumentException` for
+an empty or blank path, and propagates `ArgumentException` or `NotSupportedException` (malformed
+path), `IOException` (for example, a file has the folder's name), and
+`UnauthorizedAccessException` from the BCL.
+
 All exceptions propagate to the caller; callers are expected to catch and handle or report them.
+Each caller of `CreateParentDirectory` reports all four failure kinds as an `Error:` message with
+exit code 1.
 
 #### Dependencies
 
 N/A - no dependencies on other DictionaryMark units or OTS packages; uses only `System.IO.Path`
-from the .NET base class library.
+and `System.IO.Directory` from the .NET base class library.
 
 #### Callers
 
 - **TemporaryDirectory** — calls `PathHelpers.SafePathCombine` on construction to build the
   unique directory path, and in `GetFilePath` to enforce the directory boundary for each
   caller-supplied relative path.
+- **Context** — calls `PathHelpers.CreateParentDirectory` before opening the log file.
+- **Validation** — calls `PathHelpers.CreateParentDirectory` before writing the results file.
+- **DictionaryGenerator** — calls `PathHelpers.CreateParentDirectory` before writing each output
+  file.

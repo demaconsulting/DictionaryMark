@@ -72,3 +72,8 @@ This scenario is tested by `UtilitiesSubsystem_PathResolution_ParentSegments_Res
 root directory with `..` serves as the base for globs that also contain `..`.
 This scenario is tested by
 `UtilitiesSubsystem_PathResolution_RootDirectoryWithParentSegments_ResolvesFiles`.
+
+**UtilitiesSubsystem_OutputFileWorkflow_MissingFolder_CreatesFolderForFile**: Verifies that a safe
+output path below a folder that does not exist can be prepared with `CreateParentDirectory` and then
+written. This scenario is tested by
+`UtilitiesSubsystem_OutputFileWorkflow_MissingFolder_CreatesFolderForFile`.

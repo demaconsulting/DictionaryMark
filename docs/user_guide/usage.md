@@ -526,7 +526,10 @@ Error: Unsupported argument '--unknown'
 
 Argument errors, such as an unknown option or an option without its value, and problems in the
 configuration file are found before `--silent` and `--log` take effect, so they are always printed
-and never logged.
+and never logged. Another option of the tool given where a value belongs (for example
+`--log --silent`) counts as a missing value. Errors found later, such as a failed write or a results
+file that cannot be written, follow `--silent` and `--log`, and also exit 1. The missing folder of an
+output, `--log`, or `--results` file is created before the file is written.
 
 Conflicting entries for the same term across input files also produce a clear error naming the
 differing fields and both files:
@@ -671,7 +674,7 @@ ensures compliance evidence is generated automatically on every CI run.
 
 - **Requirements Traceability**: Every requirement is linked to passing tests, and a trace matrix is
   auto-generated on each release
-- **Linting Enforcement**: LintMark, TextLint, and yamllint are enforced before any build proceeds
+- **Linting Enforcement**: LintMark, TextLint, and YamlLint are enforced before any build proceeds
 - **Automated Audit Documentation**: Each release ships with generated requirements, justifications,
   trace matrix, and quality reports
 - **CodeQL and SonarCloud**: Security and quality analysis runs on every build

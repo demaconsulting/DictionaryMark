@@ -8,7 +8,8 @@ The Utilities subsystem provides shared helper functionality consumed by other s
 contains four units: `GlobMatcher`, which resolves glob patterns to sorted, deduplicated
 file-path lists; `PathResolver`, which resolves user-supplied paths against a base directory
 with `${VAR}` expansion and `..` support; `PathHelpers`, which enforces a path-traversal security
-boundary when combining a trusted base path with a caller-supplied relative path; and
+boundary when combining a trusted base path with a caller-supplied relative path and creates the
+missing folder of an output file; and
 `TemporaryDirectory`, a disposable helper for creating and cleaning up temporary working folders.
 None of these units depends on any other DictionaryMark subsystem.
 
@@ -46,6 +47,17 @@ None of these units depends on any other DictionaryMark subsystem.
   Throws `InvalidOperationException` with a message naming the description and path.
 - *Constraints*: Only the path argument is expanded, never the base directory. Absolute paths
   ignore the base directory.
+
+**PathHelpers.CreateParentDirectory**: Creates the missing folder of an output file.
+
+- *Type*: In-process .NET public API
+- *Role*: Provider — `Context`, `Validation`, and `DictionaryGenerator` call it before writing the
+  log, results, and Markdown output files
+- *Contract*: `CreateParentDirectory(string filePath)` creates every missing folder of
+  `filePath` and leaves an existing folder unchanged. Throws `ArgumentNullException` for null and
+  `ArgumentException` for an empty or blank path, and propagates `ArgumentException` or
+  `NotSupportedException` (malformed path), `IOException`, and `UnauthorizedAccessException`;
+  every caller reports them as an `Error:` message with exit code 1.
 
 **PathHelpers.SafePathCombine**: Enforces path-traversal security boundary.
 

@@ -53,7 +53,7 @@ Options may be given in any order. The general options:
 | `-v`, `--version` | Print only the version. |
 | `-?`, `-h`, `--help` | Print the short usage text. |
 | `--silent` | Hide console output. Errors still set exit code 1. |
-| `--log <file>` | Also write the output to a file, replacing it. |
+| `--log <file>` | Also write the output to a file, replacing it. A missing folder is created. |
 | `--validate` | Run the self-tests; see [[self-validation]]. |
 | `--results <file>` | Write the self-test results as `.trx` or `.xml`. |
 | `--depth <n>` | Heading level, 1 to 6, of the output; default 1. |
@@ -100,7 +100,8 @@ configuration with tables, it prints a hint, as the command that
 [[#no-input]] prints shows, and exits 0.
 
 **Errors that are always printed.** An unknown argument, an option
-without its value or with a wrong value, a repeated `--config` or
+without its value (another option of the tool in its place counts as
+missing) or with a wrong value, a repeated `--config` or
 `--root`, a wrong number of column widths, a mistake in the file-access
 options, a missing `--root` folder, any problem in the configuration
 file, and a log file that cannot be opened stop the run before

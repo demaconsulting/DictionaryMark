@@ -12,4 +12,7 @@ package DictionaryMark_YamlDictionaryLoader {
             requirementFiles = ("docs/reqstream/dictionary-mark/dictionary/yaml-loader.yaml");
         }
     }
+
+    // YamlDictionaryLoader parses approved-term and deprecated-term files as YAML documents
+    dependency YamlDictionaryLoader to OtsDependencies::YamlDotNet;
 }
