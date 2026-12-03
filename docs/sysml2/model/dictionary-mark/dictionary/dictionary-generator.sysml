@@ -22,4 +22,7 @@ package DictionaryMark_DictionaryGenerator {
 
     // DictionaryGenerator reads and checks the files of a configuration-table job through the resolver
     dependency DictionaryGenerator to FileReferenceResolver;
+
+    // DictionaryGenerator reports the YAML parser's syntax errors in dictionary files as job errors
+    dependency DictionaryGenerator to OtsDependencies::YamlDotNet;
 }

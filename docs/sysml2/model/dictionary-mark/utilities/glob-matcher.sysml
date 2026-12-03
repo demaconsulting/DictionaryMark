@@ -16,4 +16,7 @@ package DictionaryMark_GlobMatcher {
 
     // GlobMatcher expands and roots each pattern against the base directory before matching
     dependency GlobMatcher to PathResolver;
+
+    // GlobMatcher delegates pattern matching to the globbing library
+    dependency GlobMatcher to OtsDependencies::FileSystemGlobbing;
 }

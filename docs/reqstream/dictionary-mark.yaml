@@ -351,6 +351,7 @@ sections:
         children:
           - DictionaryMark-SelfTest-Subsystem
           - DictionaryMark-Cli-ResultsFile
+          - DictionaryMark-OTS-TestResults
         tests:
           - DictionaryMark_ValidateWithTrxResults_Requested_GeneratesTrxFile
 
@@ -365,6 +366,7 @@ sections:
         children:
           - DictionaryMark-SelfTest-Subsystem
           - DictionaryMark-Cli-ResultsFile
+          - DictionaryMark-OTS-TestResults
         tests:
           - DictionaryMark_ValidateWithXmlResults_Requested_GeneratesJUnitFile
 

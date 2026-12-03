@@ -25,6 +25,8 @@ OTS items:
 - **Microsoft.Extensions.FileSystemGlobbing**: integration and usage design.
 - **DemaConsulting.TestResults**: integration and usage design.
 - **DemaConsulting.HelpCards**: integration and usage design.
+- **OTS tools** (the `Toolchain`): integration and usage design of the build, test, lint, and documentation
+  tools, none of which ships.
 
 Out of scope: test projects, build pipeline configuration, deployment and packaging, and external
 library internals.
@@ -83,11 +85,17 @@ Each local software item has corresponding artifacts in parallel directory trees
 - Source code: `src/DemaConsulting.DictionaryMark/{Subsystem}/{Item}.cs`
 - Tests: `test/DemaConsulting.DictionaryMark.Tests/{Subsystem}/{Item}Tests.cs`
 
-OTS items have integration and usage design documentation in parallel OTS folders:
+Runtime OTS items have integration and usage design documentation in parallel OTS folders:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification design: `docs/verification/ots/{ots-name}.md`
+
+OTS tools have the same artifacts in `ots/tools/` sub-folders:
+
+- Requirements: `docs/reqstream/ots/tools/{tool-name}.yaml`
+- Design: `docs/design/ots/tools/{tool-name}.md`
+- Verification design: `docs/verification/ots/tools/{tool-name}.md`
 
 Review-sets are defined in `.reviewmark.yaml`.
 

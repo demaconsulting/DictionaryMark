@@ -12,4 +12,7 @@ package DictionaryMark_Validation {
             requirementFiles = ("docs/reqstream/dictionary-mark/self-test/validation.yaml");
         }
     }
+
+    // Validation records the self-test outcomes and writes them as a TRX or JUnit results file
+    dependency Validation to OtsDependencies::TestResults;
 }

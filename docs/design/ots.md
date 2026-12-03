@@ -2,7 +2,8 @@
 
 DictionaryMark depends on four runtime OTS packages: YamlDotNet,
 Microsoft.Extensions.FileSystemGlobbing, DemaConsulting.TestResults, and DemaConsulting.HelpCards.
-Each is covered by a dedicated integration design file in the `ots/` sub-folder.
+Each is covered by a dedicated integration design file in the `ots/` sub-folder. The OTS tools
+that build and document DictionaryMark are listed under *OTS Tools* below.
 
 ## Selection Criteria
 
@@ -42,3 +43,27 @@ OTS items are qualified through integration tests in the DictionaryMark test sui
 consuming unit and constitute the primary qualification evidence. The self-validation mode
 (`--validate`) further exercises each OTS item in the deployment environment at run time. No
 separate OTS qualification test project is maintained.
+
+## OTS Tools
+
+OTS tools build, test, lint, and document DictionaryMark but never ship. They are parts of the
+`Toolchain` in `docs/sysml2/model/tools.sysml`, and their design documents are in `ots/tools/`:
+
+![OTS Tools](ToolchainView.svg)
+
+- BuildMark (*buildmark.md*) — build-notes documentation tool
+- CanvasNet (*canvasnet.md*) — diagram and image rendering tool
+- FileAssert (*fileassert.md*) — document assertion tool
+- LintMark (*lintmark.md*) — Markdown lint and auto-fix tool
+- Pandoc (*pandoc.md*) — Markdown-to-HTML conversion tool
+- ReqStream (*reqstream.md*) — requirements traceability tool
+- ReviewMark (*reviewmark.md*) — file review enforcement tool
+- SarifMark (*sarifmark.md*) — SARIF report conversion tool
+- SonarMark (*sonarmark.md*) — SonarCloud quality report tool
+- SonarScanner (*sonarscanner.md*) — SonarCloud static analysis scanner
+- SysML2Tools (*sysml2tools.md*) — architecture model validation and diagram rendering tool
+- TextLint (*textlint.md*) — spell-checking tool
+- VersionMark (*versionmark.md*) — tool-version documentation tool
+- WeasyPrint (*weasyprint.md*) — HTML-to-PDF conversion tool
+- xUnit (*xunit.md*) — unit-testing framework
+- YamlLint (*yamllint.md*) — YAML lint and auto-fix tool
