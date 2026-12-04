@@ -208,5 +208,6 @@ sections:
               - DictionaryMark-HelpCommand-HelpVerb
               - DictionaryMark-HelpCommand-ValidCards
               - DictionaryMark-HelpCommand-LineWidth
+              - DictionaryMark-HelpCommand-TerminalWidth
             tests:
               - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic

@@ -61,38 +61,57 @@ examples:
     description: Write the Markdown to a file in a new folder.
     content: '{{tool}} --input terms.yaml --output docs/glossary.md'
 ---
-**Bullets** are the default: each term prints as `- **term**: definition`,
-as the command that [[#bullets]] prints shows.
+The tool writes the terms as a Markdown bullet list, the default, or as a
+table, to the console or to a file:
 
-**Tables.** `--format table` prints a `Term` and a `Definition` column,
-left-aligned. A `|` in a cell is escaped, and a table without terms gets
-one `N/A` row. Change the headers with `--term-header` and
-`--def-header`, as in [[#headers]].
+```shell
+{{tool}} --input terms.yaml
+{{tool}} --input terms.yaml --format table --section Glossary --output glossary.md
+```
 
-**Heading.** A heading is printed only with `--section`. `--depth` sets
-its level, 1 to 6, and also the level of the `--validate` report.
+## Bullets
 
-**Inputs.** Repeat `--input`, or use a glob pattern, to merge several
-files into one list or table; quote the pattern so that the shell does
-not expand it. A pattern that matches no file, a missing file, and an
-undefined `${VAR}` in a path are errors. `..` is allowed before the
-first wildcard.
+Each term prints as `- **term**: definition` (example: [[#bullets]]).
 
-**Order.** `--sort file` (the default) keeps the order of the files and
-of the terms in them, and `--sort alpha` sorts the terms ignoring letter
-case. A term that appears in several inputs is printed once, as it
-appears first.
+## Tables
 
-**Column widths.** When a table is converted to HTML or PDF, the width
-of each column follows the number of dashes under its header.
-`--column-widths` takes positive whole numbers: exactly 2 for a terms
-table and 3 for a deprecated table. The dashes are scaled to about 100
-in total, with at least 3 per column, so `25,75` gives 25 and 75
-dashes. A bullet list ignores the widths.
+--format table prints a Term and a Definition column, left-aligned. A `|` in a
+cell is escaped, and a table without terms gets one N/A row. Change the
+headers with --term-header and --def-header (example: [[#headers]]).
 
-**Output.** Without `--output`, the Markdown is printed after the banner
-of the tool. `--output` writes only the Markdown to the file, replacing
-it, and creates missing folders, as in [[#to-file]].
+## Heading
 
-**Paths.** Relative paths are taken from the current folder, or from the
-root folder; see [[configuration]].
+A heading is printed only with --section. --depth sets its level, 1 to 6, and
+also the level of the --validate report.
+
+## Inputs
+
+Repeat --input, or use a glob pattern, to merge several files into one list or
+table; quote the pattern so that the shell does not expand it. A pattern that
+matches no file, a missing file, and an undefined `${VAR}` in a path are
+errors. `..` is allowed before the first wildcard.
+
+## Order
+
+- --sort file: The default. Keeps the order of the files and of the terms in
+  them.
+- --sort alpha: Sorts the terms, ignoring letter case.
+
+A term that appears in several inputs is printed once, as it appears first.
+
+## Column widths
+
+When a table is converted to HTML or PDF, the width of each column follows the
+number of dashes under its header. --column-widths takes positive whole
+numbers: exactly 2 for a terms table and 3 for a deprecated table. The dashes
+are scaled to about 100 in total, with at least 3 per column, so 25,75 gives
+25 and 75 dashes. A bullet list ignores the widths.
+
+## Output file
+
+Without --output, the Markdown is printed after the banner of the tool.
+--output writes only the Markdown to the file, replacing it, and creates
+missing folders (example: [[#to-file]]).
+
+Relative paths are taken from the current folder, or from the root folder
+(more in [[configuration]]).

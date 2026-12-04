@@ -45,35 +45,52 @@ examples:
     content: '{{tool}} --input glossary.yaml --format table --section Glossary'
     expect: '| Product A | The main control unit. |'
 ---
-A dictionary file holds approved terms; [[#sample]] prints a complete
-one. The root of the file is a YAML mapping of terms to entries. An empty
-file has no terms, and any other root is an error.
+A dictionary file holds approved terms (full file: [[#sample]]). The root of
+the file is a YAML mapping of terms to entries:
 
-**Terms.** A term is trimmed, and runs of white space become one space.
-An empty term is an error, and so is a term that appears twice in one
-file, even in another letter case.
+```yaml
+API: Application Programming Interface
+Product A:
+  definition: The main control unit.
+  pos: proper-noun
+```
 
-**Entries.** An entry is a definition string, or an object with these
-keys and no others:
+An empty file has no terms, and any other root is an error.
 
-| Key | Meaning |
-| --- | --- |
-| `definition` | Required, a non-empty string, even when hidden. |
-| `pos` | Part of speech, one or a list; default `noun`. |
-| `variants` | Other spellings, one or a list. |
-| `visible` | `true` (default) or `false`. |
+## Terms
 
-`pos` takes `noun`, `verb`, `adjective`, `adverb`, and `proper-noun`, in
-any letter case. An unknown key, a repeated key, or a wrong value is an
-error that names the term and the file.
+A term is trimmed, and runs of white space become one space. An empty term is
+an error, and so is a term that appears twice in one file, even in another
+letter case.
 
-**Output.** Only the term and the definition are printed; `pos` and
-`variants` are never printed. An entry with `visible: false` is left out
-of the output, but it is still checked for conflicts.
+## Entries
 
-**Several files.** The same term may appear in several files when the
-entries are identical. A different definition (compared exactly), a
-different `pos` or `variants` (compared as sets, ignoring letter case),
-or a different `visible` is a conflict, which is an error; see
-[[troubleshooting]]. The tool does not check approved terms against
-deprecated terms; for deprecated terms see [[deprecated-terms]].
+An entry is a definition string, or an object with these keys and no others:
+
+- definition: Required, a non-empty string, even when hidden.
+- pos: Part of speech, one or a list; default noun. Takes noun, verb,
+  adjective, adverb, and proper-noun, in any letter case.
+- variants: Other spellings, one or a list.
+- visible: true (default) or false.
+
+An unknown key, a repeated key, or a wrong value is an error that names the
+term and the file.
+
+## Output
+
+Only the term and the definition are printed; pos and variants are never
+printed. An entry with `visible: false` is left out of the output, but it is
+still checked for conflicts.
+
+## Several files
+
+The same term may appear in several files when the entries are identical.
+These differences are a conflict, which is an error (more in
+[[troubleshooting]]):
+
+- A different definition, compared exactly.
+- A different pos or variants, compared as sets, ignoring letter case.
+- A different visible.
+
+The tool does not check approved terms against deprecated terms (more in
+[[deprecated-terms]]).

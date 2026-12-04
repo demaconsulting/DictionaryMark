@@ -71,48 +71,80 @@ examples:
     language: shell
     description: Print a help topic, here the dictionary files.
     content: '{{tool}} help dictionary-files'
-    expect: 'The root of the file is a YAML mapping'
+    expect: 'A dictionary file holds approved terms'
 ---
-{{tool}} {{version}} is a .NET tool.
-It reads YAML dictionary files of terms and writes them as a Markdown
+{{tool}} reads YAML dictionary files of terms and writes them as a Markdown
 bullet list or table, ready to include in a document.
 
-1. **Install it.** The tool needs the .NET 10 SDK or later. For a
-   repository or CI, install it as a local tool. Run the commands
-   that [[#install-local]] prints once, without
-   `dotnet new tool-manifest` when `.config/dotnet-tools.json` exists, and
-   commit that file. In GitHub Actions, copy the steps that
-   [[#ci-steps]] prints. They set up .NET 10 with
-   `actions/setup-dotnet`, run `dotnet tool restore`, write the tables of
-   `dictionarymark.yaml` (see [[configuration]] and [[file-access]]), and
-   fail when they differ from the files committed in `generated`. For one
-   machine, install it globally and run it as `{{tool}}`:
+1. Install it in your repository as a local tool (needs the .NET 10 SDK or
+   later). A local tool runs as `dotnet {{tool}}`, as in every command below:
 
-   ```bash
-   dotnet tool install -g DemaConsulting.DictionaryMark
+   ```shell
+   dotnet new tool-manifest
+   dotnet tool install --local DemaConsulting.DictionaryMark
    ```
 
-2. **Check it.** The command that [[#version]] prints shows the version.
-   `{{tool}} --validate` runs the built-in self-tests; see
-   [[self-validation]].
-3. **Write a dictionary.** Save the file that [[#first]] prints
-   as `glossary.yaml`. Each line is a term and its definition;
-   see [[dictionary-files]].
-4. **Print it.** The command that [[#print]] prints writes the
-   terms as a bullet list to the console, after the banner of the tool.
-5. **Write it.** The command that [[#write]] prints writes a
-   table with the heading `# Glossary` to `glossary.md`. The file holds
-   only the Markdown, without the banner; see [[output-formats]].
+2. Check it. This prints the version; `dotnet {{tool}} --validate` runs the
+   built-in self-tests (more in [[self-validation]]):
 
-To generate several tables in one run, keep the options and the table
-jobs in a configuration file; see [[configuration]].
+   ```shell
+   dotnet {{tool}} --version
+   ```
 
-The tool reads only the files that the options or the configuration file
-name, and writes only the outputs, the `--log` file, and the `--results`
-file; `--validate` also uses a temporary folder. Without any option it
-prints the banner and a hint to use `--input`, and exits 0.
+3. Write a dictionary named glossary.yaml. Each line is a term and its
+   definition (full file: [[#first]]; more in [[dictionary-files]]):
 
-Print any help topic with `{{tool}} help <topic>`,
-as in the command that [[#topic]] prints.
-Add `--search <words>` to find a topic, and `--json` to get any help
-answer as JSON.
+   ```yaml
+   API: Application Programming Interface
+   CLI: Command-Line Interface
+   ```
+
+4. Print it. This writes the terms as a bullet list to the console, after the
+   banner of the tool:
+
+   ```shell
+   dotnet {{tool}} --input glossary.yaml
+   ```
+
+5. Write it. This writes the terms as a table to glossary.md. The file holds
+   only the Markdown, without the banner; --section TEXT adds a heading (more
+   in [[output-formats]]):
+
+   ```shell
+   dotnet {{tool}} --input glossary.yaml --format table --output glossary.md
+   ```
+
+To generate several tables in one run, keep the options and the table jobs in a
+configuration file (more in [[configuration]]).
+
+The other topics write commands as `{{tool}} ...`, the global form; with a
+local tool, start them with `dotnet {{tool}}`.
+
+## Install details
+
+Skip `dotnet new tool-manifest` when .config/dotnet-tools.json already exists,
+and commit that file. In GitHub Actions, set up .NET 10 with
+actions/setup-dotnet, run `dotnet tool restore`, write the tables of
+dictionarymark.yaml with `dotnet {{tool}}`, and fail when they differ from the
+files committed in the generated folder (steps: [[#ci-steps]]; more in
+[[configuration]] and [[file-access]]).
+
+For one machine, install it globally and run it as {{tool}}, without the
+`dotnet` prefix:
+
+```shell
+dotnet tool install -g DemaConsulting.DictionaryMark
+```
+
+## What it touches
+
+The tool reads only the files that the options or the configuration file name,
+and writes only the outputs, the --log file, and the --results file;
+--validate also uses a temporary folder. Without any option it prints the
+banner and a hint to use --input, and exits 0.
+
+## More help
+
+Print any help topic with `{{tool}} help TOPIC` (example: [[#topic]]). Run
+`{{tool}} help --search WORDS` to find a topic, and add --json to get any help
+answer as JSON. This help describes {{tool}} {{version}}.
