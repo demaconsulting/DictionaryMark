@@ -217,17 +217,17 @@ internal static class Program
         context.WriteLine("  -o, --output FILE      Output Markdown file (default: stdout)");
         context.WriteLine("  -f, --format FORMAT    Output format: bullets (default) or table");
         context.WriteLine("  -s, --section TEXT     Section heading text");
-        context.WriteLine("  --term-header TEXT     Term column header (default: Term)");
+        context.WriteLine("  --term-header TEXT     Term header (default: Term; deprecated: Not used)");
         context.WriteLine("  --def-header TEXT      Definition column header (default: Definition)");
         context.WriteLine("  --sort ORDER           Sort order: file (default) or alpha");
         context.WriteLine("  --kind KIND            Input kind: terms (default) or deprecated");
         context.WriteLine("  --use-header TEXT      Use column header (default: Use instead)");
         context.WriteLine("  --where-header TEXT    Where column header (default: Where it was used)");
-        context.WriteLine("  --column-widths LIST   Relative table column widths (e.g. 25,75)");
+        context.WriteLine("  --column-widths LIST   Relative column widths, such as 25,75 or 20,50,30");
         context.WriteLine("  --config FILE          Read defaults and table jobs from a YAML file");
         context.WriteLine("  --root DIR             Base directory for relative input and output paths");
-        context.WriteLine("  --file-access MODE     Limit file access: any, roots, no-symlinks");
-        context.WriteLine("  --allow-root DIR       Folder that roots allows (repeatable)");
+        context.WriteLine("  --file-access MODE     any (default), roots, no-symlinks, roots,no-symlinks");
+        context.WriteLine("  --allow-root DIR       Folder that roots allows (repeatable; implies roots)");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
     }

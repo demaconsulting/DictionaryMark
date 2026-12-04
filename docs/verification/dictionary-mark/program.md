@@ -97,8 +97,8 @@ table jobs dispatch to dictionary generation.
 This scenario is tested by `Program_Run_WithConfigTables_InvokesDictionaryGeneration`.
 
 The help scenario `Program_Run_WithHelpFlag_DisplaysUsageInformation` also asserts that the usage
-text lists `--config FILE`, `--column-widths LIST`, `--root DIR`, `--file-access MODE` and
-`--allow-root DIR`.
+text lists `--config FILE`, `--column-widths LIST`, `--root DIR`, `--file-access MODE` (with all
+four modes, including `roots,no-symlinks`) and `--allow-root DIR`.
 
 **Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName**: `Program.Main` is invoked with
 `["--invalid-argument"]`. Exit code must be 1 and standard error must be exactly

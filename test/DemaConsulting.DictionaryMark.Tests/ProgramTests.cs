@@ -86,6 +86,7 @@ public class ProgramTests
             Assert.Contains("--column-widths LIST", output);
             Assert.Contains("--root DIR", output);
             Assert.Contains("--file-access MODE", output);
+            Assert.Contains("roots,no-symlinks", output);
             Assert.Contains("--allow-root DIR", output);
             Assert.Contains($"{HelpCommand.ToolName} help [topic]", output);
             Assert.EndsWith(HelpCommand.Default.Footer, output.TrimEnd());
