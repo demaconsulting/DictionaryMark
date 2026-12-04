@@ -38,6 +38,11 @@ the footer that points to the help command; exit code must be zero. This confirm
 dispatches to full usage output.
 This scenario is tested by `Program_Run_WithHelpFlag_DisplaysUsageInformation`.
 
+**Program_Run_WithHelpFlag_FitsEightyColumns**: `Program.Run` is called with a context created
+from `["--help"]`. Every line of standard output, the banner included, must be 80 columns or
+less. This confirms that the usage text reads well in an 80-column terminal.
+This scenario is tested by `Program_Run_WithHelpFlag_FitsEightyColumns`.
+
 **Program_Main_WithHelpVerb_PrintsHelpIndex**: `Program.Main` is invoked with `["help"]`. Exit
 code must be zero, standard output must list the first help topic with its command, and the
 banner (`"Copyright"`) must not appear. This confirms that the help command is answered before
@@ -92,7 +97,8 @@ table jobs dispatch to dictionary generation.
 This scenario is tested by `Program_Run_WithConfigTables_InvokesDictionaryGeneration`.
 
 The help scenario `Program_Run_WithHelpFlag_DisplaysUsageInformation` also asserts that the usage
-text lists `--config <file>`, `--column-widths <w1,w2[,w3]>` and `--root <dir>`.
+text lists `--config FILE`, `--column-widths LIST`, `--root DIR`, `--file-access MODE` (with all
+four modes, including `roots,no-symlinks`) and `--allow-root DIR`.
 
 **Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName**: `Program.Main` is invoked with
 `["--invalid-argument"]`. Exit code must be 1 and standard error must be exactly

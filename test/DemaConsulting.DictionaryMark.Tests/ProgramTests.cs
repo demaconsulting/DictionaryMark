@@ -82,14 +82,43 @@ public class ProgramTests
             Assert.Contains("Options:", output);
             Assert.Contains("--version", output);
             Assert.Contains("--help", output);
-            Assert.Contains("--config <file>", output);
-            Assert.Contains("--column-widths <w1,w2[,w3]>", output);
-            Assert.Contains("--root <dir>", output);
-            Assert.Contains("--file-access <mode>", output);
-            Assert.Contains("--allow-root <dir>", output);
+            Assert.Contains("--config FILE", output);
+            Assert.Contains("--column-widths LIST", output);
+            Assert.Contains("--root DIR", output);
+            Assert.Contains("--file-access MODE", output);
+            Assert.Contains("roots,no-symlinks", output);
+            Assert.Contains("--allow-root DIR", output);
             Assert.Contains($"{HelpCommand.ToolName} help [topic]", output);
             Assert.EndsWith(HelpCommand.Default.Footer, output.TrimEnd());
             Assert.Equal(0, context.ExitCode);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    /// <summary>
+    ///     Test that every line of the usage information fits an 80-column terminal.
+    /// </summary>
+    [Fact]
+    public void Program_Run_WithHelpFlag_FitsEightyColumns()
+    {
+        // Arrange: setup test conditions
+        var originalOut = Console.Out;
+        try
+        {
+            using var outWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            using var context = Context.Create(["--help"]);
+
+            // Act: execute the operation being tested
+            Program.Run(context);
+
+            // Assert: no line of the usage information is wider than 80 columns
+            var lines = outWriter.ToString().Split('\n').Select(line => line.TrimEnd('\r')).ToList();
+            Assert.Contains(lines, line => line.StartsWith("Usage:", StringComparison.Ordinal));
+            Assert.All(lines, line => Assert.True(line.Length <= 80, $"Line is {line.Length} columns: {line}"));
         }
         finally
         {

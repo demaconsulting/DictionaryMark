@@ -69,10 +69,12 @@ notice to `context`.
 - *Preconditions*: None.
 - *Postconditions*: Banner written to context output.
 
-**PrintHelp** *(private)*: Writes the full usage and options text to `context`, including the
+**PrintHelp** *(private)*: Writes the short usage and options text to `context`, including the
 usage line `dictionarymark help [topic]` and the dictionary generation options
-`--column-widths <w1,w2[,w3]>`, `--config <file>`, `--root <dir>`, `--file-access <mode>` and
-`--allow-root <dir>`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
+`--column-widths LIST`, `--config FILE`, `--root DIR`, `--file-access MODE` and
+`--allow-root DIR`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
+Each option has one line of 80 columns or less, with placeholders that match the help cards;
+the detail (for example the file-access modes) is in the help topics.
 
 - *Parameters*: `Context context` — output channel.
 - *Returns*: `void`.

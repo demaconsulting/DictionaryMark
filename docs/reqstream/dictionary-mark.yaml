@@ -24,6 +24,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Program-Help
+          - DictionaryMark-Program-HelpWidth
           - DictionaryMark-Cli-ArgumentParsing
         tests:
           - DictionaryMark_HelpFlag_Provided_OutputsUsageInformation
