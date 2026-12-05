@@ -164,7 +164,8 @@ Merge entries from multiple YAML files:
 dictionarymark --input terms/*.yaml --input extra/more-terms.yaml --output docs/glossary.md
 ```
 
-Input patterns may contain `${VAR}` environment variables (in a configuration file only when no restrictive file-access
+Input patterns may use `..` segments before the first wildcard (for example `../shared/*.yaml`), and
+may contain `${VAR}` environment variables (in a configuration file only when no restrictive file-access
 mode is in effect; see *File Access*). A pattern that matches no file, a
 literal file that does not exist and an undefined variable are all errors. For the tables of a
 configuration file, a literal input (one without wildcards) is not looked up in advance: it is read
