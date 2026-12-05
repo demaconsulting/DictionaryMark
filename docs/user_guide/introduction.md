@@ -43,3 +43,15 @@ This guide assumes that the .NET SDK 10.0 or 11.0 is installed on the target sys
 
 - [DictionaryMark releases](https://github.com/demaconsulting/DictionaryMark/releases)
 - [.NET SDK](https://dotnet.microsoft.com/download)
+
+## Acknowledgments
+
+DictionaryMark is built with the following open-source projects:
+
+- [.NET](https://dotnet.microsoft.com/): Cross-platform framework for building applications
+- [YamlDotNet](https://github.com/aaubry/YamlDotNet): YAML parsing library for .NET
+- [Microsoft.Extensions.FileSystemGlobbing](https://www.nuget.org/packages/Microsoft.Extensions.FileSystemGlobbing):
+  Glob pattern matching for file system paths
+- [DemaConsulting.TestResults](https://github.com/demaconsulting/TestResults): TRX and JUnit XML test results library
+- [DemaConsulting.HelpCards](https://www.nuget.org/packages/DemaConsulting.HelpCards): Built-in help topics with
+  runnable examples, search, and JSON output
