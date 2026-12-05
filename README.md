@@ -40,12 +40,12 @@ DictionaryMark provides:
 - 🔒 **File Access**: Confines configuration-file tables to chosen folders and can refuse links
 - ✅ **Self-Validation**: Built-in validation tests with TRX and JUnit output
 - 💡 **Built-in Help**: `dictionarymark help` serves help topics with runnable examples and JSON output
-- 🖥️ **Multi-Platform**: Runs on Windows, Linux, and macOS with .NET 10 and 11
+- 🖥️ **Multi-Platform**: Runs on Windows, Linux, and macOS
 - 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
 
 ## Installation
 
-Install the tool globally using the .NET CLI:
+Requires the .NET 10 SDK or later. Install the tool globally using the .NET CLI:
 
 ```bash
 dotnet tool install -g DemaConsulting.DictionaryMark
