@@ -57,8 +57,8 @@ pipelines can discover the tool's interface.
 This scenario is tested by `DictionaryMark_HelpFlag_Provided_OutputsUsageInformation`.
 
 **HelpTopics**: Invoke the tool with `help` as the sole argument; it must exit with code zero,
-list every topic under the topic header, and print no banner. This ensures users and AI agents that have
-only the installed tool can find the help topics.
+list the topic header and every topic with its description, and print no banner. This ensures users and AI
+agents that have only the installed tool can find the help topics.
 This scenario is tested by `DictionaryMark_HelpTopics_HelpVerb_ListsTopics`.
 
 **HelpUnknownTopic**: Invoke the tool with `help no-such-topic`; it must exit with code 2 and the

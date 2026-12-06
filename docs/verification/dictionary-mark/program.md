@@ -44,7 +44,7 @@ less. This confirms that the usage text reads well in an 80-column terminal.
 This scenario is tested by `Program_Run_WithHelpFlag_FitsEightyColumns`.
 
 **Program_Main_WithHelpVerb_PrintsHelpIndex**: `Program.Main` is invoked with `["help"]`. Exit
-code must be zero, standard output must list the first help topic with its command, and the
+code must be zero, standard output must contain the topic header and the first help topic in the topic list, and the
 banner (`"Copyright"`) must not appear. This confirms that the help command is answered before
 the options are parsed.
 This scenario is tested by `Program_Main_WithHelpVerb_PrintsHelpIndex`.
