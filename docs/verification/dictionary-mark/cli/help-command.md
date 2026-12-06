@@ -24,7 +24,8 @@ are required; the cards are read from the tool assembly.
 #### Test Scenarios
 
 **HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero**: Call `TryRun` with `["help"]`;
-it must answer with exit code 0, and the output must list the command of every root topic.
+it must answer with exit code 0, and the output must contain the "Help topics (dictionarymark help <topic>):"
+header followed by a row for every root topic, each with its id and description.
 This scenario is tested by `HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero`.
 
 **HelpCommand_CreateOptions_ShippedCatalog_PassesValidation**: Validate the catalog configuration

@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
 using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Utilities;
 
@@ -145,7 +146,8 @@ public class ProgramTests
             // Assert: the topic index is printed without the banner, and the exit code is success
             var output = outWriter.ToString();
             Assert.Equal(0, result);
-            Assert.Contains($"{HelpCommand.ToolName} help {HelpCommand.RootCardIds[0]}", output);
+            Assert.Contains($"Help topics ({HelpCommand.ToolName} help <topic>):", output);
+            Assert.Matches($@"(?m)^[ \t]*{Regex.Escape(HelpCommand.RootCardIds[0])}[ \t]{{2,}}\S", output);
             Assert.DoesNotContain("Copyright", output);
         }
         finally
