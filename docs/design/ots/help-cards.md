@@ -38,8 +38,8 @@ the first argument is `help`.
 
 The tool project references the package directly, because only a project with its own package
 reference embeds cards; the test project receives the test helpers through its project reference to
-the tool. The package is a pre-release, so its exact version is pinned in the project file;
-upgrading it requires re-running the help tests and a review of this design.
+the tool. The package version is set in the project file; upgrading it requires re-running the help tests
+and a review of this design.
 
 ### Error Handling
 
