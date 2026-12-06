@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
 using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Utilities;
 
@@ -146,7 +147,7 @@ public class ProgramTests
             var output = outWriter.ToString();
             Assert.Equal(0, result);
             Assert.Contains($"Help topics ({HelpCommand.ToolName} help <topic>):", output);
-            Assert.Contains($"{HelpCommand.RootCardIds[0]} ", output);
+            Assert.Matches($@"(?m)^[ \t]*{Regex.Escape(HelpCommand.RootCardIds[0])}[ \t]{{2,}}\S", output);
             Assert.DoesNotContain("Copyright", output);
         }
         finally

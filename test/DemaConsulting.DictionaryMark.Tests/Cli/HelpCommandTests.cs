@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Globalization;
+using System.Text.RegularExpressions;
 using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Integration;
@@ -68,7 +69,7 @@ public class HelpCommandTests
         Assert.Contains($"Help topics ({HelpCommand.ToolName} help <topic>):", output.ToString());
         foreach (var topic in HelpCommand.RootCardIds)
         {
-            Assert.Contains($"{topic} ", output.ToString());
+            Assert.Matches($@"(?m)^[ \t]*{Regex.Escape(topic)}[ \t]{{2,}}\S", output.ToString());
         }
     }
 
