@@ -569,7 +569,7 @@ for JUnit XML format.
 The self-validation suite runs the following tests:
 
 | Test | What is verified |
-| :--- | :--- |
+| :--------------------------------- | :---------------------------------------------------------------- |
 | `DictionaryMark_VersionDisplay` | `--version` flag outputs a valid version string |
 | `DictionaryMark_HelpDisplay` | `--help` flag outputs usage and options text |
 | `DictionaryMark_BulletGeneration` | Bullet list is generated correctly from a YAML input file |
