@@ -49,6 +49,22 @@ sections:
           - DictionaryMark-OTS-VersionMark
           - DictionaryMark-OTS-VersionMark-Lint
 
+      - id: DictionaryMark-Quality-SupplyChainTransparency
+        title: >-
+          Every release package shall embed a software bill of materials that
+          describes its contents, and CI shall check it against the package.
+        justification: |
+          Consumers of DictionaryMark need to inventory the components that a package ships
+          and to match them against vulnerability and license data. An SBOM that is embedded
+          in the package during packing, and that is verified against the files of the
+          package and checked against a conformance profile on every build, stays
+          accurate and cannot drift from what is actually released.
+          This requirement is satisfied by its children: it is a non-requirement grouping
+          node, and verification evidence is carried by the atomic child requirement's tests.
+        tags: [quality]
+        children:
+          - DictionaryMark-OTS-SbomMark
+
       - id: DictionaryMark-Quality-StaticAnalysis
         title: >-
           Code shall be automatically scanned for defects, vulnerabilities, and

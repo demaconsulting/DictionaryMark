@@ -20,6 +20,7 @@ OTS tools, which build, test, lint, and document the tool but never ship:
 - **ReqStream**: `docs/verification/ots/tools/reqstream.md`
 - **ReviewMark**: `docs/verification/ots/tools/reviewmark.md`
 - **SarifMark**: `docs/verification/ots/tools/sarifmark.md`
+- **SbomMark**: `docs/verification/ots/tools/sbommark.md`
 - **SonarMark**: `docs/verification/ots/tools/sonarmark.md`
 - **SonarScanner**: `docs/verification/ots/tools/sonarscanner.md`
 - **SysML2Tools**: `docs/verification/ots/tools/sysml2tools.md`
@@ -38,7 +39,7 @@ CI pipeline. Each OTS item has a dedicated requirements file and verification do
 CI pipeline execution logs, self-validation output, and artifact assertions.
 
 Tools that ship with a built-in self-validation suite (BuildMark, CanvasNet, FileAssert, LintMark,
-ReqStream, ReviewMark, SarifMark, SonarMark, SysML2Tools, TextLint, VersionMark, and YamlLint) are run with
+ReqStream, ReviewMark, SarifMark, SbomMark, SonarMark, SysML2Tools, TextLint, VersionMark, and YamlLint) are run with
 `--validate --results <trx-file>` in CI. The CI pipeline chains tool outputs through
 downstream validators (Pandoc → FileAssert → WeasyPrint → FileAssert → ReqStream), providing
 transitive evidence that each tool in the chain produced correct output. xUnit is verified by
@@ -50,7 +51,8 @@ evidence that the framework is functioning correctly.
 Evidence is collected for each OTS item through one or more of the following mechanisms:
 
 - **Self-validation TRX results**: Tools that ship with a built-in self-validation suite (BuildMark, CanvasNet,
-  FileAssert, LintMark, ReqStream, ReviewMark, SarifMark, SonarMark, SysML2Tools, TextLint, VersionMark, and YamlLint)
+  FileAssert, LintMark, ReqStream, ReviewMark, SarifMark, SbomMark, SonarMark, SysML2Tools, TextLint, VersionMark,
+  and YamlLint)
   are run with `--validate --results <trx-file>` in CI. The resulting TRX files are collected as CI artifacts and
   consumed by ReqStream to provide requirements coverage evidence.
 - **Transitive pipeline evidence**: The CI pipeline chains tool outputs through downstream
@@ -59,7 +61,8 @@ Evidence is collected for each OTS item through one or more of the following mec
   every stage.
 - **FileAssert assertions on tool output**: SonarScanner has no self-validation, so FileAssert
   asserts after its `end` step that `.sonarqube/**/report-task.txt` records the submitted
-  analysis task (`ceTaskId=`), and FileAssert asserts that SysML2Tools rendered every declared view
+  analysis task (`ceTaskId=`), FileAssert asserts after `dotnet pack` that the tool package carries the
+  CycloneDX and SPDX SBOMs that SbomMark embeds, and FileAssert asserts that SysML2Tools rendered every declared view
   to a well-formed SVG file.
 - **xUnit test-run results**: xUnit is verified by self-validation evidence embedded in the
   CI test run itself; every test discovered, executed, and reported by xUnit provides evidence
