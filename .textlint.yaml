@@ -47,6 +47,7 @@ words:
   - Blockquotes
   - buildtransitive
   - contentfiles
+  - cyclonedx
   - dcterms
   - deduplicator
   - DEMA
@@ -63,6 +64,8 @@ words:
   - Sarif
   - SARIF
   - sarif
+  - sbommark
+  - sboms
   - Sensmetry
   - shopt
   - slnx
