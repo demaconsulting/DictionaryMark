@@ -41,3 +41,8 @@ never fails the job. The build job also runs
 `dotnet fileassert --results artifacts/fileassert-sbommark-{os}.trx sbommark`, which asserts that the
 package contains both SBOMs and stores the results as OTS evidence. Each invocation is a single process
 call with no persistent state.
+
+The shipped third-party packages carry reviewed concluded licenses in the SBOMs: the tool project states each
+review with a `SbomMarkConclude` item (package, reviewed version range, declared license, concluded license,
+and reason), so a changed license or a new major version surfaces as a build warning until it is reviewed
+again.
