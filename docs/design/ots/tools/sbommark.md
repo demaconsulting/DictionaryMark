@@ -28,7 +28,9 @@ never becomes a dependency of the tool package. The tool project sets no SBOM id
 properties: the identity of the SBOM comes from the nuspec of the package, and its supplier defaults to the
 package authors. It sets `SbomMarkConformance` to `ntia-2021`, so that `dotnet pack` evaluates the
 same conformance profile as the CI gate. It also lists `SBM3046` and `SBM3049` in `WarningsNotAsErrors`, so that
-a stale license review stays a visible warning instead of failing the build. The tool is multi-targeted, so the
+a stale license review stays a visible warning instead of failing the build. The decoration file
+`sbom-decoration.yaml` (`SbomMarkDecorationFile`) credits the author of Polyfill, whose nuspec names only
+"Polyfill" as its author. The tool is multi-targeted, so the
 package ships one runtime folder per target framework, and every shipped binary is recorded under the component
 that brought it. The project
 references no sibling projects, so it needs neither bundled assets nor a list of published projects.
