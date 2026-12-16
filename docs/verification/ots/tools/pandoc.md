@@ -14,7 +14,8 @@ pass before the update is accepted.
 ### Test Scenarios
 
 **Pandoc_BuildNotesHtml**: FileAssert asserts the build-notes HTML file exists, is non-trivially
-sized, contains a valid HTML title element, and includes expected document content, verifying that
+sized, contains a valid HTML title element, and includes expected document content (including the SBOM
+section: "Dependency Report" and a shipped component), verifying that
 Pandoc correctly converted the build-notes Markdown to HTML. FileAssert is expected to exit 0 for
 the build-notes HTML document.
 This scenario is tested by `Pandoc_BuildNotesHtml`.

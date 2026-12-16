@@ -14,7 +14,8 @@ continue to pass before the update is accepted.
 ### Test Scenarios
 
 **WeasyPrint_BuildNotesPdf**: FileAssert asserts the build-notes PDF file exists, is non-trivially
-sized, contains at least one page, and includes expected document content, verifying that WeasyPrint
+sized, contains at least one page, and includes expected document content (including the SBOM section:
+"Dependency Report" and a shipped component), verifying that WeasyPrint
 correctly converted the build-notes HTML to PDF. FileAssert is expected to exit 0 for the
 build-notes PDF document.
 This scenario is tested by `WeasyPrint_BuildNotesPdf`.

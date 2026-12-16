@@ -1,0 +1,12 @@
+---
+# textlint:ignore Cropp (the surname of the Polyfill author)
+# SbomMark decoration of the DictionaryMark package SBOM (applied by SbomMarkDecorationFile in the project file).
+# The nuspec of Polyfill names "Polyfill" as its author, so the SBOM would credit no person. The real author is
+# Simon Cropp (license.txt: "Copyright (c) Simon Cropp").
+schema: sbommark-decoration/1
+overrides:
+  - match: {name: Polyfill}
+    supplier: {person: Simon Cropp, url: "https://github.com/SimonCropp/Polyfill"}
+    source: "https://github.com/SimonCropp/Polyfill"
+    description: >-
+      Source-only package compiled into this assembly; it supplies newer .NET APIs on older target frameworks.
