@@ -19,8 +19,8 @@
 // SOFTWARE.
 
 using DemaConsulting.DictionaryMark.Configuration;
-using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
+using DemaConsulting.DictionaryMark.Dictionary;
 
 namespace DemaConsulting.DictionaryMark.Core.Tests.Configuration;
 

@@ -528,4 +528,5 @@ public class YamlDictionaryLoaderTests
         Assert.Null(wrapped.FilePath);
         Assert.Equal("/repo/terms.yaml", withFile.FilePath);
         Assert.Same(cause, withFile.InnerException);
-    }}
+    }
+}

@@ -384,13 +384,13 @@ public class DictionaryGeneratorTests
 
         // Act
         var (output, _, _) = RunInputs([file], settings: new FormattingSettings
-            {
-                Kind = InputKind.Deprecated,
-                Format = OutputFormat.Table,
-                TermHeader = "Avoid",
-                UseHeader = "Prefer",
-                WhereHeader = "Seen in"
-            });
+        {
+            Kind = InputKind.Deprecated,
+            Format = OutputFormat.Table,
+            TermHeader = "Avoid",
+            UseHeader = "Prefer",
+            WhereHeader = "Seen in"
+        });
 
         // Assert
         Assert.Contains("| Avoid | Prefer | Seen in |", output);
