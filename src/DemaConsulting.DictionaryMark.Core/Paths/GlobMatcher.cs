@@ -46,8 +46,10 @@ internal static partial class GlobMatcher
     ///     non-null and non-empty.
     /// </param>
     /// <returns>
-    ///     Sorted (ordinal, case-insensitive), deduplicated list of absolute file paths matching the
-    ///     supplied patterns; an empty list when no patterns produce a match.
+    ///     Sorted (ordinal, case-insensitive, with exact ordinal order breaking ties) list of absolute file paths
+    ///     matching the supplied patterns, deduplicated by the host letter-case rule (paths differing only in letter
+    ///     case are one file on Windows and macOS and two distinct files elsewhere); an empty list when no patterns
+    ///     produce a match.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="patterns"/> is null.</exception>
     /// <exception cref="ArgumentException">
@@ -58,7 +60,7 @@ internal static partial class GlobMatcher
         // Validate input
         ArgumentNullException.ThrowIfNull(patterns);
 
-        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = new HashSet<string>(PathResolver.PathComparer);
 
         foreach (var pattern in patterns)
         {
@@ -89,7 +91,7 @@ internal static partial class GlobMatcher
             MatchRelativeGlob(pattern, files);
         }
 
-        return [.. files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase)];
+        return PathResolver.SortPaths(files);
     }
 
     /// <summary>
@@ -101,7 +103,11 @@ internal static partial class GlobMatcher
     ///     command-line behavior when no root directory is given.
     /// </remarks>
     /// <param name="patterns">Patterns to resolve. Must not be null; elements must be non-empty.</param>
-    /// <returns>Sorted (ordinal, case-insensitive), deduplicated list of absolute file paths.</returns>
+    /// <returns>
+    ///     Sorted (ordinal, case-insensitive, with exact ordinal order breaking ties) list of absolute file paths,
+    ///     deduplicated by the host letter-case rule (paths differing only in letter case are one file on Windows and
+    ///     macOS and two distinct files elsewhere).
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="patterns"/> is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when an element is null or empty, a literal path is malformed (for example it contains a
@@ -135,7 +141,11 @@ internal static partial class GlobMatcher
     ///     Directory that relative patterns are resolved against (the working directory, the
     ///     configuration file's directory, or a root directory). Must not be null.
     /// </param>
-    /// <returns>Sorted (ordinal, case-insensitive), deduplicated list of absolute file paths.</returns>
+    /// <returns>
+    ///     Sorted (ordinal, case-insensitive, with exact ordinal order breaking ties) list of absolute file paths,
+    ///     deduplicated by the host letter-case rule (paths differing only in letter case are one file on Windows and
+    ///     macOS and two distinct files elsewhere).
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when an element is null or empty, a literal path is malformed (for example it contains a
@@ -153,7 +163,7 @@ internal static partial class GlobMatcher
         ArgumentNullException.ThrowIfNull(patterns);
         ArgumentNullException.ThrowIfNull(baseDirectory);
 
-        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = new HashSet<string>(PathResolver.PathComparer);
 
         foreach (var pattern in patterns)
         {
@@ -196,7 +206,7 @@ internal static partial class GlobMatcher
             files.Add(fullPath);
         }
 
-        return [.. files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase)];
+        return PathResolver.SortPaths(files);
     }
 
     /// <summary>

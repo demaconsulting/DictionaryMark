@@ -84,6 +84,42 @@ internal sealed class TestDirectory : IDisposable
     }
 
     /// <summary>
+    ///     Writes two files into the test folder whose names differ only in letter case, or skips the test where the
+    ///     host cannot hold them as two distinct files.
+    /// </summary>
+    /// <remarks>
+    ///     Skips on Windows and macOS, whose path rule treats names differing only in letter case as one file, and
+    ///     wherever the folder is observed to be case-insensitive (the second write replaced the first). The test runs on
+    ///     a case-sensitive Linux folder, the default there. No file-system setting is changed.
+    /// </remarks>
+    /// <param name="lowerName">The first file name, for example <c>terms.yaml</c>.</param>
+    /// <param name="lowerText">The text of the first file.</param>
+    /// <param name="upperName">The second file name, differing from the first only in letter case.</param>
+    /// <param name="upperText">The text of the second file.</param>
+    /// <returns>The full paths of the two files.</returns>
+    public (string Lower, string Upper) WriteCaseDistinctFilesOrSkip(
+        string lowerName, string lowerText, string upperName, string upperText)
+    {
+        // The host rule merges the two names on Windows and macOS, so there is nothing to observe
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+        {
+            Assert.Skip("The host compares paths case-insensitively, so names differing only in letter case are one file.");
+        }
+
+        // Write both files; a case-insensitive folder keeps only one of them
+        var lower = Path.GetFullPath(GetFilePath(lowerName));
+        var upper = Path.GetFullPath(GetFilePath(upperName));
+        File.WriteAllText(lower, lowerText);
+        File.WriteAllText(upper, upperText);
+        if (Directory.GetFiles(Path.GetDirectoryName(lower)!).Length != 2)
+        {
+            Assert.Skip("The temporary folder is observed to be case-insensitive.");
+        }
+
+        return (lower, upper);
+    }
+
+    /// <summary>
     ///     Deletes the test folder and everything in it; a failure to delete is ignored.
     /// </summary>
     public void Dispose()

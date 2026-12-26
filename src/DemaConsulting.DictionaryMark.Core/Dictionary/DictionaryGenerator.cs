@@ -64,11 +64,13 @@ public static class DictionaryGenerator
     ///     Runs every job and returns the outcome of each.
     /// </summary>
     /// <remarks>
-    ///     Every job runs, in order, even after an earlier job fails, so a single run reports every problem. When any
-    ///     job came from a configuration table (has a <see cref="TableJob.Index"/>) and at least one job failed, a
-    ///     run-level <see cref="GenerationErrorKind.JobsFailed"/> summary (<c>{failed} of {total} table jobs failed.</c>)
-    ///     follows the job errors. An empty job list gives a run-level <see cref="GenerationErrorKind.NoJobs"/> error.
-    ///     See <see cref="GenerateJob"/> for what each job does.
+    ///     Every job runs, in order, even after an earlier job fails, so a single run reports every problem. When at
+    ///     least one job that came from a configuration table (has a <see cref="TableJob.Index"/>) failed, a run-level
+    ///     <see cref="GenerationErrorKind.JobsFailed"/> summary (<c>{failed} of {total} table jobs failed.</c>) follows
+    ///     the job errors; both numbers count table jobs only, so a failing job without an index neither triggers the
+    ///     summary nor is counted in it. An empty job list gives a run-level <see cref="GenerationErrorKind.NoJobs"/>
+    ///     error.
+    ///     See <see cref="GenerateJob(TableJob, FileAccessPolicy)"/> for what each job does.
     /// </remarks>
     /// <param name="jobs">The jobs to run, for example from <see cref="TableJob.FromConfigFile"/>. Must not be null or contain null.</param>
     /// <param name="fileAccess">
@@ -96,13 +98,14 @@ public static class DictionaryGenerator
 
         // Run every job, collecting failures rather than stopping at the first one
         var results = jobs.Select(job => GenerateJob(job, fileAccess)).ToList();
-        var failed = results.Count(result => !result.Succeeded);
 
-        // Summarize failures of configuration-table jobs
+        // Summarize failures of configuration-table jobs, counting table jobs only (jobs with an index)
+        var tableJobs = jobs.Count(job => job.Index != null);
+        var failedTableJobs = results.Count(result => !result.Succeeded && result.Job.Index != null);
         var errors = new List<GenerationError>();
-        if (failed > 0 && jobs.Any(job => job.Index != null))
+        if (failedTableJobs > 0)
         {
-            errors.Add(new GenerationError(GenerationErrorKind.JobsFailed, $"{failed} of {jobs.Count} table jobs failed.", null));
+            errors.Add(new GenerationError(GenerationErrorKind.JobsFailed, $"{failedTableJobs} of {tableJobs} table jobs failed.", null));
         }
 
         return new GenerationResult(results, errors);
@@ -137,7 +140,24 @@ public static class DictionaryGenerator
     /// <param name="fileAccess">The policy that judges the judged paths of the job. Must not be null.</param>
     /// <returns>The outcome of the job: its Markdown, or its errors.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="job"/> or <paramref name="fileAccess"/> is null.</exception>
-    public static JobResult GenerateJob(TableJob job, FileAccessPolicy fileAccess)
+    public static JobResult GenerateJob(TableJob job, FileAccessPolicy fileAccess) =>
+        GenerateJob(job, fileAccess, null);
+
+    /// <summary>
+    ///     Runs one job with test seams around the open of each judged input, so tests can prove that the bytes the
+    ///     policy approved are the bytes that are parsed, deterministically and without timing.
+    /// </summary>
+    /// <remarks>
+    ///     Behaves exactly as <see cref="GenerateJob(TableJob, FileAccessPolicy)"/>, which calls it with
+    ///     <see langword="null"/> hooks; production code never supplies hooks. The hooks are handed to the job's
+    ///     <see cref="FileReferenceResolver"/>, so they apply only to judged inputs; a fully trusted job ignores them.
+    /// </remarks>
+    /// <param name="job">The job to run. Must not be null.</param>
+    /// <param name="fileAccess">The policy that judges the judged paths of the job. Must not be null.</param>
+    /// <param name="hooks">The seams around each judged open, or <see langword="null"/> for none.</param>
+    /// <returns>The outcome of the job: its Markdown, or its errors.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="job"/> or <paramref name="fileAccess"/> is null.</exception>
+    internal static JobResult GenerateJob(TableJob job, FileAccessPolicy fileAccess, FileOpenHooks? hooks)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(job);
@@ -145,7 +165,7 @@ public static class DictionaryGenerator
 
         // Run the job, collecting its errors; a failed job keeps no Markdown
         var run = new JobRun(job);
-        var markdown = RunJob(run, fileAccess, out var written);
+        var markdown = RunJob(run, fileAccess, hooks, out var written);
         return new JobResult(job, run.Errors.Count == 0 ? markdown : null, written, run.Errors);
     }
 
@@ -159,9 +179,10 @@ public static class DictionaryGenerator
     /// </remarks>
     /// <param name="run">The job and its error list.</param>
     /// <param name="fileAccess">The policy that judges the judged paths.</param>
+    /// <param name="hooks">The test seams handed to the job's resolver, or <see langword="null"/>.</param>
     /// <param name="written">Set to true when the output file was written.</param>
     /// <returns>The Markdown, or null after reporting an error.</returns>
-    private static string? RunJob(JobRun run, FileAccessPolicy fileAccess, out bool written)
+    private static string? RunJob(JobRun run, FileAccessPolicy fileAccess, FileOpenHooks? hooks, out bool written)
     {
         written = false;
         var job = run.Job;
@@ -220,11 +241,13 @@ public static class DictionaryGenerator
         // relocates) is judged by the file-access policy through one resolver per job, whose trusted base directory is
         // the configuration file's folder (never the root key); a fully trusted job reads by name
         var resolver = job.HasJudgedPaths
-            ? new FileReferenceResolver(new FileReferenceOptions
-            {
-                BaseDirectory = job.ConfigDirectory ?? job.BaseDirectory,
-                FileAccess = fileAccess
-            })
+            ? new FileReferenceResolver(
+                new FileReferenceOptions
+                {
+                    BaseDirectory = job.ConfigDirectory ?? job.BaseDirectory,
+                    FileAccess = fileAccess
+                },
+                hooks)
             : null;
 
         // Load the input files as the selected kind
@@ -249,7 +272,7 @@ public static class DictionaryGenerator
         // Format output
         var output = deprecatedKind
             ? MarkdownFormatter.FormatDeprecated(DeprecatedForOutput(deprecated, files), options)
-            : MarkdownFormatter.Format(approved.Where(e => files.Contains(e.Source, StringComparer.OrdinalIgnoreCase)).ToList(), options);
+            : MarkdownFormatter.Format(approved.Where(e => files.Contains(e.Source, PathResolver.PathComparer)).ToList(), options);
 
         // Without an output file the Markdown is only returned
         if (job.OutputFile == null)
@@ -365,8 +388,10 @@ public static class DictionaryGenerator
     /// </remarks>
     /// <param name="job">The job whose patterns are resolved.</param>
     /// <returns>
-    ///     The sorted (ordinal, case-insensitive), deduplicated list of absolute file paths, and the map
-    ///     (case-insensitive) from each file that a judged pattern named to the text to show for it.
+    ///     The sorted (ordinal, case-insensitive, with exact ordinal order breaking ties) list of absolute file paths,
+    ///     deduplicated by the host letter-case rule (<see cref="PathResolver.PathComparer"/>: paths differing only in
+    ///     letter case are one file on Windows and macOS and two distinct files elsewhere), and the map (keyed by the
+    ///     same rule) from each file that a judged pattern named to the text to show for it.
     /// </returns>
     /// <exception cref="ArgumentException">
     ///     Thrown when a pattern is empty or malformed, or a glob is rejected by the globbing library.
@@ -380,8 +405,8 @@ public static class DictionaryGenerator
     {
         // Split the patterns: trusted ones go to the strict glob matcher; judged literal paths are resolved as text
         // and judged wildcard patterns are listed
-        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var judged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var files = new HashSet<string>(PathResolver.PathComparer);
+        var judged = new Dictionary<string, string>(PathResolver.PathComparer);
         var trusted = new List<string>();
         var globs = new List<(string Pattern, bool Absolute)>();
         foreach (var pattern in job.InputPatterns)
@@ -434,7 +459,7 @@ public static class DictionaryGenerator
             }
         }
 
-        return ([.. files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase)], judged);
+        return (PathResolver.SortPaths(files), judged);
     }
 
     /// <summary>
@@ -642,11 +667,16 @@ public static class DictionaryGenerator
     /// <summary>
     ///     Selects the deprecated entries that came from the primary input files.
     /// </summary>
+    /// <remarks>
+    ///     Sources are compared by the host letter-case rule (<see cref="PathResolver.PathComparer"/>), the rule the
+    ///     input list was deduplicated with, so entries of two case-distinct files on a case-sensitive file system are
+    ///     both kept.
+    /// </remarks>
     /// <param name="deprecated">The loaded deprecated entries.</param>
     /// <param name="files">The input files of the job.</param>
     /// <returns>The entries whose source is one of the input files.</returns>
     private static List<DeprecatedEntry> DeprecatedForOutput(List<DeprecatedEntry> deprecated, IReadOnlyList<string> files) =>
-        [.. deprecated.Where(e => files.Contains(e.Source, StringComparer.OrdinalIgnoreCase))];
+        [.. deprecated.Where(e => files.Contains(e.Source, PathResolver.PathComparer))];
 
     /// <summary>
     ///     One job being run and the errors it reported, so every step adds its errors with the job's label.

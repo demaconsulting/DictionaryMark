@@ -1576,4 +1576,108 @@ public class DictionaryGeneratorTests
         Assert.False(File.Exists(Path.Combine(root, "a.md")));
         Assert.Contains("- **Beta**: Second", File.ReadAllText(Path.Combine(root, "b.md")));
     }
+
+    /// <summary>
+    ///     Test that the run-level summary counts table jobs only: a failing trusted job (no index) is neither counted
+    ///     as failed nor in the total.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_Generate_MixedTrustedAndTableJobs_SummaryCountsTableJobsOnly()
+    {
+        // Arrange: a failing trusted job, a succeeding table job, and a failing table job
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "Alpha: First\n");
+        var trustedFailing = TableJob.ForInputs([tmpDir.GetFilePath("missing.yaml")], tmpDir.DirectoryPath);
+        var tableSucceeding = TableJob.Create(1, ["terms.yaml"], "a.md", tmpDir.DirectoryPath, []);
+        var tableFailing = TableJob.Create(2, ["none*.yaml"], "b.md", tmpDir.DirectoryPath, []);
+
+        // Act
+        var result = DictionaryGenerator.Generate([trustedFailing, tableSucceeding, tableFailing], FileAccessPolicy.AllowAll);
+
+        // Assert: one table job of two failed; the trusted failure is reported only as its own job error
+        var summary = Assert.Single(result.Errors);
+        Assert.Equal(GenerationErrorKind.JobsFailed, summary.Kind);
+        Assert.Equal("1 of 2 table jobs failed.", summary.Message);
+        Assert.False(result.Jobs[0].Succeeded);
+        Assert.True(result.Jobs[1].Succeeded);
+        Assert.False(result.Jobs[2].Succeeded);
+    }
+
+    /// <summary>
+    ///     Test that a failing trusted job gives no table-job summary when every table job of the run succeeded.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_Generate_TrustedJobFailsAmongSucceedingTableJobs_NoSummary()
+    {
+        // Arrange: a failing trusted job and a succeeding table job
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "Alpha: First\n");
+        var trustedFailing = TableJob.ForInputs([tmpDir.GetFilePath("missing.yaml")], tmpDir.DirectoryPath);
+        var tableSucceeding = TableJob.Create(1, ["terms.yaml"], "a.md", tmpDir.DirectoryPath, []);
+
+        // Act
+        var result = DictionaryGenerator.Generate([trustedFailing, tableSucceeding], FileAccessPolicy.AllowAll);
+
+        // Assert: the run failed through its trusted job, without a summary
+        Assert.False(result.Succeeded);
+        Assert.Empty(result.Errors);
+        Assert.Equal(GenerationErrorKind.InputNotFound, Assert.Single(result.AllErrors).Kind);
+    }
+
+    /// <summary>
+    ///     Test that two input files whose names differ only in letter case are both loaded on a case-sensitive folder,
+    ///     through a trusted glob and through judged literal inputs, rather than one of them being dropped. Skips where
+    ///     the host cannot hold them as two files.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded()
+    {
+        // Arrange: two case-distinct files with different terms
+        using var tmpDir = new TestDirectory();
+        tmpDir.WriteCaseDistinctFilesOrSkip("terms.yaml", "Alpha: First\n", "Terms.yaml", "Beta: Second\n");
+        var trusted = TableJob.ForInputs(["*.yaml"], tmpDir.DirectoryPath);
+        var judged = TableJob.Create(1, ["terms.yaml", "Terms.yaml"], "out.md", tmpDir.DirectoryPath, []);
+
+        // Act
+        var result = DictionaryGenerator.Generate([trusted, judged], FileAccessPolicy.AllowAll);
+
+        // Assert: both jobs hold both terms
+        Assert.True(result.Succeeded);
+        Assert.All(result.Jobs, job =>
+        {
+            Assert.Contains("- **Alpha**: First", job.Markdown);
+            Assert.Contains("- **Beta**: Second", job.Markdown);
+        });
+    }
+
+    /// <summary>
+    ///     Test that a judged input replaced by another file after it was opened is parsed from the bytes that were
+    ///     opened and approved, not from the replacement.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_GenerateJob_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes()
+    {
+        // Arrange: a table input that, once opened, is moved away and replaced by a file with another term
+        using var tmpDir = new TestDirectory();
+        var input = tmpDir.GetFilePath("terms.yaml");
+        File.WriteAllText(input, "Original: Approved bytes\n");
+        var hooks = new FileOpenHooks
+        {
+            AfterOpen = path =>
+            {
+                File.Move(path, path + ".old");
+                File.WriteAllText(path, "Swapped: Replacement bytes\n");
+            }
+        };
+        var job = TableJob.Create(1, ["terms.yaml"], "out.md", tmpDir.DirectoryPath, []);
+
+        // Act
+        var result = DictionaryGenerator.GenerateJob(job, FileAccessPolicy.AllowAll, hooks);
+
+        // Assert: the Markdown holds the opened file's term only, and the replacement is on disk
+        Assert.True(result.Succeeded);
+        Assert.Contains("- **Original**: Approved bytes", result.Markdown);
+        Assert.DoesNotContain("Swapped", result.Markdown);
+        Assert.Contains("Swapped", File.ReadAllText(input));
+    }
 }

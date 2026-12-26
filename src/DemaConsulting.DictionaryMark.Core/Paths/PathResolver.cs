@@ -73,6 +73,34 @@ namespace DemaConsulting.DictionaryMark.Paths;
 public static partial class PathResolver
 {
     /// <summary>
+    ///     Gets the comparer that decides whether two full paths name the same file on this host.
+    /// </summary>
+    /// <remarks>
+    ///     Exists so that every set of resolved files (the glob results, a job's inputs) follows the letter-case rule of
+    ///     the file system it came from: case-insensitive (<see cref="StringComparer.OrdinalIgnoreCase"/>) on Windows
+    ///     and macOS, whose default file systems ignore case, and exact (<see cref="StringComparer.Ordinal"/>)
+    ///     elsewhere. Comparing case-insensitively on a case-sensitive file system would merge two distinct files that
+    ///     differ only in letter case and silently drop one of them. The rule matches the host comparison used by
+    ///     <see cref="Files.RealPath"/>. The comparer is immutable and thread-safe.
+    /// </remarks>
+    internal static StringComparer PathComparer { get; } =
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    /// <summary>
+    ///     Sorts full paths into the stable order every file list uses: case-insensitive ordinal order, with exact
+    ///     ordinal order breaking ties between paths that differ only in letter case.
+    /// </summary>
+    /// <remarks>
+    ///     The case-insensitive primary key keeps the order the same on every platform; the exact tie-break makes the
+    ///     order of two case-distinct files (possible only on a case-sensitive file system) deterministic. Pure and
+    ///     thread-safe.
+    /// </remarks>
+    /// <param name="paths">The paths to sort. Must not be null.</param>
+    /// <returns>A new list holding the paths in sorted order.</returns>
+    internal static IReadOnlyList<string> SortPaths(IEnumerable<string> paths) =>
+        [.. paths.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ThenBy(p => p, StringComparer.Ordinal)];
+
+    /// <summary>
     ///     Expands <c>${NAME}</c> environment-variable references in a path.
     /// </summary>
     /// <remarks>

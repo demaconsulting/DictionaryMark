@@ -400,4 +400,47 @@ public class GlobMatcherTests
         // Assert
         Assert.Equal([Path.GetFullPath(shared)], result);
     }
+
+    /// <summary>
+    ///     Test that two files whose names differ only in letter case are both returned by the non-strict matcher on a
+    ///     case-sensitive folder, rather than one of them being dropped. Skips where the host cannot hold them as two
+    ///     files.
+    /// </summary>
+    [Fact]
+    public void GlobMatcher_GetFiles_FilesDifferingOnlyInCase_AreBothReturned()
+    {
+        // Arrange
+        using var tmpDir = new TestDirectory();
+        var (lower, upper) = tmpDir.WriteCaseDistinctFilesOrSkip("terms.yaml", "A: a\n", "Terms.yaml", "B: b\n");
+
+        // Act: a glob and both literal paths
+        var globbed = GlobMatcher.GetFiles([Path.Combine(tmpDir.DirectoryPath, "*.yaml")]);
+        var literal = GlobMatcher.GetFiles([lower, upper]);
+
+        // Assert: both files, case-insensitive order with the exact order breaking the tie
+        Assert.Equal([upper, lower], globbed);
+        Assert.Equal([upper, lower], literal);
+    }
+
+    /// <summary>
+    ///     Test that two files whose names differ only in letter case are both returned by the strict resolver on a
+    ///     case-sensitive folder. Skips where the host cannot hold them as two files.
+    /// </summary>
+    [Fact]
+    public void GlobMatcher_Resolve_FilesDifferingOnlyInCase_AreBothReturned()
+    {
+        // Arrange
+        using var tmpDir = new TestDirectory();
+        var (lower, upper) = tmpDir.WriteCaseDistinctFilesOrSkip("terms.yaml", "A: a\n", "Terms.yaml", "B: b\n");
+
+        // Act: a glob, the two literal names, and the glob together with a literal that repeats one match
+        var globbed = GlobMatcher.Resolve(["*.yaml"], tmpDir.DirectoryPath);
+        var literal = GlobMatcher.Resolve(["terms.yaml", "Terms.yaml"], tmpDir.DirectoryPath);
+        var mixed = GlobMatcher.Resolve(["*.yaml", "terms.yaml"], tmpDir.DirectoryPath);
+
+        // Assert: both files every time, each once
+        Assert.Equal([upper, lower], globbed);
+        Assert.Equal([upper, lower], literal);
+        Assert.Equal([upper, lower], mixed);
+    }
 }
