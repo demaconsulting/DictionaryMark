@@ -263,10 +263,11 @@ internal static class Program
     /// <remarks>
     ///     The library returns the outcome of every job as data, so the tool decides how a run is shown: for each job in
     ///     order, a warning when its file access ran with reduced guarantees (see
-    ///     <see cref="ReducedGuaranteesWarning"/>; it goes to the error output and leaves the exit code unchanged), then
-    ///     its errors to the error output (which sets the exit code to 1) and, for a job without an output file, its
-    ///     Markdown to the standard output; the run-level errors (the summary of failed table jobs) follow. Each error
-    ///     is written as <c>Error: {label}: {message}</c>, or <c>Error: {message}</c> for a job without a label.
+    ///     <see cref="ReducedGuaranteesWarning"/>; it goes to the error output, and the exit code reflects errors
+    ///     only), then its errors to the error output (which sets the exit code to 1) and, for a job without an output
+    ///     file, its Markdown to the standard output; the run-level errors (the summary of failed table jobs) follow.
+    ///     Each error is written as <c>Error: {label}: {message}</c>, or <c>Error: {message}</c> for a job without a
+    ///     label.
     /// </remarks>
     /// <param name="context">The context for output.</param>
     /// <param name="result">The outcome of the generation run.</param>

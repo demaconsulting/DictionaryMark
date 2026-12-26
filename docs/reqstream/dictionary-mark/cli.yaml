@@ -217,7 +217,7 @@ sections:
             title: >-
               The CLI subsystem shall accept the accept-reduced-guarantees option, apply it to the file-access options
               of a contained mode so that the table jobs may use file systems that are not known to be local, and
-              write warnings to the error output and the log without changing the exit code.
+              write warnings to the error output and the log, with the exit code reflecting errors only.
             justification: |
               The opt-in reaches the library only through the CLI's file-access options, and the warning that the
               library's report calls for needs an output channel that does not mark the run as failed.

@@ -1053,12 +1053,12 @@ sections:
         title: >-
           The tool shall, with the accept-reduced-guarantees option and a contained file-access mode, accept allowed
           folders and judged files on file systems that are not known to be local, run the tables, and print a
-          warning on the error output naming each table job whose file access ran with reduced guarantees, without
-          changing the exit code.
+          warning on the error output naming each table job whose file access ran with reduced guarantees, with the
+          exit code reflecting errors only.
         justification: |
           Container overlay file systems and WSL drives are not known to be local, so the contained modes refuse
           them. A person who accepts weaker protection there must be able to run the tables, and must still be told
-          which tables ran with it; the warning is not a failure, so it leaves the exit code alone.
+          which tables ran with it; the warning is not a failure, so the exit code reflects errors only.
         tags: [system, security]
         children:
           - DictionaryMark-Cli-FileAccessReducedGuarantees
