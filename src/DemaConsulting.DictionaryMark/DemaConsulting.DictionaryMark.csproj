@@ -55,7 +55,7 @@
   <ItemGroup>
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
     <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.14" />
   </ItemGroup>
 
