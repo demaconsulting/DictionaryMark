@@ -105,10 +105,10 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that no arguments displays the tool banner and runs default logic.
+    ///     Test that no arguments displays the tool banner followed by the usage hint.
     /// </summary>
     [Fact]
-    public void DictionaryMark_NoArguments_Invoked_DisplaysBanner()
+    public void DictionaryMark_NoArguments_Invoked_DisplaysBannerAndUsageHint()
     {
         // Arrange: (none - constructor initializes _dllPath)
 
@@ -118,10 +118,12 @@ public class IntegrationTests
             "dotnet",
             _dllPath);
 
-        // Assert: banner is displayed with tool name and copyright; exit code is success
+        // Assert: banner, then both lines of the usage hint; exit code is success
         Assert.Equal(0, exitCode);
         Assert.Contains("DictionaryMark version", output);
         Assert.Contains("Copyright", output);
+        Assert.Contains("No input files specified. Use --input (-i) to specify input YAML files.", output);
+        Assert.Contains("Run with --help for usage information.", output);
     }
 
     /// <summary>
@@ -139,10 +141,11 @@ public class IntegrationTests
             _dllPath,
             "--validate");
 
-        // Assert: validation summary is present; exit code is success
+        // Assert: validation summary is present and reports no failed self-test; exit code is success
         Assert.Equal(0, exitCode);
         Assert.Contains("Total Tests:", output);
         Assert.Contains("Passed:", output);
+        Assert.Matches(@"(?m)^\s*Failed:\s*0\s*$", output);
     }
 
     /// <summary>
@@ -1976,35 +1979,25 @@ public class IntegrationTests
     public void DictionaryMark_OutputFiles_MissingFolder_CreatesFolders()
     {
         // Arrange: log and results paths below folders that do not exist
-        var rootDir = Path.Combine(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}");
-        var logFile = Path.Combine(rootDir, "logs", "tool.log");
-        var resultsFile = Path.Combine(rootDir, "results", "validation.trx");
+        using var tmpDir = new TemporaryDirectory();
+        var logFile = PathIn(tmpDir, "logs/tool.log");
+        var resultsFile = PathIn(tmpDir, "results/validation.trx");
 
-        try
-        {
-            // Act: run validation with both output files in missing folders
-            var exitCode = Runner.Run(
-                out var _,
-                "dotnet",
-                _dllPath,
-                "--validate",
-                "--log",
-                logFile,
-                "--results",
-                resultsFile);
+        // Act: run validation with both output files in missing folders
+        var exitCode = Runner.Run(
+            out var _,
+            "dotnet",
+            _dllPath,
+            "--validate",
+            "--log",
+            logFile,
+            "--results",
+            resultsFile);
 
-            // Assert: success, and both files were written into the new folders
-            Assert.Equal(0, exitCode);
-            Assert.Contains("Total Tests:", File.ReadAllText(logFile));
-            Assert.Contains("<TestRun", File.ReadAllText(resultsFile));
-        }
-        finally
-        {
-            if (Directory.Exists(rootDir))
-            {
-                Directory.Delete(rootDir, true);
-            }
-        }
+        // Assert: success, and both files were written into the new folders
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Total Tests:", File.ReadAllText(logFile));
+        Assert.Contains("<TestRun", File.ReadAllText(resultsFile));
     }
 
     /// <summary>
@@ -2014,28 +2007,21 @@ public class IntegrationTests
     public void DictionaryMark_LogFlag_FolderCannotBeCreated_ReportsError()
     {
         // Arrange: a file that stands where the folder of the log file must be
-        var blockingFile = Path.Combine(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.txt");
-        File.WriteAllText(blockingFile, "not a folder");
+        using var tmpDir = new TemporaryDirectory();
+        var blockingFile = WriteFile(tmpDir, "blocked.txt", "not a folder");
 
-        try
-        {
-            // Act: run the tool with a log file inside the blocking file
-            var exitCode = Runner.Run(
-                out var output,
-                "dotnet",
-                _dllPath,
-                "--log",
-                Path.Combine(blockingFile, "tool.log"));
+        // Act: run the tool with a log file inside the blocking file
+        var exitCode = Runner.Run(
+            out var output,
+            "dotnet",
+            _dllPath,
+            "--log",
+            Path.Combine(blockingFile, "tool.log"));
 
-            // Assert: a single error line and exit code 1, not a crash
-            Assert.Equal(1, exitCode);
-            Assert.StartsWith("Error: Failed to open log file", output.Trim());
-            Assert.DoesNotContain("Unexpected error", output);
-        }
-        finally
-        {
-            File.Delete(blockingFile);
-        }
+        // Assert: a single error line and exit code 1, not a crash
+        Assert.Equal(1, exitCode);
+        Assert.StartsWith("Error: Failed to open log file", output.Trim());
+        Assert.DoesNotContain("Unexpected error", output);
     }
 
     /// <summary>
@@ -2045,30 +2031,23 @@ public class IntegrationTests
     public void DictionaryMark_ResultsFlag_FolderCannotBeCreated_ReportsError()
     {
         // Arrange: a file that stands where the folder of the results file must be
-        var blockingFile = Path.Combine(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.txt");
-        File.WriteAllText(blockingFile, "not a folder");
+        using var tmpDir = new TemporaryDirectory();
+        var blockingFile = WriteFile(tmpDir, "blocked.txt", "not a folder");
 
-        try
-        {
-            // Act: run validation with the results file inside the blocking file
-            var exitCode = Runner.Run(
-                out var output,
-                "dotnet",
-                _dllPath,
-                "--validate",
-                "--results",
-                Path.Combine(blockingFile, "validation.trx"));
+        // Act: run validation with the results file inside the blocking file
+        var exitCode = Runner.Run(
+            out var output,
+            "dotnet",
+            _dllPath,
+            "--validate",
+            "--results",
+            Path.Combine(blockingFile, "validation.trx"));
 
-            // Assert: the tests ran, the write failure is an error line, and the exit code is 1, not a crash
-            Assert.Equal(1, exitCode);
-            Assert.Contains("Total Tests:", output);
-            Assert.Contains("Error: Failed to write results file:", output);
-            Assert.DoesNotContain("Unexpected error", output);
-        }
-        finally
-        {
-            File.Delete(blockingFile);
-        }
+        // Assert: the tests ran, the write failure is an error line, and the exit code is 1, not a crash
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Total Tests:", output);
+        Assert.Contains("Error: Failed to write results file:", output);
+        Assert.DoesNotContain("Unexpected error", output);
     }
 
     /// <summary>
@@ -2107,28 +2086,426 @@ public class IntegrationTests
     public void DictionaryMark_LogFlag_FollowedByOption_ReportsMissingValue()
     {
         // Arrange: an empty working folder, so a stray file named '--silent' would be visible
-        var workDir = Path.Combine(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}");
-        Directory.CreateDirectory(workDir);
+        using var tmpDir = new TemporaryDirectory();
+        var workDir = Directory.CreateDirectory(PathIn(tmpDir, "work")).FullName;
 
+        // Act: run the tool with another option where the log file name belongs
+        var exitCode = Runner.RunInDirectory(
+            out var output,
+            workDir,
+            "dotnet",
+            _dllPath,
+            "--log",
+            "--silent");
+
+        // Assert: exit code 1, the plain missing-value message, and no file created
+        Assert.Equal(1, exitCode);
+        Assert.Equal("Error: --log requires a filename argument", output.Trim());
+        Assert.Empty(Directory.GetFileSystemEntries(workDir));
+    }
+
+    /// <summary>
+    ///     Test that an argument error and a configuration error found before the output options take effect are
+    ///     still written to stderr when --silent is given, with exit code 1.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_SilentFlag_WithArgumentError_StillWritesErrorToStderr()
+    {
+        // Arrange: a configuration file that does not exist
+        using var tmpDir = new TemporaryDirectory();
+        var missing = PathIn(tmpDir, "missing.yaml");
+
+        // Act: an unknown argument, then a missing configuration file, both with --silent
+        var argumentExit = Runner.Run(out var argumentOut, out var argumentErr, "dotnet", _dllPath, "--silent", "--bogus");
+        var configExit = Runner.Run(out var configOut, out var configErr, "dotnet", _dllPath, "--silent", "--config", missing);
+
+        // Assert: each error is on stderr despite --silent, nothing is on stdout, and the exit code is 1
+        Assert.Equal(1, argumentExit);
+        Assert.Contains("Error: Unsupported argument '--bogus'", argumentErr);
+        Assert.True(string.IsNullOrWhiteSpace(argumentOut), argumentOut);
+        Assert.Equal(1, configExit);
+        Assert.Contains($"Error: Config file '{missing}': file not found", configErr);
+        Assert.True(string.IsNullOrWhiteSpace(configOut), configOut);
+    }
+
+    /// <summary>
+    ///     Test that a configuration error and an argument error found before the output options take effect go to
+    ///     stderr and are not written to the --log file, with exit code 1.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_LogFlag_WithConfigError_ErrorNotWrittenToLog()
+    {
+        // Arrange: a malformed configuration file and a log file path
+        using var tmpDir = new TemporaryDirectory();
+        var malformed = WriteFile(tmpDir, "bad.yaml", "format: [table\n");
+        var configLog = PathIn(tmpDir, "config.log");
+        var argumentLog = PathIn(tmpDir, "argument.log");
+
+        // Act: a malformed configuration file, then an unknown argument, both with --log
+        var configExit = Runner.Run(out _, out var configErr, "dotnet", _dllPath, "--log", configLog, "--config", malformed);
+        var argumentExit = Runner.Run(out _, out var argumentErr, "dotnet", _dllPath, "--log", argumentLog, "--bogus");
+
+        // Assert: each error is on stderr with exit code 1, and no log file holds it
+        Assert.Equal(1, configExit);
+        Assert.Contains($"Error: Config file '{malformed}': invalid YAML", configErr);
+        Assert.False(File.Exists(configLog) && File.ReadAllText(configLog).Contains("Config file", StringComparison.Ordinal));
+        Assert.Equal(1, argumentExit);
+        Assert.Contains("Error: Unsupported argument '--bogus'", argumentErr);
+        Assert.False(File.Exists(argumentLog) && File.ReadAllText(argumentLog).Contains("--bogus", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a configuration-file table input larger than 16 MiB fails its table with a read error that names
+    ///     the input as written, while the other table still runs and the exit code is 1.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_ConfigInputOverSizeLimit_FailsTableWithReadError()
+    {
+        // Arrange: a 16 MiB + 1 byte input beside a normal dictionary, one table each
+        using var tmpDir = new TemporaryDirectory();
+        WriteFile(tmpDir, "config/terms.yaml", "API: Application Programming Interface\n");
+        using (var stream = File.Create(PathIn(tmpDir, "config/big.yaml")))
+        {
+            stream.SetLength((16L * 1024 * 1024) + 1);
+        }
+
+        var config = WriteFile(
+            tmpDir,
+            "config/dictionarymark.yaml",
+            "tables:\n  - input: big.yaml\n    output: big.md\n  - input: terms.yaml\n    output: terms.md\n");
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config);
+
+        // Assert: the oversized input fails only its own table
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: table job 1 ('big.md'): Failed to read file 'big.yaml': The file 'big.yaml' is larger than the allowed size.", output);
+        Assert.Contains("Error: 1 of 2 table jobs failed.", output);
+        Assert.False(File.Exists(PathIn(tmpDir, "config/big.md")));
+        Assert.Contains("API", File.ReadAllText(PathIn(tmpDir, "config/terms.md")));
+        Assert.DoesNotContain("Unexpected error", output);
+    }
+
+    /// <summary>
+    ///     Test that non-positive column widths in a configuration file (in the defaults and in a table job) are
+    ///     reported as a clean error naming the file, the key and, for a table, the job, with exit code 1 and nothing
+    ///     written.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_Config_NonPositiveColumnWidths_ReturnsErrorNamingFileAndKey()
+    {
+        // Arrange: a zero weight in the defaults and a negative weight in a table job
+        using var tmpDir = new TemporaryDirectory();
+        var input = WriteFile(tmpDir, "terms.yaml", "API: Application Programming Interface\n");
+        var defaults = WriteFile(tmpDir, "defaults.yaml", "format: table\ncolumn-widths: [0, 100]\n");
+        var table = WriteFile(
+            tmpDir, "table.yaml", "format: table\ntables:\n  - input: terms.yaml\n    output: out.md\n    column-widths: [-1, 100]\n");
+
+        // Act
+        var defaultsExit = Runner.Run(out var defaultsOutput, "dotnet", _dllPath, "--config", defaults, "--input", input);
+        var tableExit = Runner.Run(out var tableOutput, "dotnet", _dllPath, "--config", table);
+
+        // Assert: both are clean errors, not crashes, and nothing was written
+        Assert.Equal(1, defaultsExit);
+        Assert.Contains($"Error: Config file '{defaults}': key 'column-widths' must be a sequence of 2 or 3 positive integers", defaultsOutput);
+        Assert.DoesNotContain("Unexpected error", defaultsOutput);
+        Assert.DoesNotContain("| API |", defaultsOutput);
+        Assert.Equal(1, tableExit);
+        Assert.Contains($"Error: Config file '{table}': table job 1: key 'column-widths' must be a sequence of 2 or 3 positive integers", tableOutput);
+        Assert.DoesNotContain("Unexpected error", tableOutput);
+        Assert.False(File.Exists(PathIn(tmpDir, "out.md")));
+    }
+
+    /// <summary>
+    ///     Test that a repeated --config option is rejected with an error and exit code 1, also for a configuration
+    ///     file without tables.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_Config_ConfigSpecifiedTwice_ReturnsError()
+    {
+        // Arrange: a configuration file with formatting defaults only
+        using var tmpDir = new TemporaryDirectory();
+        var config = WriteFile(tmpDir, "dictionarymark.yaml", "format: table\n");
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config, "--config", config);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: --config can only be specified once", output);
+    }
+
+    /// <summary>
+    ///     Test that a ${VAR} reference in the configuration file's root key is expanded in the default mode and in the
+    ///     any mode, so the table paths resolve against the expanded folder.
+    /// </summary>
+    /// <param name="explicitAny">True to pass --file-access any; false to pass no file-access option.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DictionaryMark_Config_EnvironmentVariableInRootKey_ExpandedInDefaultAndAnyModes(bool explicitAny)
+    {
+        // Arrange: a root key built from a variable naming the temporary directory
+        using var tmpDir = new TemporaryDirectory();
+        WriteFile(tmpDir, "repo/terms.yaml", "API: Application Programming Interface\n");
+        var config = WriteFile(
+            tmpDir, "config/dictionarymark.yaml", "root: ${" + VariableName + "}/repo\ntables:\n  - input: terms.yaml\n    output: out.md\n");
+        Environment.SetEnvironmentVariable(VariableName, tmpDir.DirectoryPath);
         try
         {
-            // Act: run the tool with another option where the log file name belongs
-            var exitCode = Runner.RunInDirectory(
-                out var output,
-                workDir,
-                "dotnet",
-                _dllPath,
-                "--log",
-                "--silent");
+            // Act
+            var exitCode = explicitAny
+                ? Runner.Run(out _, "dotnet", _dllPath, "--silent", "--config", config, "--file-access", "any")
+                : Runner.Run(out _, "dotnet", _dllPath, "--silent", "--config", config);
 
-            // Assert: exit code 1, the plain missing-value message, and no file created
-            Assert.Equal(1, exitCode);
-            Assert.Equal("Error: --log requires a filename argument", output.Trim());
-            Assert.Empty(Directory.GetFileSystemEntries(workDir));
+            // Assert: the table resolved against the expanded root
+            Assert.Equal(0, exitCode);
+            Assert.Contains("- **API**:", File.ReadAllText(PathIn(tmpDir, "repo/out.md")));
         }
         finally
         {
-            Directory.Delete(workDir, true);
+            Environment.SetEnvironmentVariable(VariableName, null);
         }
+    }
+
+    /// <summary>
+    ///     Test that a refused ${VAR} reference in a later table stops the whole run before any table runs: the earlier
+    ///     valid table writes nothing and creates no folder.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_ConfigEnvironmentVariableAsProcess_StopsRunBeforeAnyJob()
+    {
+        // Arrange: table 1 is valid and writes into a new folder; table 2 names its output by a variable
+        using var tmpDir = new TemporaryDirectory();
+        WriteFile(tmpDir, "config/terms.yaml", "API: Application Programming Interface\n");
+        var config = WriteFile(
+            tmpDir,
+            "config/dictionarymark.yaml",
+            "tables:\n  - input: terms.yaml\n    output: out/first.md\n  - input: terms.yaml\n    output: ${" + VariableName + "}.md\n");
+        Environment.SetEnvironmentVariable(VariableName, "second");
+        try
+        {
+            // Act
+            var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config, "--file-access", "roots");
+
+            // Assert: refused naming file, job and key; no table ran and nothing was created
+            Assert.Equal(1, exitCode);
+            Assert.Contains($"Config file '{config}': table job 2: key 'output' must not contain environment variable references", output);
+            Assert.DoesNotContain("table job 1 (", output);
+            Assert.False(Directory.Exists(PathIn(tmpDir, "config/out")));
+            Assert.False(File.Exists(PathIn(tmpDir, "config/second.md")));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(VariableName, null);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a relative --allow-root is taken from the working directory and replaces the default folders: a
+    ///     table reading from the configuration file's folder or from the working directory is denied, and a table
+    ///     inside the named folder is generated.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_RelativeAllowRootAsProcess_ReplacesDefaultFolders()
+    {
+        // Arrange: the run starts in "work"; the config lies in "config"; only "site" is allowed
+        using var tmpDir = new TemporaryDirectory();
+        WriteFile(tmpDir, "config/terms.yaml", "API: Application Programming Interface\n");
+        WriteFile(tmpDir, "work/work.yaml", "Work: In the working directory\n");
+        WriteFile(tmpDir, "site/site.yaml", "Site: In the allowed folder\n");
+        var config = WriteFile(
+            tmpDir,
+            "config/dictionarymark.yaml",
+            "tables:\n"
+            + "  - input: terms.yaml\n    output: ../site/a.md\n"
+            + "  - input: ../work/work.yaml\n    output: ../site/b.md\n"
+            + "  - input: ../site/site.yaml\n    output: ../site/c.md\n");
+
+        // Act
+        var exitCode = Runner.RunInDirectory(
+            out var output, PathIn(tmpDir, "work"), "dotnet", _dllPath, "--config", config, "--allow-root", "../site");
+
+        // Assert: the default folders are no longer allowed; the named folder is
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: table job 1 ('../site/a.md'): file-access-denied:", output);
+        Assert.Contains("Error: table job 2 ('../site/b.md'): file-access-denied:", output);
+        Assert.Contains("Error: 2 of 3 table jobs failed.", output);
+        Assert.False(File.Exists(PathIn(tmpDir, "site/a.md")));
+        Assert.False(File.Exists(PathIn(tmpDir, "site/b.md")));
+        Assert.Contains("Site", File.ReadAllText(PathIn(tmpDir, "site/c.md")));
+    }
+
+    /// <summary>
+    ///     Test that --file-access roots,no-symlinks applies both rules to configuration-file tables: a link inside the
+    ///     allowed folder is denied, a file outside it is denied, and the real path inside it is generated. Skips where
+    ///     the host cannot create a directory link.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_RootsAndNoSymlinksAsProcess_DeniesLinksAndOutsideFolders()
+    {
+        // Arrange: config/alias links to config/real; other/secret.yaml lies outside the allowed folder
+        using var tmpDir = new TemporaryDirectory();
+        WriteFile(tmpDir, "config/real/terms.yaml", "API: Application Programming Interface\n");
+        WriteFile(tmpDir, "other/secret.yaml", "Secret: Hidden\n");
+        var config = WriteFile(
+            tmpDir,
+            "config/dictionarymark.yaml",
+            "tables:\n"
+            + "  - input: real/terms.yaml\n    output: real.md\n"
+            + "  - input: alias/terms.yaml\n    output: alias.md\n"
+            + "  - input: ../other/secret.yaml\n    output: secret.md\n");
+        LinkSupport.CreateDirectoryLinkOrSkip(PathIn(tmpDir, "config/alias"), PathIn(tmpDir, "config/real"));
+
+        // Act
+        var exitCode = Runner.Run(
+            out var output, "dotnet", _dllPath, "--config", config, "--file-access", "roots,no-symlinks", "--allow-root", PathIn(tmpDir, "config"));
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("API", File.ReadAllText(PathIn(tmpDir, "config/real.md")));
+        Assert.Contains("Error: table job 2 ('alias.md'): file-access-denied:", output);
+        Assert.Contains("Error: table job 3 ('secret.md'): file-access-denied:", output);
+        Assert.False(File.Exists(PathIn(tmpDir, "config/alias.md")));
+        Assert.False(File.Exists(PathIn(tmpDir, "config/secret.md")));
+        Assert.DoesNotContain("Hidden", output);
+    }
+
+    /// <summary>
+    ///     Test that --allow-root combined with --file-access no-symlinks is a usage error with exit code 1.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_AllowRootWithNoSymlinksAsProcess_IsUsageError()
+    {
+        // Arrange: an existing folder to name
+        using var tmpDir = new TemporaryDirectory();
+
+        // Act
+        var exitCode = Runner.Run(
+            out var output, "dotnet", _dllPath, "--file-access", "no-symlinks", "--allow-root", tmpDir.DirectoryPath);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: The options --file-access no-symlinks and --allow-root cannot be used together.", output);
+    }
+
+    /// <summary>
+    ///     Test that the configuration file and the results file named on the command line are not judged by the
+    ///     file-access mode: both lie outside the only allowed folder and are still read and written.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_ConfigAndResultsPaths_AreNotJudged()
+    {
+        // Arrange: a config outside the allowed folder whose table paths are absolute and inside it
+        using var tmpDir = new TemporaryDirectory();
+        var site = PathIn(tmpDir, "site");
+        var input = WriteFile(tmpDir, "site/terms.yaml", "API: Application Programming Interface\n").Replace('\\', '/');
+        var output = PathIn(tmpDir, "site/out.md");
+        var config = WriteFile(
+            tmpDir, "outside/dictionarymark.yaml", $"tables:\n  - input: '{input}'\n    output: '{output.Replace('\\', '/')}'\n");
+        var results = PathIn(tmpDir, "outside/results/validation.trx");
+
+        // Act
+        var configExit = Runner.Run(out var configOutput, "dotnet", _dllPath, "--silent", "--config", config, "--allow-root", site);
+        var resultsExit = Runner.Run(out _, "dotnet", _dllPath, "--validate", "--allow-root", site, "--results", results);
+
+        // Assert: the config was read and the results file written, both outside the allowed folder
+        Assert.True(configExit == 0, configOutput);
+        Assert.Contains("API", File.ReadAllText(output));
+        Assert.Equal(0, resultsExit);
+        Assert.Contains("<TestRun", File.ReadAllText(results));
+    }
+
+    /// <summary>
+    ///     Test that under --file-access roots without --allow-root, relative command-line paths that the configuration
+    ///     file's root key relocates are allowed in the working directory and in the configuration file's folder, and
+    ///     denied elsewhere.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_ConfigRootRelocatedUnderRootsWithoutAllowRoot_AllowsWorkingAndConfigFolders()
+    {
+        // Arrange: the root key moves command-line paths to the parent of "config", "work" and "other"
+        using var tmpDir = new TemporaryDirectory();
+        WriteFile(tmpDir, "config/terms.yaml", "API: Application Programming Interface\n");
+        WriteFile(tmpDir, "work/work.yaml", "Work: In the working directory\n");
+        WriteFile(tmpDir, "other/secret.yaml", "Secret: Hidden\n");
+        var config = WriteFile(tmpDir, "config/dictionarymark.yaml", "root: ..\n");
+        var work = PathIn(tmpDir, "work");
+
+        // Act
+        var allowedExit = Runner.RunInDirectory(
+            out var allowed, work, "dotnet", _dllPath, "--config", config, "--file-access", "roots",
+            "--input", "config/terms.yaml", "--input", "work/work.yaml");
+        var deniedExit = Runner.RunInDirectory(
+            out var denied, work, "dotnet", _dllPath, "--config", config, "--file-access", "roots", "--input", "other/secret.yaml");
+
+        // Assert: the default folders are allowed; the other folder is denied and its content not shown
+        Assert.True(allowedExit == 0, allowed);
+        Assert.Contains("API", allowed);
+        Assert.Contains("Work", allowed);
+        Assert.Equal(1, deniedExit);
+        Assert.Contains("Error: file-access-denied:", denied);
+        Assert.DoesNotContain("Hidden", denied);
+    }
+
+    /// <summary>
+    ///     Test that under the default mode configuration-file table inputs naming a device, a path with a control
+    ///     character, or a folder are refused, each failing only its own table.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_DefaultMode_NeverListRefusesDeviceControlCharacterAndFolderInputs()
+    {
+        // Arrange: a device (NUL on Windows, /dev/null elsewhere), a control character, a folder, and a valid table
+        using var tmpDir = new TemporaryDirectory();
+        WriteFile(tmpDir, "config/terms.yaml", "API: Application Programming Interface\n");
+        Directory.CreateDirectory(PathIn(tmpDir, "config/sub"));
+        var device = OperatingSystem.IsWindows() ? "NUL" : "/dev/null";
+        var config = WriteFile(
+            tmpDir,
+            "config/dictionarymark.yaml",
+            "tables:\n"
+            + $"  - input: {device}\n    output: device.md\n"
+            + "  - input: \"bad\\x01.yaml\"\n    output: control.md\n"
+            + "  - input: sub\n    output: folder.md\n"
+            + "  - input: terms.yaml\n    output: terms.md\n");
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config);
+
+        // Assert: each refused table is reported by its category; the valid table still ran
+        Assert.Equal(1, exitCode);
+        Assert.Contains(
+            OperatingSystem.IsWindows()
+                ? "Error: table job 1 ('device.md'): Failed to resolve input pattern 'NUL': The path 'NUL' is not allowed: the path names a device."
+                : "Error: table job 1 ('device.md'): Failed to read file '/dev/null': The file '/dev/null' is not a regular file.",
+            output);
+        Assert.Contains("Error: table job 2 ('control.md'): ", output);
+        Assert.Contains("is not allowed: the path contains a control character.", output);
+        Assert.Contains("Error: table job 3 ('folder.md'): Failed to read file 'sub': The file 'sub' is not a regular file.", output);
+        Assert.Contains("Error: 3 of 4 table jobs failed.", output);
+        Assert.Contains("API", File.ReadAllText(PathIn(tmpDir, "config/terms.md")));
+        Assert.False(File.Exists(PathIn(tmpDir, "config/device.md")));
+        Assert.False(File.Exists(PathIn(tmpDir, "config/control.md")));
+        Assert.False(File.Exists(PathIn(tmpDir, "config/folder.md")));
+    }
+
+    /// <summary>
+    ///     Test that a path named on the command line is shown in full in an error message: a missing relative input
+    ///     under --root is reported by its full path, not as written.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_Generate_MissingCommandLineInput_MessageShowsFullPath()
+    {
+        // Arrange: an empty root folder
+        using var tmpDir = new TemporaryDirectory();
+        var root = Directory.CreateDirectory(PathIn(tmpDir, "root")).FullName;
+        var fullPath = PathIn(tmpDir, "root/missing.yaml");
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--root", root, "--input", "missing.yaml");
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains($"Error: Input file '{fullPath}' was not found.", output);
     }
 }
