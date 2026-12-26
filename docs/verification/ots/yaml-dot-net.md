@@ -38,8 +38,9 @@ term written as a flow mapping with `use` and `where`, and the table jobs of a c
 mapping. This scenario is tested by `DictionaryMark_YamlParsing`, `DictionaryMark_HiddenEntry` and
 `DictionaryMark_DeprecatedTable`.
 
-**Sequences**: a block `pos` sequence, flow `pos` and `variants` sequences, a flow sequence of input patterns whose
-order is kept, and the block sequence of table-job mappings are read. This scenario is tested by
+**Sequences**: a block `pos` sequence, flow `pos` and `variants` sequences and flow sequences of input patterns are
+read, and the block sequence of table-job mappings keeps its order: the fourth job is reported as table job 4. This
+scenario is tested by
 `DictionaryMark_YamlParsing`, `DictionaryMark_FileAccessGlob` and `DictionaryMark_ConfigTables`.
 
 **Scalar text kept as written**: the plain values `042` and `yes` are written as `042` and `yes`, and the
