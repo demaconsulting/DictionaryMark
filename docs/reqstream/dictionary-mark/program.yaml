@@ -58,17 +58,36 @@ sections:
 
           - id: DictionaryMark-Program-GenerateDictionary
             title: >-
-              The Program unit shall run the generation jobs through the library when input patterns or
-              configuration table jobs are specified and no action flag overrides it, and shall report the
-              returned results in job order: each job's errors, the Markdown of each job without an output file,
-              and then the run-level errors.
+              The Program unit shall generate every job of the run when input patterns or configuration table jobs
+              are given and no action flag is set.
             justification: |
               When invoked without a version, help, or validate flag and input patterns or table jobs are
-              provided, the tool must perform its primary function of dictionary generation. The library returns
-              its results as data, so the tool must present them on the console and log in a stable order.
+              provided, the tool must perform its primary function of dictionary generation.
             tests:
               - Program_Run_WithInputPatterns_InvokesDictionaryGeneration
               - Program_Run_WithConfigTables_InvokesDictionaryGeneration
+              - Program_Run_SuccessfulJobWithoutOutput_MarkdownWritten
+
+          - id: DictionaryMark-Program-ReportOrder
+            title: >-
+              The Program unit shall report the results of a run in job order - each job's errors and the Markdown of
+              each job without an output file - followed by the errors of the run as a whole.
+            justification: |
+              A stable order lets users match each message to the job that caused it, and puts the summary of the
+              run where they look for it last, on the console and in the log.
+            tests:
+              - Program_Run_MultipleTableJobs_ReportsErrorsInJobOrderThenRunErrors
+              - Program_Run_SuccessfulJobWithoutOutput_MarkdownWritten
+
+          - id: DictionaryMark-Program-ActionPrecedence
+            title: >-
+              The Program unit shall perform the action of a version, help or validate flag instead of generating,
+              even when input patterns are given.
+            justification: |
+              An action flag asks for one specific answer; generating as well would write files the user did not
+              ask for and mix the answer with generation output.
+            tests:
+              - Program_Run_ActionFlagWithInputs_SkipsGeneration
 
           - id: DictionaryMark-Program-NoInputHint
             title: The Program unit shall display a usage hint when neither action flag nor input patterns are set.
@@ -76,7 +95,7 @@ sections:
               When invoked without any action flag or input patterns, the tool must guide the
               user toward correct usage by displaying a helpful hint.
             tests:
-              - Program_Run_NoArguments_DisplaysDefaultBehavior
+              - Program_Run_NoArguments_DisplaysUsageHint
 
           - id: DictionaryMark-Program-ExitCode
             title: >-
@@ -90,7 +109,9 @@ sections:
               - Program_Run_WithVersionFlag_DisplaysVersionOnly
               - Program_Run_WithHelpFlag_DisplaysUsageInformation
               - Program_Run_WithValidateFlag_RunsValidation
-              - Program_Run_NoArguments_DisplaysDefaultBehavior
+              - Program_Run_NoArguments_DisplaysUsageHint
+              - Program_Run_MultipleTableJobs_ReportsErrorsInJobOrderThenRunErrors
+              - Program_Run_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne
 
           - id: DictionaryMark-Program-ExpectedErrors
             title: >-
@@ -106,5 +127,6 @@ sections:
             tests:
               - Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName
               - Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne
+              - Program_Run_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne
               - Program_IsExpectedError_ExpectedFailure_ReturnsTrue
               - Program_IsExpectedError_UnexpectedFailure_ReturnsFalse

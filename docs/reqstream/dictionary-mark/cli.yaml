@@ -20,6 +20,8 @@ sections:
               - DictionaryMark-Context-ResultsFlagMissing
               - DictionaryMark-Context-DepthFlag
               - DictionaryMark-Context-KindOptions
+              - DictionaryMark-Context-ConfigOption
+              - DictionaryMark-Context-RootOption
             tests:
               - CliSubsystem_VersionFlow_ContextAndProgram_DisplaysVersionAndExits
               - CliSubsystem_HelpFlow_ContextAndProgram_DisplaysHelpAndExits
@@ -85,17 +87,37 @@ sections:
 
           - id: DictionaryMark-Cli-ConfigFile
             title: >-
-              The CLI subsystem shall load the YAML configuration file given by the config option through the
-              library, turning its formatting defaults and tables into generation jobs, and shall report invalid
-              files and reject conflicting command-line options with an error.
+              The CLI subsystem shall make the formatting defaults and the tables of the YAML configuration file
+              given by the config option the generation jobs of the run.
             justification: |
               The configuration file is a second source of run settings; the CLI subsystem owns all run
-              settings, so it must have the file read and validated and turn it into generation jobs.
+              settings, so it must turn the file into the jobs that the run generates.
             children:
-              - DictionaryMark-Context-ConfigOption
+              - DictionaryMark-Context-ConfigPathResolution
+              - DictionaryMark-Context-ConfigJobs
             tests:
               - CliSubsystem_ConfigFlow_TableJobs_GeneratesEachOutput
+
+          - id: DictionaryMark-Cli-ConfigFileErrors
+            title: >-
+              The CLI subsystem shall stop the run with a non-zero exit code and an error that names the
+              configuration file and the offending key when the configuration file is invalid.
+            justification: |
+              A misspelled or misplaced key must not be ignored silently; naming the file and the key lets the
+              user correct it at once.
+            tests:
               - CliSubsystem_ConfigFlow_InvalidConfig_ExitsNonZero
+
+          - id: DictionaryMark-Cli-ConfigConflicts
+            title: >-
+              The CLI subsystem shall reject the input and output options with an error and a non-zero exit code
+              when the configuration file defines tables.
+            justification: |
+              When the file defines the jobs, command-line inputs and outputs would be ambiguous; rejecting them
+              avoids generating files the user did not intend.
+            children:
+              - DictionaryMark-Context-ConfigTablesRejectInputOutput
+            tests:
               - CliSubsystem_ConfigFlow_TablesWithInput_ExitsNonZero
 
           - id: DictionaryMark-Cli-FormattingPrecedence
@@ -112,77 +134,170 @@ sections:
 
           - id: DictionaryMark-Cli-RootDirectory
             title: >-
-              The CLI subsystem shall determine the base directory for relative input and output paths from the
-              root option, then the configuration file root key, then the path's origin default, shall reject a
-              root option naming a directory that does not exist, and shall resolve the configuration file root
-              key as text only, without accessing the file system.
+              The CLI subsystem shall resolve relative input and output paths against the root option, then the
+              configuration file root key, then the path's origin default (the configuration file's folder for
+              table paths and the working directory for command-line paths).
             justification: |
               A root directory lets users run the tool from any working directory with repository-relative
-              paths; the CLI subsystem owns run settings, so it selects the base directory for every job. The
-              root option is trusted command-line input, while the root key is untrusted configuration content
-              that may only move where relative paths point.
+              paths; the CLI subsystem owns run settings, so it selects the base directory for every job.
             children:
-              - DictionaryMark-Context-RootOption
+              - DictionaryMark-Context-RootResolution
               - DictionaryMark-Context-BaseDirectorySelection
+              - DictionaryMark-Context-ConfigNotRootRelative
             tests:
               - CliSubsystem_RootFlow_CommandLineRoot_ResolvesInputsAndOutput
               - CliSubsystem_RootFlow_ConfigRoot_ResolvesTableJobs
               - CliSubsystem_RootFlow_CommandLineRootOverridesConfigRoot_ResolvesTableJobs
+
+          - id: DictionaryMark-Cli-RootValidation
+            title: >-
+              The CLI subsystem shall reject a root option naming a directory that does not exist with an error and
+              a non-zero exit code.
+            justification: |
+              The root option is trusted command-line input, so it is checked on disk; a missing root would
+              otherwise fail later with confusing per-file errors.
+            children:
+              - DictionaryMark-Context-RootMissing
+            tests:
               - CliSubsystem_RootFlow_MissingRoot_ExitsNonZero
+
+          - id: DictionaryMark-Cli-ConfigRootAsText
+            title: >-
+              The CLI subsystem shall accept a configuration file root key naming a folder that does not exist,
+              using it as the base directory of the jobs, so that only the jobs whose inputs are then not found
+              fail.
+            justification: |
+              The root key is untrusted configuration content that may only move where relative paths point;
+              checking it on disk would let the file make the tool touch a folder outside the file-access checks.
+            children:
+              - DictionaryMark-Context-BaseDirectorySelection
+            tests:
               - CliSubsystem_RootFlow_NonexistentConfigRoot_FailsJobNotLoad
 
           - id: DictionaryMark-Cli-FileAccessOptions
             title: >-
-              The CLI subsystem shall build one file-access policy per run from the file-access and allow-root
-              options - the default allowing every file, the roots mode allowing the allow-root folders or, without
-              them, the working directory and the configuration file's folder - before the configuration file is
-              loaded, and shall reject an unknown mode, a conflicting combination and a folder that does not exist
-              with an error.
+              The CLI subsystem shall judge the inputs and outputs of configuration-file tables by the file-access
+              mode chosen with the file-access and allow-root options.
             justification: |
-              The CLI subsystem owns run settings; the file-access policy is one of them, and a mistake in it must
-              stop the run before any input is opened.
+              The CLI subsystem owns run settings; the file-access mode is one of them, and it must reach every
+              table job of the run.
             children:
               - DictionaryMark-Context-FileAccessOptions
+              - DictionaryMark-Context-AllowRoot
               - DictionaryMark-Context-FileAccessDefaultRoots
             tests:
               - CliSubsystem_FileAccessFlow_AllowRoot_ConfinesConfigTableJobs
+
+          - id: DictionaryMark-Cli-FileAccessOptionsValidation
+            title: >-
+              The CLI subsystem shall stop the run with a usage error and a non-zero exit code, before any job
+              runs, when the file-access option names an unknown mode or is combined with the allow-root option in
+              a conflicting way.
+            justification: |
+              A mistake in the file-access options must stop the run before any input is opened, rather than
+              silently weaken the protection that was asked for.
+            children:
+              - DictionaryMark-Context-FileAccessMistakes
+              - DictionaryMark-Context-FileAccessBeforeConfig
+            tests:
               - CliSubsystem_FileAccessFlow_InvalidOptions_ExitsNonZero
 
           - id: DictionaryMark-Cli-FileAccessConfigRoot
             title: >-
-              The CLI subsystem shall identify the command-line job whose relative input patterns and output path
-              the configuration file's root key relocates - no root option is given, the file has a root key and the
-              file defines no tables - shall hand that job the root's text before normalization, and shall leave
-              every other command-line job, and the config, log and results options, trusted.
+              The CLI subsystem shall judge, by the run's file-access mode, the relative input patterns and output
+              path given on the command line when the configuration file's root key relocates them: no root option
+              is given, the file has a root key and the file defines no tables.
             justification: |
-              The CLI subsystem decides where relative paths resolve; it must tell the generation pipeline which
-              paths an untrusted configuration file moved, so that exactly those are judged by the file-access policy
-              and the paths the person running the tool chose stay trusted.
+              A path that an untrusted configuration file moved must be judged like the file's own table paths,
+              so the file cannot redirect the command-line paths out of the folders the run was confined to.
             tags: [security]
             children:
               - DictionaryMark-Context-ConfigRootTrust
+              - DictionaryMark-Context-ConfigRootText
             tests:
               - CliSubsystem_FileAccessFlow_ConfigRootRelocatedCommandLinePaths_AreJudged
+
+          - id: DictionaryMark-Cli-FileAccessConfigRootTrusted
+            title: >-
+              The CLI subsystem shall not judge the command-line input and output paths when the root option is
+              given or when they are absolute, even when the configuration file has a root key.
+            justification: |
+              The paths the person running the tool chose, and resolved against a root they chose, stay trusted;
+              only paths the configuration file moved need the check.
+            tags: [security]
+            children:
+              - DictionaryMark-Context-ConfigRootTrustNotJudged
+            tests:
               - CliSubsystem_FileAccessFlow_RootFlagOrAbsolutePaths_StayTrustedUnderConfigRoot
 
           - id: DictionaryMark-Cli-FileAccessConfigEnvironment
             title: >-
               The CLI subsystem shall, when a file-access mode other than any is in effect (including the roots mode
-              that --allow-root implies), refuse a ${VAR} reference in the root key, an input pattern or an output
-              path of the configuration file before it is expanded, so that the run stops with an error that names
-              the file, the job and the key and reveals nothing about any variable, shall expand such references as
-              before in the default and any modes, and shall expand ${VAR} in the paths named on the command line in
-              every mode.
+              that the allow-root option implies), stop the run with an error that names the configuration file,
+              the table job and the key when a table's input pattern or output path contains a ${VAR} reference.
             justification: |
               The CLI subsystem owns the run settings and decides how the configuration file is loaded; it must not
               let untrusted configuration content read the process environment once the person running the tool has
-              asked for a restrictive mode, while the command line, which that person typed, stays fully usable.
+              asked for a restrictive mode.
             tags: [security]
             children:
               - DictionaryMark-Context-ConfigEnvironmentMode
             tests:
               - CliSubsystem_RestrictiveModeConfigEnvironment_RefusedAndNothingCreated
+
+          - id: DictionaryMark-Cli-ConfigEnvironmentRefusedRoot
+            title: >-
+              The CLI subsystem shall, when a file-access mode other than any is in effect, stop the run with an
+              error that names the configuration file and the key root when the root key contains a ${VAR}
+              reference.
+            justification: |
+              The root key moves every relative path of the run, so a ${VAR} reference in it would read the process
+              environment just as one in a table path would.
+            tags: [security]
+            children:
+              - DictionaryMark-Context-ConfigEnvironmentMode
+            tests:
+              - CliSubsystem_RestrictiveModeConfigRootEnvironment_RefusedNamingFileAndRoot
+
+          - id: DictionaryMark-Cli-ConfigEnvironmentNoLeak
+            title: >-
+              The CLI subsystem shall reveal neither the name nor the value of the variable in the error that refuses
+              a ${VAR} reference in the configuration file.
+            justification: |
+              The error can reach the author of the untrusted configuration file, so it must not carry the
+              environment it protects.
+            tags: [security]
+            children:
+              - DictionaryMark-Context-ConfigEnvironmentNoLeak
+            tests:
+              - CliSubsystem_RestrictiveModeConfigEnvironment_RefusedAndNothingCreated
+              - CliSubsystem_RestrictiveModeConfigRootEnvironment_RefusedNamingFileAndRoot
+
+          - id: DictionaryMark-Cli-ConfigEnvironmentExpanded
+            title: >-
+              The CLI subsystem shall expand ${VAR} references in the configuration file's paths when no file-access
+              option is given or the mode is any.
+            justification: |
+              Configurations that are trusted keep their documented behavior in the default and any modes.
+            children:
+              - DictionaryMark-Context-ConfigEnvironmentAllowed
+            tests:
               - CliSubsystem_AnyModeConfigEnvironment_ExpandedAsBefore
+
+          - id: DictionaryMark-Cli-CommandLineEnvironmentExpanded
+            title: >-
+              The CLI subsystem shall expand ${VAR} references in the config, root, input and output paths named on
+              the command line in every file-access mode.
+            justification: |
+              The command line is typed by the person running the tool, who can already read their own
+              environment, so it stays fully usable in the restrictive modes.
+            tags: [security]
+            children:
+              - DictionaryMark-Context-ConfigPathResolution
+              - DictionaryMark-Context-RootResolution
+              - DictionaryMark-Context-CommandLinePathsExpanded
+            tests:
+              - CliSubsystem_RestrictiveModeCommandLineEnvironment_StillExpanded
 
           - id: DictionaryMark-Cli-HelpTopics
             title: The CLI subsystem shall answer the help command from built-in help cards.

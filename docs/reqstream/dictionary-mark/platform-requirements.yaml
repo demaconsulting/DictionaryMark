@@ -11,6 +11,7 @@ sections:
             justification: |
               .NET 10.0 is the current long-term support release, ensuring broad compatibility
               for enterprise environments that standardize on LTS runtimes.
+            tags: [system]
             tests:
               # Test source pattern "dotnet10@" ensures these tests ran on .NET 10.0.
               # This filtering is necessary to prove .NET 10.0 runtime support.
@@ -29,6 +30,7 @@ sections:
             justification: |
               .NET 11.0 ensures forward compatibility with upcoming runtime versions,
               allowing the tool to be used in environments that adopt new releases early.
+            tags: [system]
             tests:
               # Test source pattern "dotnet11@" ensures these tests ran on .NET 11.0.
               # This filtering is necessary to prove .NET 11.0 runtime support.
@@ -48,6 +50,7 @@ sections:
               Windows is a primary target platform for enterprise .NET toolchains.
               Integration tests on windows-latest confirm cross-platform compatibility
               for users running the tool in Windows CI/CD environments.
+            tags: [system]
             tests:
               # Test source pattern "windows@" ensures these tests ran on Windows.
               # This filtering is necessary to prove Windows OS functionality.
@@ -67,6 +70,7 @@ sections:
               Ubuntu (Linux) is the dominant platform for CI/CD pipelines. Integration
               tests on ubuntu-latest confirm the tool operates correctly in Linux-based
               build and documentation generation workflows.
+            tags: [system]
             tests:
               # Test source pattern "ubuntu@" ensures these tests ran on Linux.
               # This filtering is necessary to prove Linux OS functionality.
@@ -79,3 +83,23 @@ sections:
               - ubuntu@DictionaryMark_ColumnWidths
               - ubuntu@DictionaryMark_ConfigTables
               - ubuntu@DictionaryMark_FileAccessRoots
+
+          - id: DictionaryMark-Platform-MacOS
+            title: The tool shall run on macOS operating systems.
+            justification: |
+              macOS is a common developer workstation platform. Integration tests on macos-latest
+              confirm the tool operates correctly where file-system details differ, such as the
+              temporary folder reached through a link and a case-insensitive file system.
+            tags: [system]
+            tests:
+              # Test source pattern "macos@" ensures these tests ran on macOS.
+              # This filtering is necessary to prove macOS functionality.
+              - macos@DictionaryMark_VersionDisplay
+              - macos@DictionaryMark_HelpDisplay
+              - macos@DictionaryMark_BulletGeneration
+              - macos@DictionaryMark_TableGeneration
+              - macos@DictionaryMark_CustomHeaders
+              - macos@DictionaryMark_ConflictDetection
+              - macos@DictionaryMark_ColumnWidths
+              - macos@DictionaryMark_ConfigTables
+              - macos@DictionaryMark_FileAccessRoots

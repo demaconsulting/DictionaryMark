@@ -8,11 +8,13 @@ sections:
         requirements:
           - id: DictionaryMark-Utilities-PathSafety
             title: >-
-              The Utilities subsystem shall enforce path-safety to prevent path-traversal
-              vulnerabilities.
+              The Utilities subsystem shall combine a base folder with a relative path only when the result stays
+              inside the base folder, and shall reject a rooted path or a path that escapes the base folder with an
+              ArgumentException.
             justification: |
-              Path-safety enforcement in PathHelpers prevents directory-traversal attacks
-              when combining base paths with caller-supplied relative paths.
+              Self-validation writes its scratch files only inside its own temporary folder. A path that is rooted or
+              climbs out with parent-directory segments would make it read or overwrite files elsewhere on the
+              machine, so such a path must be refused rather than combined.
             children:
               - DictionaryMark-PathHelpers-SafePathCombine
               - DictionaryMark-PathHelpers-NullValidation
@@ -21,24 +23,25 @@ sections:
               - UtilitiesSubsystem_PathResolutionWorkflow_ValidPaths_ResolvesCorrectly
               - UtilitiesSubsystem_PathTraversalValidation_DangerousPaths_ThrowsException
               - UtilitiesSubsystem_AbsolutePathRejection_ThrowsException
-              - UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories
+              - UtilitiesSubsystem_TemporaryDirectory_TraversalPath_ThrowsArgumentException
 
           - id: DictionaryMark-Utilities-TempDirectory
             title: >-
-              The Utilities subsystem shall provide a disposable temporary directory facility
-              for use by self-test and test code.
+              The Utilities subsystem shall provide a unique temporary folder that gives file paths inside itself,
+              creating their intermediate folders, and that is deleted with its contents when it is disposed.
             justification: |
-              A shared TemporaryDirectory utility prevents both production self-test code and
-              test infrastructure from duplicating directory-lifecycle management and ensures
-              consistent cleanup behavior across all consumers.
+              Self-tests and test code need scratch folders that do not collide with each other and leave nothing
+              behind; providing the facility once keeps the cleanup behavior the same for every user.
             children:
               - DictionaryMark-TemporaryDirectory-DirectoryCreation
               - DictionaryMark-TemporaryDirectory-FilePathResolution
               - DictionaryMark-TemporaryDirectory-TraversalRejection
               - DictionaryMark-TemporaryDirectory-Disposal
-              - DictionaryMark-Utilities-PathSafety
             tests:
               - UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories
+              - UtilitiesSubsystem_TemporaryDirectory_GetFilePath_ResolvesInsideAndCreatesFolders
+              - UtilitiesSubsystem_TemporaryDirectory_TraversalPath_ThrowsArgumentException
+              - UtilitiesSubsystem_TemporaryDirectory_Dispose_DeletesFolderAndContents
 
           - id: DictionaryMark-Utilities-OutputFolder
             title: The Utilities subsystem shall create the missing folders of an output file path.

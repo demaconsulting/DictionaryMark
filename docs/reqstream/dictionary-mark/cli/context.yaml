@@ -151,19 +151,43 @@ sections:
 
               - id: DictionaryMark-Context-ConfigOption
                 title: >-
-                  The Context class shall accept --config at most once, resolve it against the working directory
-                  with ${VAR} expansion, load the file, create one job per table, and reject --input or --output
-                  when the file defines tables.
+                  The Context class shall accept the --config option at most once, rejecting a repeated one with an
+                  ArgumentException.
                 justification: |
-                  The configuration file must be located the same way regardless of any root directory, and the
-                  generation jobs must be fully determined before any job runs.
+                  A run reads one configuration file; a second --config would leave it unclear which settings apply.
+                tests:
+                  - Context_Create_ConfigFlagTwice_ThrowsArgumentException
+
+              - id: DictionaryMark-Context-ConfigPathResolution
+                title: >-
+                  The Context class shall resolve the --config path against the working directory, expanding ${VAR}
+                  references.
+                justification: |
+                  The configuration file must be located the same way from any command line, and a variable lets the
+                  same command line find it on every machine.
+                tests:
+                  - Context_Create_ConfigPathEnvironmentVariable_Expanded
+                  - Context_Create_RootFlag_ConfigPathNotResolvedAgainstRoot
+
+              - id: DictionaryMark-Context-ConfigJobs
+                title: >-
+                  The Context class shall create one job for each table of the configuration file and, when the file
+                  defines no tables, apply the file's formatting defaults to the command-line job.
+                justification: |
+                  The generation jobs must be fully determined, with their settings, before any job runs.
                 tests:
                   - Context_Create_ConfigFlag_LoadsTableJobs
-                  - Context_Create_ConfigFlagTwice_ThrowsArgumentException
+                  - Context_Create_ConfigWithoutTables_AppliesDefaultsToCommandLineJob
+
+              - id: DictionaryMark-Context-ConfigTablesRejectInputOutput
+                title: >-
+                  The Context class shall reject --input and --output with an ArgumentException when the configuration
+                  file defines tables.
+                justification: |
+                  When the file defines the jobs, command-line inputs and outputs would be ambiguous.
+                tests:
                   - Context_Create_ConfigWithTablesAndInput_ThrowsArgumentException
                   - Context_Create_ConfigWithTablesAndOutput_ThrowsArgumentException
-                  - Context_Create_ConfigWithoutTables_AppliesDefaultsToCommandLineJob
-                  - Context_Create_ConfigPathEnvironmentVariable_Expanded
 
               - id: DictionaryMark-Context-ExplicitOptions
                 title: >-
@@ -178,26 +202,42 @@ sections:
 
               - id: DictionaryMark-Context-RootOption
                 title: >-
-                  The Context class shall accept --root <dir> at most once and with a non-empty value, and shall
-                  resolve it against the working directory, expanding ${VAR} and normalizing parent-directory
-                  segments, rejecting a directory that does not exist.
+                  The Context class shall accept --root at most once and only with a non-empty value, rejecting a
+                  repeated, missing or empty value with an ArgumentException.
                 justification: |
-                  The root directory is the base for every relative path, so it must be unambiguous and must
-                  exist before any job runs.
+                  The root directory is the base for every relative path, so it must be unambiguous.
+                tests:
+                  - Context_Create_RootFlagTwice_ThrowsArgumentException
+                  - Context_Create_RootFlagWithoutValue_ThrowsArgumentException
+                  - Context_Create_RootFlagEmpty_ThrowsArgumentException
+
+              - id: DictionaryMark-Context-RootResolution
+                title: >-
+                  The Context class shall resolve --root against the working directory, expanding ${VAR} references
+                  and normalizing parent-directory segments.
+                justification: |
+                  Users write the root relative to where they run the tool, or through a variable that differs
+                  between machines.
                 tests:
                   - Context_Create_RootFlag_SetsRootDirectory
                   - Context_Create_RootFlagRelativeWithParentSegments_ResolvedAgainstWorkingDirectory
                   - Context_Create_RootFlagEnvironmentVariable_Expanded
+
+              - id: DictionaryMark-Context-RootMissing
+                title: >-
+                  The Context class shall reject a --root naming a directory that does not exist with an
+                  InvalidOperationException.
+                justification: |
+                  The root must exist before any job runs; the root option is trusted command-line input, so checking
+                  it on disk is safe.
+                tests:
                   - Context_Create_RootFlagMissingDirectory_ThrowsInvalidOperationException
-                  - Context_Create_RootFlagTwice_ThrowsArgumentException
-                  - Context_Create_RootFlagWithoutValue_ThrowsArgumentException
-                  - Context_Create_RootFlagEmpty_ThrowsArgumentException
 
               - id: DictionaryMark-Context-BaseDirectorySelection
                 title: >-
                   The Context class shall give every job the base directory --root, else the configuration file
                   root key, else the configuration file's directory for table jobs and the working directory for
-                  the command-line job, and shall not resolve --config against the root.
+                  the command-line job.
                 justification: |
                   Selecting the base directory in one place guarantees the documented precedence for every job.
                 tests:
@@ -208,70 +248,142 @@ sections:
                   - Context_Create_ConfigRoot_AppliedToCommandLineJob
                   - Context_Create_NoRoot_ConfigTablesUseConfigDirectory
                   - Context_Create_NoRoot_CommandLineJobUsesWorkingDirectory
+
+              - id: DictionaryMark-Context-ConfigNotRootRelative
+                title: >-
+                  The Context class shall not resolve the --config path against --root.
+                justification: |
+                  The root is a base for the paths of the jobs, not for the file that defines them; the configuration
+                  file is found the same way with or without a root.
+                tests:
                   - Context_Create_RootFlag_ConfigPathNotResolvedAgainstRoot
 
               - id: DictionaryMark-Context-ConfigRootTrust
                 title: >-
-                  The Context class shall mark the command-line job as one whose relative paths the configuration
-                  file's root key relocates only when no --root option is given and the configuration file has a root
-                  key, and shall give that job the root's text before normalization as its base directory text, so
-                  that the file-access resolver's text rules see a root key such as //host/share as written; with a
-                  --root option, without a root key and without a configuration file the command-line job shall not
-                  be marked.
+                  The Context class shall create the command-line job with its relative paths judged by the run's
+                  file-access policy when no --root option is given and the configuration file has a root key.
                 justification: |
-                  Only a path that an untrusted configuration file moved needs the file-access check; marking exactly
-                  those jobs keeps the paths the person running the tool chose trusted, and the unnormalized root text
-                  keeps a network root from being collapsed into a local path before it is refused.
+                  Only a path that an untrusted configuration file moved needs the file-access check, and the root key
+                  moves exactly the relative command-line paths.
                 tags: [security]
                 tests:
                   - Context_Create_ConfigRootWithoutTables_CommandLineJobPathsAreJudged
+
+              - id: DictionaryMark-Context-ConfigRootText
+                title: >-
+                  The Context class shall keep the configuration file's root key as written in the base directory text
+                  of a command-line job that the root key relocates, so that a root key such as //host/share is refused
+                  rather than collapsed into a local path.
+                justification: |
+                  Normalizing the root key before the file-access check could turn a network root into a local path
+                  and so let it pass.
+                tags: [security]
+                tests:
+                  - Context_Create_ConfigRoot_CommandLineJobKeepsRootTextBeforeNormalization
+
+              - id: DictionaryMark-Context-ConfigRootTrustNotJudged
+                title: >-
+                  The Context class shall create the command-line job with no judged path when a --root option is
+                  given, when the configuration file has no root key, or when no configuration file is given.
+                justification: |
+                  The paths the person running the tool chose, and resolved against a base they chose, stay trusted.
+                tags: [security]
+                tests:
                   - Context_Create_ConfigRootAndRootFlag_CommandLineJobStaysTrusted
                   - Context_Create_ConfigWithoutRoot_CommandLineJobStaysTrusted
-                  - Context_Create_ConfigRoot_CommandLineJobKeepsRootTextBeforeNormalization
 
               - id: DictionaryMark-Context-ConfigEnvironmentMode
                 title: >-
-                  The Context class shall load the configuration file with ${VAR} references in its root, input and
-                  output paths refused exactly when the file-access policy it built is not the allow-all policy - that
-                  is, for the roots, no-symlinks and roots,no-symlinks modes and for --allow-root, which implies roots -
-                  and allowed when no file-access option is given or the mode is any, and shall expand ${VAR} in the
-                  --config, --root, --input and --output paths in every mode.
+                  The Context class shall reject a configuration file whose root key, input patterns or output paths
+                  contain a ${VAR} reference when the file-access mode is roots, no-symlinks or roots,no-symlinks, or when --allow-root
+                  implies roots.
                 justification: |
-                  Only the configuration file's content is untrusted; deciding the mode in one place, from the policy
-                  that is actually built, keeps every spelling of a restrictive mode (including the one implied by
-                  --allow-root) covered, and keeps the paths the person running the tool typed working.
+                  Only the configuration file's content is untrusted; every spelling of a restrictive mode, including
+                  the one implied by --allow-root, must close the channel through which it could read the environment.
                 tags: [security]
                 tests:
                   - Context_Create_RestrictiveModeWithEnvironmentOutput_ThrowsWithoutLeak
                   - Context_Create_RestrictiveModeWithEnvironmentInput_ThrowsWithoutLeak
                   - Context_Create_RestrictiveModeWithEnvironmentRoot_ThrowsWhetherDefinedOrNot
                   - Context_Create_RootsWithEnvironmentRootAndCommandLinePaths_Throws
+
+              - id: DictionaryMark-Context-ConfigEnvironmentNoLeak
+                title: >-
+                  The Context class shall reveal neither the name nor the value of the variable, nor whether it is
+                  defined, in the exception that rejects a ${VAR} reference in the configuration file.
+                justification: |
+                  The message can reach the author of the untrusted configuration file, so it must not carry the
+                  environment it protects.
+                tags: [security]
+                tests:
+                  - Context_Create_RestrictiveModeWithEnvironmentOutput_ThrowsWithoutLeak
+                  - Context_Create_RestrictiveModeWithEnvironmentInput_ThrowsWithoutLeak
+                  - Context_Create_RestrictiveModeWithEnvironmentRoot_ThrowsWhetherDefinedOrNot
+
+              - id: DictionaryMark-Context-ConfigEnvironmentAllowed
+                title: >-
+                  The Context class shall expand ${VAR} references in the configuration file's root key, input
+                  patterns and output paths when no file-access option is given or the mode is any.
+                justification: |
+                  Configurations that are trusted keep their documented behavior.
+                tests:
                   - Context_Create_AnyModeWithEnvironmentConfigPaths_Expands
+
+              - id: DictionaryMark-Context-CommandLinePathsExpanded
+                title: >-
+                  The Context class shall expand ${VAR} references in the --config, --root, --input and --output paths
+                  in every file-access mode.
+                justification: |
+                  The paths the person running the tool typed stay working in the restrictive modes.
+                tags: [security]
+                tests:
                   - Context_Create_RootsWithCommandLineEnvironmentPaths_StillExpanded
 
               - id: DictionaryMark-Context-FileAccessOptions
                 title: >-
-                  The Context class shall parse the --file-access option (keeping the value of its last occurrence)
-                  and the repeatable --allow-root option, and shall build from them, before the configuration file is
-                  loaded, the file-access policy of the run: any (the default) allows every file, roots confines to
-                  folders, no-symlinks refuses links, roots,no-symlinks applies both (tokens in any order and letter
-                  case), and --allow-root alone implies roots with the named folders (a relative folder taken from the
-                  working directory) replacing the default folders; it shall reject with ArgumentException an unknown
-                  or repeated token, --allow-root with any or no-symlinks, and an --allow-root folder that does not
-                  exist, with messages that name the mistake and how to fix it.
+                  The Context class shall select the run's file-access policy from the --file-access option, using
+                  the value of its last occurrence: any (the default) allows every file, roots confines to folders,
+                  no-symlinks refuses links, and roots,no-symlinks applies both, with the tokens in any order and
+                  letter case.
                 justification: |
-                  The options must mean exactly what CanvasNet's options of the same name mean, and every mistake
-                  must be reported before any input is read.
+                  The options must mean exactly what CanvasNet's options of the same name mean.
                 tests:
                   - Context_ReadFileAccess_WithoutOptions_IsAllowAll
                   - Context_ReadFileAccess_EachMode_BuildsItsPolicy
-                  - Context_ReadFileAccess_InvalidMode_IsUsageErrorListingTheModes
-                  - Context_ReadFileAccess_AllowRootAlone_ConfinesToTheNamedFolders
-                  - Context_ReadFileAccess_AllowRootWithAnyOrNoSymlinks_IsUsageErrorNamingTheConflict
-                  - Context_ReadFileAccess_AllowRootThatDoesNotExist_IsUsageError
                   - Context_Create_NoFileAccessOptions_IsAllowAll
                   - Context_Create_FileAccessRepeated_LastValueWins
+
+              - id: DictionaryMark-Context-AllowRoot
+                title: >-
+                  The Context class shall accept a repeatable --allow-root option that, given alone, selects the roots
+                  policy with the named folders (a relative folder taken from the working directory) in place of the
+                  default folders.
+                justification: |
+                  Users confine a run to the folders they trust, naming them in the most convenient form.
+                tests:
+                  - Context_ReadFileAccess_AllowRootAlone_ConfinesToTheNamedFolders
                   - Context_Create_AllowRootRepeated_AllFoldersAllowed
+
+              - id: DictionaryMark-Context-FileAccessMistakes
+                title: >-
+                  The Context class shall reject with an ArgumentException, whose message names the mistake and how to
+                  fix it, an unknown or repeated --file-access token, --allow-root with any or no-symlinks, and an
+                  --allow-root folder that does not exist.
+                justification: |
+                  A mistake in the choice of mode must never silently weaken the protection asked for.
+                tests:
+                  - Context_ReadFileAccess_InvalidMode_IsUsageErrorListingTheModes
+                  - Context_ReadFileAccess_AllowRootWithAnyOrNoSymlinks_IsUsageErrorNamingTheConflict
+                  - Context_ReadFileAccess_AllowRootThatDoesNotExist_IsUsageError
+
+              - id: DictionaryMark-Context-FileAccessBeforeConfig
+                title: >-
+                  The Context class shall report a mistake in the file-access options before the configuration file is
+                  loaded.
+                justification: |
+                  Every mistake in the options must be reported before any input, including the configuration file,
+                  is read.
+                tests:
                   - Context_Create_FileAccessMistake_ReportedBeforeConfigIsLoaded
 
               - id: DictionaryMark-Context-FileAccessDefaultRoots

@@ -12,6 +12,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Program-Version
+          - DictionaryMark-Program-ActionPrecedence
           - DictionaryMark-Cli-ArgumentParsing
         tests:
           - DictionaryMark_VersionFlag_Provided_OutputsVersion
@@ -25,6 +26,7 @@ sections:
         children:
           - DictionaryMark-Program-Help
           - DictionaryMark-Program-HelpWidth
+          - DictionaryMark-Program-ActionPrecedence
           - DictionaryMark-Cli-ArgumentParsing
         tests:
           - DictionaryMark_HelpFlag_Provided_OutputsUsageInformation
@@ -67,14 +69,19 @@ sections:
           - DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults
 
       - id: DictionaryMark-System-Validate
-        title: The tool shall execute self-validation tests when the validate flag is provided.
+        title: >-
+          The tool shall run its self-tests and report how many of them passed and failed when the validate flag is
+          provided.
         justification: |
           Regulated environments require tool qualification evidence to demonstrate
-          that the tool functions correctly in its deployment environment.
+          that the tool functions correctly in its deployment environment. A run in which
+          every self-test passes reports zero failures.
         tags: [system]
         children:
           - DictionaryMark-Program-Validate
+          - DictionaryMark-Program-ActionPrecedence
           - DictionaryMark-SelfTest-Subsystem
+          - DictionaryMark-Utilities-PathSafety
         tests:
           - DictionaryMark_ValidateFlag_Provided_RunsValidation
 
@@ -88,13 +95,16 @@ sections:
         children:
           - DictionaryMark-Program-NoInputHint
         tests:
-          - DictionaryMark_NoArguments_Invoked_DisplaysBanner
+          - DictionaryMark_NoArguments_Invoked_DisplaysBannerAndUsageHint
 
       - id: DictionaryMark-System-Silent
-        title: The tool shall suppress console output when the silent flag is provided.
+        title: >-
+          The tool shall suppress the console output of a run whose command line was parsed when the silent flag is
+          provided.
         justification: |
           Enables automated scripts and CI/CD pipelines to run the tool without
-          cluttering output logs when only the exit code is needed.
+          cluttering output logs when only the exit code is needed. An error found before the
+          command line is parsed is still shown (see DictionaryMark-System-EarlyErrors).
         tags: [system]
         children:
           - DictionaryMark-Cli-OutputManagement
@@ -103,15 +113,36 @@ sections:
           - DictionaryMark_SilentFlag_Provided_SuppressesOutput
 
       - id: DictionaryMark-System-Log
-        title: The tool shall write output to a log file when the log flag is provided.
+        title: >-
+          The tool shall write the output of a run whose command line was parsed to a log file when the log flag is
+          provided.
         justification: |
-          Provides persistent logging for debugging and compliance audit trails.
+          Provides persistent logging for debugging and compliance audit trails. The log file
+          exists only once the command line is parsed, so an error found before then is not in it
+          (see DictionaryMark-System-EarlyErrors).
         tags: [system]
         children:
           - DictionaryMark-Cli-OutputManagement
           - DictionaryMark-Cli-ArgumentParsing
         tests:
           - DictionaryMark_LogFlag_Provided_WritesOutputToFile
+
+      - id: DictionaryMark-System-EarlyErrors
+        title: >-
+          The tool shall write an argument or configuration error that it finds before the silent and log options
+          take effect to standard error only, whether or not those options are given.
+        justification: |
+          Until the command line and the configuration file are accepted, the tool cannot know whether output is
+          silenced or where the log file is. Such an error must never be lost: writing it to standard error, even
+          with the silent flag, lets the user and the CI pipeline see why the run stopped, and the exit code 1 of
+          every expected error (see DictionaryMark-System-ErrorReporting) still reports the failure.
+        tags: [system]
+        children:
+          - DictionaryMark-Program-ExpectedErrors
+          - DictionaryMark-Cli-ErrorOutput
+        tests:
+          - DictionaryMark_SilentFlag_WithArgumentError_StillWritesErrorToStderr
+          - DictionaryMark_LogFlag_WithConfigError_ErrorNotWrittenToLog
 
       - id: DictionaryMark-System-ErrorHandling
         title: The tool shall return a non-zero exit code for unrecognized arguments.
@@ -172,8 +203,10 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Program-GenerateDictionary
+          - DictionaryMark-Program-ReportOrder
           - DictionaryMarkCore-System-FormatMarkdown
           - DictionaryMarkCore-System-Jobs
+          - DictionaryMarkCore-System-JobOutput
           - DictionaryMarkCore-System-LoadDictionaries
         tests:
           - DictionaryMark_Generate_BulletsFormat_OutputsBulletList
@@ -186,8 +219,10 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Program-GenerateDictionary
+          - DictionaryMark-Program-ReportOrder
           - DictionaryMarkCore-System-FormatMarkdown
           - DictionaryMarkCore-System-Jobs
+          - DictionaryMarkCore-System-JobOutput
           - DictionaryMarkCore-System-LoadDictionaries
         tests:
           - DictionaryMark_Generate_TableFormat_OutputsTable
@@ -203,6 +238,7 @@ sections:
         children:
           - DictionaryMark-Context-KindOptions
           - DictionaryMarkCore-System-LoadDeprecated
+          - DictionaryMarkCore-System-GenerateDeprecated
           - DictionaryMarkCore-System-DetectConflicts
         tests:
           - DictionaryMark_Generate_DeprecatedKind_OutputsDeprecatedTable
@@ -215,6 +251,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMarkCore-System-Jobs
+          - DictionaryMarkCore-System-JobOutput
         tests:
           - DictionaryMark_Generate_WithOutputFile_WritesFile
 
@@ -386,35 +423,53 @@ sections:
           The system shall run on supported operating systems and .NET runtime versions.
         justification: |
           Cross-platform support ensures the tool can be used in diverse development
-          environments including Windows and Ubuntu, and across the supported .NET LTS and
+          environments including Windows, Ubuntu and macOS, and across the supported .NET LTS and
           current releases. The CI matrix validates this on every build.
-          This requirement is satisfied by its children: each child carries source-filtered
-          test references from the CI matrix job, scoped to the specific platform or runtime
-          it represents. Satisfaction of all children constitutes complete evidence for this
-          system-level requirement.
+          The direct tests run the version, bullet-list generation and configuration-file table
+          workflows on every CI machine, without a source filter. Each child carries source-filtered
+          references to the self-validation tests of one platform or runtime, so satisfying all
+          children proves the tool on each of them.
         tags: [system]
         children:
           - DictionaryMark-Platform-Windows
           - DictionaryMark-Platform-Ubuntu
+          - DictionaryMark-Platform-MacOS
           - DictionaryMark-Platform-DotNet10
           - DictionaryMark-Platform-DotNet11
+        tests:
+          - DictionaryMark_VersionFlag_Provided_OutputsVersion
+          - DictionaryMark_Generate_BulletsFormat_OutputsBulletList
+          - DictionaryMark_Config_MultipleTableJobs_WritesEachOutput
 
       - id: DictionaryMark-System-ColumnWidths
         title: >-
-          The tool shall size table columns in proportion to the relative weights given by the column-widths option,
-          dropping the third weight and rescaling the first two when a deprecated table has no Where column.
+          The tool shall size table columns in proportion to the relative weights given by the column-widths option.
         justification: |
           Generated tables are often embedded in documents rendered to PDF, where column widths follow the
           separator dash counts. Long definitions need a wider column than short terms to stay readable, and
-          users must be able to choose the ratio without editing generated files.
+          users must be able to choose the ratio without editing generated files. Bullet output has no columns,
+          so the option leaves it unchanged.
         tags: [system]
         children:
           - DictionaryMark-Cli-ColumnWidthsOption
-          - DictionaryMarkCore-System-FormattingOptions
+          - DictionaryMarkCore-System-ColumnWidths
         tests:
           - DictionaryMark_Generate_ColumnWidths_OutputsProportionalSeparator
-          - DictionaryMark_Generate_ColumnWidthsDeprecatedWithoutWhere_RescalesTwoColumns
           - DictionaryMark_Generate_ColumnWidthsWithBullets_OutputUnchanged
+
+      - id: DictionaryMark-System-ColumnWidthsDeprecated
+        title: >-
+          The tool shall drop the third column weight and rescale the first two when a deprecated-terms table has no
+          Where column.
+        justification: |
+          A deprecated-terms table shows the Where column only when a term gives one, so the same three weights must
+          still produce a sensible two-column layout without the user changing the option.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-ColumnWidthsOption
+          - DictionaryMarkCore-System-ColumnWidths
+        tests:
+          - DictionaryMark_Generate_ColumnWidthsDeprecatedWithoutWhere_RescalesTwoColumns
 
       - id: DictionaryMark-System-ColumnWidths-Validation
         title: >-
@@ -427,10 +482,11 @@ sections:
         children:
           - DictionaryMark-Cli-ColumnWidthsOption
           - DictionaryMark-Cli-FormattingPrecedence
-          - DictionaryMarkCore-System-FormattingOptions
+          - DictionaryMarkCore-System-ColumnWidthsValidation
         tests:
           - DictionaryMark_Generate_ColumnWidthsInvalidValue_ReturnsError
           - DictionaryMark_Generate_ColumnWidthsWrongCount_ReturnsError
+          - DictionaryMark_Config_NonPositiveColumnWidths_ReturnsErrorNamingFileAndKey
 
       - id: DictionaryMark-System-ConfigFile-Defaults
         title: >-
@@ -494,35 +550,75 @@ sections:
 
       - id: DictionaryMark-System-ConfigFile-EnvironmentVariables
         title: >-
-          The tool shall expand ${VAR} environment-variable references in the configuration file path and, in the
-          default and any file-access modes, in the root key and in the input patterns and output paths of table
-          jobs.
+          The tool shall expand ${VAR} environment-variable references in the configuration file path given by the
+          config option.
+        justification: |
+          Environment variables let the same command line locate a configuration file whose folder differs between
+          machines and CI agents. The config option is typed by the person running the tool, so it is expanded in
+          every file-access mode.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-CommandLineEnvironmentExpanded
+          - DictionaryMarkCore-System-PathResolution
+        tests:
+          - DictionaryMark_Config_EnvironmentVariablesInPaths_AreExpanded
+
+      - id: DictionaryMark-System-ConfigFile-ConfigPathsExpanded
+        title: >-
+          The tool shall expand ${VAR} environment-variable references in the root key and in the input patterns and
+          output paths of the table jobs of a configuration file when no file-access option is given.
         justification: |
           Environment variables let the same configuration file locate shared dictionaries and output folders
           that differ between machines and CI agents. A restrictive file-access mode refuses them in the
           configuration file's paths (see DictionaryMark-System-FileAccess-ConfigEnvironmentRefused) because the
-          file's content is not trusted.
+          file's content is not trusted; the default mode keeps them working.
         tags: [system]
         children:
+          - DictionaryMark-Cli-ConfigEnvironmentExpanded
+          - DictionaryMarkCore-System-ConfigEnvironmentExpanded
           - DictionaryMarkCore-System-PathResolution
-          - DictionaryMark-Cli-ConfigFile
-          - DictionaryMarkCore-System-ConfigFile
         tests:
           - DictionaryMark_Config_EnvironmentVariablesInPaths_AreExpanded
+          - DictionaryMark_Config_EnvironmentVariableInRootKey_ExpandedInDefaultAndAnyModes
 
       - id: DictionaryMark-System-ConfigFile-JobFailures
         title: >-
-          The tool shall process every table job even when an earlier job fails, report each failure naming the
-          job index and output, and return a non-zero exit code when any job failed.
+          The tool shall run every table job of a configuration file even when an earlier job fails.
         justification: |
-          Reporting every failing job in one run saves repeated fix-and-retry cycles, and a non-zero exit code
-          lets CI pipelines detect any failure.
+          Reporting every failing job in one run saves repeated fix-and-retry cycles, and one failing or refused
+          table must not hide the results of the others.
         tags: [system]
         children:
           - DictionaryMarkCore-System-Jobs
+          - DictionaryMarkCore-System-JobIsolation
+        tests:
+          - DictionaryMark_Config_OneJobFails_OtherJobsWrittenAndExitNonZero
+          - DictionaryMark_FileAccess_DeniedJob_OtherJobsRunAndExitCodeIsOne
+
+      - id: DictionaryMark-System-ConfigFile-JobFailureReports
+        title: >-
+          The tool shall report each failed table job with an error that names the job's index and output.
+        justification: |
+          A configuration file can define many tables; naming the index and the output lets the user find the
+          failing entry at once.
+        tags: [system]
+        children:
+          - DictionaryMark-Program-ReportOrder
+          - DictionaryMarkCore-System-ResultsAsData
+        tests:
+          - DictionaryMark_Config_OneJobFails_OtherJobsWrittenAndExitNonZero
+
+      - id: DictionaryMark-System-ConfigFile-JobFailureExitCode
+        title: >-
+          The tool shall exit with code 1 when any table job of a configuration file failed.
+        justification: |
+          A non-zero exit code lets CI pipelines detect any failure, even when the other jobs wrote their outputs.
+        tags: [system]
+        children:
           - DictionaryMark-Program-ExitCode
         tests:
           - DictionaryMark_Config_OneJobFails_OtherJobsWrittenAndExitNonZero
+          - DictionaryMark_FileAccess_DeniedJob_OtherJobsRunAndExitCodeIsOne
 
       - id: DictionaryMark-System-ConfigFile-Validation
         title: >-
@@ -534,24 +630,37 @@ sections:
           user correct the file quickly.
         tags: [system]
         children:
-          - DictionaryMark-Cli-ConfigFile
+          - DictionaryMark-Cli-ConfigFileErrors
           - DictionaryMarkCore-System-ConfigFile
+          - DictionaryMarkCore-System-ConfigFileErrors
         tests:
           - DictionaryMark_Config_InvalidFile_ReturnsErrorNamingFile
           - DictionaryMark_Config_UnknownKey_ReturnsErrorNamingKey
+          - DictionaryMark_Config_NonPositiveColumnWidths_ReturnsErrorNamingFileAndKey
 
       - id: DictionaryMark-System-ConfigFile-CommandLineConflict
         title: >-
-          The tool shall reject the input and output options when the configuration file defines table jobs, and
-          shall reject a repeated config option.
+          The tool shall reject the input and output options when the configuration file defines table jobs.
         justification: |
           When the file defines the jobs, command-line inputs and outputs would be ambiguous; rejecting them
           avoids generating files the user did not intend.
         tags: [system]
         children:
-          - DictionaryMark-Cli-ConfigFile
+          - DictionaryMark-Cli-ConfigConflicts
         tests:
           - DictionaryMark_Config_TablesWithCommandLineInput_ReturnsError
+
+      - id: DictionaryMark-System-ConfigFile-ConfigRepeated
+        title: >-
+          The tool shall reject a repeated config option with an error and exit code 1.
+        justification: |
+          A run reads one configuration file; silently using one of two would generate output from settings the
+          user did not expect.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-ArgumentParsing
+        tests:
+          - DictionaryMark_Config_ConfigSpecifiedTwice_ReturnsError
 
       - id: DictionaryMark-System-ParentDirectoryPatterns
         title: >-
@@ -569,20 +678,32 @@ sections:
 
       - id: DictionaryMark-System-OutputDirectoryCreation
         title: >-
-          The tool shall create missing parent directories of output files (Markdown output, log, and
-          results files), and report an error with exit code 1 when a directory cannot be created.
+          The tool shall create the missing parent folders of its output files (Markdown output, log, and results
+          files).
         justification: |
           Generated documentation is usually written into build folders that do not yet exist in a clean
-          checkout; requiring users to create them first adds needless pipeline steps. A folder that cannot
-          be created must surface as an error rather than an unhandled exception, so the run's evidence is
-          not lost.
+          checkout; requiring users to create them first adds needless pipeline steps.
         tags: [system]
         children:
-          - DictionaryMarkCore-System-Jobs
+          - DictionaryMarkCore-System-JobOutput
           - DictionaryMark-Utilities-OutputFolder
         tests:
           - DictionaryMark_Generate_OutputInMissingDirectory_CreatesDirectory
           - DictionaryMark_OutputFiles_MissingFolder_CreatesFolders
+
+      - id: DictionaryMark-System-OutputDirectoryFailure
+        title: >-
+          The tool shall report an error with exit code 1 when a folder of a Markdown output, log or results file
+          cannot be created.
+        justification: |
+          A folder that cannot be created must surface as an error rather than an unhandled exception, so the
+          run's evidence is not lost and the pipeline sees the failure.
+        tags: [system]
+        children:
+          - DictionaryMark-Utilities-OutputFolder
+          - DictionaryMark-Program-ExpectedErrors
+          - DictionaryMarkCore-System-JobOutput
+        tests:
           - DictionaryMark_LogFlag_FolderCannotBeCreated_ReportsError
           - DictionaryMark_ResultsFlag_FolderCannotBeCreated_ReportsError
           - DictionaryMark_OutputFlag_FolderCannotBeCreated_ReportsError
@@ -610,26 +731,37 @@ sections:
 
       - id: DictionaryMark-System-ConfigFile-Root
         title: >-
-          The tool shall use the configuration file's top-level root key as the base directory for every relative
-          input pattern and output path, resolving the key relative to the configuration file's directory with
-          ${VAR} references (in the default and any file-access modes) and parent-directory segments as text only,
-          without accessing the file system, so
-          that a root key naming a folder that does not exist or a network location fails only the table jobs
-          whose inputs and outputs the file-access checks then refuse or do not find.
+          The tool shall use the configuration file's top-level root key, resolved relative to the configuration
+          file's folder including parent-directory segments, as the base directory for every relative input pattern
+          and output path when no root option is given.
         justification: |
           A configuration file kept in a tools folder can then use repository-relative paths, independent of
-          where the file itself is stored. The content of a configuration file is not trusted, so its root key
-          may only move where relative paths point; probing it would let the file make the tool touch a folder,
-          or contact a host, outside the file-access checks.
+          where the file itself is stored.
         tags: [system]
         children:
           - DictionaryMark-Cli-RootDirectory
           - DictionaryMark-Cli-ConfigFile
-          - DictionaryMarkCore-System-FileAccessPolicies
+          - DictionaryMarkCore-System-ConfigRoot
           - DictionaryMarkCore-System-ConfigFile
         tests:
           - DictionaryMark_Config_Root_TablesResolvedAgainstRoot
           - DictionaryMark_Config_Root_CommandLineInputsResolvedAgainstRoot
+
+      - id: DictionaryMark-System-ConfigFile-RootAsText
+        title: >-
+          The tool shall resolve the configuration file's root key as text, without accessing the file system, so
+          that a root key naming a folder that does not exist or a network location fails only the table jobs whose
+          inputs and outputs are then not found or refused.
+        justification: |
+          The content of a configuration file is not trusted, so its root key may only move where relative paths
+          point; probing it would let the file make the tool touch a folder, or contact a host, outside the
+          file-access checks.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-ConfigRootAsText
+          - DictionaryMarkCore-System-InputNotFound
+          - DictionaryMarkCore-System-FileAccessNeverList
+        tests:
           - DictionaryMark_Config_NonexistentRoot_JobFailsThroughResolver
           - DictionaryMark_Config_NetworkRoot_JobFailsThroughResolverWithoutProbing
 
@@ -651,31 +783,42 @@ sections:
 
       - id: DictionaryMark-System-RootDirectory-Validation
         title: >-
-          The tool shall reject a root option naming a directory that does not exist, a repeated or empty root
-          option, and a root key inside a table job, with an error and a non-zero exit code.
+          The tool shall reject a root option naming a directory that does not exist, and a repeated or empty root
+          option, with an error and a non-zero exit code.
         justification: |
           Resolving paths against a missing or ambiguous root option would fail later with confusing per-file
           errors; rejecting it up front names the actual problem. The root option is typed by the person running
           the tool and is trusted, so checking it on disk is safe.
         tags: [system]
         children:
-          - DictionaryMark-Cli-RootDirectory
-          - DictionaryMark-Cli-ConfigFile
+          - DictionaryMark-Cli-RootValidation
+          - DictionaryMark-Cli-ArgumentParsing
         tests:
           - DictionaryMark_Root_MissingDirectory_ReturnsError
           - DictionaryMark_Root_SpecifiedTwice_ReturnsError
+
+      - id: DictionaryMark-System-RootDirectory-RootKeyInTable
+        title: >-
+          The tool shall reject a root key inside a table job of a configuration file with an error that names the
+          configuration file and the table job, and a non-zero exit code.
+        justification: |
+          A root key applies to the whole configuration file; accepting one inside a table would suggest a
+          per-table base directory the tool does not provide.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-ConfigFileErrors
+          - DictionaryMarkCore-System-ConfigFileErrors
+        tests:
           - DictionaryMark_Config_RootInTableJob_ReturnsErrorNamingJob
 
       - id: DictionaryMark-System-FileAccess-Modes
         title: >-
-          The tool shall judge the inputs and outputs of configuration-file tables by a file-access mode chosen with
-          the file-access option - any (the default, every regular local file), roots (only inside the allowed
-          folders), no-symlinks (no symbolic link or junction), or roots,no-symlinks (both) - and shall reject any
-          other value with an error and a non-zero exit code before any input is read.
+          The tool shall judge the inputs and outputs of configuration-file tables by the file-access mode chosen with
+          the file-access option: any (the default, every regular local file), roots (only inside the allowed
+          folders), no-symlinks (no symbolic link or junction), or roots,no-symlinks (both).
         justification: |
           A configuration file may come from an untrusted source (a pull request, a shared repository); the person
-          running the tool must be able to choose how far its table inputs and outputs may reach, and a mistake in
-          that choice must never silently weaken it.
+          running the tool must be able to choose how far its table inputs and outputs may reach.
         tags: [system]
         children:
           - DictionaryMark-Cli-FileAccessOptions
@@ -683,24 +826,49 @@ sections:
         tests:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
           - DictionaryMark_FileAccess_NoSymlinksAsProcess_DeniesLinkedConfigInput
+          - DictionaryMark_FileAccess_RootsAndNoSymlinksAsProcess_DeniesLinksAndOutsideFolders
+
+      - id: DictionaryMark-System-FileAccess-InvalidMode
+        title: >-
+          The tool shall reject a file-access value that is not one of its modes with an error and a non-zero exit
+          code before any input is read.
+        justification: |
+          A mistake in the choice of mode must never silently weaken the protection the person running the tool
+          asked for.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-FileAccessOptionsValidation
+        tests:
           - DictionaryMark_FileAccess_MistakesAsProcess_AreUsageErrors
 
       - id: DictionaryMark-System-FileAccess-AllowRoot
         title: >-
           The tool shall accept a repeatable allow-root option naming a folder that configuration-file table
           inputs and outputs may be in (a relative folder taken from the working directory), which implies the
-          roots mode and replaces the default folders, and shall reject it with an error and a non-zero exit code
-          when combined with the any or no-symlinks mode or when the folder does not exist.
+          roots mode and replaces the default folders.
         justification: |
-          Users confine a run to the folders they trust; a folder that does not exist or a contradictory
-          combination of options is a mistake that must be reported rather than guessed at.
+          Users confine a run to the folders they trust, naming them in the most convenient form.
         tags: [system]
         children:
           - DictionaryMark-Cli-FileAccessOptions
           - DictionaryMarkCore-System-FileAccessPolicies
         tests:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
+          - DictionaryMark_FileAccess_RelativeAllowRootAsProcess_ReplacesDefaultFolders
+
+      - id: DictionaryMark-System-FileAccess-AllowRootValidation
+        title: >-
+          The tool shall reject the allow-root option with an error and a non-zero exit code when it is combined
+          with the any or no-symlinks mode or names a folder that does not exist.
+        justification: |
+          A folder that does not exist or a contradictory combination of options is a mistake that must be reported
+          rather than guessed at.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-FileAccessOptionsValidation
+        tests:
           - DictionaryMark_FileAccess_MistakesAsProcess_AreUsageErrors
+          - DictionaryMark_FileAccess_AllowRootWithNoSymlinksAsProcess_IsUsageError
 
       - id: DictionaryMark-System-FileAccess-DefaultRoots
         title: >-
@@ -735,15 +903,10 @@ sections:
       - id: DictionaryMark-System-FileAccess-ConfigPathsJudged
         title: >-
           The tool shall judge every input file of a configuration-file table - each literal input and every
-          match of a glob pattern - by the file that was actually opened (its real path), shall judge a literal
-          input before looking it up, so that a literal input the file-access mode refuses is reported as
-          file-access-denied whether or not it exists, shall parse exactly the bytes that were judged, and shall
-          read at most 16 MiB of each such file.
+          match of a glob pattern - by the file that was actually opened (its real path), not by its name.
         justification: |
           A glob or a link can lead a table to a file the user never intended to expose; judging the opened file,
-          not its name, keeps a link swapped in by another process from slipping past the check, and the size
-          limit bounds the work an untrusted configuration file can cause. Looking a literal input up before it
-          is judged would reveal to the configuration file whether a file outside the allowed folders exists.
+          not its name, keeps a link swapped in by another process from slipping past the check.
         tags: [system]
         children:
           - DictionaryMarkCore-System-FileAccessJudged
@@ -751,7 +914,32 @@ sections:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
           - DictionaryMark_FileAccess_GlobMatchOutsideRoots_IsDeniedNotSkipped
           - DictionaryMark_FileAccess_NoSymlinksAsProcess_DeniesLinkedConfigInput
+
+      - id: DictionaryMark-System-FileAccess-BeforeLookup
+        title: >-
+          The tool shall judge a literal input of a configuration-file table before looking it up, so that an input
+          the file-access mode refuses is reported as file-access-denied whether or not it exists.
+        justification: |
+          Looking a literal input up before it is judged would reveal to the configuration file whether a file
+          outside the allowed folders exists.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-System-FileAccessBeforeLookup
+        tests:
           - DictionaryMark_FileAccess_LiteralConfigInputs_JudgedBeforeLookup
+
+      - id: DictionaryMark-System-FileAccess-SizeLimit
+        title: >-
+          The tool shall read at most 16 MiB of each input file of a configuration-file table, failing that table
+          with a read error when the file is longer.
+        justification: |
+          The size limit bounds the work an untrusted configuration file can cause, for example by naming a huge
+          or endless file, while the other tables still run.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-System-FileAccessSizeLimit
+        tests:
+          - DictionaryMark_FileAccess_ConfigInputOverSizeLimit_FailsTableWithReadError
 
       - id: DictionaryMark-System-FileAccess-Outputs
         title: >-
@@ -772,8 +960,7 @@ sections:
           The tool shall refuse, in every file-access mode including the default, a configuration-file table input
           or output that names a network location, a device (also a reserved device name on Windows), an alternate
           data stream or a colon outside a Windows drive, a control character, or something other than a regular
-          file, and shall refuse a configuration-file table input pattern that breaks one of these text rules before
-          any of its folders is listed.
+          file.
         justification: |
           Network paths can leak credentials and devices can hang or flood the tool; no configuration file needs
           them, so they are refused even when every local file is allowed.
@@ -782,16 +969,29 @@ sections:
           - DictionaryMarkCore-System-FileAccessNeverList
         tests:
           - DictionaryMark_FileAccess_DefaultMode_NeverListRefusesConfigPaths
+          - DictionaryMark_FileAccess_DefaultMode_NeverListRefusesDeviceControlCharacterAndFolderInputs
+
+      - id: DictionaryMark-System-FileAccess-PatternNeverList
+        title: >-
+          The tool shall refuse a configuration-file table input pattern whose text names a network location, a
+          device path or a colon outside a Windows drive before any of its folders is listed.
+        justification: |
+          Listing the folders of such a pattern would already contact the network host or touch the device, so
+          the text of the pattern must be refused before the search starts.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-System-FileAccessPatternNeverList
+        tests:
           - DictionaryMark_FileAccess_NetworkInputPattern_RefusedBeforeListing
 
       - id: DictionaryMark-System-FileAccess-Denial
         title: >-
           The tool shall report a configuration-file table whose input or output the file-access mode refuses as a
-          file-access-denied error of that table, shall still run the other tables, and shall exit with a non-zero
-          exit code.
+          file-access-denied error of that table.
         justification: |
-          One refused table must not hide the results of the others, and the user must be able to tell a policy
-          refusal from an ordinary read or write failure.
+          The user must be able to tell a policy refusal from an ordinary read or write failure, and see which
+          table it belongs to. The other tables still run and the exit code is 1 (see
+          DictionaryMark-System-ConfigFile-JobFailures and DictionaryMark-System-ConfigFile-JobFailureExitCode).
         tags: [system]
         children:
           - DictionaryMarkCore-System-FileAccessDenial
@@ -800,35 +1000,42 @@ sections:
 
       - id: DictionaryMark-System-FileAccess-CommandLineTrusted
         title: >-
-          The tool shall never judge the paths named on the command line (the config, input, output, log and
-          results options) by the file-access mode, except a relative input pattern or output path that the
-          configuration file's root key relocates (see DictionaryMark-System-FileAccess-ConfigRootRelocated), shall
-          keep trusted every absolute path, every path when the root option is given, every path when the
-          configuration file has no root key, and the config, log and results options, and shall never let the
-          configuration file's root key widen the allowed folders.
+          The tool shall not judge by the file-access mode the paths named on the command line - the config, log and
+          results options always, and the input and output options unless the configuration file's root key
+          relocates them (see DictionaryMark-System-FileAccess-ConfigRootRelocated).
         justification: |
           The person running the tool chose the command-line paths on purpose; only what an untrusted
-          configuration file names, or moves, needs to be judged, and that file must not be able to move its own
-          boundary.
-        tags: [system]
+          configuration file names, or moves, needs to be judged. An absolute path, a path resolved against the
+          root option, and a path of a run whose configuration file has no root key are therefore never judged.
+        tags: [system, security]
         children:
-          - DictionaryMarkCore-System-FileAccessPolicies
-          - DictionaryMark-Cli-FileAccessConfigRoot
+          - DictionaryMarkCore-System-TrustedPathsNotJudged
+          - DictionaryMark-Cli-FileAccessConfigRootTrusted
         tests:
           - DictionaryMark_FileAccess_CommandLinePaths_AreNotJudged
-          - DictionaryMark_FileAccess_ConfigRootKey_DoesNotWidenAllowedFolders
           - DictionaryMark_FileAccess_CommandLineRootOrAbsolutePaths_StayTrustedUnderConfigRoot
+          - DictionaryMark_FileAccess_ConfigAndResultsPaths_AreNotJudged
+
+      - id: DictionaryMark-System-FileAccess-ConfigRootDoesNotWiden
+        title: >-
+          The tool shall not add the folder named by the configuration file's root key to the folders that the
+          roots mode allows.
+        justification: |
+          The configuration file is not trusted, so it must not be able to move its own boundary by naming a
+          root key outside the folders the person running the tool allowed.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-FileAccessOptions
+          - DictionaryMarkCore-System-FileAccessPolicies
+        tests:
+          - DictionaryMark_FileAccess_ConfigRootKey_DoesNotWidenAllowedFolders
 
       - id: DictionaryMark-System-FileAccess-ConfigRootRelocated
         title: >-
           The tool shall judge by the file-access mode, exactly like the inputs and outputs of configuration-file
-          tables (each literal input and every glob match by the file that was opened, within the 16 MiB limit, each
-          input pattern checked against the never list before any folder is listed, and the output checked before
-          anything is created), every relative input pattern and output path named on the command line that the
-          configuration file's root key relocates - that is, when no root option is given, the file has a root key and
-          the file defines no tables - shall report a refusal as a file-access-denied error with a non-zero exit code
-          and write nothing, and shall allow in the roots mode only the allow-root folders or, without them, the
-          working directory and the folder of the configuration file.
+          tables, every relative input pattern and output path named on the command line that the configuration
+          file's root key relocates - that is, when no root option is given, the file has a root key and the file
+          defines no tables.
         justification: |
           The content of a configuration file is not trusted. Without this requirement its root key could redirect the
           trusted relative command-line paths out of the folders the person running the tool confined the run to,
@@ -837,28 +1044,53 @@ sections:
         tags: [system, security]
         children:
           - DictionaryMark-Cli-FileAccessConfigRoot
-          - DictionaryMarkCore-System-FileAccessPolicies
+          - DictionaryMarkCore-System-FileAccessRelocatedPaths
         tests:
           - DictionaryMark_FileAccess_ConfigRootRelocatedInput_IsDenied
           - DictionaryMark_FileAccess_ConfigRootRelocatedOutput_IsDenied
           - DictionaryMark_FileAccess_ConfigRootRelocatedPathsInsideRoots_AreGenerated
 
+      - id: DictionaryMark-System-FileAccess-RelocatedRefusal
+        title: >-
+          The tool shall report a relocated command-line input or output that the file-access mode refuses as a
+          file-access-denied error with a non-zero exit code, writing neither the output file nor any folder.
+        justification: |
+          A refused relocated path must stop the run visibly and must not leave a file or folder behind where the
+          configuration file tried to redirect the output.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-FileAccessConfigRoot
+          - DictionaryMarkCore-System-FileAccessDenial
+          - DictionaryMarkCore-System-FileAccessOutputs
+        tests:
+          - DictionaryMark_FileAccess_ConfigRootRelocatedInput_IsDenied
+          - DictionaryMark_FileAccess_ConfigRootRelocatedOutput_IsDenied
+
+      - id: DictionaryMark-System-FileAccess-RelocatedDefaultRoots
+        title: >-
+          The tool shall, in the roots mode without an allow-root option, allow relocated command-line inputs and
+          outputs inside the working directory and inside the folder of the configuration file.
+        justification: |
+          Relocated command-line paths are judged like table paths, so they get the same default boundary: the
+          folder the user runs from and the folder of the configuration file.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-FileAccessOptions
+          - DictionaryMarkCore-System-FileAccessRelocatedPaths
+        tests:
+          - DictionaryMark_FileAccess_ConfigRootRelocatedUnderRootsWithoutAllowRoot_AllowsWorkingAndConfigFolders
+
       - id: DictionaryMark-System-FileAccess-ConfigEnvironmentRefused
         title: >-
           The tool shall, whenever a file-access mode other than any is in effect (roots, no-symlinks,
           roots,no-symlinks, or the roots mode that the allow-root option implies), refuse a ${VAR}
-          environment-variable reference in the root key, in an input pattern or in the output path of a
-          configuration file with an error that names the configuration file, the table job and the key, that
-          reveals neither the name nor the value of any variable nor whether it is defined, and that stops the run
-          before any input is read or any output or folder is created, and shall expand such references exactly as
-          before in the default mode and in the any mode.
+          environment-variable reference in an input pattern or in the output path of a configuration-file table
+          with an error that names the configuration file, the table job and the key.
         justification: |
           The content of a configuration file is not trusted, for example when it comes from a pull request built by
           CI. A ${VAR} reference in one of its paths would let it read the process environment, such as a secret in
-          an environment variable, and exfiltrate it through the name of a file it creates or through an error
-          message. Refusing the reference in the restrictive modes, which the person running the tool chose to
-          protect the run, closes that channel; the any mode keeps its documented behavior for configurations that
-          are trusted.
+          an environment variable, and exfiltrate it through the name of a file it creates. Refusing the reference in
+          the restrictive modes, which the person running the tool chose to protect the run, closes that channel.
         tags: [system, security]
         children:
           - DictionaryMark-Cli-FileAccessConfigEnvironment
@@ -866,20 +1098,76 @@ sections:
         tests:
           - DictionaryMark_FileAccess_ConfigOutputEnvironmentVariableAsProcess_RefusedWithoutLeak
           - DictionaryMark_FileAccess_ConfigInputEnvironmentVariableAsProcess_RefusedWithoutLeak
+
+      - id: DictionaryMark-System-FileAccess-ConfigEnvironmentRefusedRoot
+        title: >-
+          The tool shall, whenever a file-access mode other than any is in effect, refuse a ${VAR}
+          environment-variable reference in the root key of a configuration file with an error that names the
+          configuration file and the key root.
+        justification: |
+          The root key moves every relative path of the run, so a ${VAR} reference in it would read the process
+          environment just as one in a table path would.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-ConfigEnvironmentRefusedRoot
+          - DictionaryMarkCore-System-ConfigEnvironmentRefusedRoot
+        tests:
           - DictionaryMark_FileAccess_ConfigRootEnvironmentVariableAsProcess_RefusedForTablesAndRelocatedCommandLine
+
+      - id: DictionaryMark-System-FileAccess-ConfigEnvironmentNoLeak
+        title: >-
+          The tool shall reveal neither the name nor the value of any variable, nor whether it is defined, in the
+          error that refuses an environment-variable reference in a configuration file.
+        justification: |
+          The error message can be published by CI to the author of an untrusted configuration file; it must not
+          become the channel through which the environment leaks.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-ConfigEnvironmentNoLeak
+          - DictionaryMarkCore-System-ConfigEnvironmentNoLeak
+        tests:
+          - DictionaryMark_FileAccess_ConfigOutputEnvironmentVariableAsProcess_RefusedWithoutLeak
+          - DictionaryMark_FileAccess_ConfigInputEnvironmentVariableAsProcess_RefusedWithoutLeak
+          - DictionaryMark_FileAccess_ConfigRootEnvironmentVariableAsProcess_RefusedForTablesAndRelocatedCommandLine
+
+      - id: DictionaryMark-System-FileAccess-ConfigEnvironmentBeforeRead
+        title: >-
+          The tool shall stop the run on a refused environment-variable reference in a configuration file before any
+          input is read and before any output or folder is created.
+        justification: |
+          Stopping before any job runs guarantees that no file named by the reference, and no other output of the
+          untrusted configuration, is created.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-FileAccessConfigEnvironment
+          - DictionaryMarkCore-System-ConfigEnvironmentBeforeAccess
+        tests:
+          - DictionaryMark_FileAccess_ConfigEnvironmentVariableAsProcess_StopsRunBeforeAnyJob
+
+      - id: DictionaryMark-System-FileAccess-ConfigEnvironmentExpandedInAnyMode
+        title: >-
+          The tool shall expand ${VAR} environment-variable references in the root key and in the input patterns and
+          output paths of the table jobs of a configuration file when the file-access mode is any.
+        justification: |
+          The any mode keeps the documented behavior of the default mode for configurations that are trusted.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-ConfigEnvironmentExpanded
+          - DictionaryMarkCore-System-ConfigEnvironmentExpanded
+        tests:
           - DictionaryMark_FileAccess_ConfigEnvironmentVariablesAsProcess_AnyModeStillExpands
+          - DictionaryMark_Config_EnvironmentVariableInRootKey_ExpandedInDefaultAndAnyModes
 
       - id: DictionaryMark-System-FileAccess-CommandLineEnvironmentExpanded
         title: >-
-          The tool shall expand ${VAR} environment-variable references in the paths named on the command line (the
-          config, root, input, output, log and results options) in every file-access mode, including the
-          restrictive modes.
+          The tool shall expand ${VAR} environment-variable references in the paths named on the command line by the
+          config, root, input and output options in every file-access mode, including the restrictive modes.
         justification: |
           The command line is typed by the person running the tool, who can already read their own environment, so
           expanding it exposes nothing; only the untrusted configuration file content is refused.
         tags: [system, security]
         children:
-          - DictionaryMark-Cli-FileAccessConfigEnvironment
+          - DictionaryMark-Cli-CommandLineEnvironmentExpanded
           - DictionaryMarkCore-System-PathResolution
         tests:
           - DictionaryMark_FileAccess_CommandLineEnvironmentVariablesAsProcess_StillExpandedUnderRoots
@@ -889,8 +1177,7 @@ sections:
           The tool shall name a path that a configuration file supplies, or that the configuration file's root key
           relocates, in every denied, not-found, unreadable, invalid-YAML, conflict and write-failure message as it
           was written (a glob match relative to the table's base directory), never as an absolute path on the host,
-          while keeping the file-access-denied keyword and the job label, and shall keep showing the full path of a
-          path named on the command line.
+          while keeping the file-access-denied keyword and the job label.
         justification: |
           The messages, which CI can publish to the author of an untrusted configuration file, must not tell that
           author where the checkout, the working directory or the temporary folders of the runner are. The
@@ -900,3 +1187,15 @@ sections:
           - DictionaryMarkCore-System-WrittenPathMessages
         tests:
           - DictionaryMark_FileAccess_DeniedAndMissingConfigPathsAsProcess_ShowNoHostPath
+
+      - id: DictionaryMark-System-FileAccess-CommandLinePathsInFull
+        title: >-
+          The tool shall name a path given on the command line by its full path in its error messages.
+        justification: |
+          The person running the tool typed the path, so the full path reveals nothing new and tells them exactly
+          which file was meant, whatever the working directory or root.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-System-TrustedPathMessages
+        tests:
+          - DictionaryMark_Generate_MissingCommandLineInput_MessageShowsFullPath

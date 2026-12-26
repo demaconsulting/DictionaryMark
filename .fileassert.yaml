@@ -3,9 +3,9 @@
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
 # Tags: sonarscanner, apimark, sbommark, build-notes, code-quality, code-review, design, verification, user-guide, requirements.
 #
-# NOTE: the apimark test runs in the build job after 'dotnet build' and provides the OTS evidence that ApiMark
+# NOTE: the apimark tests run in the build job after 'dotnet build' and provide the OTS evidence that ApiMark
 # generated the Markdown API reference of the Core library (index, one page per public namespace, the type pages)
-# and documented none of its internal types.
+# and generated no page for any of its internal types.
 # NOTE: the sbommark test runs in the build job after 'dotnet pack' and provides the OTS evidence
 # that SbomMark embedded the CycloneDX and SPDX SBOMs in the package (the SbomMark self-validation
 # covers the rest of its functionality).
@@ -53,6 +53,13 @@ tests:
           - contains: "GenerateJob"
       - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/**/*.md"
         min: 130
+
+  - name: ApiMark_DocumentsOnlyPublicApi
+    description: "ApiMark generated no API reference page for an internal type of the DemaConsulting.DictionaryMark.Core library"
+    tags: [apimark]
+    files:
+      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark.Paths.md"
+        count: 1
       - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/**/*GlobMatcher*"
         count: 0
       - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/**/*FileReferenceResolver*"

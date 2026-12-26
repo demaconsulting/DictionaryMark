@@ -64,6 +64,7 @@ sections:
         tags: [quality]
         children:
           - DictionaryMark-OTS-SbomMark
+          - DictionaryMark-OTS-SbomMark-Verify
 
       - id: DictionaryMark-Quality-StaticAnalysis
         title: >-
@@ -130,6 +131,7 @@ sections:
           - DictionaryMark-OTS-CanvasNet-Render
           - DictionaryMark-OTS-SysML2Tools-Render
           - DictionaryMark-OTS-ApiMark
+          - DictionaryMark-OTS-ApiMark-PublicOnly
 
       - id: DictionaryMark-Quality-TestInfrastructure
         title: >-

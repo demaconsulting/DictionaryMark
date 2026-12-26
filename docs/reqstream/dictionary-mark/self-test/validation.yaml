@@ -9,10 +9,12 @@ sections:
           - title: Validation Requirements
             requirements:
               - id: DictionaryMark-Validation-Run
-                title: The Validation unit shall execute self-validation tests and report results.
+                title: >-
+                  The Validation unit shall run every self-test and print the total number of self-tests and the
+                  numbers that passed and failed.
                 justification: |
-                  Self-validation demonstrates the tool is functioning correctly in its
-                  deployment environment, satisfying tool qualification requirements.
+                  Self-validation demonstrates the tool works in its deployment environment, satisfying tool
+                  qualification requirements; the counts tell the user at a glance whether every self-test passed.
                 tests:
                   - Validation_Run_WithSilentContext_PrintsSummary
                   - Validation_Run_InformationTable_AllRowsHaveSameWidth
@@ -21,67 +23,66 @@ sections:
 
               - id: DictionaryMark-Validation-VersionDisplay
                 title: >-
-                  The Validation unit shall confirm that version display is functioning correctly
-                  in the deployment environment.
+                  The Validation unit shall record the self-test DictionaryMark_VersionDisplay as passed only when the
+                  tool, run with the version flag, exits with code 0 and writes a version number.
                 justification: |
-                  Confirms the --version output path is functioning correctly in the
-                  deployment environment.
+                  Confirms the --version output path works in the deployment environment.
                 tests:
                   - Validation_Run_WithSilentContext_VersionDisplayTestPasses
 
               - id: DictionaryMark-Validation-HelpDisplay
                 title: >-
-                  The Validation unit shall confirm that help display is functioning correctly
-                  in the deployment environment.
+                  The Validation unit shall record the self-test DictionaryMark_HelpDisplay as passed only when the
+                  tool, run with the help flag, exits with code 0 and writes text containing "Usage:" and "Options:".
                 justification: |
-                  Confirms the --help output path is functioning correctly in the
-                  deployment environment.
+                  Confirms the --help output path works in the deployment environment.
                 tests:
                   - Validation_Run_WithSilentContext_HelpDisplayTestPasses
 
               - id: DictionaryMark-Validation-BulletGeneration
                 title: >-
-                  The Validation unit shall confirm that bullet-list generation from YAML input is
-                  functioning correctly in the deployment environment.
+                  The Validation unit shall record the self-test DictionaryMark_BulletGeneration as passed only when
+                  the tool, run on a two-term YAML dictionary with the bullets format, exits with code 0 and writes an
+                  output file containing a bullet entry for each term with its definition.
                 justification: |
-                  Confirms the core bullet-list output path is functioning correctly in the
-                  deployment environment.
+                  Confirms the core bullet-list output path works in the deployment environment.
                 tests:
                   - Validation_Run_WithSilentContext_BulletGenerationTestPasses
 
               - id: DictionaryMark-Validation-TableGeneration
                 title: >-
-                  The Validation unit shall confirm that Markdown table generation from YAML input is
-                  functioning correctly in the deployment environment.
+                  The Validation unit shall record the self-test DictionaryMark_TableGeneration as passed only when
+                  the tool, run on a YAML dictionary with the table format, exits with code 0 and writes an output
+                  file containing the Term and Definition headers and the term with its definition.
                 justification: |
-                  Confirms the core table output path is functioning correctly in the
-                  deployment environment.
+                  Confirms the core table output path works in the deployment environment.
                 tests:
                   - Validation_Run_WithSilentContext_TableGenerationTestPasses
 
               - id: DictionaryMark-Validation-CustomHeaders
                 title: >-
-                  The Validation unit shall confirm that custom column headers in table output are
-                  applied correctly in the deployment environment.
+                  The Validation unit shall record the self-test DictionaryMark_CustomHeaders as passed only when the
+                  tool, run with the table format and custom term and definition headers, exits with code 0 and writes
+                  an output file containing both custom headers.
                 justification: |
-                  Confirms that the --term-header and --def-header options are applied correctly.
+                  Confirms that the --term-header and --def-header options are applied in the deployment environment.
                 tests:
                   - Validation_Run_WithSilentContext_CustomHeadersTestPasses
 
               - id: DictionaryMark-Validation-ConflictDetection
                 title: >-
-                  The Validation unit shall confirm that cross-file conflict detection is functioning
-                  correctly in the deployment environment.
+                  The Validation unit shall record the self-test DictionaryMark_ConflictDetection as passed only when
+                  the tool, run on two YAML dictionaries that define the same term differently, exits with a non-zero
+                  code.
                 justification: |
-                  Confirms that cross-file conflict detection is functioning correctly in the
-                  deployment environment.
+                  Confirms that cross-file conflict detection works in the deployment environment.
                 tests:
                   - Validation_Run_WithSilentContext_ConflictDetectionTestPasses
 
               - id: DictionaryMark-Validation-HiddenEntry
                 title: >-
-                  The Validation unit shall confirm that an entry with visible set to false is omitted
-                  from the generated Markdown in the deployment environment.
+                  The Validation unit shall confirm that an entry with visible set to false is omitted from the
+                  generated Markdown in the deployment environment.
                 justification: |
                   Confirms that machine-only entries are kept out of the human-readable glossary.
                 tests:
@@ -89,8 +90,10 @@ sections:
 
               - id: DictionaryMark-Validation-DeprecatedTable
                 title: >-
-                  The Validation unit shall confirm that the deprecated-terms table is generated
-                  correctly in the deployment environment.
+                  The Validation unit shall record the self-test DictionaryMark_DeprecatedTable as passed only when
+                  the tool, run with the deprecated kind on a deprecated-terms dictionary, exits with code 0 and
+                  writes an output file containing the Not used, Use instead and Where it was used headers and the
+                  term with its replacement.
                 justification: |
                   Confirms that the --kind deprecated output works in the deployment environment.
                 tests:
@@ -126,8 +129,9 @@ sections:
 
               - id: DictionaryMark-Validation-ColumnWidths
                 title: >-
-                  The Validation unit shall confirm that proportional table column widths are generated correctly
-                  in the deployment environment.
+                  The Validation unit shall record the self-test DictionaryMark_ColumnWidths as passed only when the
+                  tool, run with the table format and column widths 25,75, exits with code 0 and writes an output file
+                  whose separator row has 25 and 75 dashes and that contains the term row.
                 justification: |
                   Confirms that the --column-widths option works in the deployment environment.
                 tests:
@@ -135,9 +139,10 @@ sections:
 
               - id: DictionaryMark-Validation-ConfigTables
                 title: >-
-                  The Validation unit shall confirm that configuration-file table jobs, including relative paths
-                  with parent-directory segments and missing output directories, are generated correctly in the
-                  deployment environment.
+                  The Validation unit shall record the self-test DictionaryMark_ConfigTables as passed only when the
+                  tool, run with a configuration file whose two table jobs use parent-directory segments and write
+                  into a missing folder, exits with code 0 and writes both outputs, each containing the term in its
+                  own format.
                 justification: |
                   Path handling differs between operating systems, so configuration-file generation must be
                   confirmed on each deployment platform.
@@ -157,8 +162,8 @@ sections:
 
               - id: DictionaryMark-Validation-ResultsFolder
                 title: >-
-                  The Validation class shall create the missing folder of the results file, and report an
-                  error with exit code 1 when the results file cannot be written.
+                  The Validation class shall create the missing folder of the results file, and report an error with
+                  exit code 1 when the results file cannot be written.
                 justification: |
                   CI pipelines collect results from folders such as `artifacts/results/` that may not exist
                   yet; a results file that cannot be written must be reported, not lost silently.

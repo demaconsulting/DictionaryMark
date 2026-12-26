@@ -8,17 +8,24 @@ sections:
         requirements:
           - id: DictionaryMark-OTS-SbomMark
             title: >-
-              SbomMark shall embed CycloneDX and SPDX SBOMs in the tool package and verify them against the
-              package.
+              SbomMark shall embed a CycloneDX SBOM and an SPDX SBOM in the tool package.
             justification: |
               DemaConsulting.SbomMark.MSBuild runs during 'dotnet pack' and embeds a CycloneDX 1.6 and
               an SPDX 2.3 SBOM in the NuGet tool package, naming every shipped binary under the
-              component that brought it. The DemaConsulting.SbomMark.Tool command 'sbommark' then
-              verifies that the SBOMs still describe the files of the package and checks them against
-              a conformance profile. The tool's self-validation covers SBOM generation and package
-              verification, and FileAssert checks that the package built by CI carries both SBOMs.
+              component that brought it. The tool's self-validation covers the generation of both
+              formats, and FileAssert checks that the package built by CI carries both SBOMs.
             tags: [ots]
             tests:
               - SbomMarkTool_GenerateBothFormats
-              - SbomMarkTool_VerifyPackage
               - SbomMark_PackageSboms
+
+          - id: DictionaryMark-OTS-SbomMark-Verify
+            title: >-
+              SbomMark shall verify that the SBOMs embedded in the tool package describe the files of the package.
+            justification: |
+              The DemaConsulting.SbomMark.Tool command 'sbommark' verifies that the SBOMs still describe
+              the files of the package and checks them against a conformance profile, so the SBOM cannot
+              drift from what is released. The tool's self-validation covers package verification.
+            tags: [ots]
+            tests:
+              - SbomMarkTool_VerifyPackage
