@@ -1503,14 +1503,15 @@ public class ContextTests
     ///     configuration-table job (one with an index, so its input is judged) reads the file under the policy.
     /// </summary>
     /// <remarks>
-    ///     A one-term dictionary is written at the path when no file is there, so a denial is the only possible
-    ///     failure; the file is deleted again afterwards only when this helper created it. The library resolves the
-    ///     real path of the file itself (including the macOS <c>/var</c> link of the temporary folder).
+    ///     A one-term dictionary is written at the path when no file is there, so a denial is the only expected
+    ///     failure; any other failure fails the calling test rather than counting as "allowed". The file is deleted
+    ///     again afterwards only when this helper created it. The library resolves the real path of the file itself
+    ///     (including the macOS <c>/var</c> link of the temporary folder).
     /// </remarks>
     /// <param name="policy">The policy.</param>
     /// <param name="baseDirectory">The trusted folder the lookup starts from.</param>
     /// <param name="path">The full path of the file; its folder must exist.</param>
-    /// <returns><see langword="true"/> when the policy allows it.</returns>
+    /// <returns><see langword="true"/> when the policy allows it and the job succeeds.</returns>
     private static bool Allows(FileAccessPolicy policy, string baseDirectory, string path)
     {
         // Give the job a valid dictionary to read when the file does not exist yet
@@ -1522,10 +1523,19 @@ public class ContextTests
 
         try
         {
-            // An indexed job is judged by the policy; only a denial counts as "not allowed"
+            // An indexed job is judged by the policy; a denial counts as "not allowed"
             var job = TableJob.Create(1, [path], null, baseDirectory, [], configDirectory: baseDirectory);
             var result = DictionaryGenerator.GenerateJob(job, policy);
-            return !result.Errors.Any(error => error.Kind == GenerationErrorKind.FileAccessDenied);
+            if (result.Errors.Any(error => error.Kind == GenerationErrorKind.FileAccessDenied))
+            {
+                return false;
+            }
+
+            // Without a denial the job must succeed, so an unrelated failure cannot pass as "allowed"
+            Assert.True(
+                result.Succeeded,
+                $"Unexpected failure for '{path}': {string.Join("; ", result.Errors.Select(error => error.ToString()))}");
+            return true;
         }
         finally
         {
