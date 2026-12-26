@@ -59,7 +59,7 @@ examples:
 Each of these errors exits 1 (examples: [[#conflict]], [[#bad-entry]], and
 [[#bad-config]]). For `matched no files` or `was not found`, also check the
 current folder for --input, and quote a glob pattern so that the shell does
-not expand it.
+not expand it. Choose the any mode with --file-access any.
 
 - `Unsupported argument 'help'`: `help` is the help command only as the first
   argument (example: [[#help-not-first]]); anywhere else it is an unknown
