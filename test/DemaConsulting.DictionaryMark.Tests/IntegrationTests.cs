@@ -2659,4 +2659,146 @@ public class IntegrationTests
         Assert.Equal(1, exitCode);
         Assert.Contains($"Error: Input file '{fullPath}' was not found.", output);
     }
+
+    /// <summary>
+    ///     Test that a configuration file that cannot be read (its path names a folder) is reported with its name and
+    ///     exit code 1, before any table runs.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_Config_UnreadableFile_ReturnsErrorNamingFile()
+    {
+        // Arrange: a folder where the configuration file is expected
+        using var tmpDir = new TemporaryDirectory();
+        var folder = PathIn(tmpDir, "dictionarymark.yaml");
+        Directory.CreateDirectory(folder);
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", folder);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains($"Config file '{folder}': cannot be read", output);
+    }
+
+    /// <summary>
+    ///     Test that configuration files with the wrong structure (a list or a scalar as the root, a key of the wrong
+    ///     type) are each reported with the file and the structural problem, and exit code 1.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_Config_WrongStructure_ReturnsErrorNamingFileAndProblem()
+    {
+        // Arrange: a list root, a scalar root, and a tables key that is not a sequence
+        using var tmpDir = new TemporaryDirectory();
+        var listRoot = WriteFile(tmpDir, "list.yaml", "- format: table\n");
+        var scalarRoot = WriteFile(tmpDir, "scalar.yaml", "table\n");
+        var wrongKeyType = WriteFile(tmpDir, "tables.yaml", "tables: 5\n");
+
+        // Act
+        var listExit = Runner.Run(out var listOutput, "dotnet", _dllPath, "--config", listRoot);
+        var scalarExit = Runner.Run(out var scalarOutput, "dotnet", _dllPath, "--config", scalarRoot);
+        var keyExit = Runner.Run(out var keyOutput, "dotnet", _dllPath, "--config", wrongKeyType);
+
+        // Assert
+        Assert.Equal(1, listExit);
+        Assert.Contains($"Config file '{listRoot}': root must be a YAML mapping, but found Sequence", listOutput);
+        Assert.Equal(1, scalarExit);
+        Assert.Contains($"Config file '{scalarRoot}': root must be a YAML mapping, but found Scalar", scalarOutput);
+        Assert.Equal(1, keyExit);
+        Assert.Contains($"Config file '{wrongKeyType}': key 'tables' must be a non-empty sequence of table jobs", keyOutput);
+    }
+
+    /// <summary>
+    ///     Test that an empty --column-widths value, and a value with an empty weight, are rejected with the documented
+    ///     error and exit code 1.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_Generate_ColumnWidthsEmptyValue_ReturnsError()
+    {
+        // Act
+        var empty = Runner.Run(out var emptyOutput, "dotnet", _dllPath, "--column-widths", string.Empty);
+        var trailing = Runner.Run(out var trailingOutput, "dotnet", _dllPath, "--column-widths", "25,");
+
+        // Assert
+        Assert.Equal(1, empty);
+        Assert.Contains("--column-widths requires 2 or 3 comma-separated positive integers", emptyOutput);
+        Assert.Equal(1, trailing);
+        Assert.Contains("--column-widths requires 2 or 3 comma-separated positive integers", trailingOutput);
+    }
+
+    /// <summary>
+    ///     Test that the messages of configuration tables whose input cannot be read (a folder), whose input is invalid
+    ///     YAML, whose inputs conflict, or whose output cannot be written name the paths as written and reveal no host
+    ///     directory on the console or in the log file.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_FailureMessagesAsProcess_ShowWrittenPathsOnly()
+    {
+        // Arrange: one table per kind of failure
+        using var tmpDir = new TemporaryDirectory();
+        Directory.CreateDirectory(PathIn(tmpDir, "config/folder.yaml"));
+        WriteFile(tmpDir, "config/bad.yaml", "Alpha: [unclosed\n");
+        WriteFile(tmpDir, "config/a.yaml", "API: One\n");
+        WriteFile(tmpDir, "config/b.yaml", "API: Two\n");
+        Directory.CreateDirectory(PathIn(tmpDir, "config/out/blocked.md"));
+        var config = WriteFile(
+            tmpDir,
+            "config/dictionarymark.yaml",
+            "tables:\n  - input: folder.yaml\n    output: a.md\n"
+            + "  - input: bad.yaml\n    output: b.md\n"
+            + "  - input: [a.yaml, b.yaml]\n    output: c.md\n"
+            + "  - input: a.yaml\n    output: out/blocked.md\n");
+        var log = PathIn(tmpDir, "run.log");
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config, "--log", log);
+
+        // Assert: each failure names the path as written
+        Assert.Equal(1, exitCode);
+        Assert.Contains("table job 1 ('a.md'): Failed to read file 'folder.yaml': The file 'folder.yaml' is not a regular file.", output);
+        Assert.Contains("table job 2 ('b.md'): Invalid YAML in file 'bad.yaml': ", output);
+        Assert.Contains("table job 3 ('c.md'): Conflict: term 'API' differs in definition between a.yaml and b.yaml.", output);
+        Assert.Contains("table job 4 ('out/blocked.md'): Failed to write output file 'out/blocked.md': ", output);
+
+        // Assert: no host directory is revealed on the console or in the log
+        foreach (var text in new[] { output, File.ReadAllText(log) })
+        {
+            Assert.DoesNotContain(tmpDir.DirectoryPath, text);
+        }
+    }
+
+    /// <summary>
+    ///     Test that an --allow-root naming a network location is a usage error with exit code 1, decided before any
+    ///     input is read.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_NetworkAllowRootAsProcess_IsUsageError()
+    {
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--allow-root", "//dictionarymark-test.invalid/share");
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: The folder '//dictionarymark-test.invalid/share' of --allow-root is a network location", output);
+    }
+
+    /// <summary>
+    ///     Test that an --allow-root folder on a file system that is not known to be local (Linux's /proc) is a usage
+    ///     error with exit code 1 that names the workaround. Linux only.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_AllowRootNotLocalAsProcess_IsUsageError()
+    {
+        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc/self"))
+        {
+            Assert.Skip("This scenario needs Linux and its /proc file system.");
+        }
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--allow-root", "/proc");
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: The folder '/proc' of --allow-root is not on a file system known to be local", output);
+        Assert.Contains("use --file-access any.", output);
+    }
 }

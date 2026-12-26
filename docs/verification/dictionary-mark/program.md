@@ -125,11 +125,11 @@ written, no Markdown bullet may be printed, and the exit code must be zero. This
 precedence over generation.
 This scenario is tested by `Program_Run_ActionFlagWithInputs_SkipsGeneration`.
 
-**Program_Run_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne**: `Program.Main` is invoked with
+**Program_Main_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne**: `Program.Main` is invoked with
 `["--input", input]`, where the input is malformed YAML. The exit code must be 1; standard error must start with
 `Error: `, name the input file, and contain no `Unexpected error`; and standard output must contain no Markdown. This
 confirms end to end that an invalid dictionary file is reported through `ReportGeneration` as an expected failure.
-This scenario is tested by `Program_Run_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne`.
+This scenario is tested by `Program_Main_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne`.
 
 The help scenario `Program_Run_WithHelpFlag_DisplaysUsageInformation` also asserts that the usage
 text lists `--config FILE`, `--column-widths LIST`, `--root DIR`, `--file-access MODE` (with all

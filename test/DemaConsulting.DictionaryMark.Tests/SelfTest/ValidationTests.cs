@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.SelfTest;
 using DemaConsulting.DictionaryMark.Utilities;
@@ -30,6 +32,22 @@ namespace DemaConsulting.DictionaryMark.Tests.SelfTest;
 [Collection("Sequential")]
 public class ValidationTests
 {
+    /// <summary>The number of self-validation tests that <see cref="Validation.Run"/> performs.</summary>
+    private const int SelfValidationTestCount = 11;
+
+    /// <summary>
+    ///     Reads one count of the validation summary (a line <c>{label}: {count}</c>).
+    /// </summary>
+    /// <param name="log">The captured output.</param>
+    /// <param name="label">The label of the line, for example <c>Passed</c>.</param>
+    /// <returns>The count.</returns>
+    private static int SummaryCount(string log, string label)
+    {
+        var match = Regex.Match(log, $@"^{Regex.Escape(label)}: (\d+)\s*$", RegexOptions.Multiline);
+        Assert.True(match.Success, $"The summary line '{label}: <count>' was not found.");
+        return int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>
     ///     Test that Run throws ArgumentNullException when context is null.
     /// </summary>
@@ -44,7 +62,8 @@ public class ValidationTests
     }
 
     /// <summary>
-    ///     Test that Run prints a summary containing total, passed, and failed counts.
+    ///     Test that Run prints a summary with the numeric total, passed and failed counts of the self-validation
+    ///     tests, and that the total is the sum of the other two.
     /// </summary>
     [Fact]
     public void Validation_Run_WithSilentContext_PrintsSummary()
@@ -59,11 +78,15 @@ public class ValidationTests
             Validation.Run(context);
         }
 
-        // Assert: verify summary lines are written to log file
+        // Assert: the summary counts every self-validation test, all passed, and the counts are consistent
         var logContent = File.ReadAllText(logFile);
-        Assert.Contains("Total Tests:", logContent);
-        Assert.Contains("Passed:", logContent);
-        Assert.Contains("Failed:", logContent);
+        var total = SummaryCount(logContent, "Total Tests");
+        var passed = SummaryCount(logContent, "Passed");
+        var failed = SummaryCount(logContent, "Failed");
+        Assert.Equal(SelfValidationTestCount, total);
+        Assert.Equal(SelfValidationTestCount, passed);
+        Assert.Equal(0, failed);
+        Assert.Equal(total, passed + failed);
     }
 
     /// <summary>
@@ -97,10 +120,11 @@ public class ValidationTests
         // Act: run validation with TRX results output
         Validation.Run(context);
 
-        // Assert: verify TRX file is created with expected content
+        // Assert: the file is a TRX document whose root is TestRun and which holds one result per self-validation test
         Assert.True(File.Exists(trxFile));
-        var content = File.ReadAllText(trxFile);
-        Assert.Contains("<TestRun", content);
+        var document = XDocument.Load(trxFile);
+        Assert.Equal("TestRun", document.Root!.Name.LocalName);
+        Assert.Equal(SelfValidationTestCount, document.Descendants().Count(element => element.Name.LocalName == "UnitTestResult"));
     }
 
     /// <summary>
@@ -118,10 +142,12 @@ public class ValidationTests
         // Act: run validation with XML results output
         Validation.Run(context);
 
-        // Assert: verify XML file is created with JUnit format content
+        // Assert: the file is a JUnit document whose root is testsuites and which holds one test case per
+        // self-validation test
         Assert.True(File.Exists(xmlFile));
-        var content = File.ReadAllText(xmlFile);
-        Assert.Contains("<testsuites", content);
+        var document = XDocument.Load(xmlFile);
+        Assert.Equal("testsuites", document.Root!.Name.LocalName);
+        Assert.Equal(SelfValidationTestCount, document.Descendants("testcase").Count());
     }
 
     /// <summary>

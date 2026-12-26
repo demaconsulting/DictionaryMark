@@ -742,6 +742,44 @@ public class ContextTests
         Assert.Equal("Seen in", context.WhereHeader);
     }
 
+    /// <summary>Test that --kind selects the input kind, in any letter case.</summary>
+    [Fact]
+    public void Context_Create_KindOption_SelectsInputKind()
+    {
+        // Act
+        using var deprecated = Context.Create(["--kind", "DEPRECATED"]);
+        using var terms = Context.Create(["--kind", "terms"]);
+
+        // Assert
+        Assert.Equal(InputKind.Deprecated, deprecated.Kind);
+        Assert.Equal(InputKind.Terms, terms.Kind);
+    }
+
+    /// <summary>Test that --use-header and --where-header set the deprecated-table headers.</summary>
+    [Fact]
+    public void Context_Create_UseAndWhereHeaderOptions_SetHeaders()
+    {
+        // Act
+        using var context = Context.Create(["--use-header", "Prefer", "--where-header", "Seen in"]);
+
+        // Assert
+        Assert.Equal("Prefer", context.UseHeader);
+        Assert.Equal("Seen in", context.WhereHeader);
+    }
+
+    /// <summary>Test that the context records whether --term-header was given, so a default can depend on the kind.</summary>
+    [Fact]
+    public void Context_Create_TermHeaderOption_TrackedAsSpecified()
+    {
+        // Act
+        using var given = Context.Create(["--term-header", "Avoid"]);
+        using var notGiven = Context.Create(["--kind", "deprecated"]);
+
+        // Assert
+        Assert.True(given.TermHeaderSpecified);
+        Assert.Equal("Avoid", given.TermHeader);
+        Assert.False(notGiven.TermHeaderSpecified);
+    }
     /// <summary>Test that an invalid --kind value is rejected.</summary>
     [Fact]
     public void Context_Create_InvalidKind_ThrowsArgumentException()

@@ -111,7 +111,7 @@ sections:
               - Program_Run_WithValidateFlag_RunsValidation
               - Program_Run_NoArguments_DisplaysUsageHint
               - Program_Run_MultipleTableJobs_ReportsErrorsInJobOrderThenRunErrors
-              - Program_Run_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne
+              - Program_Main_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne
 
           - id: DictionaryMark-Program-ExpectedErrors
             title: >-
@@ -127,6 +127,6 @@ sections:
             tests:
               - Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName
               - Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne
-              - Program_Run_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne
+              - Program_Main_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne
               - Program_IsExpectedError_ExpectedFailure_ReturnsTrue
               - Program_IsExpectedError_UnexpectedFailure_ReturnsFalse

@@ -78,7 +78,7 @@ public class PathHelpersTests
     }
 
     /// <summary>
-    ///     Test that SafePathCombine throws ArgumentException for absolute paths.
+    ///     Test that SafePathCombine throws ArgumentException for an absolute path that lies outside the base folder.
     /// </summary>
     [Fact]
     public void PathHelpers_SafePathCombine_AbsolutePath_ThrowsArgumentException()
@@ -293,5 +293,23 @@ public class PathHelpersTests
     {
         // Arrange & Act & Assert: a path with a null character is not a valid path on any platform
         Assert.ThrowsAny<ArgumentException>(() => PathHelpers.CreateParentDirectory("out\0put/result.md"));
+    }
+
+    /// <summary>
+    ///     Test that SafePathCombine accepts an absolute path that lies inside the base folder and returns it, because
+    ///     only a path that resolves outside the base is rejected.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_SafePathCombine_AbsolutePathInsideBase_ReturnsIt()
+    {
+        // Arrange: a base folder and an absolute path below it
+        var basePath = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "project"));
+        var inside = Path.Combine(basePath, "docs", "file.txt");
+
+        // Act
+        var result = PathHelpers.SafePathCombine(basePath, inside);
+
+        // Assert
+        Assert.Equal(inside, result);
     }
 }

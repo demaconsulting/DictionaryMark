@@ -572,7 +572,7 @@ public class ProgramTests
     ///     the file on stderr, writes no Markdown to stdout, and returns exit code 1.
     /// </summary>
     [Fact]
-    public void Program_Run_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne()
+    public void Program_Main_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne()
     {
         // Arrange: a malformed YAML dictionary; capture stdout and stderr
         using var tmpDir = new TemporaryDirectory();
