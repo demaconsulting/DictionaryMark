@@ -123,4 +123,73 @@ public class PathsSubsystemTests
             Environment.SetEnvironmentVariable(Name, null);
         }
     }
+
+    /// <summary>
+    ///     Test that strict resolution resolves a relative literal path and a relative glob against the base directory
+    ///     into the full paths of the files they name.
+    /// </summary>
+    [Fact]
+    public void PathsSubsystem_FileMatching_LiteralAndGlob_ResolvedAgainstBaseDirectory()
+    {
+        // Arrange: a base folder holding one literal file and two files matched by a glob
+        using var tmpDir = new TestDirectory();
+        var literal = tmpDir.GetFilePath(Path.Combine("base", "main.yaml"));
+        var first = tmpDir.GetFilePath(Path.Combine("base", "glossary", "a.yaml"));
+        var second = tmpDir.GetFilePath(Path.Combine("base", "glossary", "b.yaml"));
+        File.WriteAllText(literal, "Main: m\n");
+        File.WriteAllText(first, "A: a\n");
+        File.WriteAllText(second, "B: b\n");
+        var baseDirectory = Path.Combine(tmpDir.DirectoryPath, "base");
+
+        // Act
+        var files = GlobMatcher.Resolve(["main.yaml", "glossary/*.yaml"], baseDirectory);
+
+        // Assert: the full path of every named file, rooted at the base folder
+        Assert.Equal([Path.GetFullPath(first), Path.GetFullPath(second), Path.GetFullPath(literal)], files);
+    }
+
+    /// <summary>
+    ///     Test that strict resolution returns each file once, in sorted order, however many patterns name it and in
+    ///     whatever order the patterns are written.
+    /// </summary>
+    [Fact]
+    public void PathsSubsystem_FileMatching_DuplicatesAndOrder_SortedAndDeduplicated()
+    {
+        // Arrange: three files; the patterns name them out of order and name two of them twice
+        using var tmpDir = new TestDirectory();
+        var alpha = tmpDir.GetFilePath("alpha.yaml");
+        var beta = tmpDir.GetFilePath("Beta.yaml");
+        var gamma = tmpDir.GetFilePath("gamma.yaml");
+        File.WriteAllText(alpha, "A: a\n");
+        File.WriteAllText(beta, "B: b\n");
+        File.WriteAllText(gamma, "G: g\n");
+
+        // Act
+        var files = GlobMatcher.Resolve(["gamma.yaml", "*.yaml", "alpha.yaml", "./gamma.yaml"], tmpDir.DirectoryPath);
+
+        // Assert: each file once, in case-insensitive order
+        Assert.Equal([Path.GetFullPath(alpha), Path.GetFullPath(beta), Path.GetFullPath(gamma)], files);
+    }
+
+    /// <summary>
+    ///     Test that strict resolution fails for a glob that matches nothing and for a literal file that does not
+    ///     exist, naming the pattern as written or the full path of the missing file.
+    /// </summary>
+    [Fact]
+    public void PathsSubsystem_FileMatching_UnmatchedPattern_FailsNamingThePattern()
+    {
+        // Arrange: a folder with one file that neither failing pattern names
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "T: t\n");
+
+        // Act
+        var glob = Assert.Throws<InvalidOperationException>(
+            () => GlobMatcher.Resolve(["terms.yaml", "glossary/*.json"], tmpDir.DirectoryPath));
+        var literal = Assert.Throws<InvalidOperationException>(
+            () => GlobMatcher.Resolve(["absent.yaml"], tmpDir.DirectoryPath));
+
+        // Assert: the glob is named as written, the missing literal by its full path
+        Assert.Equal("Input pattern 'glossary/*.json' matched no files.", glob.Message);
+        Assert.Equal($"Input file '{Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "absent.yaml")}' was not found.", literal.Message);
+    }
 }

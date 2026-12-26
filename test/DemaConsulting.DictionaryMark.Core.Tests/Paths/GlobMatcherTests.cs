@@ -301,10 +301,10 @@ public class GlobMatcherTests
     [Fact]
     public void GlobMatcher_Resolve_UncPath_ResolvesOnWindows()
     {
-        // This scenario is only meaningful on Windows where the local administrative share is reachable.
+        // This scenario exists only on Windows, where the local administrative share can be reached
         if (!OperatingSystem.IsWindows())
         {
-            return;
+            Assert.Skip("UNC paths exist only on Windows.");
         }
 
         // Arrange: express a temporary file through \\localhost\X$ if that share is reachable
@@ -315,8 +315,7 @@ public class GlobMatcherTests
         var unc = $@"\\localhost\{drive}$" + file[2..];
         if (!File.Exists(unc))
         {
-            // Administrative shares are unavailable on this machine; nothing to verify
-            return;
+            Assert.Skip($"The administrative share '\\\\localhost\\{drive}$' cannot be reached on this machine.");
         }
 
         // Act

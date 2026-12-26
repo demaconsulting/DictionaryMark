@@ -138,12 +138,15 @@ public class PathResolverTests
         Assert.Equal(expected, result);
     }
 
-    /// <summary>Test that a null path is rejected.</summary>
+    /// <summary>Test that a null path is rejected naming the parameter.</summary>
     [Fact]
     public void PathResolver_ContainsEnvironmentReference_NullPath_ThrowsArgumentNullException()
     {
-        // Act / Assert
-        Assert.Throws<ArgumentNullException>(() => PathResolver.ContainsEnvironmentReference(null!));
+        // Act
+        var ex = Assert.Throws<ArgumentNullException>(() => PathResolver.ContainsEnvironmentReference(null!));
+
+        // Assert
+        Assert.Equal("path", ex.ParamName);
     }
 
     /// <summary>
@@ -211,6 +214,134 @@ public class PathResolverTests
         Assert.Throws<ArgumentNullException>(() => PathResolver.ExpandEnvironmentVariables(null!, "d"));
         Assert.Throws<ArgumentNullException>(() => PathResolver.ResolveExistingDirectory(null!, "base", "d"));
         Assert.Throws<ArgumentNullException>(() => PathResolver.ResolveDirectory("p", null!, "d"));
+    }
+
+    /// <summary>
+    ///     Test that a variable set to an empty value is refused like an undefined one, with a message naming the
+    ///     variable, the description and the path as written.
+    /// </summary>
+    /// <remarks>
+    ///     .NET removes a variable that is set to an empty string, so the empty value reaches the resolver as
+    ///     "not set"; the observable rule under test is that an empty value never expands to an empty path segment.
+    /// </remarks>
+    [Fact]
+    public void PathResolver_ExpandEnvironmentVariables_EmptyValue_ThrowsNamingVariable()
+    {
+        // Arrange: the variable set to an empty value
+        Environment.SetEnvironmentVariable(VariableName, string.Empty);
+        var path = "${" + VariableName + "}/file.md";
+        try
+        {
+            // Act
+            var ex = Assert.Throws<InvalidOperationException>(() => PathResolver.ExpandEnvironmentVariables(path, "glossary path"));
+
+            // Assert: the message names the variable, the description and the path as written
+            Assert.Equal($"Environment variable '{VariableName}' referenced by glossary path '{path}' is not defined.", ex.Message);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(VariableName, null);
+        }
+    }
+
+    /// <summary>
+    ///     Test that resolving a path through a variable set to an empty value is refused instead of resolving to the
+    ///     base directory.
+    /// </summary>
+    [Fact]
+    public void PathResolver_ResolvePath_EmptyValue_ThrowsNamingVariable()
+    {
+        // Arrange: the variable set to an empty value, and a path that would collapse to the base without it
+        using var tmpDir = new TestDirectory();
+        Environment.SetEnvironmentVariable(VariableName, string.Empty);
+        var path = "${" + VariableName + "}";
+        try
+        {
+            // Act
+            var ex = Assert.Throws<InvalidOperationException>(
+                () => PathResolver.ResolvePath(path, tmpDir.DirectoryPath, "output path"));
+
+            // Assert: refused, naming the variable, the description and the path as written
+            Assert.Equal($"Environment variable '{VariableName}' referenced by output path '{path}' is not defined.", ex.Message);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(VariableName, null);
+        }
+    }
+
+    /// <summary>Test that each null argument of ResolvePath is rejected naming that parameter.</summary>
+    /// <param name="parameter">The parameter passed as null.</param>
+    [Theory]
+    [InlineData("path")]
+    [InlineData("baseDirectory")]
+    [InlineData("description")]
+    public void PathResolver_ResolvePath_NullArgument_ThrowsNamingParameter(string parameter)
+    {
+        // Arrange
+        var (path, baseDirectory, description) = ArgumentsWithNull(parameter);
+
+        // Act
+        var ex = Assert.Throws<ArgumentNullException>(() => PathResolver.ResolvePath(path, baseDirectory, description));
+
+        // Assert
+        Assert.Equal(parameter, ex.ParamName);
+    }
+
+    /// <summary>Test that each null argument of ResolveDirectory is rejected naming that parameter.</summary>
+    /// <param name="parameter">The parameter passed as null.</param>
+    [Theory]
+    [InlineData("path")]
+    [InlineData("baseDirectory")]
+    [InlineData("description")]
+    public void PathResolver_ResolveDirectory_NullArgument_ThrowsNamingParameter(string parameter)
+    {
+        // Arrange
+        var (path, baseDirectory, description) = ArgumentsWithNull(parameter);
+
+        // Act
+        var ex = Assert.Throws<ArgumentNullException>(() => PathResolver.ResolveDirectory(path, baseDirectory, description));
+
+        // Assert
+        Assert.Equal(parameter, ex.ParamName);
+    }
+
+    /// <summary>
+    ///     Test that each null argument of ResolveExistingDirectory is rejected naming that parameter, before the file
+    ///     system is consulted.
+    /// </summary>
+    /// <param name="parameter">The parameter passed as null.</param>
+    [Theory]
+    [InlineData("path")]
+    [InlineData("baseDirectory")]
+    [InlineData("description")]
+    public void PathResolver_ResolveExistingDirectory_NullArgument_ThrowsNamingParameter(string parameter)
+    {
+        // Arrange
+        var (path, baseDirectory, description) = ArgumentsWithNull(parameter);
+
+        // Act
+        var ex = Assert.Throws<ArgumentNullException>(() => PathResolver.ResolveExistingDirectory(path, baseDirectory, description));
+
+        // Assert
+        Assert.Equal(parameter, ex.ParamName);
+    }
+
+    /// <summary>Test that each null argument of ExpandEnvironmentVariables is rejected naming that parameter.</summary>
+    /// <param name="parameter">The parameter passed as null.</param>
+    [Theory]
+    [InlineData("path")]
+    [InlineData("description")]
+    public void PathResolver_ExpandEnvironmentVariables_NullArgument_ThrowsNamingParameter(string parameter)
+    {
+        // Arrange
+        var (path, _, description) = ArgumentsWithNull(parameter);
+
+        // Act
+        var ex = Assert.Throws<ArgumentNullException>(() => PathResolver.ExpandEnvironmentVariables(path, description));
+
+        // Assert
+        Assert.Equal(parameter, ex.ParamName);
     }
 
     /// <summary>Test that an existing relative directory resolves to its full path.</summary>
@@ -419,4 +550,14 @@ public class PathResolverTests
         Assert.False(PathResolver.IsInvalidPathException(new IOException("io")));
         Assert.False(PathResolver.IsInvalidPathException(new InvalidOperationException("op")));
     }
+
+    /// <summary>
+    ///     Builds valid arguments for a resolver method with the named one replaced by null.
+    /// </summary>
+    /// <param name="parameter">The parameter to pass as null: <c>path</c>, <c>baseDirectory</c> or <c>description</c>.</param>
+    /// <returns>The path, base directory and description arguments.</returns>
+    private static (string Path, string BaseDirectory, string Description) ArgumentsWithNull(string parameter) =>
+        (parameter == "path" ? null! : "p",
+         parameter == "baseDirectory" ? null! : Path.GetTempPath(),
+         parameter == "description" ? null! : "d");
 }

@@ -135,6 +135,31 @@ public class FileAccessPolicyTests
     }
 
     /// <summary>
+    ///     Validates that a root folder that does not exist when the policy is created is accepted at creation (only a
+    ///     null, empty or invalid root is rejected), and that the policy then allows no file, whether the request names a
+    ///     file in the missing folder or a file in a folder created there later.
+    /// </summary>
+    [Fact]
+    public void FileAccessPolicy_UnderRoots_NonexistentRoot_IsCreatedAndAllowsNothing()
+    {
+        // Arrange: a root that does not exist yet
+        using var directory = new FileTestDirectory();
+        var root = Path.GetFullPath(directory.Combine("missing"));
+
+        // Act
+        var policy = FileAccessPolicy.UnderRoots(root);
+        var whileMissing = policy.Check(Request(root, Path.Combine(root, "a.txt"), Path.Combine(root, "a.txt")));
+        Directory.CreateDirectory(root);
+        var onceCreated = policy.Check(Request(root, Path.Combine(root, "a.txt"), Path.Join(FileTestSupport.Canonical(root), "a.txt")));
+
+        // Assert: created and named like any roots policy, yet nothing in the root is allowed
+        Assert.Equal("roots", policy.Name);
+        Assert.True(policy.RequiresRealPath);
+        Assert.False(whileMissing.IsAllowed);
+        Assert.False(onceCreated.IsAllowed);
+    }
+
+    /// <summary>
     ///     Validates that a file written inside a root whose real path lies outside every root is denied with a reason
     ///     and a hint.
     /// </summary>
