@@ -37,8 +37,10 @@ OTS tools, which build, test, lint, and document the library and the tool but ne
 OTS items are verified by exercising their required functionality within the DictionaryMark
 CI pipeline. Each OTS item has a dedicated requirements file and verification document: under
 `docs/reqstream/ots/` and `docs/verification/ots/` for runtime OTS items, and under
-`docs/reqstream/ots/tools/` and `docs/verification/ots/tools/` for OTS tools. Verification evidence is drawn from
-CI pipeline execution logs, self-validation output, and artifact assertions.
+`docs/reqstream/ots/tools/` and `docs/verification/ots/tools/` for OTS tools. Runtime OTS items are verified by the
+integration tests of `test/OtsSoftwareTests/`, one test file per item, which prove each feature that DictionaryMark
+or DictionaryMarkCore uses directly against the OTS API. OTS tools are verified by evidence drawn from CI pipeline
+execution logs, self-validation output, and artifact assertions.
 
 Tools that ship with a built-in self-validation suite (BuildMark, CanvasNet, FileAssert, LintMark,
 ReqStream, ReviewMark, SarifMark, SbomMark, SonarMark, SysML2Tools, TextLint, VersionMark, and YamlLint) are run with
@@ -71,20 +73,27 @@ Evidence is collected for each OTS item through one or more of the following mec
 - **xUnit test-run results**: xUnit is verified by self-validation evidence embedded in the
   CI test run itself; every test discovered, executed, and reported by xUnit provides evidence
   that the framework is functioning correctly.
-- **Unit tests of the DictionaryMarkCore library**, for an OTS library that the library uses at run time: YamlDotNet is
-  verified by the `YamlDictionaryLoader` unit tests and Microsoft.Extensions.FileSystemGlobbing by the `GlobMatcher`
-  unit tests, which run the real OTS library.
-- **Integration tests of DictionaryMark**, for a library that the tool uses at run time:
-  DemaConsulting.HelpCards is verified by the HelpCommand unit tests, which validate the shipped
-  cards with warnings treated as errors, and by the integration tests that run the compiled tool
-  with `help` arguments and run every command example of the cards.
+- **Integration tests of the runtime OTS items**: each runtime OTS item is qualified by its own test file in the
+  repository-level project `test/OtsSoftwareTests/` (`YamlDotNetTests.cs`, `FileSystemGlobbingTests.cs`,
+  `TestResultsTests.cs` and `HelpCardsTests.cs`). The tests call the OTS API directly, with the package versions that
+  ship, and the OTS requirements link only these tests. The project references no local project, so the evidence
+  does not depend on the behavior of the consuming units. CI runs the project with the rest of the solution on every
+  platform of the matrix, and its TRX results feed ReqStream with the other test results.
+- **Supplemental evidence through the production path**: the unit and integration tests of the consuming units
+  (`YamlDictionaryLoader` and `ConfigFile` for YamlDotNet, `GlobMatcher` for Microsoft.Extensions.FileSystemGlobbing,
+  `Validation` for DemaConsulting.TestResults, and `HelpCommand` and the integration tests of the tool for
+  DemaConsulting.HelpCards) run the real OTS libraries through the production path. They prove the behavior that the
+  consuming units add and are linked to the requirements of those units; each OTS verification document lists them
+  separately from the OTS evidence.
 
 ## Regression Approach
 
 On an OTS version upgrade the following steps are performed:
 
 1. The CI pipeline is re-executed with the new version. All self-validation TRX files are
-   reviewed for regressions against the previously passing baseline.
+   reviewed for regressions against the previously passing baseline. For a runtime OTS item, the
+   package version in `test/OtsSoftwareTests/` is updated together with the `src` project, and every
+   test of its OTS test file must pass.
 2. The transitive pipeline evidence chain (Pandoc → FileAssert → WeasyPrint → FileAssert →
    ReqStream) is verified to remain passing end-to-end.
 3. The release notes for the upgraded tool are reviewed; new or changed features that affect

@@ -14,23 +14,30 @@ structured node tree. `YamlDictionaryLoader` traverses the tree to extract dicti
 
 ### Features Used
 
-DictionaryMarkCore uses the following APIs from the `YamlDotNet.RepresentationModel` and
+Both readers of DictionaryMarkCore rely on the same YamlDotNet features, from the `YamlDotNet.RepresentationModel` and
 `YamlDotNet.Core` namespaces:
 
-- **`YamlStream`** — loads and parses a YAML document from a `TextReader`
-- **`YamlStream.Load(TextReader)`** — parses the YAML text into a document collection
-- **`YamlStream.Documents`** — accesses the list of parsed YAML documents (only the first is read)
-- **`YamlDocument.RootNode`** — retrieves the root node of the parsed document
-- **`YamlMappingNode`** — pattern-matched to verify the root is a mapping of terms and to read
-  object-form entries
-- **`YamlMappingNode.Children`** — enumerates the key-value pairs within the mapping
-- **`YamlScalarNode`** — pattern-matched to verify keys are scalars and to read definition strings and
-  field values
-- **`YamlScalarNode.Value`** — reads the string value of a scalar key or definition
-- **`YamlSequenceNode`** — pattern-matched by `YamlDictionaryLoader` for `pos` and `variants` lists,
-  and by `ConfigFile` for `tables`, sequence `input` values and `column-widths`
-- **`YamlException`** — caught by `YamlDictionaryLoader` and `ConfigFile` and wrapped, so it never
-  leaves the library
+- **Block mappings** — `YamlStream.Load(TextReader)` parses the text, `YamlStream.Documents[0].RootNode` gives the
+  root, and a root `YamlMappingNode` enumerates its scalar keys and values through `Children` in document order (the
+  terms of a dictionary file, the keys of a configuration file)
+- **Nested mappings** — a block or flow mapping written as a value is a nested `YamlMappingNode` (an object-form or
+  deprecated-term entry, a table job of the configuration file)
+- **Sequences** — a block or flow sequence is a `YamlSequenceNode` whose `Children` keep the document order,
+  including a sequence of mappings (`pos` and `variants` lists; the `tables`, `input` and `column-widths` lists)
+- **Scalar text** — `YamlScalarNode.Value` gives the text as written, without converting numbers or booleans, so each
+  reader applies its own rules to values such as `visible`, `depth` and `column-widths`
+- **Scalar style** — `YamlScalarNode.Style` is `ScalarStyle.Plain` for an empty value, `~` and an unquoted `null`, and
+  a quoted style for a quoted `'null'`, so that both readers treat only the unquoted forms as a missing value
+- **Syntax errors** — invalid text throws `YamlException`, whose `Start` mark gives the 1-based line and column and
+  whose message the readers keep
+- **Empty text** — text that is empty or holds only comments loads with no document
+- **Duplicate keys** — a mapping that repeats a key throws `YamlException` on the line of the repeated key; the
+  configuration file reader has no duplicate check of its own, and the dictionary loader adds only its check for terms
+  that differ in letter case or white space
+
+Each feature is qualified by `test/OtsSoftwareTests/YamlDotNetTests.cs` (see *OTS Dependencies*). That file also pins
+that keys differing only in letter case are distinct keys for the parser, which is why the dictionary loader needs its
+own case-insensitive check.
 
 Features not used: serialization, YAML writing, anchors/aliases traversal, merge keys, custom
 type converters, schema validation, and streaming deserialization.

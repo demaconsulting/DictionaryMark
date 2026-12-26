@@ -101,6 +101,8 @@ patterns](architecture.svg)
     - **SelfTest/** - SelfTest subsystem tests
     - **Utilities/** - Utilities subsystem tests
     - **TestData/HelpExamples/** - input files that the help-card examples read
+  - **OtsSoftwareTests/** - integration tests of the runtime OTS packages, one test file per item
+    - **Help/** - stand-in help cards that the HelpCards build targets embed in the test assembly
 
 ## Companion Artifact Structure
 
@@ -127,11 +129,13 @@ For the DictionaryMark tool:
 - Source code: `src/DemaConsulting.DictionaryMark/{Subsystem}/{Item}.cs`
 - Tests: `test/DemaConsulting.DictionaryMark.Tests/{Subsystem}/{Item}Tests.cs`
 
-Runtime OTS items have integration and usage design documentation in parallel OTS folders:
+Runtime OTS items have integration and usage design documentation in parallel OTS folders, and one
+integration test file each in the repository-level OTS test project:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification design: `docs/verification/ots/{ots-name}.md`
+- Tests: `test/OtsSoftwareTests/{OtsName}Tests.cs`
 
 OTS tools have the same artifacts in `ots/tools/` sub-folders:
 

@@ -21,7 +21,8 @@ DictionaryMark uses the following APIs from the `DemaConsulting.TestResults` and
 - **`TestResults.Name`** — set to `"DictionaryMark Self-Validation"` to label the result set
 - **`TestResults.Results.Add(TestResult)`** — records the outcome of each individual self-test
 - **`DemaConsulting.TestResults.TestResult`** — represents the outcome of a single named test;
-  properties used: `Name`, `ClassName`, `CodeBase`, `Outcome`, `Duration`
+  properties used: `Name`, `ClassName`, `CodeBase`, `Outcome`, `Duration`, and `ErrorMessage` (the
+  reason of a failed test)
 - **`DemaConsulting.TestResults.TestOutcome`** — enum with `Passed` and `Failed` values used to
   set `TestResult.Outcome`
 - **`TestResults.IO.TrxSerializer`** — serializes the result set to a TRX-format string when the
@@ -31,6 +32,12 @@ DictionaryMark uses the following APIs from the `DemaConsulting.TestResults` and
 
 Features not used: result filtering, merging multiple result sets, custom serialization formats,
 and parallel test scheduling primitives.
+
+The features relied on are qualified by `test/OtsSoftwareTests/TestResultsTests.cs` (see
+*OTS Dependencies*): a TRX document with one result per accumulated test, in the order added, with
+its name and outcome and the error message of a failed test; and a JUnit XML document with one test
+case per test, in the order added, a failure element holding the error message of a failed test, and
+the test and failure counts of the suite.
 
 ### Integration Pattern
 

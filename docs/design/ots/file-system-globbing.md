@@ -8,22 +8,37 @@ DictionaryMark tool has no direct reference to it and receives it transitively t
 ### Purpose
 
 Microsoft.Extensions.FileSystemGlobbing is used exclusively in `GlobMatcher` to match relative
-and absolute glob patterns against the file system. It handles standard glob syntax (`*`, `**`,
-`?`) and provides cross-platform-consistent matching behavior backed by the real file system.
+and absolute glob patterns against the file system. Its wildcards are `*` and `**`; `?` is not a
+wildcard for the matcher (see *Features Used*). It provides cross-platform-consistent matching
+behavior backed by the real file system.
 
 ### Features Used
 
-DictionaryMarkCore uses the following APIs from the `Microsoft.Extensions.FileSystemGlobbing` and
-`Microsoft.Extensions.FileSystemGlobbing.Abstractions` namespaces:
+DictionaryMarkCore creates a default `Matcher`, adds one include pattern with
+`Matcher.AddInclude(string)`, executes it with `Matcher.Execute(DirectoryInfoBase)` against a
+`DirectoryInfoWrapper` of a base folder, and reads `PatternMatchingResult.Files`. It relies on these
+features of the matcher:
 
-- **`Matcher`** — configured with one or more include patterns and executed against a base directory
-- **`Matcher.AddInclude(string)`** — registers a relative glob pattern for inclusion
-- **`Matcher.Execute(DirectoryInfoBase)`** — executes matching against the supplied directory and
-  returns results
-- **`PatternMatchingResult.Files`** — enumerates matched file entries, each providing a relative path
-- **`FilePatternMatch.Path`** — the relative path of a matched file, combined with the base
-  directory to form an absolute path
-- **`DirectoryInfoWrapper`** — wraps a `System.IO.DirectoryInfo` instance as the base for matching
+- **`*` wildcard** — matches any run of characters within one name, in the base folder only
+- **`**` wildcard** — matches the base folder and every folder below it
+- **Relative paths** — `FilePatternMatch.Path` is the path of the file relative to the base folder,
+  with `/` separators on every platform, so `GlobMatcher` combines it with the base folder to form
+  the full path
+- **No match** — a pattern that matches no file gives an empty `Files` collection without an error;
+  `GlobMatcher` decides whether that is an error
+
+Each feature is qualified by `test/OtsSoftwareTests/FileSystemGlobbingTests.cs` (see
+*OTS Dependencies*). The same file pins three behaviors that `GlobMatcher` must allow for without
+relying on them, so that a change in an upgrade is noticed:
+
+- `?` is compared as a literal character, not as a wildcard. `GlobMatcher` treats a pattern that
+  contains `?` as a glob, so such a pattern matches only a name that holds the literal `?`, and a
+  strict resolution reports that it matched no file.
+- The default `Matcher` compares names ignoring letter case on every platform.
+- A `..` segment after a wildcard is rejected by `Matcher.AddInclude` with `ArgumentException`.
+
+Literal paths, missing base folders, sorting and de-duplication are handled by `GlobMatcher` itself
+and are not features of the package (see *GlobMatcher*).
 
 Features not used: exclude patterns, `Matcher.Match` static helpers, custom `IFileSystem`
 implementations, and file attribute filtering.
@@ -66,9 +81,8 @@ returns an empty list to its caller.
 - Relative patterns passed to `GetFiles` are resolved relative to `Environment.CurrentDirectory`
   at the time of the call; `Resolve` roots relative patterns at a caller-supplied base directory
   before matching.
-- The deduplication set uses `StringComparer.OrdinalIgnoreCase`, so on case-sensitive file
-  systems two paths that differ only in case are treated as the same key and merged into a
-  single entry.
+- De-duplication (by the host path comparison rule) and sorting of the results are done by
+  `GlobMatcher`, not by the package (see *GlobMatcher*).
 - Only `AddInclude` is used; exclude patterns are not supported in the current design.
 - The package reference is declared only in the DictionaryMarkCore project, and no
   FileSystemGlobbing type appears in the library's public API.

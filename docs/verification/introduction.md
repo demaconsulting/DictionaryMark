@@ -114,11 +114,13 @@ For the DictionaryMark tool system:
 - Tests: `test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs` (system) and
   `test/DemaConsulting.DictionaryMark.Tests[/{SubsystemName}...]/{Item}Tests.cs`
 
-OTS items have integration/usage design documentation parallel to system folders:
+OTS items have integration/usage design documentation parallel to system folders, and runtime OTS
+items have one integration test file each in the repository-level OTS test project:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md`
+- Tests: `test/OtsSoftwareTests/{OtsName}Tests.cs`
 
 OTS tools have the same artifacts in `ots/tools/` sub-folders:
 

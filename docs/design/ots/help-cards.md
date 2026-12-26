@@ -22,12 +22,24 @@ does not change it. It is therefore classified as an OTS software item.
 | Feature | Usage in DictionaryMark |
 | --- | --- |
 | `HelpSource.FromAssembly` | Exposes the `Help` folder that the package build targets embed in the tool assembly |
-| `HelpCli`, `HelpCliOptions` | Answer the `help` command, and supply the usage-text pointer sentence (`Footer`) |
+| `HelpCli`, `HelpCliOptions` | Answer the `help` command (see the list below) |
+| `HelpCli.Footer` | Supplies the usage-text pointer sentence to the help command |
 | `HelpCliOptions.GetCatalogConfiguration` | Gives the tests the catalog composition that the tool ships |
 | `HelpCatalogBuilder` | `AddSource`, `TagVocabulary`, and `ExpectedRoots` fix the cards, tags, and topics |
 | `HelpCardValidator` | Test helper that validates the shipped cards with warnings treated as errors |
 | `HelpExampleRunner` | Test helper that runs every command example against the built tool |
 | MSBuild targets | Embed `Help/**` as resources of the tool assembly |
+
+The command-line helper answers `help` with the index of the root topics, `help <topic>` with the
+card of the topic (the `{{tool}}` token replaced by the tool name), an unknown topic with exit code 2
+and a message that names it, and `help --search <words>` with the matching cards; it leaves a command
+line that does not start with `help` unanswered. The catalog reports a tag outside the vocabulary and
+a missing or extra root topic as defects, and the example runner reports an example whose exit code
+or output differs from what its card states.
+
+Each feature is qualified by `test/OtsSoftwareTests/HelpCardsTests.cs` (see *OTS Dependencies*),
+which uses stand-in cards that the package build targets embed from the `Help` folder of the OTS test
+project, and in-memory cards for the defects that must not be embedded.
 
 ### Integration Pattern
 
@@ -38,8 +50,8 @@ the first argument is `help`.
 
 The tool project references the package directly, because only a project with its own package
 reference embeds cards; the test project receives the test helpers through its project reference to
-the tool. The package version is set in the project file; upgrading it requires re-running the help tests
-and a review of this design.
+the tool. The package version is set in the project file; upgrading it requires the same version in
+`test/OtsSoftwareTests/`, re-running the help tests and a review of this design.
 
 ### Error Handling
 

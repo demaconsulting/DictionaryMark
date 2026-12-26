@@ -41,13 +41,20 @@ the test helpers of DemaConsulting.HelpCards to validate the help cards and run 
 
 ## Qualification Strategy
 
-OTS items are qualified through integration tests in the test projects of the consuming systems:
-`test/DemaConsulting.DictionaryMark.Core.Tests/` for YamlDotNet and
-Microsoft.Extensions.FileSystemGlobbing, and `test/DemaConsulting.DictionaryMark.Tests/` for
-DemaConsulting.TestResults and DemaConsulting.HelpCards. These tests exercise each OTS item through the
-consuming unit and constitute the primary qualification evidence. The self-validation mode
-(`--validate`) further exercises each OTS item in the deployment environment at run time. No
-separate OTS qualification test project is maintained.
+Runtime OTS items are qualified by the integration tests of the repository-level project
+`test/OtsSoftwareTests/`, which has one test file per item: `YamlDotNetTests.cs`, `FileSystemGlobbingTests.cs`,
+`TestResultsTests.cs` and `HelpCardsTests.cs`. Each test calls the OTS API directly and proves one feature listed under
+*Features Used* in the integration design of the item. The project references no local project, so its evidence does
+not depend on the behavior of the consuming units, and it references the same package versions as the `src` projects,
+so it qualifies the versions that ship; an upgrade of a runtime OTS package changes both. The OTS requirements under
+`docs/reqstream/ots/` link only these tests. A few further tests pin library behavior that the consuming units must
+allow for without relying on it (for example that `?` is not a wildcard of the glob matcher), so that a change in an
+upgrade is noticed.
+
+The unit and integration tests of the consuming units, in `test/DemaConsulting.DictionaryMark.Core.Tests/` and
+`test/DemaConsulting.DictionaryMark.Tests/`, exercise each OTS item through the production path. They are supplemental
+evidence of the integration and are linked to the requirements of the consuming units, not to the OTS requirements.
+The self-validation mode (`--validate`) further exercises the OTS items in the deployment environment at run time.
 
 ## OTS Tools
 

@@ -2,41 +2,49 @@
 
 ### Verification Approach
 
-DemaConsulting.TestResults accumulates per-test outcomes during the DictionaryMark self-validation
-run and serializes them to TRX or JUnit XML output files. DictionaryMark uses `TestResults`,
-`TestResult`, `TrxSerializer`, and `JUnitSerializer` from the `DemaConsulting.TestResults` and
-`DemaConsulting.TestResults.IO` namespaces, all called through `Validation`. TestResults is
-verified indirectly by the `ValidationTests` unit tests. Each scenario drives `Validation.Run` with
-a specific context configuration and asserts the expected result-file content or error behavior.
-Because `Validation` delegates all result accumulation and serialization to
-DemaConsulting.TestResults, correct test outcomes constitute evidence that the required TestResults
-APIs function as specified. No separate qualification testing is required. When this OTS dependency
-is updated, the full CI pipeline is re-executed and all test scenarios must continue to pass before
-the update is accepted.
+DemaConsulting.TestResults is a runtime OTS item used only by the `Validation` unit of the DictionaryMark tool, to
+accumulate the outcomes of the self-tests and write them as a TRX or JUnit XML results file. It is qualified by the
+integration tests in `test/OtsSoftwareTests/TestResultsTests.cs`, which call the package directly: they build a result
+collection the way `Validation` does (a named collection, and results with a name, class name, code base, outcome,
+duration and, for a failed test, an error message, added in run order), serialize it with `TrxSerializer` and
+`JUnitSerializer`, and parse the XML. No local code is involved and nothing is mocked. Each OTS requirement in
+`docs/reqstream/ots/test-results.yaml` names one serialization feature and links only these tests.
+
+The `Validation` tests that write results files are supplemental evidence of the integration and are listed under
+*Supplemental Evidence*. When this OTS dependency is updated, the version in the OTS test project is updated with it
+and all scenarios must pass before the update is accepted.
+
+### Test Environment
+
+The tests serialize results held in memory and parse the XML text. They need no files, network access or
+configuration beyond the standard test runner.
+
+### Acceptance Criteria
+
+The OTS item is accepted when every test in `TestResultsTests.cs` passes with zero failures and zero skips on every
+platform and target framework of the CI run.
 
 ### Test Scenarios
 
-**Validation_Run_WithTrxResultsFile_WritesTrxFile**: `Validation.Run` is invoked with a context
-whose `ResultsFile` path ends in `.trx`, verifying that `TrxSerializer.Serialize` correctly writes
-a valid TRX document from the accumulated `TestResults` instance. A TRX file containing a
-`<TestRun` element is expected at the specified path.
-This scenario is tested by `Validation_Run_WithTrxResultsFile_WritesTrxFile`.
+**TRX names and outcomes in order**: a passed and a failed result serialize to well-formed TRX XML whose root is
+`TestRun` and whose `UnitTestResult` elements give the names and outcomes of the two tests in the order added. This
+scenario is tested by `TestResults_TrxSerializer_PassedAndFailedResults_WritesNamesAndOutcomesInOrder`.
 
-**Validation_Run_WithXmlResultsFile_WritesXmlFile**: `Validation.Run` is invoked with a context
-whose `ResultsFile` path ends in `.xml`, verifying that `JUnitSerializer.Serialize` correctly
-writes a valid JUnit XML document from the accumulated `TestResults` instance. An XML file
-containing a `<testsuites` element is expected at the specified path.
-This scenario is tested by `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
+**TRX error message**: the TRX result of the failed test holds a `Message` with its error message. This scenario is
+tested by `TestResults_TrxSerializer_FailedResult_WritesErrorMessage`.
 
-**Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile**: `Validation.Run` is invoked with
-a context whose `ResultsFile` path ends in an unsupported extension, verifying that the
-extension-dispatch layer correctly rejects unknown formats without invoking any serializer. No
-results file is expected to be created; the exit code is set to 1 and an error message containing
-"Unsupported results file format" is written to the log.
-This scenario is tested by `Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile`.
+**JUnit test cases in order**: the same results serialize to well-formed JUnit XML whose root is `testsuites` and whose
+`testcase` elements give the names of the two tests in the order added. This scenario is tested by
+`TestResults_JUnitSerializer_PassedAndFailedResults_WritesTestCasesInOrder`.
 
-**Validation_Run_WithSilentContext_PrintsSummary**: `Validation.Run` is invoked with a silent
-context and a log file, verifying that `TestResults.Add` correctly accumulates individual
-`TestResult` entries and that the summary output reflects the collected data. The log file is
-expected to contain lines for "Total Tests:", "Passed:", and "Failed:".
-This scenario is tested by `Validation_Run_WithSilentContext_PrintsSummary`.
+**JUnit failure and counts**: only the failed test case has a `failure` element, which holds its error message, and
+the test suite counts two tests and one failure. This scenario is tested by
+`TestResults_JUnitSerializer_FailedResult_WritesFailureAndCounts`.
+
+### Supplemental Evidence
+
+These `Validation` tests write results files through the production path and are verified as part of the `Validation`
+unit: `Validation_Run_WithTrxResultsFile_WritesTrxFile`, `Validation_Run_WithXmlResultsFile_WritesXmlFile` and
+`Validation_Run_WithSilentContext_PrintsSummary`. The choice of format by file extension, and the error for an
+unsupported extension (`Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile`), are behavior of `Validation`,
+not of the package.
