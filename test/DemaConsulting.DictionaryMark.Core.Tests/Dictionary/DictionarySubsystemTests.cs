@@ -493,6 +493,36 @@ public class DictionarySubsystemTests
     }
 
     /// <summary>
+    ///     Test that the dictionary subsystem does not judge trusted paths: a caller's own job, and the absolute paths of
+    ///     a job whose base directory a config root key relocates, read and write outside the allowed folder.
+    /// </summary>
+    [Fact]
+    public void DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged()
+    {
+        // Arrange: the config folder is the only allowed root; the dictionary and the outputs lie outside it
+        using var tmpDir = new TestDirectory();
+        var outside = Path.GetFullPath(tmpDir.GetFilePath(Path.Combine("other", "terms.yaml")));
+        File.WriteAllText(outside, "API: Application Programming Interface\n");
+        var config = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
+        File.WriteAllText(config, "root: ../shared\n");
+        var root = Path.GetDirectoryName(Path.GetFullPath(config))!;
+        var file = ConfigFile.Load(config, allowEnvironmentVariables: false);
+        var callerOutput = Path.Combine(Path.GetDirectoryName(outside)!, "caller", "terms.md");
+        var relocatedOutput = Path.Combine(Path.GetDirectoryName(outside)!, "relocated", "terms.md");
+        var callerJob = TableJob.ForInputs([outside], tmpDir.DirectoryPath, outputFile: callerOutput);
+        var relocatedJob = TableJob.Create(
+            null, [outside], relocatedOutput, file.RootDirectory!, [file.Defaults], file.RootText, true, file.BaseDirectory);
+
+        // Act
+        var result = DictionaryGenerator.Generate([callerJob, relocatedJob], FileAccessPolicy.UnderRoots(root));
+
+        // Assert: both jobs read the outside dictionary and wrote their outside outputs
+        Assert.True(result.Succeeded);
+        Assert.Contains("- **API**:", File.ReadAllText(callerOutput));
+        Assert.Contains("- **API**:", File.ReadAllText(relocatedOutput));
+    }
+
+    /// <summary>
     ///     Gets every error line of a run, as <see cref="GenerationError.ToString"/> writes them, one per line.
     /// </summary>
     /// <param name="result">The generation result.</param>

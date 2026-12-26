@@ -156,6 +156,7 @@ public class DictionaryMarkCoreTests
         var denial = Assert.Single(result.Jobs[1].Errors);
         Assert.Equal(GenerationErrorKind.FileAccessDenied, denial.Kind);
         Assert.Equal("table job 2 ('docs/secret.md')", denial.JobLabel);
+        Assert.StartsWith("file-access-denied: ", denial.Message);
         Assert.Contains("'../outside/secret.yaml'", denial.Message);
         Assert.DoesNotContain(repo, denial.Message);
         Assert.False(File.Exists(Path.Combine(repo, "docs", "secret.md")));
@@ -217,10 +218,11 @@ public class DictionaryMarkCoreTests
             var refused = Assert.Throws<InvalidOperationException>(
                 () => ConfigFile.Load(path, allowEnvironmentVariables: false));
 
-            // Assert: expanded when allowed; refused with a message that reveals nothing about the variable
+            // Assert: expanded when allowed; refused naming the file, the table and the key, revealing nothing about
+            // the variable
             Assert.True(allowed.Succeeded);
             Assert.True(expandedWritten);
-            Assert.Contains("key 'output'", refused.Message);
+            Assert.StartsWith($"Config file '{Path.GetFullPath(path)}': table job 1: key 'output'", refused.Message);
             Assert.DoesNotContain("DICTIONARYMARK_CORE_SYSTEM_OUT", refused.Message);
             Assert.DoesNotContain("secret-folder", refused.Message);
             Assert.False(Directory.Exists(Path.Combine(tmpDir.DirectoryPath, "secret-folder")));
@@ -284,9 +286,12 @@ public class DictionaryMarkCoreTests
         var loadError = Assert.Throws<DictionaryFormatException>(() => YamlDictionaryLoader.Load(malformed));
         var invalid = DictionaryGenerator.GenerateJob(TableJob.ForInputs([malformed], tmpDir.DirectoryPath), FileAccessPolicy.AllowAll);
         var conflict = DictionaryGenerator.GenerateJob(TableJob.ForInputs([a, b], tmpDir.DirectoryPath), FileAccessPolicy.AllowAll);
+        var detected = ConflictDetector.Detect(YamlDictionaryLoader.Load(a).Concat(YamlDictionaryLoader.Load(b)).ToList());
         var configError = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(config));
         var widthError = Assert.Throws<ArgumentException>(
             () => TableJob.ForInputs([a], tmpDir.DirectoryPath, new FormattingSettings { Format = OutputFormat.Table, ColumnWidths = [1, 2, 3] }));
+        var zeroWidthError = Assert.Throws<ArgumentException>(
+            () => TableJob.ForInputs([a], tmpDir.DirectoryPath, new FormattingSettings { Format = OutputFormat.Table, ColumnWidths = [0, 100] }));
 
         // Assert
         Assert.Equal(Path.GetFullPath(malformed), loadError.FilePath);
@@ -294,8 +299,11 @@ public class DictionaryMarkCoreTests
         Assert.Equal(GenerationErrorKind.InvalidDictionary, Assert.Single(invalid.Errors).Kind);
         Assert.Null(invalid.Markdown);
         Assert.Equal(GenerationErrorKind.Conflict, Assert.Single(conflict.Errors).Kind);
+        Assert.Null(conflict.Markdown);
+        Assert.Contains("'API'", Assert.Single(detected));
         Assert.StartsWith($"Config file '{Path.GetFullPath(config)}': unknown key 'unknown'", configError.Message);
         Assert.Contains("require exactly 2 values", widthError.Message);
+        Assert.Contains("Column widths must be positive integers, but 0 was given.", zeroWidthError.Message);
     }
 
     /// <summary>
@@ -331,9 +339,11 @@ public class DictionaryMarkCoreTests
             Console.SetError(originalError);
         }
 
-        // Assert: the outcome is data only
+        // Assert: the outcome is data only, and the trusted path is named in full
         Assert.True(result.Jobs[0].Succeeded);
-        Assert.Equal(GenerationErrorKind.InputNotFound, Assert.Single(result.Jobs[1].Errors).Kind);
+        var missing = Assert.Single(result.Jobs[1].Errors);
+        Assert.Equal(GenerationErrorKind.InputNotFound, missing.Kind);
+        Assert.Contains($"'{Path.GetFullPath(tmpDir.GetFilePath("missing.yaml"))}'", missing.Message);
         Assert.Equal(string.Empty, outWriter.ToString());
         Assert.Equal(string.Empty, errWriter.ToString());
     }
@@ -350,17 +360,20 @@ public class DictionaryMarkCoreTests
         var baseDirectory = Path.GetFullPath(tmpDir.DirectoryPath);
         Directory.CreateDirectory(Path.Combine(baseDirectory, "repo"));
         Environment.SetEnvironmentVariable("DICTIONARYMARK_CORE_SYSTEM_TEST", "docs");
+        Environment.SetEnvironmentVariable("DICTIONARYMARK_CORE_SYSTEM_UNSET", null);
         try
         {
             // Act
             var file = PathResolver.ResolvePath("repo/../${DICTIONARYMARK_CORE_SYSTEM_TEST}/terms.md", baseDirectory, "output path");
             var root = PathResolver.ResolveExistingDirectory("repo", baseDirectory, "root folder");
             var refused = PathResolver.ContainsEnvironmentReference("${DICTIONARYMARK_CORE_SYSTEM_TEST}/x.md");
+            var refusedUnset = PathResolver.ContainsEnvironmentReference("${DICTIONARYMARK_CORE_SYSTEM_UNSET}/x.md");
 
-            // Assert
+            // Assert: a reference is detected whether or not its variable is defined
             Assert.Equal(Path.Combine(baseDirectory, "docs", "terms.md"), file);
             Assert.Equal(Path.Combine(baseDirectory, "repo"), root);
             Assert.True(refused);
+            Assert.True(refusedUnset);
         }
         finally
         {
@@ -462,9 +475,10 @@ public class DictionaryMarkCoreTests
             var root = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(rootConfig, allowEnvironmentVariables: false));
             var input = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(inputConfig, allowEnvironmentVariables: false));
 
-            // Assert: refused at load naming the key, nothing written, nothing revealed
-            Assert.Contains("key 'root' must not contain environment variable references", root.Message);
-            Assert.Contains("table job 1: key 'input' must not contain environment variable references", input.Message);
+            // Assert: refused at load naming the file and the key (and the table for the input), nothing written,
+            // nothing revealed
+            Assert.StartsWith($"Config file '{Path.GetFullPath(rootConfig)}': key 'root' must not contain environment variable references", root.Message);
+            Assert.StartsWith($"Config file '{Path.GetFullPath(inputConfig)}': table job 1: key 'input' must not contain environment variable references", input.Message);
             foreach (var message in new[] { root.Message, input.Message })
             {
                 Assert.DoesNotContain("DICTIONARYMARK_CORE_SYSTEM_SECRET", message);
@@ -742,6 +756,112 @@ public class DictionaryMarkCoreTests
         Assert.True(result.Jobs[2].Succeeded);
         Assert.False(File.Exists(tmpDir.GetFilePath("colon.md")));
         Assert.False(File.Exists(tmpDir.GetFilePath("device.md")));
+    }
+
+    /// <summary>
+    ///     Test that a configuration file's root key relocates the relative paths of its tables: their inputs are read
+    ///     and their outputs written below the root, not below the configuration file's folder.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_ConfigFile_RootKey_RelativeTablePathsResolveAgainstRoot()
+    {
+        // Arrange: the configuration file in a tools folder names the repository as its root
+        using var tmpDir = new TestDirectory();
+        var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("repo", "terms.yaml")), "Alpha: First\n");
+        var config = tmpDir.GetFilePath(Path.Combine("tools", "dictionarymark.yaml"));
+        File.WriteAllText(config, "root: ../repo\ntables:\n  - input: terms.yaml\n    output: docs/terms.md\n");
+
+        // Act
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+
+        // Assert: read and written below the root; nothing written below the configuration file's folder
+        Assert.True(result.Succeeded);
+        Assert.Contains("- **Alpha**: First", File.ReadAllText(Path.Combine(repo, "docs", "terms.md")));
+        Assert.False(Directory.Exists(tmpDir.GetFilePath(Path.Combine("tools", "docs"))));
+    }
+
+    /// <summary>
+    ///     Test that a caller's job whose base directory is a configuration file's root key has its relative paths
+    ///     judged by the policy, while its absolute paths stay trusted.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_RootRelocatedCallerJob_RelativePathsJudgedAbsolutePathsTrusted()
+    {
+        // Arrange: a configuration file without tables whose root key leads out of the allowed repository folder
+        using var tmpDir = new TestDirectory();
+        var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("shared", "terms.yaml")), "Shared: Relocated\n");
+        var outside = tmpDir.GetFilePath(Path.Combine("outside", "chosen.yaml"));
+        File.WriteAllText(outside, "Chosen: Trusted\n");
+        var path = tmpDir.GetFilePath(Path.Combine("repo", "dictionarymark.yaml"));
+        File.WriteAllText(path, "root: ../shared\n");
+        var config = ConfigFile.Load(path, allowEnvironmentVariables: false);
+        TableJob Relocated(string input) => TableJob.Create(
+            null, [input], null, config.RootDirectory!, [config.Defaults], config.RootText, true, config.BaseDirectory);
+
+        // Act
+        var relative = DictionaryGenerator.GenerateJob(Relocated("terms.yaml"), FileAccessPolicy.UnderRoots(repo));
+        var absolute = DictionaryGenerator.GenerateJob(Relocated(Path.GetFullPath(outside)), FileAccessPolicy.UnderRoots(repo));
+
+        // Assert: the relocated relative input is denied; the absolute input the caller chose is read
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, Assert.Single(relative.Errors).Kind);
+        Assert.True(absolute.Succeeded);
+        Assert.Contains("- **Chosen**: Trusted", absolute.Markdown);
+    }
+
+    /// <summary>
+    ///     Test that the paths of a caller's own job, which no configuration file names or relocates, are not judged:
+    ///     the job reads an input and writes an output outside the policy's folders.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_CallerJobOutsideRoots_IsNotJudged()
+    {
+        // Arrange: a policy confined to an empty folder, and a caller's job entirely outside it
+        using var tmpDir = new TestDirectory();
+        var allowed = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "allowed");
+        Directory.CreateDirectory(allowed);
+        var input = tmpDir.GetFilePath(Path.Combine("caller", "terms.yaml"));
+        File.WriteAllText(input, "Alpha: First\n");
+        var output = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "caller", "out", "terms.md");
+        var job = TableJob.ForInputs(["terms.yaml"], Path.GetDirectoryName(Path.GetFullPath(input))!, null, output);
+
+        // Act
+        var result = DictionaryGenerator.Generate([job], FileAccessPolicy.UnderRoots(allowed));
+
+        // Assert
+        Assert.True(result.Succeeded);
+        Assert.Contains("- **Alpha**: First", File.ReadAllText(output));
+    }
+
+    /// <summary>
+    ///     Test that configuration outputs that break a never-list rule (a network location, a colon outside a drive)
+    ///     are refused even under the policy that allows every local file, before anything is created.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_NeverListOutput_RefusedUnderAllowAll()
+    {
+        // Arrange
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "Alpha: First\n");
+        var config = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(config,
+            "tables:\n  - input: terms.yaml\n    output: \"//dictionarymark-test.invalid/share/terms.md\"\n" +
+            "  - input: terms.yaml\n    output: \"terms.md:stream\"\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+
+        // Assert: both refused as output failures naming the path as written; nothing created
+        var network = Assert.Single(result.Jobs[0].Errors);
+        var colon = Assert.Single(result.Jobs[1].Errors);
+        Assert.Equal(GenerationErrorKind.OutputFailed, network.Kind);
+        Assert.StartsWith("Failed to write output file '//dictionarymark-test.invalid/share/terms.md': ", network.Message);
+        Assert.Equal(GenerationErrorKind.OutputFailed, colon.Kind);
+        Assert.StartsWith("Failed to write output file 'terms.md:stream': ", colon.Message);
+        Assert.False(File.Exists(tmpDir.GetFilePath("terms.md")));
     }
 
     /// <summary>

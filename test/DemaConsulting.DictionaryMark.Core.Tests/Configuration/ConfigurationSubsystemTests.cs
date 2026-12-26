@@ -151,6 +151,28 @@ public class ConfigurationSubsystemTests
     }
 
     /// <summary>
+    ///     Test that a column width that is not positive, given by the caller's overrides for a configuration-file job, is
+    ///     reported with the file and the table named.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_FromConfigFile_NonPositiveColumnWidth_ThrowsNamingFileAndTable()
+    {
+        // Arrange: a table rendered as a table, and caller overrides with a zero width
+        using var tmpDir = new TestDirectory();
+        var path = WriteConfig(tmpDir, "tables:\n  - input: a.yaml\n    output: a.md\n    format: table\n");
+        var config = ConfigFile.Load(path);
+        var overrides = new FormattingSettings { ColumnWidths = [0, 100] };
+
+        // Act
+        var ex = Assert.Throws<ArgumentException>(() => TableJob.FromConfigFile(config, overrides));
+
+        // Assert
+        Assert.Equal(
+            $"Config file '{config.FilePath}': table job 1 ('a.md'): Column widths must be positive integers, but 0 was given.",
+            ex.Message);
+    }
+
+    /// <summary>
     ///     Test that environment-variable references in a configuration file's paths are expanded when allowed, and are
     ///     refused with a message that names no caller option and no variable when they are disallowed.
     /// </summary>
