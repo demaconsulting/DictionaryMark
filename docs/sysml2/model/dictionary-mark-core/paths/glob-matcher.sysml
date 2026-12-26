@@ -1,16 +1,16 @@
-package DictionaryMark_GlobMatcher {
-    private import DictionaryMark_PathResolver::*;
+package DictionaryMarkCore_GlobMatcher {
+    private import DictionaryMarkCore_PathResolver::*;
     private import SoftwareItemMetadata::*;
 
     part def GlobMatcher {
-        doc /* File-matching via glob patterns. */
+        doc /* Internal file matching via glob patterns (not part of the public API). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.DictionaryMark/Utilities/GlobMatcher.cs");
-            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/Utilities/GlobMatcherTests.cs");
-            designFiles = ("docs/design/dictionary-mark/utilities/glob-matcher.md");
-            verificationFiles = ("docs/verification/dictionary-mark/utilities/glob-matcher.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark/utilities/glob-matcher.yaml");
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Paths/GlobMatcher.cs");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Paths/GlobMatcherTests.cs");
+            designFiles = ("docs/design/dictionary-mark-core/paths/glob-matcher.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/paths/glob-matcher.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/paths/glob-matcher.yaml");
         }
     }
 

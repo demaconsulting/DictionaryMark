@@ -1,9 +1,7 @@
 package DictionaryMark {
     public import DictionaryMark_Program::*;
     public import DictionaryMark_CliSubsystem::*;
-    public import DictionaryMark_DictionarySubsystem::*;
     public import DictionaryMark_SelfTestSubsystem::*;
-    public import DictionaryMark_FilesSubsystem::*;
     public import DictionaryMark_UtilitiesSubsystem::*;
     private import SoftwareItemMetadata::*;
 
@@ -11,14 +9,18 @@ package DictionaryMark {
 
     doc
     /*
-     * DictionaryMark is a .NET command-line application that reads YAML dictionary
-     * files and generates formatted Markdown output as bullet lists or tables.
+     * DictionaryMark is the .NET command-line application (command dictionarymark) that reads
+     * YAML dictionary files and generates formatted Markdown output as bullet lists or tables.
+     * It is a thin front end: argument parsing, console and log output, exit codes, the built-in
+     * help, and self-validation. All dictionary logic lives in the DictionaryMarkCore library,
+     * which the tool calls through its public API only.
      */
 
     part def DictionaryMarkSystem {
-        doc /* The DictionaryMark system as a whole. */
+        doc /* The DictionaryMark system as a whole: the thin command-line front end over the DictionaryMarkCore library. */
 
         metadata info : SoftwareInfo {
+            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs");
             designFiles = ("docs/design/dictionary-mark.md");
             verificationFiles = ("docs/verification/dictionary-mark.md");
             requirementFiles = ("docs/reqstream/dictionary-mark.yaml");
@@ -26,13 +28,13 @@ package DictionaryMark {
 
         part program : Program;
         part cli : CliSubsystem;
-        part dictionary : DictionarySubsystem;
         part selfTest : SelfTestSubsystem;
-        part files : FilesSubsystem;
         part utilities : UtilitiesSubsystem;
-        part yamlDotNet : YamlDotNet;
-        part fileSystemGlobbing : FileSystemGlobbing;
         part testResults : TestResults;
         part helpCards : HelpCards;
     }
+
+    // The tool is a thin command-line front end: every dictionary capability lives in the
+    // DemaConsulting.DictionaryMark.Core library, which the tool references but does not contain.
+    dependency DictionaryMarkDependsOnDictionaryMarkCore from DictionaryMarkSystem to DictionaryMarkCore::DictionaryMarkCoreSystem;
 }

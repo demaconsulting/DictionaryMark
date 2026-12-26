@@ -1,4 +1,5 @@
 package DictionaryMark_Program {
+    private import DictionaryMarkCore_DictionaryGenerator::*;
     private import SoftwareItemMetadata::*;
 
     part def Program {
@@ -13,6 +14,6 @@ package DictionaryMark_Program {
         }
     }
 
-    // Program reports YAML parser errors that reach it as expected errors
-    dependency Program to OtsDependencies::YamlDotNet;
+    // Program runs the parsed jobs through the library's public generator and reports the returned results
+    dependency Program to DictionaryGenerator;
 }

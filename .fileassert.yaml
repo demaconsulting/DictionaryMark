@@ -260,6 +260,24 @@ tests:
         xml:
           - query: "//*[local-name()='svg']"
             count: 1
+      - pattern: docs/design/generated/DictionaryMarkCoreView.svg
+        count: 1
+        min-size: 100
+        xml:
+          - query: "//*[local-name()='svg']"
+            count: 1
+      - pattern: docs/design/generated/ConfigurationView.svg
+        count: 1
+        min-size: 100
+        xml:
+          - query: "//*[local-name()='svg']"
+            count: 1
+      - pattern: docs/design/generated/PathsView.svg
+        count: 1
+        min-size: 100
+        xml:
+          - query: "//*[local-name()='svg']"
+            count: 1
       - pattern: docs/design/generated/DictionaryMarkView.svg
         count: 1
         min-size: 100

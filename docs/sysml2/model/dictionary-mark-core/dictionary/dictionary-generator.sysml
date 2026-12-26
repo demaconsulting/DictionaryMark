@@ -1,32 +1,42 @@
-package DictionaryMark_DictionaryGenerator {
-    private import DictionaryMark_TableJob::*;
-    private import DictionaryMark_PathResolver::*;
-    private import DictionaryMark_FileReferenceResolver::*;
-    private import DictionaryMark_PathHelpers::*;
+package DictionaryMarkCore_DictionaryGenerator {
+    private import DictionaryMarkCore_TableJob::*;
+    private import DictionaryMarkCore_YamlDictionaryLoader::*;
+    private import DictionaryMarkCore_ConflictDetector::*;
+    private import DictionaryMarkCore_MarkdownFormatter::*;
+    private import DictionaryMarkCore_PathResolver::*;
+    private import DictionaryMarkCore_GlobMatcher::*;
+    private import DictionaryMarkCore_FileAccessPolicy::*;
+    private import DictionaryMarkCore_FileReferenceResolver::*;
     private import SoftwareItemMetadata::*;
 
     part def DictionaryGenerator {
-        doc /* Orchestrates dictionary generation. */
+        doc /* Runs table jobs under a file-access policy and returns per-job results and errors as data (public API). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.DictionaryMark/Dictionary/DictionaryGenerator.cs");
-            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/Dictionary/DictionaryGeneratorTests.cs");
-            designFiles = ("docs/design/dictionary-mark/dictionary/dictionary-generator.md");
-            verificationFiles = ("docs/verification/dictionary-mark/dictionary/dictionary-generator.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark/dictionary/dictionary-generator.yaml");
+            sourceFiles = (
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryGenerator.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationResult.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/JobResult.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationError.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationErrorKind.cs");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionaryGeneratorTests.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary/dictionary-generator.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary/dictionary-generator.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary/dictionary-generator.yaml");
         }
     }
 
-    // DictionaryGenerator runs each job and resolves its output path against the job's base directory
+    // DictionaryGenerator runs each job: it loads the job's files, checks them for conflicts, and formats the table
     dependency DictionaryGenerator to TableJob;
+    dependency DictionaryGenerator to YamlDictionaryLoader;
+    dependency DictionaryGenerator to ConflictDetector;
+    dependency DictionaryGenerator to MarkdownFormatter;
+
+    // DictionaryGenerator expands and matches the input patterns and resolves the output path of each job
     dependency DictionaryGenerator to PathResolver;
+    dependency DictionaryGenerator to GlobMatcher;
 
-    // DictionaryGenerator reads and checks the files of a configuration-table job through the resolver
+    // DictionaryGenerator reads and checks the judged paths of a job through a resolver bound to the caller's policy
+    dependency DictionaryGenerator to FileAccessPolicy;
     dependency DictionaryGenerator to FileReferenceResolver;
-
-    // DictionaryGenerator reports the YAML parser's syntax errors in dictionary files as job errors
-    dependency DictionaryGenerator to OtsDependencies::YamlDotNet;
-
-    // DictionaryGenerator creates the missing folder of each output file before writing it
-    dependency DictionaryGenerator to PathHelpers;
 }

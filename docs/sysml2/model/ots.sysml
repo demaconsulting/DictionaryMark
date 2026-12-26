@@ -1,7 +1,7 @@
 package OtsDependencies {
     private import SoftwareItemMetadata::*;
 
-    doc /* Off-the-shelf (OTS) dependencies used by DictionaryMark. */
+    doc /* Off-the-shelf (OTS) runtime dependencies used by the DictionaryMarkCore library and the DictionaryMark tool. */
 
     part def YamlDotNet {
         doc /* OTS: YAML parsing library used to load dictionary files. */

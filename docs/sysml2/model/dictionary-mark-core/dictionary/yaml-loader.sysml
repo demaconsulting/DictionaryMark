@@ -1,18 +1,20 @@
-package DictionaryMark_YamlDictionaryLoader {
+package DictionaryMarkCore_YamlDictionaryLoader {
     private import SoftwareItemMetadata::*;
 
     part def YamlDictionaryLoader {
-        doc /* Loads YAML approved-term and deprecated-term files. */
+        doc /* Loads YAML approved-term and deprecated-term files and reports invalid content as a DictionaryFormatException (public API). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.DictionaryMark/Dictionary/YamlDictionaryLoader.cs");
-            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/Dictionary/YamlDictionaryLoaderTests.cs");
-            designFiles = ("docs/design/dictionary-mark/dictionary/yaml-loader.md");
-            verificationFiles = ("docs/verification/dictionary-mark/dictionary/yaml-loader.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark/dictionary/yaml-loader.yaml");
+            sourceFiles = (
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/YamlDictionaryLoader.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryFormatException.cs");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/YamlDictionaryLoaderTests.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary/yaml-loader.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary/yaml-loader.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary/yaml-loader.yaml");
         }
     }
 
-    // YamlDictionaryLoader parses approved-term and deprecated-term files as YAML documents
+    // YamlDictionaryLoader parses approved-term and deprecated-term files as YAML documents and wraps parser errors
     dependency YamlDictionaryLoader to OtsDependencies::YamlDotNet;
 }

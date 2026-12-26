@@ -1,18 +1,18 @@
-package DictionaryMark_DictionarySubsystem {
-    public import DictionaryMark_ConflictDetector::*;
-    public import DictionaryMark_DictionaryGenerator::*;
-    public import DictionaryMark_MarkdownFormatter::*;
-    public import DictionaryMark_YamlDictionaryLoader::*;
+package DictionaryMarkCore_DictionarySubsystem {
+    public import DictionaryMarkCore_ConflictDetector::*;
+    public import DictionaryMarkCore_DictionaryGenerator::*;
+    public import DictionaryMarkCore_MarkdownFormatter::*;
+    public import DictionaryMarkCore_YamlDictionaryLoader::*;
     private import SoftwareItemMetadata::*;
 
     part def DictionarySubsystem {
-        doc /* Loads, validates, and formats dictionary data. */
+        doc /* Loads, validates, and formats dictionary data, and runs table jobs into results (public API). */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/Dictionary/DictionarySubsystemTests.cs");
-            designFiles = ("docs/design/dictionary-mark/dictionary.md");
-            verificationFiles = ("docs/verification/dictionary-mark/dictionary.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark/dictionary.yaml");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionarySubsystemTests.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
         }
 
         part dictionaryGenerator : DictionaryGenerator;
@@ -31,11 +31,11 @@ package DictionaryMark_DictionarySubsystem {
         doc /* Data model: term-definition pair. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.DictionaryMark/Dictionary/DictionaryEntry.cs");
-            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/Dictionary/DictionaryEntryTests.cs");
-            designFiles = ("docs/design/dictionary-mark/dictionary.md");
-            verificationFiles = ("docs/verification/dictionary-mark/dictionary.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark/dictionary.yaml");
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryEntry.cs");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionaryEntryTests.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
         }
     }
 
@@ -43,10 +43,10 @@ package DictionaryMark_DictionarySubsystem {
         doc /* Data model: deprecated term with the replacement to use instead. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.DictionaryMark/Dictionary/DeprecatedEntry.cs");
-            designFiles = ("docs/design/dictionary-mark/dictionary.md");
-            verificationFiles = ("docs/verification/dictionary-mark/dictionary.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark/dictionary.yaml");
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/DeprecatedEntry.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
         }
     }
 
@@ -54,10 +54,10 @@ package DictionaryMark_DictionarySubsystem {
         doc /* Data model: input kind enum (terms or deprecated). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.DictionaryMark/Dictionary/InputKind.cs");
-            designFiles = ("docs/design/dictionary-mark/dictionary.md");
-            verificationFiles = ("docs/verification/dictionary-mark/dictionary.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark/dictionary.yaml");
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/InputKind.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
         }
     }
 
@@ -65,10 +65,10 @@ package DictionaryMark_DictionarySubsystem {
         doc /* Data model: Markdown output options. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.DictionaryMark/Dictionary/MarkdownOptions.cs");
-            designFiles = ("docs/design/dictionary-mark/dictionary.md");
-            verificationFiles = ("docs/verification/dictionary-mark/dictionary.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark/dictionary.yaml");
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/MarkdownOptions.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
         }
     }
 
@@ -76,10 +76,10 @@ package DictionaryMark_DictionarySubsystem {
         doc /* Data model: output format enum. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.DictionaryMark/Dictionary/OutputFormat.cs");
-            designFiles = ("docs/design/dictionary-mark/dictionary.md");
-            verificationFiles = ("docs/verification/dictionary-mark/dictionary.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark/dictionary.yaml");
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/OutputFormat.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
         }
     }
 
@@ -87,10 +87,10 @@ package DictionaryMark_DictionarySubsystem {
         doc /* Data model: sort order enum. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.DictionaryMark/Dictionary/SortOrder.cs");
-            designFiles = ("docs/design/dictionary-mark/dictionary.md");
-            verificationFiles = ("docs/verification/dictionary-mark/dictionary.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark/dictionary.yaml");
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/SortOrder.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
         }
     }
 }
