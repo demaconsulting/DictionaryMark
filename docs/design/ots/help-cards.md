@@ -55,7 +55,8 @@ and `Configure` adds the source with the closed purpose-tag vocabulary to a cata
 command-line text. `HelpCommand` (Cli subsystem) is the only tool unit that uses the package: its source imports the
 library source, its overlays (`extends:`) add the options and command examples of the tool to the library cards, and its
 catalog adds the library source first, because an imported source must be added before the source that imports it.
-Creating the sources and the `HelpCli` performs no I/O and needs no disposal. `Program.Main` calls
+The cards are read from the embedded resources when the catalog is created, and the sources and the `HelpCli` need no
+disposal. `Program.Main` calls
 `HelpCommand.Default.TryRun` before `Context.Create`, and the package builds the catalog only when the first argument is
 `help`.
 

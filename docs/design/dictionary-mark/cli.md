@@ -154,7 +154,8 @@ Configuration validation and root validation are fail-fast: they stop the run be
 Output routing: `WriteLine` writes to `Console.Out` (unless `Silent`) and to `_logWriter` (if
 open). `WriteError` additionally sets `_hasErrors = true`, writes to `Console.Error` in red
 (unless `Silent`), and writes to `_logWriter`. `WriteWarning` writes to `Console.Error` in yellow (unless `Silent`)
-and to `_logWriter`, without touching `_hasErrors`. `ExitCode` derives from `_hasErrors` only; it
+and to `_logWriter`, and records the warning separately from `_hasErrors`. `ExitCode` derives from `_hasErrors`
+only; it
 cannot be reset once an error is recorded. `Context` implements `IDisposable` to close the log
 `StreamWriter`. The library writes nothing to the console, so the generation results reach the user
 only through these two methods (see *Program Design*).

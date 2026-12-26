@@ -171,7 +171,8 @@ job, with its `Markdown`, whether its output was written (`OutputWritten`), and 
 error, including the run-level summary `1 of 2 table jobs failed.` Each `GenerationError` has a `Kind`
 (`GenerationErrorKind`, such as `InputNotFound`, `Conflict`, or `FileAccessDenied`), a `Message` to show to a user, and
 the `JobLabel` of its job; `ToString()` gives the one-line form `Error: table job 2 ('out.md'): ...`. Branch on `Kind`,
-not on the message text. A failed job writes no output file, and every job runs even after another fails.
+not on the message text. A job writes its output file only when it succeeds, and every job runs even after another
+fails.
 
 ## Help Cards
 

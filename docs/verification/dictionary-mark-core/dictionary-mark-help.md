@@ -12,7 +12,8 @@ composition of a host catalog with an overlay is also verified through the publi
 the cards; nothing is mocked. The validation uses the HelpCards test helper `HelpCardValidator` with warnings treated as
 errors and the DictionaryMark rule `NoCommandLineTextRule` (see *Test Support*), which reports a card that names the
 `dictionarymark` tool or a command-line option, or that has a command example. Host sources are created with
-`HelpSource.FromFiles`, so no file is read or written.
+`HelpSource.FromFiles` from card text held in memory, and the library cards are read from the embedded resources of the
+assembly.
 
 ### Test Environment
 

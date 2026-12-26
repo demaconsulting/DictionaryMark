@@ -828,14 +828,16 @@ internal sealed partial class Context : IDisposable
     }
 
     /// <summary>
-    ///     Writes a warning to the error console and log file (if logging is enabled), without failing the run.
+    ///     Writes a warning to the error console and log file (if logging is enabled); the exit code keeps reflecting
+    ///     errors only.
     /// </summary>
     /// <param name="message">The warning to write, including its <c>Warning:</c> prefix.</param>
     /// <remarks>
     ///     A warning tells the user about something that worked but deserves attention (for example file access that
-    ///     ran with reduced guarantees), so unlike <see cref="WriteError"/> it leaves <see cref="ExitCode"/> unchanged.
-    ///     It goes to stderr in yellow, so it never mixes with Markdown written to stdout. Stderr output is suppressed
-    ///     when <see cref="Silent"/> is <c>true</c>, but the warning is still written to the log file when one is open.
+    ///     ran with reduced guarantees), so <see cref="ExitCode"/> keeps reflecting only the errors recorded by
+    ///     <see cref="WriteError"/>. It goes to stderr in yellow, so stdout carries only Markdown. Stderr output is
+    ///     suppressed when <see cref="Silent"/> is <c>true</c>, but the warning is still written to the log file when
+    ///     one is open.
     /// </remarks>
     public void WriteWarning(string message)
     {

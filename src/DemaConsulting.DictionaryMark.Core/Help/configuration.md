@@ -74,7 +74,8 @@ output file replaces an existing one, and missing folders are created.
 
 ## Jobs and errors
 
-Every job runs, even after another fails, and a failed job writes no output.
+Every job runs, even after another fails, and a job writes its output only when
+it succeeds.
 A failure names the job, as in `table job 2 ('generated/retired.md')`, and the
 result ends with `Error: 1 of 2 table jobs failed.`
 

@@ -580,7 +580,7 @@ folder it used is not on a file system known to be local, so a link or hard link
 program may go unnoticed.
 ```
 
-The warning does not change the exit code. `--silent` hides it on the console, and `--log` still records it. A table
+The exit code reflects errors only. `--silent` hides the warning on the console, and `--log` still records it. A table
 that uses only local file systems prints no warning, even with the option.
 
 The option does not relax everything:
