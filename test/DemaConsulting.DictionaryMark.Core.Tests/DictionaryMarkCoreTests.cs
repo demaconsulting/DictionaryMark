@@ -374,6 +374,7 @@ public class DictionaryMarkCoreTests
 
         // Assert
         Assert.Equal(Path.GetFullPath(malformed), loadError.FilePath);
+        Assert.Contains(Path.GetFullPath(malformed), loadError.Message);
         Assert.NotNull(loadError.InnerException);
         Assert.Equal(GenerationErrorKind.InvalidDictionary, Assert.Single(invalid.Errors).Kind);
         Assert.Null(invalid.Markdown);

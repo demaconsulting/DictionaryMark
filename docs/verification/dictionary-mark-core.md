@@ -101,8 +101,8 @@ without `where`, are each loaded from their paths and from the bytes the caller 
 tested by `DictionaryMarkCore_LoadDictionaries_FromBytes_SameEntriesAsFromPath`.
 
 **DictionaryFormatErrors**: Loading a malformed glossary directly must throw a `DictionaryFormatException` whose
-`FilePath` is the full path of the file and whose inner exception is the parser's error, so the caller handles invalid
-content without depending on the YAML parser. This scenario is tested by
+`FilePath` is the full path of the file, whose message names that path, and whose inner exception is the parser's error,
+so the caller handles invalid content without depending on the YAML parser. This scenario is tested by
 `DictionaryMarkCore_Errors_ThrownByLoadersReturnedByGenerator`.
 
 **LoadDeprecated**: A deprecated-terms file with `where` and one without it are loaded, from the path and from bytes,

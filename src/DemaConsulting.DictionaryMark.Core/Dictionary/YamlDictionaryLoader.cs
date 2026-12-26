@@ -111,7 +111,9 @@ public static partial class YamlDictionaryLoader
     /// </exception>
     /// <exception cref="DictionaryFormatException">
     ///     Thrown when the file is not syntactically valid YAML, or its structure or an entry is invalid; the message
-    ///     names the file and, for an entry problem, the term.
+    ///     names the file (<see cref="DictionaryFormatException.FilePath"/> holds its full path), for a syntax error
+    ///     also the line and column with the parser's exception as the inner exception, and for an entry problem the
+    ///     term.
     /// </exception>
     public static IReadOnlyList<DictionaryEntry> Load(string filePath)
     {
@@ -142,7 +144,9 @@ public static partial class YamlDictionaryLoader
     /// <exception cref="ArgumentException">Thrown when <paramref name="filePath"/> is empty or not a valid path.</exception>
     /// <exception cref="DictionaryFormatException">
     ///     Thrown when the content is not syntactically valid YAML, or its structure or an entry is invalid; the
-    ///     message names the file and, for an entry problem, the term.
+    ///     message names the full path of <paramref name="filePath"/> (also in
+    ///     <see cref="DictionaryFormatException.FilePath"/>), for a syntax error also the line and column with the
+    ///     parser's exception as the inner exception, and for an entry problem the term.
     /// </exception>
     public static IReadOnlyList<DictionaryEntry> Load(string filePath, ReadOnlyMemory<byte> content)
     {
@@ -212,7 +216,9 @@ public static partial class YamlDictionaryLoader
     /// </exception>
     /// <exception cref="DictionaryFormatException">
     ///     Thrown when the file is not syntactically valid YAML, or its structure or an entry is invalid; the message
-    ///     names the file and, for an entry problem, the term.
+    ///     names the file (<see cref="DictionaryFormatException.FilePath"/> holds its full path), for a syntax error
+    ///     also the line and column with the parser's exception as the inner exception, and for an entry problem the
+    ///     term.
     /// </exception>
     public static IReadOnlyList<DeprecatedEntry> LoadDeprecated(string filePath)
     {
@@ -242,7 +248,9 @@ public static partial class YamlDictionaryLoader
     /// <exception cref="ArgumentException">Thrown when <paramref name="filePath"/> is empty or not a valid path.</exception>
     /// <exception cref="DictionaryFormatException">
     ///     Thrown when the content is not syntactically valid YAML, or its structure or an entry is invalid; the
-    ///     message names the file and, for an entry problem, the term.
+    ///     message names the full path of <paramref name="filePath"/> (also in
+    ///     <see cref="DictionaryFormatException.FilePath"/>), for a syntax error also the line and column with the
+    ///     parser's exception as the inner exception, and for an entry problem the term.
     /// </exception>
     public static IReadOnlyList<DeprecatedEntry> LoadDeprecated(string filePath, ReadOnlyMemory<byte> content)
     {
@@ -311,8 +319,9 @@ public static partial class YamlDictionaryLoader
     /// </summary>
     private static YamlMappingNode? ReadRootMapping(string content, string source)
     {
-        // Parse the text; a syntax error is reported as a dictionary format problem of the file, keeping the
-        // parser's message (with its line and column) and the parser's exception as the inner exception
+        // Parse the text; a syntax error is reported as a dictionary format problem of the file, with the file, the
+        // line and the column added to the parser's message (which carries no position) and the parser's exception
+        // as the inner exception
         var yaml = new YamlStream();
         try
         {
@@ -321,7 +330,8 @@ public static partial class YamlDictionaryLoader
         }
         catch (YamlException ex)
         {
-            throw new DictionaryFormatException(ex.Message, source, ex);
+            var position = ex.Start.Line > 0 ? $" at line {ex.Start.Line}, column {ex.Start.Column}" : string.Empty;
+            throw new DictionaryFormatException($"File '{source}' is not valid YAML{position}: {ex.Message}", source, ex);
         }
 
         if (yaml.Documents.Count == 0)

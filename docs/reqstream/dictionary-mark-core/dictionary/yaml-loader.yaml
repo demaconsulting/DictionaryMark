@@ -158,8 +158,9 @@ sections:
               - id: DictionaryMarkCore-YamlLoader-FormatException
                 title: >-
                   The YamlDictionaryLoader class shall report every syntax and structure error of a dictionary file as a
-                  DictionaryFormatException that carries the full path of the file and, for a YAML syntax error, the
-                  parser's exception as its cause, so that no parser-specific exception reaches the caller.
+                  DictionaryFormatException whose message names the full path of the file and which carries that path
+                  and, for a YAML syntax error, a message that also names the line and column and the parser's
+                  exception as its cause, so that no parser-specific exception reaches the caller.
                 justification: |
                   A library caller must be able to handle every kind of invalid dictionary content with one documented
                   exception type, without depending on the YAML parser the library uses, while the cause stays

@@ -28,8 +28,8 @@ Both readers of DictionaryMarkCore rely on the same YamlDotNet features, from th
   reader applies its own rules to values such as `visible`, `depth` and `column-widths`
 - **Scalar style** — `YamlScalarNode.Style` is `ScalarStyle.Plain` for an empty value, `~` and an unquoted `null`, and
   a quoted style for a quoted `'null'`, so that both readers treat only the unquoted forms as a missing value
-- **Syntax errors** — invalid text throws `YamlException`, whose message (which names the line and column) the readers
-  keep
+- **Syntax errors** — invalid text throws `YamlException`, whose message describes the error and whose `Start` mark
+  gives the line and column; the readers keep the message, and the dictionary reader adds the file and the position
 - **Empty text** — text that is empty or holds only comments loads with no document
 - **Duplicate keys** — a mapping that repeats a key throws `YamlException`; the
   configuration file reader has no duplicate check of its own, and the dictionary loader adds only its check for terms
@@ -70,7 +70,8 @@ No YamlDotNet exception crosses the public API of DictionaryMarkCore, so its cal
 type:
 
 - `YamlDictionaryLoader` catches the `YamlException` thrown by `YamlStream.Load` and wraps it in a
-  `DictionaryFormatException` whose message is the parser's message (with line and column), whose `FilePath` is the
+  `DictionaryFormatException` whose message names the file and the line and column of `YamlException.Start`, followed
+  by the parser's message, whose `FilePath` is the
   dictionary file, and whose inner exception is the parser's exception. `DictionaryGenerator` returns it as an
   `InvalidDictionary` error of the job (`Invalid YAML in file '{file}': {message}`).
 - `ConfigFile` catches `YamlException` and wraps it in an `InvalidOperationException` whose message names the

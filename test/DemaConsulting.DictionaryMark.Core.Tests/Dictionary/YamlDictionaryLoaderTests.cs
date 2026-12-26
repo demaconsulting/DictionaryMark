@@ -510,7 +510,8 @@ public class YamlDictionaryLoaderTests
         // Assert
         Assert.Equal(Path.GetFullPath(path), ex.FilePath);
         Assert.IsAssignableFrom<YamlDotNet.Core.YamlException>(ex.InnerException);
-        Assert.Equal(ex.InnerException!.Message, ex.Message);
+        Assert.StartsWith($"File '{Path.GetFullPath(path)}' is not valid YAML at line 2, column 1: ", ex.Message);
+        Assert.EndsWith(ex.InnerException!.Message, ex.Message);
     }
 
     /// <summary>Test that an entry problem in a deprecated-terms file names the file in the exception.</summary>

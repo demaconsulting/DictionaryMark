@@ -72,8 +72,9 @@ four share the private `ReadRootMapping(content, source)` and the entry parsers.
   and, for an entry problem, the term (for example
   `Term 'API' in '/repo/terms.yaml' is invalid: 'definition' is required and must be a non-empty string.`).
   `FilePath` holds the full path of the file. For a YAML syntax error the private `ReadRootMapping` catches YamlDotNet's
-  `YamlException` and wraps it: the message is the parser's message (with line and column) and `InnerException` is the
-  parser's exception, so no YamlDotNet type crosses the public API.
+  `YamlException` and wraps it: the message is `File '{full path}' is not valid YAML at line {L}, column {C}: {parser's
+  message}`, with the position taken from the exception's `Start` mark because the parser's message carries none, and
+  `InnerException` is the parser's exception, so no YamlDotNet type crosses the public API.
 
 `DictionaryFormatException` is a public sealed class of the Dictionary namespace that derives from
 `FormatException`. Besides the three standard constructors it has

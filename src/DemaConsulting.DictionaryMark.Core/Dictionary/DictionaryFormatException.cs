@@ -31,8 +31,11 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///         <see cref="UnauthorizedAccessException"/>). <see cref="Exception.Message"/> is a complete English sentence
 ///         that names the file by its full path and, for an entry problem, the term (for example
 ///         <c>Term 'API' in '/repo/terms.yaml' is invalid: 'definition' is required and must be a non-empty string.</c>);
-///         it is suitable to show to the user as is. For a YAML syntax error the message is the parser's message
-///         (with the line and column) and <see cref="Exception.InnerException"/> holds the parser's exception.
+///         it is suitable to show to the user as is. For a YAML syntax error the message names the file, the line and
+///         the column, followed by the parser's message (for example <c>File '/repo/terms.yaml' is not valid YAML at
+///         line 2, column 1: While parsing a flow sequence, did not find expected ',' or ']'.</c>), and
+///         <see cref="Exception.InnerException"/> holds the parser's exception. <see cref="FilePath"/> is set by every
+///         loader overload; the overloads that take the bytes use the full path of the path the caller passes with them.
 ///     </para>
 ///     <para>
 ///         <see cref="DictionaryGenerator"/> never lets this exception escape: it reports the problem as a

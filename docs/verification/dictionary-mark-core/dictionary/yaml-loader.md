@@ -137,7 +137,9 @@ a file gives the same entries as loading the file by path, for each supported en
 
 **YamlDictionaryLoader_Load_MalformedYaml_ThrowsDictionaryFormatExceptionWithParserCause**: Loading the bytes
 `Alpha: [unclosed` must throw `DictionaryFormatException` whose `FilePath` is the full path of the file, whose inner
-exception is YamlDotNet's `YamlException`, and whose message is the parser's message. This scenario is tested by
+exception is YamlDotNet's `YamlException`, and whose message starts with
+`File '{full path}' is not valid YAML at line 2, column 1: ` and ends with the parser's message. This scenario is
+tested by
 `YamlDictionaryLoader_Load_MalformedYaml_ThrowsDictionaryFormatExceptionWithParserCause`.
 
 **YamlDictionaryLoader_LoadDeprecated_MissingUse_ExceptionNamesFile**: Loading a deprecated term without `use` must

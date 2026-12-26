@@ -105,7 +105,9 @@ Processing steps (private `RunJob`, and `RunSteps` once the file access is open;
 
 **LoadFiles** *(private)*: Reads and parses each input file in order through the job's file access; the first file
 that cannot be read or parsed fails the job, so a denied match is never skipped. A `DictionaryFormatException` is an
-`InvalidDictionary` error `Invalid YAML in file '{shown}': {message}`, with the message redacted.
+`InvalidDictionary` error `Invalid YAML in file '{shown}': {message}`, with the message redacted; the loader's message
+names the file too (for a syntax error `File '{file}' is not valid YAML at line {L}, column {C}: ...`), so a judged
+file is named as written there as well.
 
 **Redact** *(internal)*: Replaces each full path of a judged file in a message by its shown text
 (`JobFileAccess.Shown`), longest path first and paths of equal length in ordinal order, so a path that prefixes another
