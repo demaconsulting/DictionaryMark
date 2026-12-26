@@ -79,8 +79,13 @@ $RuntimeReads = [ordered]@{}
 # Core), as data: alias = project name. Empty by default. Example:
 #   $ProjectAliases = @{ Ots = 'OtsSoftwareTests'; App = 'DemaConsulting.Foo' }
 # DictionaryMark has the Core library (-Project Core, Core.Tests) and the dotnet tool; Tool and ToolTests name the
-# tool's projects, whose short names (DictionaryMark, Tests) are also accepted.
-$ProjectAliases = @{ Tool = 'DemaConsulting.DictionaryMark'; ToolTests = 'DemaConsulting.DictionaryMark.Tests' }
+# tool's projects, whose short names (DictionaryMark, Tests) are also accepted. Ots names OtsSoftwareTests, the
+# integration tests of the runtime OTS packages, which references no local project.
+$ProjectAliases = @{
+    Tool      = 'DemaConsulting.DictionaryMark'
+    ToolTests = 'DemaConsulting.DictionaryMark.Tests'
+    Ots       = 'OtsSoftwareTests'
+}
 
 # [PROJECT-SPECIFIC] Folders scanned for projects. List every root once here when projects live outside src/, test/,
 # and tools/ (for example demo, samples, benchmarks); leave out folders of fixture projects that are test inputs.

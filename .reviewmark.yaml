@@ -655,6 +655,7 @@ reviews:
       - "docs/reqstream/ots/yaml-dot-net.yaml"
       - "docs/design/ots/yaml-dot-net.md"
       - "docs/verification/ots/yaml-dot-net.md"
+      - "test/OtsSoftwareTests/YamlDotNetTests.cs"
 
   - id: OTS-FileSystemGlobbing
     title: Review that FileSystemGlobbing Provides Required Functionality
@@ -662,6 +663,7 @@ reviews:
       - "docs/reqstream/ots/file-system-globbing.yaml"
       - "docs/design/ots/file-system-globbing.md"
       - "docs/verification/ots/file-system-globbing.md"
+      - "test/OtsSoftwareTests/FileSystemGlobbingTests.cs"
 
   - id: OTS-TestResults
     title: Review that TestResults Provides Required Functionality
@@ -669,6 +671,7 @@ reviews:
       - "docs/reqstream/ots/test-results.yaml"
       - "docs/design/ots/test-results.md"
       - "docs/verification/ots/test-results.md"
+      - "test/OtsSoftwareTests/TestResultsTests.cs"
 
   - id: OTS-HelpCards
     title: Review that HelpCards Provides Required Functionality
@@ -676,3 +679,5 @@ reviews:
       - "docs/reqstream/ots/help-cards.yaml"
       - "docs/design/ots/help-cards.md"
       - "docs/verification/ots/help-cards.md"
+      - "test/OtsSoftwareTests/HelpCardsTests.cs"
+      - "test/OtsSoftwareTests/Help/**"

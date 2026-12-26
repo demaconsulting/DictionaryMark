@@ -12,7 +12,7 @@
 - **dotnet**: `net10.0;net11.0`, .NET 10 or later (`RollForward` `LatestMajor`)
 - **tests**: `xUnit v3`, `Microsoft.Testing.Platform`, `{Subsystem}/{Unit}Tests.cs`,
   `{Subsystem}/{Subsystem}SubsystemTests.cs`, `ProgramTests.cs`, `IntegrationTests.cs` (tool),
-  `DictionaryMarkCoreTests.cs` (library)
+  `DictionaryMarkCoreTests.cs` (library), `test/OtsSoftwareTests/{OtsItem}Tests.cs` (runtime OTS packages)
 - **naming**: `DictionaryMark-{Item}-{Feature}`; `{Class}_{Method}_{Scenario}_{Result}`
 
 # Project Structure
@@ -35,7 +35,8 @@
 │   └── DemaConsulting.DictionaryMark/         # dotnet tool: Program, Cli, SelfTest, Utilities
 └── test/
     ├── DemaConsulting.DictionaryMark.Core.Tests/
-    └── DemaConsulting.DictionaryMark.Tests/
+    ├── DemaConsulting.DictionaryMark.Tests/
+    └── OtsSoftwareTests/                      # integration tests of the runtime OTS packages
 ```
 
 # Language and Spelling (ALL Agents)
@@ -170,7 +171,10 @@ DictionaryMark has two source projects, the library `DemaConsulting.DictionaryMa
 (`DemaConsulting.DictionaryMark.Core.Tests`, `DemaConsulting.DictionaryMark.Tests`). `build.ps1 -Changed` selects
 the test projects a change affects through the project reference graph (a library change runs both test projects, a
 tool change only the tool's), and `build.ps1 -Project Core` (or `-Project Tool`, `Core.Tests`, `ToolTests`) does
-the same for a named project. A build-wide file (solution, project, props/targets, `global.json`, `.editorconfig`,
+the same for a named project. A third test project, `test/OtsSoftwareTests`, qualifies the runtime OTS packages
+(YamlDotNet, Microsoft.Extensions.FileSystemGlobbing, DemaConsulting.TestResults, DemaConsulting.HelpCards) by calling
+them directly; it references no local project, so only `build.ps1 -Project Ots` or a change to its own files selects
+it. A build-wide file (solution, project, props/targets, `global.json`, `.editorconfig`,
 `nuget.config`, tool manifest, `build.ps1`, `scripts/ProjectScripts.psm1`) runs the full build and tests;
 documentation-only changes build nothing. The tests read no repository files at run time, so `$RuntimeReads` in
 `build.ps1` is empty; keep it in step if a test starts reading one.
