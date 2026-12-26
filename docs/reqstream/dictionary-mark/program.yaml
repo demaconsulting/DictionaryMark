@@ -36,6 +36,8 @@ sections:
             justification: |
               The short usage text stays short and still tells a reader where the help topics with worked
               examples are.
+            children:
+              - DictionaryMark-OTS-HelpCards-Footer
             tests:
               - Program_Run_WithHelpFlag_DisplaysUsageInformation
 

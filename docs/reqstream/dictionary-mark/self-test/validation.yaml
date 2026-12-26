@@ -102,6 +102,7 @@ sections:
                   TRX format is widely used in MSTest-compatible toolchains and CI pipelines.
                 children:
                   - DictionaryMark-OTS-TestResults
+                  - DictionaryMark-OTS-TestResults-TrxErrorMessage
                 tests:
                   - Validation_Run_WithTrxResultsFile_WritesTrxFile
 
@@ -111,7 +112,8 @@ sections:
                   JUnit XML is the most widely supported test results interchange format,
                   enabling integration with a broad range of CI/CD and reporting tools.
                 children:
-                  - DictionaryMark-OTS-TestResults
+                  - DictionaryMark-OTS-TestResults-JUnit
+                  - DictionaryMark-OTS-TestResults-JUnitFailure
                 tests:
                   - Validation_Run_WithXmlResultsFile_WritesXmlFile
 

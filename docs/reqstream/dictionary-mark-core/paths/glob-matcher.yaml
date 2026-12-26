@@ -19,6 +19,9 @@ sections:
                   overlap between patterns.
                 children:
                   - DictionaryMark-OTS-FileSystemGlobbing
+                  - DictionaryMark-OTS-FileSystemGlobbing-RecursiveWildcard
+                  - DictionaryMark-OTS-FileSystemGlobbing-RelativePaths
+                  - DictionaryMark-OTS-FileSystemGlobbing-NoMatch
                 tests:
                   - GlobMatcher_GetFiles_ExistingAbsolutePath_ReturnsFile
                   - GlobMatcher_GetFiles_NonExistentAbsolutePath_ReturnsEmpty
@@ -50,6 +53,11 @@ sections:
                   not exist, and supporting relative, absolute and UNC paths.
                 justification: |
                   A path or glob that matches nothing must never silently produce an empty glossary.
+                children:
+                  - DictionaryMark-OTS-FileSystemGlobbing
+                  - DictionaryMark-OTS-FileSystemGlobbing-RecursiveWildcard
+                  - DictionaryMark-OTS-FileSystemGlobbing-RelativePaths
+                  - DictionaryMark-OTS-FileSystemGlobbing-NoMatch
                 tests:
                   - GlobMatcher_Resolve_LiteralAndGlob_ReturnsFiles
                   - GlobMatcher_Resolve_GlobWithNoMatch_ThrowsNamingPattern

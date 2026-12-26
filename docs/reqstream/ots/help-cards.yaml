@@ -1,8 +1,11 @@
 ---
 # DemaConsulting.HelpCards OTS requirements
 #
-# Requirements for the DemaConsulting.HelpCards library, which serves the built-in help of
-# DictionaryMark from Markdown help cards embedded in the tool assembly.
+# The DemaConsulting.HelpCards features that the built-in help of the DictionaryMark tool relies on: cards embedded
+# by the package build targets, the command-line helper that answers 'dictionarymark help', and the catalog checks
+# and test helpers that keep the cards correct. Each requirement is verified by the integration tests in
+# test/OtsSoftwareTests/HelpCardsTests.cs, which call the package directly with stand-in cards that the package
+# embeds from the Help folder of the OTS test project.
 
 sections:
   - title: OTS Software Requirements
@@ -11,26 +14,115 @@ sections:
         requirements:
           - id: DictionaryMark-OTS-HelpCards-Cli
             title: >-
-              HelpCards shall answer the help command of a tool from the help cards embedded in
-              the tool assembly.
+              HelpCards shall answer the help verb alone with the index of the root topics and exit code 0.
             justification: |
-              DictionaryMark serves 'dictionarymark help' to people and AI agents through the
-              command-line helper of DemaConsulting.HelpCards, whose build targets embed the
-              cards in the assembly so the tool package needs no loose files.
+              dictionarymark help lists the help topics, so that a person or an AI agent that has only the
+              installed tool can find where to start.
             tags: [ots]
             tests:
-              - HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero
-              - DictionaryMark_HelpTopics_HelpVerb_ListsTopics
+              - HelpCards_HelpCli_HelpVerb_PrintsTopicIndexAndReturnsZero
+
+          - id: DictionaryMark-OTS-HelpCards-EmbeddedCards
+            title: >-
+              HelpCards shall read the help cards that its build targets embed from the Help folder of a project as
+              resources of the assembly.
+            justification: |
+              The tool package ships no loose files; the cards travel inside the tool assembly, so the help works
+              wherever the tool is installed.
+            tags: [ots]
+            tests:
+              - HelpCards_HelpSource_FromAssembly_ReadsEmbeddedCards
+
+          - id: DictionaryMark-OTS-HelpCards-Topic
+            title: >-
+              HelpCards shall answer the help verb with a topic by printing the card of that topic, with the tool
+              token replaced by the tool name, and exit code 0.
+            justification: |
+              Each topic explains a task with worked examples that show the command as the user types it.
+            tags: [ots]
+            tests:
+              - HelpCards_HelpCli_Topic_PrintsCardWithToolTokenExpanded
+
+          - id: DictionaryMark-OTS-HelpCards-UnknownTopic
+            title: >-
+              HelpCards shall answer the help verb with an unknown topic with exit code 2 and a message that names
+              the topic.
+            justification: |
+              Scripts and AI agents must be able to tell a mistyped topic from a successful answer and from the exit
+              code 1 of a failed tool run.
+            tags: [ots]
+            tests:
+              - HelpCards_HelpCli_UnknownTopic_ReturnsTwoAndNamesTopic
+
+          - id: DictionaryMark-OTS-HelpCards-Search
+            title: >-
+              HelpCards shall answer the help verb with the search option by listing the cards whose text holds the
+              search words.
+            justification: |
+              The usage of the help command offers dictionarymark help --search, for a reader who does not know the
+              name of the topic.
+            tags: [ots]
+            tests:
+              - HelpCards_HelpCli_Search_ListsMatchingCard
+
+          - id: DictionaryMark-OTS-HelpCards-OtherArguments
+            title: >-
+              HelpCards shall leave arguments whose first argument is not the help verb unanswered, writing nothing.
+            justification: |
+              The tool offers every command line to the help command first and continues with its own option parser
+              when the help command does not answer it.
+            tags: [ots]
+            tests:
+              - HelpCards_HelpCli_OtherArguments_AreNotAnswered
+
+          - id: DictionaryMark-OTS-HelpCards-Footer
+            title: >-
+              HelpCards shall supply a sentence that points to the help command of the tool.
+            justification: |
+              The short usage text of the tool ends with this sentence, so a reader learns where the help topics
+              are.
+            tags: [ots]
+            tests:
+              - HelpCards_HelpCli_Footer_PointsToHelpCommand
 
           - id: DictionaryMark-OTS-HelpCards-Testing
             title: >-
-              HelpCards shall report defects in help cards, and differences between the stated
-              and the actual results of their command examples, to the tests of a tool.
+              HelpCards shall report a defective help card through its validator, and report no problem for valid
+              cards.
             justification: |
-              Help that disagrees with the tool is worse than no help. The validator and the
-              example runner of the package let the test suite fail on a defective card or an
-              example that no longer gives the result its card states.
+              Help that disagrees with itself is worse than no help. The test suite of the tool validates the
+              shipped cards with warnings treated as errors, so a defective card fails the build.
             tags: [ots]
             tests:
-              - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
-              - DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults
+              - HelpCards_HelpCardValidator_DefectiveCard_ReportsProblem
+
+          - id: DictionaryMark-OTS-HelpCards-ExpectedRoots
+            title: >-
+              HelpCards shall report a catalog whose root topics differ from the expected root topics.
+            justification: |
+              The tool fixes its list of topics, so a missing or extra topic card is caught before release.
+            tags: [ots]
+            tests:
+              - HelpCards_HelpCatalogBuilder_ExpectedRootMissing_ReportsRootsMismatch
+
+          - id: DictionaryMark-OTS-HelpCards-TagVocabulary
+            title: >-
+              HelpCards shall report a help card that carries a tag outside the closed tag vocabulary.
+            justification: |
+              Every card of the tool carries one purpose tag from a closed list, so readers can find tutorials,
+              references and troubleshooting cards.
+            tags: [ots]
+            tests:
+              - HelpCards_HelpCatalogBuilder_TagOutsideVocabulary_ReportsUnknownTag
+
+          - id: DictionaryMark-OTS-HelpCards-ExampleRunner
+            title: >-
+              HelpCards shall run every command example of the help cards through a caller-supplied runner and report
+              each example whose exit code or output differs from what its card states.
+            justification: |
+              A worked example is only useful when it works. The test suite of the tool runs every command example
+              against the built tool, so an example that no longer gives its stated result fails the build.
+            tags: [ots]
+            tests:
+              - HelpCards_HelpExampleRunner_StatedResults_Succeeds
+              - HelpCards_HelpExampleRunner_DifferentResult_ReportsProblem

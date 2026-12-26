@@ -1,5 +1,9 @@
 ---
 # DemaConsulting.TestResults OTS requirements
+#
+# The DemaConsulting.TestResults features that the self-validation of the DictionaryMark tool relies on to write its
+# results file. Each requirement is verified by the integration tests in test/OtsSoftwareTests/TestResultsTests.cs,
+# which call the package directly.
 
 sections:
   - title: OTS Software Requirements
@@ -8,18 +12,43 @@ sections:
         requirements:
           - id: DictionaryMark-OTS-TestResults
             title: >-
-              DemaConsulting.TestResults shall accumulate self-validation test outcomes and
-              serialize them to TRX or JUnit XML output files.
+              DemaConsulting.TestResults shall write the accumulated test results as TRX XML with one result per
+              test, in the order added, giving the name and outcome of the test.
             justification: |
-              DemaConsulting.DictionaryMark uses DemaConsulting.TestResults in the Validation unit
-              to record per-test outcomes via TestResults and TestResult, and to serialize the
-              collected results to TRX format via TrxSerializer or JUnit XML format via
-              JUnitSerializer from the DemaConsulting.TestResults.IO namespace. Correct result
-              accumulation and serialization is verified indirectly by the ValidationTests unit
-              tests, which exercise all required TestResults APIs through normal class-level calls.
+              The self-validation of the tool adds the outcome of each self-test to a result collection and writes
+              it as a TRX file when the results file ends in .trx, so that CI pipelines and requirements tooling can
+              read the evidence.
             tags: [ots]
             tests:
-              - Validation_Run_WithTrxResultsFile_WritesTrxFile
-              - Validation_Run_WithXmlResultsFile_WritesXmlFile
-              - Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile
-              - Validation_Run_WithSilentContext_PrintsSummary
+              - TestResults_TrxSerializer_PassedAndFailedResults_WritesNamesAndOutcomesInOrder
+
+          - id: DictionaryMark-OTS-TestResults-TrxErrorMessage
+            title: >-
+              DemaConsulting.TestResults shall write the error message of a failed test into its TRX result.
+            justification: |
+              A reader of a failed self-validation must see why the test failed, not only that it failed.
+            tags: [ots]
+            tests:
+              - TestResults_TrxSerializer_FailedResult_WritesErrorMessage
+
+          - id: DictionaryMark-OTS-TestResults-JUnit
+            title: >-
+              DemaConsulting.TestResults shall write the accumulated test results as JUnit XML with one test case per
+              test, in the order added, giving the name of the test.
+            justification: |
+              The self-validation writes a JUnit XML file when the results file ends in .xml, for CI systems that
+              read JUnit rather than TRX.
+            tags: [ots]
+            tests:
+              - TestResults_JUnitSerializer_PassedAndFailedResults_WritesTestCasesInOrder
+
+          - id: DictionaryMark-OTS-TestResults-JUnitFailure
+            title: >-
+              DemaConsulting.TestResults shall mark each failed test in JUnit XML with a failure that holds its error
+              message, and count the tests and failures of the suite.
+            justification: |
+              JUnit readers find failures by the failure element and the suite counts, so a failed self-test must
+              be marked there.
+            tags: [ots]
+            tests:
+              - TestResults_JUnitSerializer_FailedResult_WritesFailureAndCounts

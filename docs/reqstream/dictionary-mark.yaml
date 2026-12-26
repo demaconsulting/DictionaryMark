@@ -62,7 +62,7 @@ sections:
           with what the example states, keeps the help in step with the tool.
         tags: [system]
         children:
-          - DictionaryMark-OTS-HelpCards-Testing
+          - DictionaryMark-OTS-HelpCards-ExampleRunner
         tests:
           - DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults
 

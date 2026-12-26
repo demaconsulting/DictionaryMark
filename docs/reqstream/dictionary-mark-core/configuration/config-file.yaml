@@ -18,6 +18,13 @@ sections:
                   and the tables to generate.
                 children:
                   - DictionaryMark-OTS-YamlDotNet
+                  - DictionaryMark-OTS-YamlDotNet-NestedMapping
+                  - DictionaryMark-OTS-YamlDotNet-Sequence
+                  - DictionaryMark-OTS-YamlDotNet-ScalarText
+                  - DictionaryMark-OTS-YamlDotNet-ScalarStyle
+                  - DictionaryMark-OTS-YamlDotNet-SyntaxErrors
+                  - DictionaryMark-OTS-YamlDotNet-EmptyText
+                  - DictionaryMark-OTS-YamlDotNet-DuplicateKeys
                 tests:
                   - ConfigFile_Load_DefaultsAndTables_ParsesAllKeys
                   - ConfigFile_Load_DefinitionHeaderAlias_IsAccepted

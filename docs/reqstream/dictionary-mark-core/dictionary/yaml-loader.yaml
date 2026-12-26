@@ -15,6 +15,13 @@ sections:
                   handle a mapping of terms to entries and report structural errors clearly.
                 children:
                   - DictionaryMark-OTS-YamlDotNet
+                  - DictionaryMark-OTS-YamlDotNet-NestedMapping
+                  - DictionaryMark-OTS-YamlDotNet-Sequence
+                  - DictionaryMark-OTS-YamlDotNet-ScalarText
+                  - DictionaryMark-OTS-YamlDotNet-ScalarStyle
+                  - DictionaryMark-OTS-YamlDotNet-SyntaxErrors
+                  - DictionaryMark-OTS-YamlDotNet-EmptyText
+                  - DictionaryMark-OTS-YamlDotNet-DuplicateKeys
                 tests:
                   - YamlDictionaryLoader_Load_ValidFlatYaml_ReturnsEntries
                   - YamlDictionaryLoader_Load_EmptyFile_ReturnsEmptyList

@@ -1,5 +1,11 @@
 ---
 # FileSystemGlobbing OTS requirements
+#
+# The Microsoft.Extensions.FileSystemGlobbing features that the glob matcher of the DictionaryMarkCore library relies
+# on. Each requirement names only matcher behavior and is verified by the integration tests in
+# test/OtsSoftwareTests/FileSystemGlobbingTests.cs, which call the matcher directly against a real folder tree.
+# Behavior that the glob matcher adds itself (literal paths, missing folders, sorting, de-duplication) is not
+# FileSystemGlobbing behavior and is verified by the DictionaryMarkCore tests.
 
 sections:
   - title: OTS Software Requirements
@@ -7,19 +13,42 @@ sections:
       - title: FileSystemGlobbing Requirements
         requirements:
           - id: DictionaryMark-OTS-FileSystemGlobbing
-            title: FileSystemGlobbing shall resolve user-supplied glob patterns to concrete file paths.
+            title: >-
+              FileSystemGlobbing shall match a * wildcard against any run of characters within one name, in the
+              base folder only.
             justification: |
-              DemaConsulting.DictionaryMark.Core uses Microsoft.Extensions.FileSystemGlobbing in
-              GlobMatcher to match relative and absolute glob patterns against the file system via
-              Matcher, Matcher.AddInclude, Matcher.Execute, PatternMatchingResult.Files,
-              FilePatternMatch.Path, and DirectoryInfoWrapper. Correct pattern resolution is
-              verified indirectly by the GlobMatcherTests unit tests, which exercise all required
-              FileSystemGlobbing APIs through normal class-level calls.
+              Users select dictionary files with patterns such as *.yaml. The glob matcher hands the part of a
+              pattern after its literal base folder to the matcher, so * must stay within one folder level.
             tags: [ots]
             tests:
-              - GlobMatcher_GetFiles_ExistingAbsolutePath_ReturnsFile
-              - GlobMatcher_GetFiles_NonExistentAbsolutePath_ReturnsEmpty
-              - GlobMatcher_GetFiles_AbsolutePathGlobPattern_ReturnsMatchingFiles
-              - GlobMatcher_GetFiles_AbsolutePathGlobPattern_NoMatches_ReturnsEmpty
-              - GlobMatcher_GetFiles_RelativeGlobPattern_ReturnsMatchingFiles
-              - GlobMatcher_GetFiles_DuplicateAbsolutePaths_DeduplicatesResults
+              - FileSystemGlobbing_Matcher_StarWildcard_MatchesNamesInBaseFolderOnly
+
+          - id: DictionaryMark-OTS-FileSystemGlobbing-RecursiveWildcard
+            title: >-
+              FileSystemGlobbing shall match a ** wildcard against the base folder and every folder below it.
+            justification: |
+              Users collect dictionary files from a folder tree with patterns such as docs/**/*.yaml.
+            tags: [ots]
+            tests:
+              - FileSystemGlobbing_Matcher_RecursiveWildcard_MatchesBaseFolderAndAllSubfolders
+
+          - id: DictionaryMark-OTS-FileSystemGlobbing-RelativePaths
+            title: >-
+              FileSystemGlobbing shall report each matched file by its path relative to the base folder, with /
+              separators.
+            justification: |
+              The glob matcher combines each reported path with the base folder to form the full path of the file,
+              on every platform.
+            tags: [ots]
+            tests:
+              - FileSystemGlobbing_Matcher_MatchInSubfolder_ReportsPathRelativeToBaseWithSlashes
+
+          - id: DictionaryMark-OTS-FileSystemGlobbing-NoMatch
+            title: >-
+              FileSystemGlobbing shall report no file, without an error, for a pattern that matches no file.
+            justification: |
+              The glob matcher decides itself whether a pattern that matches nothing is an error, so the matcher
+              must report an empty result rather than fail.
+            tags: [ots]
+            tests:
+              - FileSystemGlobbing_Matcher_NoMatch_ReturnsEmptyResult

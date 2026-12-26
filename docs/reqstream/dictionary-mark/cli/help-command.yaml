@@ -21,6 +21,11 @@ sections:
                   tool is installed.
                 children:
                   - DictionaryMark-OTS-HelpCards-Cli
+                  - DictionaryMark-OTS-HelpCards-EmbeddedCards
+                  - DictionaryMark-OTS-HelpCards-Topic
+                  - DictionaryMark-OTS-HelpCards-UnknownTopic
+                  - DictionaryMark-OTS-HelpCards-Search
+                  - DictionaryMark-OTS-HelpCards-OtherArguments
                 tests:
                   - HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero
 
@@ -34,6 +39,8 @@ sections:
                   the help correct before release.
                 children:
                   - DictionaryMark-OTS-HelpCards-Testing
+                  - DictionaryMark-OTS-HelpCards-ExpectedRoots
+                  - DictionaryMark-OTS-HelpCards-TagVocabulary
                 tests:
                   - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
 
