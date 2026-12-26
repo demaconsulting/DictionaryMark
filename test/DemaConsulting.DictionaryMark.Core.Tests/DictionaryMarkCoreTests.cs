@@ -163,6 +163,103 @@ public class DictionaryMarkCoreTests
     }
 
     /// <summary>
+    ///     Test that the formatting settings of a configuration-file job come from the caller's overrides first, then the
+    ///     table, then the file's defaults, and finally the built-in defaults.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_FromConfigFile_CallerOverrides_TakePrecedence()
+    {
+        // Arrange: defaults and a table that both set the section and the format; the caller overrides the format
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "Beta: Second\nAlpha: First\n");
+        var path = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(path,
+            "format: bullets\nsection: Defaults\nsort: alpha\n" +
+            "tables:\n  - input: terms.yaml\n    output: terms.md\n    section: Glossary\n    format: bullets\n");
+        var overrides = new FormattingSettings { Format = OutputFormat.Table };
+
+        // Act
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(path), overrides);
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+
+        // Assert: table (caller), "Glossary" (table), alphabetical (defaults), "Term"/"Definition" (built-in)
+        Assert.True(result.Succeeded);
+        var nl = Environment.NewLine;
+        Assert.Equal(
+            $"# Glossary{nl}{nl}| Term | Definition |{nl}| :--- | :--- |{nl}| Alpha | First |{nl}| Beta | Second |{nl}",
+            File.ReadAllText(tmpDir.GetFilePath("terms.md")));
+    }
+
+    /// <summary>
+    ///     Test that environment-variable references in a configuration file's paths are expanded when the caller allows
+    ///     it, and are refused before anything is read or written, without naming the variable, when the caller does not.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_ConfigFile_EnvironmentReferences_ExpandedOrRefusedWithoutLeak()
+    {
+        // Arrange: a table whose output folder is named through a variable
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "Alpha: First\n");
+        var path = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(path, "tables:\n  - input: terms.yaml\n    output: ${DICTIONARYMARK_CORE_SYSTEM_OUT}/terms.md\n");
+        Environment.SetEnvironmentVariable("DICTIONARYMARK_CORE_SYSTEM_OUT", "secret-folder");
+        try
+        {
+            // Act
+            var allowed = DictionaryGenerator.Generate(
+                TableJob.FromConfigFile(ConfigFile.Load(path, allowEnvironmentVariables: true)), FileAccessPolicy.AllowAll);
+            var written = Path.Combine(tmpDir.DirectoryPath, "secret-folder", "terms.md");
+            var expandedWritten = File.Exists(written);
+            Directory.Delete(Path.Combine(tmpDir.DirectoryPath, "secret-folder"), recursive: true);
+            var refused = Assert.Throws<InvalidOperationException>(
+                () => ConfigFile.Load(path, allowEnvironmentVariables: false));
+
+            // Assert: expanded when allowed; refused with a message that reveals nothing about the variable
+            Assert.True(allowed.Succeeded);
+            Assert.True(expandedWritten);
+            Assert.Contains("key 'output'", refused.Message);
+            Assert.DoesNotContain("DICTIONARYMARK_CORE_SYSTEM_OUT", refused.Message);
+            Assert.DoesNotContain("secret-folder", refused.Message);
+            Assert.False(Directory.Exists(Path.Combine(tmpDir.DirectoryPath, "secret-folder")));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DICTIONARYMARK_CORE_SYSTEM_OUT", null);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a configuration table naming a network location is refused under every policy before anything is
+    ///     listed, and that an output outside the allowed folder is denied before any file or folder is created.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated()
+    {
+        // Arrange: a repository folder; one table reads a share, one writes outside the repository, one is fine
+        using var tmpDir = new TestDirectory();
+        var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("repo", "terms.yaml")), "API: Application programming interface\n");
+        var path = tmpDir.GetFilePath(Path.Combine("repo", "dictionarymark.yaml"));
+        File.WriteAllText(path,
+            "tables:\n  - input: \"//dictionarymark-test.invalid/share/*.yaml\"\n    output: share.md\n" +
+            "  - input: terms.yaml\n    output: ../outside/out/terms.md\n" +
+            "  - input: terms.yaml\n    output: terms.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(path, allowEnvironmentVariables: false));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(repo));
+
+        // Assert: the share is refused, the outside output is denied and nothing is created for it, the last job runs
+        Assert.False(result.Succeeded);
+        Assert.Equal(GenerationErrorKind.InvalidPattern, Assert.Single(result.Jobs[0].Errors).Kind);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, Assert.Single(result.Jobs[1].Errors).Kind);
+        Assert.False(Directory.Exists(tmpDir.GetFilePath("outside")));
+        Assert.False(File.Exists(Path.Combine(repo, "share.md")));
+        Assert.True(result.Jobs[2].Succeeded);
+        Assert.True(File.Exists(Path.Combine(repo, "terms.md")));
+    }
+
+    /// <summary>
     ///     Test that a problem with an input the caller loads directly is thrown, while the same problem inside generation
     ///     is returned as data with a kind.
     /// </summary>
