@@ -36,8 +36,8 @@ namespace DemaConsulting.DictionaryMark.Configuration;
 ///         the same way regardless of where it came from.
 ///     </para>
 ///     <para>
-///         <b>Trust model.</b> A job either trusts its paths or has them judged by the
-///         <see cref="Files.FileAccessPolicy"/> passed to the generator. A configuration-table job (one with an
+///         <b>Trust model.</b> A job either trusts its paths or has them judged by the FileScope
+///         <c>ScopeOptions</c> passed to the generator. A configuration-table job (one with an
 ///         <see cref="Index"/>) has every input and output judged, because it comes from file content that may be
 ///         untrusted. A job without an index is trusted, except that, when it was created with
 ///         <c>baseIsConfigRoot</c>, its relative paths are judged: they are relocated by a configuration file's
@@ -56,7 +56,7 @@ public sealed class TableJob
 
     /// <summary>
     ///     Gets the 1-based position of the job in the configuration file, or null for a job that did not come from a
-    ///     configuration table. A non-null index makes every path of the job judged by the file-access policy.
+    ///     configuration table. A non-null index makes every path of the job judged by the file-access scope options.
     /// </summary>
     public int? Index { get; }
 
@@ -97,17 +97,6 @@ public sealed class TableJob
     public string BaseDirectoryText { get; }
 
     /// <summary>
-    ///     Gets the full path of the trusted folder that the file-access checks of this job start from (normally the
-    ///     folder of the configuration file the job came from), or null when the job was not tied to a configuration
-    ///     file; the generator then uses <see cref="BaseDirectory"/>.
-    /// </summary>
-    /// <remarks>
-    ///     This folder never comes from the content of a configuration file (unlike its <c>root</c> key), so policies
-    ///     such as <see cref="Files.FileAccessPolicy.NoSymlinks"/> can trust it and everything above it.
-    /// </remarks>
-    public string? ConfigDirectory { get; }
-
-    /// <summary>
     ///     Gets the label that prefixes the error messages of this job (<c>table job {n} ('{output}')</c>), or null for
     ///     a job without an <see cref="Index"/>, whose messages have no prefix.
     /// </summary>
@@ -121,7 +110,7 @@ public sealed class TableJob
 
     /// <summary>
     ///     Gets a value indicating whether the base directory is a configuration file's <c>root</c> key, so a relative
-    ///     path this job names is moved by that key and is therefore judged by the file-access policy.
+    ///     path this job names is moved by that key and is therefore judged by the file-access scope options.
     /// </summary>
     /// <remarks>
     ///     Set by the <c>baseIsConfigRoot</c> argument of <see cref="Create"/>. It matters only for a job without an
@@ -130,7 +119,7 @@ public sealed class TableJob
     public bool RelativePathsJudged { get; }
 
     /// <summary>
-    ///     Gets a value indicating whether the file-access policy judges at least one path of this job.
+    ///     Gets a value indicating whether the file-access scope options judge at least one path of this job.
     /// </summary>
     /// <remarks>
     ///     True for a configuration-table job and for a job whose relative paths a configuration <c>root</c> key moves
@@ -147,8 +136,6 @@ public sealed class TableJob
     /// <param name="outputFile">The output path, or null for none.</param>
     /// <param name="baseDirectory">The base directory for relative paths.</param>
     /// <param name="baseDirectoryText">The base directory as text before normalization.</param>
-    /// <param name="configDirectory">The trusted folder of the configuration file, or null.</param>
-    /// <param name="label">The error-message label, or null.</param>
     /// <param name="options">The effective formatting options.</param>
     /// <param name="relativePathsJudged">Whether relative paths are untrusted because the base is the config root key.</param>
     private TableJob(
@@ -157,8 +144,6 @@ public sealed class TableJob
         string? outputFile,
         string baseDirectory,
         string baseDirectoryText,
-        string? configDirectory,
-        string? label,
         MarkdownOptions options,
         bool relativePathsJudged)
     {
@@ -167,14 +152,13 @@ public sealed class TableJob
         OutputFile = outputFile;
         BaseDirectory = baseDirectory;
         BaseDirectoryText = baseDirectoryText;
-        ConfigDirectory = configDirectory;
-        Label = label;
+        Label = LabelFor(index, outputFile);
         Options = options;
         RelativePathsJudged = relativePathsJudged;
     }
 
     /// <summary>
-    ///     Tells whether the file-access policy judges a path this job names.
+    ///     Tells whether the file-access scope options judge a path this job names.
     /// </summary>
     /// <remarks>
     ///     A configuration-table job judges every path. A job whose base directory is a configuration file's
@@ -186,7 +170,7 @@ public sealed class TableJob
     ///     An input pattern or output path after <c>${VAR}</c> expansion and before it is rooted at the base
     ///     directory. Must not be null.
     /// </param>
-    /// <returns>True when the path is judged by the file-access policy; false when it is trusted.</returns>
+    /// <returns>True when the path is judged by the file-access scope options; false when it is trusted.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="expandedPath"/> is null.</exception>
     public bool IsJudged(string expandedPath)
     {
@@ -199,15 +183,17 @@ public sealed class TableJob
     /// </summary>
     /// <remarks>
     ///     The simplest way to build a job from paths your own code chose: the job has no index and no label, and the
-    ///     file-access policy never judges its paths. Equivalent to
+    ///     file-access scope options never judge its paths. Equivalent to
     ///     <c>Create(null, inputPatterns, outputFile, baseDirectory, [settings])</c>. Pure; touches no file.
     /// </remarks>
     /// <param name="inputPatterns">
-    ///     The dictionary files to read: paths or glob patterns (wildcards <c>*</c> and <c>**</c>; a pattern that
-    ///     contains <c>?</c> is handled as a pattern, but <c>?</c> matches only a literal <c>?</c>), absolute or
+    ///     The dictionary files to read: paths or glob patterns (wildcards <c>*</c> within one folder, <c>**</c> as a
+    ///     whole segment for any number of folders, <c>?</c> for one character and <c>[abc]</c>, <c>[a-z]</c> or
+    ///     <c>[!a]</c> for one character of a set; matched ignoring letter case; braces are literal), absolute or
     ///     relative to <paramref name="baseDirectory"/>, optionally with <c>${NAME}</c> environment-variable
-    ///     references. Must not be null or empty, and must not contain null. The list is copied. Every pattern must
-    ///     match at least one file when the job runs.
+    ///     references. Must not be null or empty, and must not contain null. The list is copied. Every wildcard
+    ///     pattern must match at least one file, and every path without a wildcard must name an existing file, when
+    ///     the job runs.
     /// </param>
     /// <param name="baseDirectory">
     ///     The folder relative paths are taken from, normally a full path (a relative one is taken from the current
@@ -239,10 +225,9 @@ public sealed class TableJob
     /// <remarks>
     ///     <para>
     ///         Each table becomes a job with its <see cref="ConfigTable.Index"/>, so every path of the job is judged by
-    ///         the file-access policy. Its formatting layers are, in precedence order, <paramref name="overrides"/>,
-    ///         the table's own keys and the file's defaults. Its base directory is <paramref name="rootDirectory"/>
-    ///         when given, else the file's <c>root</c> key, else the file's folder; its
-    ///         <see cref="ConfigDirectory"/> is the file's folder.
+    ///         the file-access scope options. Its formatting layers are, in precedence order,
+    ///         <paramref name="overrides"/>, the table's own keys and the file's defaults. Its base directory is
+    ///         <paramref name="rootDirectory"/> when given, else the file's <c>root</c> key, else the file's folder.
     ///     </para>
     ///     <para>
     ///         A file without tables gives an empty list: its defaults and <c>root</c> key can still be applied to
@@ -288,8 +273,7 @@ public sealed class TableJob
                     table.Output,
                     baseDirectory,
                     [overrides, table.Settings, config.Defaults],
-                    baseDirectoryText,
-                    configDirectory: config.BaseDirectory));
+                    baseDirectoryText));
             }
             catch (ArgumentException ex)
             {
@@ -316,7 +300,7 @@ public sealed class TableJob
     /// <param name="index">
     ///     The 1-based position of the job in a configuration file (1 or greater), or null for a job that did not come
     ///     from one. A non-null index gives the job the label <c>table job {index} ('{output}')</c> and makes every
-    ///     path of the job judged by the file-access policy.
+    ///     path of the job judged by the file-access scope options.
     /// </param>
     /// <param name="inputPatterns">
     ///     The dictionary files to read: paths or glob patterns, as for <see cref="ForInputs"/>. Must not be null or
@@ -335,11 +319,7 @@ public sealed class TableJob
     /// <param name="baseIsConfigRoot">
     ///     True when <paramref name="baseDirectory"/> is a configuration file's <c>root</c> key that the caller did not
     ///     override with a trusted folder: the relative paths of a job without an index then become judged by the
-    ///     file-access policy; see <see cref="RelativePathsJudged"/>.
-    /// </param>
-    /// <param name="configDirectory">
-    ///     The trusted folder of the configuration file the job is tied to (see <see cref="ConfigDirectory"/>), or
-    ///     null when there is none.
+    ///     file-access scope options; see <see cref="RelativePathsJudged"/>.
     /// </param>
     /// <returns>The validated job.</returns>
     /// <exception cref="ArgumentNullException">
@@ -359,8 +339,7 @@ public sealed class TableJob
         string baseDirectory,
         IReadOnlyList<FormattingSettings?> layers,
         string? baseDirectoryText = null,
-        bool baseIsConfigRoot = false,
-        string? configDirectory = null)
+        bool baseIsConfigRoot = false)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(inputPatterns);
@@ -393,7 +372,7 @@ public sealed class TableJob
         }
 
         // Fill unspecified members with the built-in defaults
-        var label = index.HasValue ? $"table job {index.Value} ('{outputFile}')" : null;
+        var label = LabelFor(index, outputFile);
         var format = merged.Format ?? OutputFormat.Bullets;
         var kind = merged.Kind ?? InputKind.Terms;
         var termHeader = merged.TermHeader ?? (kind == InputKind.Deprecated ? DeprecatedTermHeader : "Term");
@@ -422,11 +401,19 @@ public sealed class TableJob
             outputFile,
             baseDirectory,
             baseDirectoryText ?? baseDirectory,
-            configDirectory,
-            label,
             options,
             baseIsConfigRoot);
     }
+
+    /// <summary>
+    ///     Builds the label that prefixes the error messages of a job: <c>table job {index} ('{output}')</c>, or null
+    ///     for a job without an index.
+    /// </summary>
+    /// <param name="index">The 1-based job index, or null.</param>
+    /// <param name="outputFile">The output path as written, or null.</param>
+    /// <returns>The label, or null.</returns>
+    private static string? LabelFor(int? index, string? outputFile) =>
+        index.HasValue ? $"table job {index.Value} ('{outputFile}')" : null;
 
     /// <summary>
     ///     Requires the column widths to have one positive weight per table column for the kind.

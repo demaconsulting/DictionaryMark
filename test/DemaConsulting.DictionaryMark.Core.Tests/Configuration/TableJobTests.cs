@@ -44,7 +44,6 @@ public class TableJobTests
         // Assert: the paths are kept as written and nothing is judged
         Assert.Null(job.Index);
         Assert.Null(job.Label);
-        Assert.Null(job.ConfigDirectory);
         Assert.Equal(["a.yaml", "b/*.yaml"], job.InputPatterns);
         Assert.Equal("out.md", job.OutputFile);
         Assert.Equal(BaseDirectory, job.BaseDirectory);
@@ -75,19 +74,6 @@ public class TableJobTests
         Assert.Throws<ArgumentException>(() => TableJob.ForInputs([], BaseDirectory));
     }
 
-    /// <summary>Test that Create keeps the trusted configuration folder of the job.</summary>
-    [Fact]
-    public void TableJob_Create_ConfigDirectory_IsKept()
-    {
-        // Arrange
-        var configDirectory = Path.Combine(BaseDirectory, "config");
-
-        // Act
-        var job = TableJob.Create(1, ["a.yaml"], "out.md", BaseDirectory, [], configDirectory: configDirectory);
-
-        // Assert
-        Assert.Equal(configDirectory, job.ConfigDirectory);
-    }
 
     /// <summary>Test that Create copies the input list, so a later change of the caller's list does not change the job.</summary>
     [Fact]

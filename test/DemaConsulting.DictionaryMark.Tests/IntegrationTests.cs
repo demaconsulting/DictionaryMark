@@ -22,6 +22,7 @@ using System.Text.RegularExpressions;
 using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Tests.Helpers;
 using DemaConsulting.DictionaryMark.Utilities;
+using DemaConsulting.FileScope;
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Testing;
 
@@ -1551,25 +1552,26 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that every match of a config-file table glob is judged: a glob with one match inside the allowed folder
-    ///     and one outside it fails its table with file-access-denied instead of skipping the outside match.
+    ///     Test that everything a config-file table glob meets is judged: a glob with one match inside the allowed folder
+    ///     and a folder link leading outside it fails its table with file-access-denied instead of skipping the link.
     /// </summary>
     [Fact]
     public void DictionaryMark_FileAccess_GlobMatchOutsideRoots_IsDeniedNotSkipped()
     {
-        // Arrange: matches in the config folder (allowed) and in a sibling folder (denied)
+        // Arrange: a match in the config folder (allowed), and config/linked leading to a sibling folder (denied)
         using var tmpDir = new TemporaryDirectory();
         WriteFile(tmpDir, "config/terms-a.yaml", "API: Application Programming Interface\n");
         WriteFile(tmpDir, "other/terms-b.yaml", "Secret: Hidden\n");
-        var config = WriteFile(tmpDir, "config/dictionarymark.yaml", "tables:\n  - input: ../*/terms-*.yaml\n    output: out.md\n");
+        var config = WriteFile(tmpDir, "config/dictionarymark.yaml", "tables:\n  - input: \"**/terms-*.yaml\"\n    output: out.md\n");
+        LinkSupport.CreateDirectoryLinkOrSkip(PathIn(tmpDir, "config/linked"), PathIn(tmpDir, "other"));
 
         // Act
         var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config, "--allow-root", PathIn(tmpDir, "config"));
 
         // Assert
         Assert.Equal(1, exitCode);
-        Assert.Contains("file-access-denied:", output);
-        Assert.Contains("terms-b.yaml", output);
+        Assert.Contains("file-access-denied: The path 'linked' was denied", output);
+        Assert.DoesNotContain("Secret", output);
         Assert.False(File.Exists(PathIn(tmpDir, "config/out.md")));
     }
 
@@ -1796,7 +1798,7 @@ public class IntegrationTests
         // Assert: each message names the path as written
         Assert.Equal(1, exitCode);
         Assert.Contains("table job 1 ('a.md'): file-access-denied: The file '../other/more.yaml' was denied", output);
-        Assert.Contains("table job 2 ('b.md'): file-access-denied: The file '../other/more.yaml' was denied", output);
+        Assert.Contains("table job 2 ('b.md'): file-access-denied: The path '../other' was denied", output);
         Assert.Contains("table job 3 ('c.md'): Input file 'missing.yaml' was not found.", output);
         Assert.Contains("table job 4 ('../out/d.md'): file-access-denied: The file '../out/d.md' was denied", output);
 
@@ -2410,21 +2412,132 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that --allow-root combined with --file-access no-symlinks is a usage error with exit code 1.
+    ///     Test that --allow-root combined with --file-access no-symlinks is accepted and confines the tables to the named
+    ///     folder: a table inside it is generated and a table reaching outside it is denied.
     /// </summary>
     [Fact]
-    public void DictionaryMark_FileAccess_AllowRootWithNoSymlinksAsProcess_IsUsageError()
+    public void DictionaryMark_FileAccess_AllowRootWithNoSymlinksAsProcess_ConfinesToTheFolder()
     {
-        // Arrange: an existing folder to name
+        // Arrange: a site folder with a glossary and a config whose second table reads outside it
         using var tmpDir = new TemporaryDirectory();
+        WriteFile(tmpDir, "site/terms.yaml", "API: Application Programming Interface\n");
+        WriteFile(tmpDir, "other/secret.yaml", "Secret: Hidden\n");
+        var config = WriteFile(
+            tmpDir,
+            "site/dictionarymark.yaml",
+            "tables:\n  - input: terms.yaml\n    output: inside.md\n  - input: ../other/secret.yaml\n    output: outside.md\n");
 
         // Act
         var exitCode = Runner.Run(
-            out var output, "dotnet", _dllPath, "--file-access", "no-symlinks", "--allow-root", tmpDir.DirectoryPath);
+            out var output, "dotnet", _dllPath, "--config", config, "--file-access", "no-symlinks", "--allow-root", PathIn(tmpDir, "site"));
+
+        // Assert: the inside table is written, the outside one denied
+        Assert.Equal(1, exitCode);
+        Assert.DoesNotContain("cannot be used together", output);
+        Assert.Contains("API", File.ReadAllText(PathIn(tmpDir, "site/inside.md")));
+        Assert.Contains("table job 2 ('outside.md'): file-access-denied: The file '../other/secret.yaml' was denied", output);
+        Assert.False(File.Exists(PathIn(tmpDir, "site/outside.md")));
+    }
+
+    /// <summary>
+    ///     Test that --file-access no-symlinks without --allow-root confines the tables to the default folders (the
+    ///     working directory and the configuration file's folder): a table reaching outside both is denied.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_NoSymlinksWithoutAllowRootAsProcess_ConfinesToTheDefaultFolders()
+    {
+        // Arrange: a config in a folder of its own, outside the working directory, whose table reads a sibling folder
+        using var tmpDir = new TemporaryDirectory(Path.GetTempPath());
+        WriteFile(tmpDir, "other/secret.yaml", "Secret: Hidden\n");
+        var config = WriteFile(tmpDir, "config/dictionarymark.yaml", "tables:\n  - input: ../other/secret.yaml\n    output: out.md\n");
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config, "--file-access", "no-symlinks");
 
         // Assert
         Assert.Equal(1, exitCode);
-        Assert.Contains("Error: The options --file-access no-symlinks and --allow-root cannot be used together.", output);
+        Assert.Contains(
+            "table job 1 ('out.md'): file-access-denied: The file '../other/secret.yaml' was denied by the file-access settings: "
+            + "it is outside the allowed folders.",
+            output);
+        Assert.False(File.Exists(PathIn(tmpDir, "config/out.md")));
+    }
+
+    /// <summary>
+    ///     Test that with --allow-root a table input that has a second hard link is denied, so a hard link cannot give a
+    ///     file outside the folder a name inside it.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_HardLinkedInputUnderAllowRootAsProcess_IsDenied()
+    {
+        // Arrange: terms.yaml in the allowed folder has a second hard link
+        using var scratch = ScratchDirectory.Create("dictionarymark-");
+        scratch.WriteText("site/terms.yaml", "API: Application Programming Interface\n");
+        if (!scratch.TryCreateLink(LinkKind.HardLink, "site/alias.yaml", "site/terms.yaml", out _, out var reason))
+        {
+            Assert.Skip("Hard links cannot be created in this environment: " + reason);
+        }
+
+        var config = scratch.WriteText("site/dictionarymark.yaml", "tables:\n  - input: terms.yaml\n    output: out.md\n");
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config, "--allow-root", scratch.PathOf("site"));
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains(
+            "table job 1 ('out.md'): file-access-denied: The file 'terms.yaml' was denied by the file-access settings: "
+            + "it has more than one hard link.",
+            output);
+        Assert.False(File.Exists(scratch.PathOf("site/out.md")));
+    }
+
+    /// <summary>
+    ///     Test that an --output path holding a second hard link of another file is replaced by a new file, so the other
+    ///     file keeps its content: the tool never writes through a link.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_Output_HardLinkAtOutputAsProcess_ReplacedNotWrittenThrough()
+    {
+        // Arrange: out.md is a second hard link of keep.md
+        using var scratch = ScratchDirectory.Create("dictionarymark-");
+        var input = scratch.WriteText("terms.yaml", "API: Application Programming Interface\n");
+        scratch.WriteText("keep.md", "kept\n");
+        if (!scratch.TryCreateLink(LinkKind.HardLink, "out.md", "keep.md", out var output, out var reason))
+        {
+            Assert.Skip("Hard links cannot be created in this environment: " + reason);
+        }
+
+        // Act
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, "--input", input, "--output", output);
+
+        // Assert: the output has the dictionary; the other name keeps its text
+        Assert.True(exitCode == 0, console);
+        Assert.Contains("API", File.ReadAllText(output));
+        Assert.Equal("kept\n", File.ReadAllText(scratch.PathOf("keep.md")));
+    }
+
+    /// <summary>
+    ///     Test that <c>?</c> (one character) and <c>[...]</c> (one character of a set) are wildcards in --input patterns.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_Input_QuestionMarkAndCharacterClassAsProcess_AreWildcards()
+    {
+        // Arrange: glossaries whose names the two patterns select, and one neither selects
+        using var tmpDir = new TemporaryDirectory();
+        WriteFile(tmpDir, "a1.yaml", "Alpha: First\n");
+        WriteFile(tmpDir, "b2.yaml", "Beta: Second\n");
+        WriteFile(tmpDir, "c10.yaml", "Gamma: Third\n");
+
+        // Act
+        var exitCode = Runner.Run(
+            out var output, "dotnet", _dllPath, "--input", PathIn(tmpDir, "a?.yaml"), "--input", PathIn(tmpDir, "[b]2.yaml"));
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("**Alpha**", output);
+        Assert.Contains("**Beta**", output);
+        Assert.DoesNotContain("Gamma", output);
     }
 
     /// <summary>

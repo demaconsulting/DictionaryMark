@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Text.RegularExpressions;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.DictionaryMark.Paths;
 
@@ -27,6 +28,12 @@ namespace DemaConsulting.DictionaryMark.Paths;
 ///     expanding <c>${NAME}</c> environment-variable references.
 /// </summary>
 /// <remarks>
+///     <para>
+///         This is what DemaConsulting.FileScope does not provide: FileScope decides which files may be read and
+///         written, while this class turns the text a person wrote into a path, with <c>${NAME}</c> expansion and
+///         errors that quote the path as written. The lexical resolution itself is FileScope's
+///         <see cref="FsPath.Resolve"/>.
+///     </para>
 ///     <para>
 ///         This is the one place where DictionaryMark turns a path a person wrote into a path the file system can use,
 ///         so every caller expands and roots paths exactly as the table jobs do when they run. The rules are:
@@ -51,7 +58,15 @@ namespace DemaConsulting.DictionaryMark.Paths;
 ///             <description>
 ///                 <c>..</c> segments are allowed on purpose, because users reference shared files outside the folder
 ///                 that holds their configuration. This is therefore <b>not</b> a path-traversal guard: confine the
-///                 files that untrusted content may read or write with a <see cref="Files.FileAccessPolicy"/> instead.
+///                 files that untrusted content may read or write with a contained FileScope link mode
+///                 (<see cref="LinkMode.Within"/> or <see cref="LinkMode.Block"/>) instead.
+///             </description>
+///         </item>
+///         <item>
+///             <description>
+///                 A Windows drive-relative path (<c>C:docs</c>), a root-relative path (<c>\docs</c>) and a device
+///                 path (<c>\\.\COM1</c>, <c>\\?\GLOBALROOT\...</c>) are refused, because they would be resolved
+///                 against a hidden per-drive folder or reach a device.
 ///             </description>
 ///         </item>
 ///     </list>
@@ -72,20 +87,6 @@ namespace DemaConsulting.DictionaryMark.Paths;
 /// </remarks>
 public static partial class PathResolver
 {
-    /// <summary>
-    ///     Gets the comparer that decides whether two full paths name the same file on this host.
-    /// </summary>
-    /// <remarks>
-    ///     Exists so that every set of resolved files (the glob results, a job's inputs) follows the letter-case rule of
-    ///     the file system it came from: case-insensitive (<see cref="StringComparer.OrdinalIgnoreCase"/>) on Windows
-    ///     and macOS, whose default file systems ignore case, and exact (<see cref="StringComparer.Ordinal"/>)
-    ///     elsewhere. Comparing case-insensitively on a case-sensitive file system would merge two distinct files that
-    ///     differ only in letter case and silently drop one of them. The rule matches the host comparison used by
-    ///     <see cref="Files.RealPath"/>. The comparer is immutable and thread-safe.
-    /// </remarks>
-    internal static StringComparer PathComparer { get; } =
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-
     /// <summary>
     ///     Sorts full paths into the stable order every file list uses: case-insensitive ordinal order, with exact
     ///     ordinal order breaking ties between paths that differ only in letter case.
@@ -199,11 +200,11 @@ public static partial class PathResolver
     /// <remarks>
     ///     Use it for literal (non-glob) paths such as output files and configuration files. The path is expanded
     ///     (see <see cref="ExpandEnvironmentVariables"/>), combined with <paramref name="baseDirectory"/> unless it is
-    ///     absolute, and normalized: the result is a full path with <c>.</c> and <c>..</c> segments collapsed. No
-    ///     file-system access is performed, so the file may or may not exist. A path that the platform rejects as
-    ///     malformed (for example one containing a null character) or too long is reported as an
-    ///     <see cref="InvalidOperationException"/>, so callers handle every user-path problem through a single
-    ///     exception type. Thread-safe.
+    ///     absolute, and normalized with <see cref="FsPath.Resolve"/>: the result is a full path with <c>.</c> and
+    ///     <c>..</c> segments collapsed. No file-system access is performed, so the file may or may not exist. A path
+    ///     that is malformed (for example one containing a null character), too long, drive-relative, root-relative or
+    ///     a device path is reported as an <see cref="InvalidOperationException"/>, so callers handle every user-path
+    ///     problem through a single exception type. Thread-safe.
     /// </remarks>
     /// <param name="path">The literal path to resolve. Must not be null.</param>
     /// <param name="baseDirectory">
@@ -217,11 +218,19 @@ public static partial class PathResolver
     /// <returns>The normalized full path.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when a referenced variable is undefined or empty, or the path is malformed or too
-    ///     long; the message names the description and the original path.
+    ///     Thrown when a referenced variable is undefined or empty, or the path is malformed, too long,
+    ///     drive-relative, root-relative or a device path; the message names the description and the original path.
     /// </exception>
-    public static string ResolvePath(string path, string baseDirectory, string description) =>
-        GetFullPath(Combine(path, baseDirectory, description), path, description);
+    public static string ResolvePath(string path, string baseDirectory, string description)
+    {
+        // Validate input
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(baseDirectory);
+        ArgumentNullException.ThrowIfNull(description);
+
+        // Expand the path only, then resolve it against the base lexically
+        return GetFullPath(baseDirectory, ExpandEnvironmentVariables(path, description), path, description);
+    }
 
     /// <summary>
     ///     Determines whether an exception reports a malformed, unsupported or overlong path.
@@ -247,10 +256,8 @@ public static partial class PathResolver
     ///     Use it for a directory taken from untrusted content (such as the <c>root</c> key of a configuration file):
     ///     its only role is the base that relative paths are combined with, so it is never probed, and whether the
     ///     files reached through it exist, and may be read or written, is decided later by the file-access checks. A
-    ///     directory used as a base becomes the literal prefix of every rooted glob pattern, so a <c>*</c> or <c>?</c>
-    ///     in it would corrupt the split between the literal folder and the glob remainder (the glob matcher splits at
-    ///     the first of either character, although only <c>*</c> and <c>**</c> are wildcards and <c>?</c> matches
-    ///     itself); both characters are therefore rejected after expansion. The result is normalized like
+    ///     <c>*</c> or <c>?</c> in a folder that serves as a base is almost always a mistake (both are glob wildcards
+    ///     in the input patterns), so both characters are rejected after expansion. The result is normalized like
     ///     <see cref="ResolvePath"/>. Reads environment variables only; thread-safe.
     /// </remarks>
     /// <param name="path">The directory path to resolve. Must not be null.</param>
@@ -265,7 +272,8 @@ public static partial class PathResolver
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when a referenced variable is undefined, the expanded path contains <c>*</c> or <c>?</c>,
-    ///     or the path is malformed or too long; the message names the description and path.
+    ///     or the path is malformed, too long, drive-relative, root-relative or a device path; the message names the
+    ///     description and path.
     /// </exception>
     public static string ResolveDirectory(string path, string baseDirectory, string description)
     {
@@ -275,7 +283,8 @@ public static partial class PathResolver
         ArgumentNullException.ThrowIfNull(description);
 
         // Expand and root the path, rejecting wildcards before any normalization
-        var combined = Combine(path, baseDirectory, description);
+        var expanded = ExpandEnvironmentVariables(path, description);
+        var combined = Path.Combine(baseDirectory, expanded);
         if (combined.Contains('*') || combined.Contains('?'))
         {
             throw new InvalidOperationException(
@@ -283,7 +292,7 @@ public static partial class PathResolver
         }
 
         // Collapse "." and ".." segments; this is text arithmetic and touches nothing on disk
-        return GetFullPath(combined, path, description);
+        return GetFullPath(baseDirectory, expanded, path, description);
     }
 
     /// <summary>
@@ -308,8 +317,8 @@ public static partial class PathResolver
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when a referenced variable is undefined, the expanded path contains <c>*</c> or
-    ///     <c>?</c>, the path is malformed or too long, or the directory does not exist; the message
-    ///     names the description and path.
+    ///     <c>?</c>, the path is malformed, too long, drive-relative, root-relative or a device path, or the
+    ///     directory does not exist; the message names the description and path.
     /// </exception>
     public static string ResolveExistingDirectory(string path, string baseDirectory, string description)
     {
@@ -326,21 +335,34 @@ public static partial class PathResolver
     }
 
     /// <summary>
-    ///     Normalizes a rooted path, reporting a malformed or overlong path with the user's context.
+    ///     Resolves an expanded path against a base directory lexically, reporting a path that cannot be resolved with
+    ///     the user's context.
     /// </summary>
-    /// <param name="combined">The expanded and rooted path to normalize.</param>
+    /// <remarks>
+    ///     The base directory is first made a full path (a relative one is taken from the current directory), because
+    ///     <see cref="FsPath.Resolve"/> never reads the working directory itself. <see cref="FsPath.Resolve"/> decides
+    ///     which path forms are refused; <see cref="Path.GetFullPath(string)"/> gives the normalized spelling. FileScope's
+    ///     <see cref="PathException"/> is an <see cref="ArgumentException"/>, so every refusal is caught by
+    ///     <see cref="IsInvalidPathException"/>.
+    /// </remarks>
+    /// <param name="baseDirectory">The directory that a relative path is rooted at.</param>
+    /// <param name="expanded">The path after <c>${NAME}</c> expansion.</param>
     /// <param name="path">The path as written by the user, quoted in the error message.</param>
     /// <param name="description">Description of the path used in the error message.</param>
     /// <returns>The normalized full path.</returns>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when <see cref="Path.GetFullPath(string)"/> rejects the path as malformed, unsupported
-    ///     or too long.
+    ///     Thrown when the path or the base is malformed, unsupported, too long, drive-relative, root-relative or a
+    ///     device path.
     /// </exception>
-    private static string GetFullPath(string combined, string path, string description)
+    private static string GetFullPath(string baseDirectory, string expanded, string path, string description)
     {
         try
         {
-            return Path.GetFullPath(combined);
+            // FileScope refuses the forms that have no safe meaning; the text is then normalized as .NET does, so a
+            // share root keeps the spelling it always had (no trailing separator)
+            var fullBase = Path.GetFullPath(baseDirectory);
+            _ = FsPath.Resolve(fullBase, expanded);
+            return Path.GetFullPath(Path.Combine(fullBase, expanded));
         }
         catch (Exception ex) when (IsInvalidPathException(ex))
         {

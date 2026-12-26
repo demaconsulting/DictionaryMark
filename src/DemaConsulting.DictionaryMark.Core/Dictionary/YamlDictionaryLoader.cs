@@ -20,6 +20,7 @@
 
 using System.Text;
 using System.Text.RegularExpressions;
+using DemaConsulting.FileScope;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -88,12 +89,18 @@ public static partial class YamlDictionaryLoader
     ///     the file has no entries.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="filePath"/> is empty or not a valid path.</exception>
-    /// <exception cref="IOException">
-    ///     Thrown when the file cannot be read (including <see cref="FileNotFoundException"/> and
-    ///     <see cref="DirectoryNotFoundException"/>).
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="filePath"/> is empty or not a valid path (including FileScope's
+    ///     <see cref="PathException"/>, for example for a drive-relative or device path).
     /// </exception>
-    /// <exception cref="UnauthorizedAccessException">Thrown when access to the file is denied.</exception>
+    /// <exception cref="IOException">
+    ///     Thrown when the file cannot be read (including <see cref="FileNotFoundException"/> when it or its folder
+    ///     does not exist).
+    /// </exception>
+    /// <exception cref="UnauthorizedAccessException">
+    ///     Thrown when access to the file is denied, or the path names something other than a regular file (a folder,
+    ///     a device or a named pipe), reported as FileScope's <see cref="PathAccessException"/>.
+    /// </exception>
     /// <exception cref="DictionaryFormatException">
     ///     Thrown when the file is not syntactically valid YAML, or its structure or an entry is invalid; the message
     ///     names the file and, for an entry problem, the term.
@@ -103,9 +110,9 @@ public static partial class YamlDictionaryLoader
         // Validate input
         ArgumentNullException.ThrowIfNull(filePath);
 
-        // Read file content (let IOException propagate)
+        // Read the file through a trusted FileScope scope (let its exceptions propagate), then parse it
         var source = Path.GetFullPath(filePath);
-        return ParseApproved(File.ReadAllText(filePath), source);
+        return ParseApproved(Decode(ReadFile(source)), source);
     }
 
     /// <summary>
@@ -183,12 +190,18 @@ public static partial class YamlDictionaryLoader
     ///     the file has no entries.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="filePath"/> is empty or not a valid path.</exception>
-    /// <exception cref="IOException">
-    ///     Thrown when the file cannot be read (including <see cref="FileNotFoundException"/> and
-    ///     <see cref="DirectoryNotFoundException"/>).
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="filePath"/> is empty or not a valid path (including FileScope's
+    ///     <see cref="PathException"/>, for example for a drive-relative or device path).
     /// </exception>
-    /// <exception cref="UnauthorizedAccessException">Thrown when access to the file is denied.</exception>
+    /// <exception cref="IOException">
+    ///     Thrown when the file cannot be read (including <see cref="FileNotFoundException"/> when it or its folder
+    ///     does not exist).
+    /// </exception>
+    /// <exception cref="UnauthorizedAccessException">
+    ///     Thrown when access to the file is denied, or the path names something other than a regular file (a folder,
+    ///     a device or a named pipe), reported as FileScope's <see cref="PathAccessException"/>.
+    /// </exception>
     /// <exception cref="DictionaryFormatException">
     ///     Thrown when the file is not syntactically valid YAML, or its structure or an entry is invalid; the message
     ///     names the file and, for an entry problem, the term.
@@ -198,9 +211,9 @@ public static partial class YamlDictionaryLoader
         // Validate input
         ArgumentNullException.ThrowIfNull(filePath);
 
-        // Read file content (let IOException propagate)
+        // Read the file through a trusted FileScope scope (let its exceptions propagate), then parse it
         var source = Path.GetFullPath(filePath);
-        return ParseDeprecatedFile(File.ReadAllText(filePath), source);
+        return ParseDeprecatedFile(Decode(ReadFile(source)), source);
     }
 
     /// <summary>
@@ -257,6 +270,22 @@ public static partial class YamlDictionaryLoader
         }
 
         return entries;
+    }
+
+    /// <summary>
+    ///     Reads a whole file through a trusted FileScope scope, which follows links, enforces no roots and refuses
+    ///     anything that is not a regular file.
+    /// </summary>
+    /// <remarks>
+    ///     A trusted scope holds no handles, so creating one per read costs nothing; the path is already full, so the
+    ///     scope's base folder (the current directory) is not used.
+    /// </remarks>
+    /// <param name="fullPath">The full path of the file.</param>
+    /// <returns>The bytes of the file.</returns>
+    private static byte[] ReadFile(string fullPath)
+    {
+        using var scope = Scope.Trusted();
+        return scope.ReadAllBytes(fullPath);
     }
 
     /// <summary>

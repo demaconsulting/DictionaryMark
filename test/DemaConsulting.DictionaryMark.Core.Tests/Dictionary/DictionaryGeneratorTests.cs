@@ -20,10 +20,9 @@
 
 using System.Text;
 using DemaConsulting.DictionaryMark.Configuration;
-using DemaConsulting.DictionaryMark.Core.Tests.Files;
 using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
 using DemaConsulting.DictionaryMark.Dictionary;
-using DemaConsulting.DictionaryMark.Files;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.DictionaryMark.Core.Tests.Dictionary;
 
@@ -45,7 +44,7 @@ public class DictionaryGeneratorTests
     public void DictionaryGenerator_Generate_NoInputPatterns_ReportsError()
     {
         // Act: run an empty job list
-        var (_, err, exitCode) = Capture(DictionaryGenerator.Generate([], FileAccessPolicy.AllowAll));
+        var (_, err, exitCode) = Capture(DictionaryGenerator.Generate([], TestScopes.Any));
 
         // Assert
         Assert.Equal(1, exitCode);
@@ -64,7 +63,7 @@ public class DictionaryGeneratorTests
         File.WriteAllText(tmpFile, "API: Application Programming Interface\n");
 
         // Act
-        var result = DictionaryGenerator.Generate([TableJob.ForInputs([tmpFile], tmpDir.DirectoryPath)], FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate([TableJob.ForInputs([tmpFile], tmpDir.DirectoryPath)], TestScopes.Any);
 
         // Assert: the Markdown is returned and no file is written
         Assert.True(result.Succeeded);
@@ -86,7 +85,7 @@ public class DictionaryGeneratorTests
         File.WriteAllText(tmpFile2, "API: Advanced Peripheral Interface\n");
 
         // Act
-        var result = DictionaryGenerator.Generate([TableJob.ForInputs([tmpFile1, tmpFile2], tmpDir.DirectoryPath)], FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate([TableJob.ForInputs([tmpFile1, tmpFile2], tmpDir.DirectoryPath)], TestScopes.Any);
         var (_, err, exitCode) = Capture(result);
 
         // Assert: the conflict is reported as data, naming both files
@@ -112,7 +111,7 @@ public class DictionaryGeneratorTests
         // Act: generate with an output file configured
         var result = DictionaryGenerator.Generate(
             [TableJob.ForInputs([tmpInputFile], tmpDir.DirectoryPath, outputFile: tmpOutputFile)],
-            FileAccessPolicy.AllowAll);
+            TestScopes.Any);
 
         // Assert: output file exists and contains the expected content; the result reports the write
         Assert.True(File.Exists(tmpOutputFile), "Output file should be created by Generate");
@@ -131,10 +130,10 @@ public class DictionaryGeneratorTests
         var job = TableJob.ForInputs(["a.yaml"], Path.GetTempPath());
 
         // Act / Assert
-        Assert.Throws<ArgumentNullException>(() => DictionaryGenerator.Generate(null!, FileAccessPolicy.AllowAll));
+        Assert.Throws<ArgumentNullException>(() => DictionaryGenerator.Generate(null!, TestScopes.Any));
         Assert.Throws<ArgumentNullException>(() => DictionaryGenerator.Generate([job], null!));
-        Assert.Throws<ArgumentException>(() => DictionaryGenerator.Generate([job, null!], FileAccessPolicy.AllowAll));
-        Assert.Throws<ArgumentNullException>(() => DictionaryGenerator.GenerateJob(null!, FileAccessPolicy.AllowAll));
+        Assert.Throws<ArgumentException>(() => DictionaryGenerator.Generate([job, null!], TestScopes.Any));
+        Assert.Throws<ArgumentNullException>(() => DictionaryGenerator.GenerateJob(null!, TestScopes.Any));
         Assert.Throws<ArgumentNullException>(() => DictionaryGenerator.GenerateJob(job, null!));
     }
 
@@ -152,11 +151,11 @@ public class DictionaryGeneratorTests
 
         // Act
         var missing = DictionaryGenerator.GenerateJob(
-            TableJob.ForInputs([tmpDir.GetFilePath("missing.yaml")], tmpDir.DirectoryPath), FileAccessPolicy.AllowAll);
+            TableJob.ForInputs([tmpDir.GetFilePath("missing.yaml")], tmpDir.DirectoryPath), TestScopes.Any);
         var undefined = DictionaryGenerator.GenerateJob(
-            TableJob.ForInputs(["${DICTIONARYMARK_GENERATOR_UNDEFINED}/a.yaml"], tmpDir.DirectoryPath), FileAccessPolicy.AllowAll);
+            TableJob.ForInputs(["${DICTIONARYMARK_GENERATOR_UNDEFINED}/a.yaml"], tmpDir.DirectoryPath), TestScopes.Any);
         var unwritable = DictionaryGenerator.GenerateJob(
-            TableJob.ForInputs([input], tmpDir.DirectoryPath, outputFile: Path.Combine(blocker, "out.md")), FileAccessPolicy.AllowAll);
+            TableJob.ForInputs([input], tmpDir.DirectoryPath, outputFile: Path.Combine(blocker, "out.md")), TestScopes.Any);
 
         // Assert: one error each, with its kind; no Markdown for a failed job
         Assert.Equal(GenerationErrorKind.InputNotFound, Assert.Single(missing.Errors).Kind);
@@ -177,7 +176,7 @@ public class DictionaryGeneratorTests
         var job = TableJob.ForInputs([tmpDir.GetFilePath("missing.yaml")], tmpDir.DirectoryPath);
 
         // Act
-        var result = DictionaryGenerator.Generate([job], FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate([job], TestScopes.Any);
 
         // Assert: the job error only, without a label
         Assert.Empty(result.Errors);
@@ -195,7 +194,7 @@ public class DictionaryGeneratorTests
         var job = TableJob.Create(3, ["none*.yaml"], "out.md", tmpDir.DirectoryPath, []);
 
         // Act
-        var error = Assert.Single(DictionaryGenerator.GenerateJob(job, FileAccessPolicy.AllowAll).Errors);
+        var error = Assert.Single(DictionaryGenerator.GenerateJob(job, TestScopes.Any).Errors);
 
         // Assert
         Assert.Equal("table job 3 ('out.md')", error.JobLabel);
@@ -241,50 +240,50 @@ public class DictionaryGeneratorTests
     /// <param name="inputs">The input patterns.</param>
     /// <param name="output">The output file, or null to only return the Markdown.</param>
     /// <param name="settings">The formatting settings, or null for the defaults.</param>
-    /// <param name="policy">The file-access policy, or null for <see cref="FileAccessPolicy.AllowAll"/>.</param>
+    /// <param name="policy">The file-access scope options, or null for <see cref="TestScopes.Any"/>.</param>
     /// <returns>The Markdown text, the error text and the exit code.</returns>
     private static (string Out, string Err, int ExitCode) RunInputs(
         IReadOnlyList<string> inputs,
         string? output = null,
         FormattingSettings? settings = null,
-        FileAccessPolicy? policy = null) =>
+        ScopeOptions? policy = null) =>
         Capture(DictionaryGenerator.Generate(
             [TableJob.ForInputs(inputs, Environment.CurrentDirectory, settings, output)],
-            policy ?? FileAccessPolicy.AllowAll));
+            policy ?? TestScopes.Any));
 
     /// <summary>
     ///     Loads a configuration file and runs one judged job per table. Environment-variable references in the file are
-    ///     allowed only under <see cref="FileAccessPolicy.AllowAll"/>, as a careful host does.
+    ///     allowed only under <see cref="TestScopes.Any"/>, as a careful host does.
     /// </summary>
     /// <param name="config">The configuration file.</param>
-    /// <param name="policy">The file-access policy, or null for <see cref="FileAccessPolicy.AllowAll"/>.</param>
+    /// <param name="policy">The file-access scope options, or null for <see cref="TestScopes.Any"/>.</param>
     /// <returns>The Markdown text, the error text and the exit code.</returns>
-    private static (string Out, string Err, int ExitCode) RunConfig(string config, FileAccessPolicy? policy = null)
+    private static (string Out, string Err, int ExitCode) RunConfig(string config, ScopeOptions? policy = null)
     {
-        var fileAccess = policy ?? FileAccessPolicy.AllowAll;
-        var file = ConfigFile.Load(config, allowEnvironmentVariables: ReferenceEquals(fileAccess, FileAccessPolicy.AllowAll));
+        var fileAccess = policy ?? TestScopes.Any;
+        var file = ConfigFile.Load(config, allowEnvironmentVariables: fileAccess.LinkMode == LinkMode.Follow);
         return Capture(DictionaryGenerator.Generate(TableJob.FromConfigFile(file), fileAccess));
     }
 
     /// <summary>
     ///     Loads a configuration file that has a <c>root</c> key and runs one job without an index whose base directory is
-    ///     that key, so its relative paths are judged by the policy and its absolute paths stay trusted.
+    ///     that key, so its relative paths are judged by the scope options and its absolute paths stay trusted.
     /// </summary>
     /// <param name="config">The configuration file.</param>
     /// <param name="inputs">The input patterns.</param>
     /// <param name="output">The output file, or null to only return the Markdown.</param>
-    /// <param name="policy">The file-access policy, or null for <see cref="FileAccessPolicy.AllowAll"/>.</param>
+    /// <param name="policy">The file-access scope options, or null for <see cref="TestScopes.Any"/>.</param>
     /// <returns>The Markdown text, the error text and the exit code.</returns>
     private static (string Out, string Err, int ExitCode) RunRelocated(
         string config,
         IReadOnlyList<string> inputs,
         string? output = null,
-        FileAccessPolicy? policy = null)
+        ScopeOptions? policy = null)
     {
-        var fileAccess = policy ?? FileAccessPolicy.AllowAll;
-        var file = ConfigFile.Load(config, allowEnvironmentVariables: ReferenceEquals(fileAccess, FileAccessPolicy.AllowAll));
+        var fileAccess = policy ?? TestScopes.Any;
+        var file = ConfigFile.Load(config, allowEnvironmentVariables: fileAccess.LinkMode == LinkMode.Follow);
         var job = TableJob.Create(
-            null, inputs, output, file.RootDirectory!, [file.Defaults], file.RootText, baseIsConfigRoot: true, configDirectory: file.BaseDirectory);
+            null, inputs, output, file.RootDirectory!, [file.Defaults], file.RootText, baseIsConfigRoot: true);
         return Capture(DictionaryGenerator.Generate([job], fileAccess));
     }
 
@@ -296,28 +295,28 @@ public class DictionaryGeneratorTests
     /// <param name="root">The trusted base folder.</param>
     /// <param name="inputs">The input patterns.</param>
     /// <param name="output">The output file, or null to only return the Markdown.</param>
-    /// <param name="policy">The file-access policy.</param>
+    /// <param name="policy">The file-access scope options.</param>
     /// <returns>The Markdown text, the error text and the exit code.</returns>
     private static (string Out, string Err, int ExitCode) RunWithTrustedRoot(
         string config,
         string root,
         IReadOnlyList<string> inputs,
         string? output,
-        FileAccessPolicy policy)
+        ScopeOptions policy)
     {
-        var file = ConfigFile.Load(config, allowEnvironmentVariables: ReferenceEquals(policy, FileAccessPolicy.AllowAll));
-        var job = TableJob.Create(null, inputs, output, root, [file.Defaults], configDirectory: file.BaseDirectory);
+        var file = ConfigFile.Load(config, allowEnvironmentVariables: policy.LinkMode == LinkMode.Follow);
+        var job = TableJob.Create(null, inputs, output, root, [file.Defaults]);
         return Capture(DictionaryGenerator.Generate([job], policy));
     }
 
     /// <summary>
-    ///     Gets the policy a careful host uses when no folder is named: the current directory and the configuration
+    ///     Gets the options a careful host uses when no folder is named: the current directory and the configuration
     ///     file's folder.
     /// </summary>
     /// <param name="config">The configuration file.</param>
-    /// <returns>The policy.</returns>
-    private static FileAccessPolicy DefaultRoots(string config) =>
-        FileAccessPolicy.UnderRoots(Environment.CurrentDirectory, Path.GetDirectoryName(Path.GetFullPath(config))!);
+    /// <returns>The options.</returns>
+    private static ScopeOptions DefaultRoots(string config) =>
+        TestScopes.Within(Environment.CurrentDirectory, Path.GetDirectoryName(Path.GetFullPath(config))!);
 
     /// <summary>Test that hidden entries are omitted from the output but still conflict.</summary>
     [Fact]
@@ -741,13 +740,13 @@ public class DictionaryGeneratorTests
         var root = Path.GetDirectoryName(config)!;
 
         // Act
-        var (_, err, exitCode) = RunConfig(config, FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunConfig(config, TestScopes.Within(root));
 
         // Assert: the job is denied and writes nothing
         Assert.Equal(1, exitCode);
         Assert.Contains("Error: table job 1 ('out.md'): file-access-denied: The file '", err);
-        Assert.Contains("was denied by the file-access policy 'roots'.", err);
-        Assert.Contains("Allow the file in the file-access policy, or reference a file it allows.", err);
+        Assert.Contains("was denied by the file-access settings: it is outside the allowed folders.", err);
+        Assert.Contains("Allow the file in the file-access settings, or reference a file they allow.", err);
         Assert.False(File.Exists(Path.Combine(root, "out.md")));
     }
 
@@ -765,12 +764,12 @@ public class DictionaryGeneratorTests
         var missing = Path.Combine(tmpDir.DirectoryPath, "shared", "missing.yaml");
 
         // Act
-        var (_, err, exitCode) = RunConfig(config, FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunConfig(config, TestScopes.Within(root));
 
         // Assert: the policy refused the path as written; nothing reports whether the file exists
         Assert.Equal(1, exitCode);
         Assert.Contains("Error: table job 1 ('out.md'): file-access-denied: The file '", err);
-        Assert.Contains("was denied by the file-access policy 'roots'.", err);
+        Assert.Contains("was denied by the file-access settings: it is outside the allowed folders.", err);
         Assert.DoesNotContain("was not found", err);
         Assert.DoesNotContain("Input directory", err);
         Assert.False(File.Exists(missing));
@@ -790,23 +789,23 @@ public class DictionaryGeneratorTests
         var root = Path.GetDirectoryName(config)!;
 
         // Act
-        var (_, err, exitCode) = RunConfig(config, FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunConfig(config, TestScopes.Within(root));
 
         // Assert: the message shows the path as written and nothing of the host layout
         Assert.Equal(1, exitCode);
         Assert.Contains(
-            "Error: table job 1 ('out.md'): file-access-denied: The file '../shared/terms.yaml' was denied by the file-access policy 'roots'.",
+            "Error: table job 1 ('out.md'): file-access-denied: The file '../shared/terms.yaml' was denied by the file-access settings: it is outside the allowed folders.",
             err);
         Assert.DoesNotContain(tmpDir.DirectoryPath, err);
         Assert.DoesNotContain(Path.GetTempPath(), err);
     }
 
     /// <summary>
-    ///     Test that the denial of a glob match outside the allowed roots names the match relative to the job's base
-    ///     directory, never the absolute path on the host.
+    ///     Test that a glob whose walk starts outside the allowed roots is denied before any folder outside is listed,
+    ///     naming the folder relative to the job's base directory and no file name or host path.
     /// </summary>
     [Fact]
-    public void DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_MessageShowsMatchRelativeToBase()
+    public void DictionaryGenerator_Generate_ConfigGlobOutsideRoots_DeniedNamingFolderRelativeToBase()
     {
         // Arrange: matches in the config folder (allowed) and a sibling folder (denied)
         using var tmpDir = new TestDirectory();
@@ -816,11 +815,12 @@ public class DictionaryGeneratorTests
         var root = Path.GetDirectoryName(config)!;
 
         // Act
-        var (_, err, exitCode) = RunConfig(config, FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunConfig(config, TestScopes.Within(root));
 
-        // Assert: the denied match is shown relative to the base directory
+        // Assert: the walk is denied at its start, shown relative to the base directory; no name outside is revealed
         Assert.Equal(1, exitCode);
-        Assert.Contains("file-access-denied: The file '../other/terms-b.yaml' was denied by the file-access policy 'roots'.", err);
+        Assert.Contains("file-access-denied: The path '..' was denied by the file-access settings: it is outside the allowed folders.", err);
+        Assert.DoesNotContain("terms-b.yaml", err);
         Assert.DoesNotContain(tmpDir.DirectoryPath, err);
         Assert.False(File.Exists(Path.Combine(root, "out.md")));
     }
@@ -839,11 +839,11 @@ public class DictionaryGeneratorTests
         var root = Path.GetDirectoryName(config)!;
 
         // Act
-        var (_, err, exitCode) = RunConfig(config, FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunConfig(config, TestScopes.Within(root));
 
         // Assert: refused with the output as written; the folder was not created
         Assert.Equal(1, exitCode);
-        Assert.Contains("file-access-denied: The file '../out/terms.md' was denied by the file-access policy 'roots'.", err);
+        Assert.Contains("file-access-denied: The file '../out/terms.md' was denied by the file-access settings: it is outside the allowed folders.", err);
         Assert.DoesNotContain(tmpDir.DirectoryPath, err);
         Assert.False(Directory.Exists(tmpDir.GetFilePath("out")));
     }
@@ -882,11 +882,11 @@ public class DictionaryGeneratorTests
         var root = Path.GetDirectoryName(config)!;
 
         // Act
-        var (_, err, exitCode) = RunRelocated(config, ["terms.yaml"], policy: FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunRelocated(config, ["terms.yaml"], policy: TestScopes.Within(root));
 
         // Assert: denied, showing the path as written
         Assert.Equal(1, exitCode);
-        Assert.Contains("Error: file-access-denied: The file 'terms.yaml' was denied by the file-access policy 'roots'.", err);
+        Assert.Contains("Error: file-access-denied: The file 'terms.yaml' was denied by the file-access settings: it is outside the allowed folders.", err);
         Assert.DoesNotContain(tmpDir.DirectoryPath, err);
     }
 
@@ -966,7 +966,7 @@ public class DictionaryGeneratorTests
         var missing = Path.Combine(root, "sub", "missing.yaml");
 
         // Act
-        var (_, err, exitCode) = RunConfig(config, FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunConfig(config, TestScopes.Within(root));
 
         // Assert: a not-found error naming the path as written (not the absolute path); no output was written
         Assert.Equal(1, exitCode);
@@ -977,32 +977,33 @@ public class DictionaryGeneratorTests
     }
 
     /// <summary>
-    ///     Test that a glob whose matches lie both inside and outside the allowed roots fails its job: the match outside
-    ///     is denied rather than skipped, and the match inside is not used alone.
+    ///     Test that a glob whose walk meets both a match inside the allowed roots and a folder link leading out of them
+    ///     fails its job: the link is denied rather than skipped, and the match inside is not used alone.
     /// </summary>
     [Fact]
     public void DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped()
     {
-        // Arrange: one match inside the config folder (the root) and one in a sibling folder
+        // Arrange: one match inside the config folder (the root), and config/linked leading to a sibling folder
         using var tmpDir = new TestDirectory();
         File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "terms-a.yaml")), "Alpha: First\n");
         File.WriteAllText(tmpDir.GetFilePath(Path.Combine("other", "terms-b.yaml")), "Beta: Second\n");
-        var config = WriteConfig(tmpDir, "tables:\n  - input: ../*/terms-*.yaml\n    output: out.md\n");
+        var config = WriteConfig(tmpDir, "tables:\n  - input: \"**/terms-*.yaml\"\n    output: out.md\n");
         var root = Path.GetDirectoryName(config)!;
+        FileTestSupport.CreateDirectoryLinkOrSkip(Path.Combine(root, "linked"), Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "other"));
 
         // Act
-        var (_, err, exitCode) = RunConfig(config, FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunConfig(config, TestScopes.Within(root));
 
-        // Assert: the outside match fails the job, so no output is written from the inside match alone
+        // Assert: the link leaving the roots fails the job, so no output is written from the inside match alone
         Assert.Equal(1, exitCode);
-        Assert.Contains("file-access-denied:", err);
-        Assert.Contains("terms-b.yaml", err);
+        Assert.Contains("file-access-denied: The path 'linked' was denied by the file-access settings", err);
+        Assert.DoesNotContain("terms-b.yaml", err);
         Assert.False(File.Exists(Path.Combine(root, "out.md")));
     }
 
-    /// <summary>Test that a glob match reached through a directory link is denied under no-symlinks.</summary>
+    /// <summary>Test that a glob match reached through a directory link is denied in the block link mode.</summary>
     [Fact]
-    public void DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkUnderNoSymlinks_FileAccessDenied()
+    public void DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkInBlockMode_FileAccessDenied()
     {
         // Arrange: config/alias is a link to config/real, which holds the dictionary
         using var tmpDir = new TestDirectory();
@@ -1012,12 +1013,12 @@ public class DictionaryGeneratorTests
         FileTestSupport.CreateDirectoryLinkOrSkip(Path.Combine(root, "alias"), Path.Combine(root, "real"));
 
         // Act
-        var (_, err, exitCode) = RunConfig(config, FileAccessPolicy.NoSymlinks);
+        var (_, err, exitCode) = RunConfig(config, TestScopes.Block(root));
 
         // Assert
         Assert.Equal(1, exitCode);
         Assert.Contains("file-access-denied:", err);
-        Assert.Contains("'no-symlinks'", err);
+        Assert.Contains("symbolic link or junction", err);
         Assert.False(File.Exists(Path.Combine(root, "out.md")));
     }
 
@@ -1032,7 +1033,7 @@ public class DictionaryGeneratorTests
         var root = Path.GetDirectoryName(config)!;
 
         // Act
-        var (_, err, exitCode) = RunConfig(config, FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunConfig(config, TestScopes.Within(root));
 
         // Assert: denied, and not even the output folder was created
         Assert.Equal(1, exitCode);
@@ -1229,7 +1230,7 @@ public class DictionaryGeneratorTests
         var root = Path.GetDirectoryName(config)!;
 
         // Act
-        var (_, err, exitCode) = RunConfig(config, FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunConfig(config, TestScopes.Within(root));
 
         // Assert
         Assert.Equal(1, exitCode);
@@ -1250,7 +1251,7 @@ public class DictionaryGeneratorTests
         var output = Path.Combine(tmpDir.DirectoryPath, "outside", "out", "terms.md");
 
         // Act
-        var (_, err, exitCode) = RunInputs([input], output, policy: FileAccessPolicy.UnderRoots(root));
+        var (_, err, exitCode) = RunInputs([input], output, policy: TestScopes.Within(root));
 
         // Assert
         Assert.Equal(0, exitCode);
@@ -1272,7 +1273,7 @@ public class DictionaryGeneratorTests
         var allowed = Path.GetDirectoryName(config)!;
 
         // Act
-        var (output, err, exitCode) = RunRelocated(config, ["secret.yaml"], policy: FileAccessPolicy.UnderRoots(allowed));
+        var (output, err, exitCode) = RunRelocated(config, ["secret.yaml"], policy: TestScopes.Within(allowed));
 
         // Assert: denied by the policy, not read
         Assert.Equal(1, exitCode);
@@ -1294,7 +1295,7 @@ public class DictionaryGeneratorTests
         var allowed = Path.GetDirectoryName(config)!;
 
         // Act
-        var (_, err, exitCode) = RunRelocated(config, ["missing.yaml"], policy: FileAccessPolicy.UnderRoots(allowed));
+        var (_, err, exitCode) = RunRelocated(config, ["missing.yaml"], policy: TestScopes.Within(allowed));
 
         // Assert: the policy answers first
         Assert.Equal(1, exitCode);
@@ -1316,7 +1317,7 @@ public class DictionaryGeneratorTests
         var allowed = tmpDir.GetFilePath(Path.Combine("other", "in"));
 
         // Act
-        var (output, err, exitCode) = RunRelocated(config, ["*/terms.yaml"], policy: FileAccessPolicy.UnderRoots(allowed));
+        var (output, err, exitCode) = RunRelocated(config, ["*/terms.yaml"], policy: TestScopes.Within(allowed));
 
         // Assert: the outside match fails the job, so no output is produced from the inside match alone
         Assert.Equal(1, exitCode);
@@ -1340,7 +1341,7 @@ public class DictionaryGeneratorTests
         var allowed = Path.GetDirectoryName(config)!;
 
         // Act
-        var (_, err, exitCode) = RunRelocated(config, [input], "result.md", FileAccessPolicy.UnderRoots(allowed));
+        var (_, err, exitCode) = RunRelocated(config, [input], "result.md", TestScopes.Within(allowed));
 
         // Assert: denied before anything is created, not even the folder
         Assert.Equal(1, exitCode);
@@ -1360,7 +1361,7 @@ public class DictionaryGeneratorTests
         var config = WriteConfig(tmpDir, "root: ../other\n");
 
         // Act
-        var (_, err, exitCode) = RunRelocated(config, ["terms.yaml"], "out.md", FileAccessPolicy.UnderRoots(tmpDir.DirectoryPath));
+        var (_, err, exitCode) = RunRelocated(config, ["terms.yaml"], "out.md", TestScopes.Within(tmpDir.DirectoryPath));
 
         // Assert
         Assert.Equal(0, exitCode);
@@ -1385,7 +1386,7 @@ public class DictionaryGeneratorTests
         var config = WriteConfig(tmpDir, "root: ../other\n");
 
         // Act
-        var (_, err, exitCode) = RunRelocated(config, [outside, "inside.yaml"], output, FileAccessPolicy.UnderRoots(allowed));
+        var (_, err, exitCode) = RunRelocated(config, [outside, "inside.yaml"], output, TestScopes.Within(allowed));
 
         // Assert: both inputs load and the absolute output is written
         Assert.Equal(0, exitCode);
@@ -1408,7 +1409,7 @@ public class DictionaryGeneratorTests
         var allowed = Path.GetDirectoryName(config)!;
 
         // Act
-        var (_, err, exitCode) = RunWithTrustedRoot(config, tmpDir.GetFilePath("cli-root"), ["terms.yaml"], "out.md", FileAccessPolicy.UnderRoots(allowed));
+        var (_, err, exitCode) = RunWithTrustedRoot(config, tmpDir.GetFilePath("cli-root"), ["terms.yaml"], "out.md", TestScopes.Within(allowed));
 
         // Assert: read and written by the trusted route
         Assert.Equal(0, exitCode);
@@ -1438,10 +1439,10 @@ public class DictionaryGeneratorTests
     }
 
     /// <summary>
-    ///     Test that a relocated command-line input reached through a directory link is denied under no-symlinks.
+    ///     Test that a relocated command-line input reached through a directory link is denied in the block link mode.
     /// </summary>
     [Fact]
-    public void DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkUnderNoSymlinks_FileAccessDenied()
+    public void DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkInBlockMode_FileAccessDenied()
     {
         // Arrange: config/alias is a link to config/real, which holds the dictionary; the root key names the link
         using var tmpDir = new TestDirectory();
@@ -1451,12 +1452,12 @@ public class DictionaryGeneratorTests
         FileTestSupport.CreateDirectoryLinkOrSkip(Path.Combine(folder, "alias"), Path.Combine(folder, "real"));
 
         // Act
-        var (_, err, exitCode) = RunRelocated(config, ["terms.yaml"], policy: FileAccessPolicy.NoSymlinks);
+        var (_, err, exitCode) = RunRelocated(config, ["terms.yaml"], policy: TestScopes.Block(folder));
 
         // Assert
         Assert.Equal(1, exitCode);
         Assert.Contains("file-access-denied:", err);
-        Assert.Contains("'no-symlinks'", err);
+        Assert.Contains("symbolic link or junction", err);
     }
 
     /// <summary>
@@ -1592,7 +1593,7 @@ public class DictionaryGeneratorTests
         var tableFailing = TableJob.Create(2, ["none*.yaml"], "b.md", tmpDir.DirectoryPath, []);
 
         // Act
-        var result = DictionaryGenerator.Generate([trustedFailing, tableSucceeding, tableFailing], FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate([trustedFailing, tableSucceeding, tableFailing], TestScopes.Any);
 
         // Assert: one table job of two failed; the trusted failure is reported only as its own job error
         var summary = Assert.Single(result.Errors);
@@ -1616,7 +1617,7 @@ public class DictionaryGeneratorTests
         var tableSucceeding = TableJob.Create(1, ["terms.yaml"], "a.md", tmpDir.DirectoryPath, []);
 
         // Act
-        var result = DictionaryGenerator.Generate([trustedFailing, tableSucceeding], FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate([trustedFailing, tableSucceeding], TestScopes.Any);
 
         // Assert: the run failed through its trusted job, without a summary
         Assert.False(result.Succeeded);
@@ -1639,7 +1640,7 @@ public class DictionaryGeneratorTests
         var judged = TableJob.Create(1, ["terms.yaml", "Terms.yaml"], "out.md", tmpDir.DirectoryPath, []);
 
         // Act
-        var result = DictionaryGenerator.Generate([trusted, judged], FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate([trusted, judged], TestScopes.Any);
 
         // Assert: both jobs hold both terms
         Assert.True(result.Succeeded);
@@ -1651,33 +1652,47 @@ public class DictionaryGeneratorTests
     }
 
     /// <summary>
-    ///     Test that a judged input replaced by another file after it was opened is parsed from the bytes that were
-    ///     opened and approved, not from the replacement.
+    ///     Test that redaction with the case-sensitive rule replaces each of two full paths that differ only in letter
+    ///     case by its own text. Runs on every host, because the comparison is given rather than taken from the host.
     /// </summary>
     [Fact]
-    public void DictionaryGenerator_GenerateJob_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes()
+    public void DictionaryGenerator_Redact_CaseSensitiveRule_ReplacesEachCaseDistinctPathByItsOwnText()
     {
-        // Arrange: a table input that, once opened, is moved away and replaced by a file with another term
-        using var tmpDir = new TestDirectory();
-        var input = tmpDir.GetFilePath("terms.yaml");
-        File.WriteAllText(input, "Original: Approved bytes\n");
-        var hooks = new FileOpenHooks
+        // Arrange: a message naming two case-distinct files, and the text shown for each
+        var shown = new Dictionary<string, string>
         {
-            AfterOpen = path =>
-            {
-                File.Move(path, path + ".old");
-                File.WriteAllText(path, "Swapped: Replacement bytes\n");
-            }
+            ["/work/glossary/terms.yaml"] = "terms.yaml",
+            ["/work/glossary/Terms.yaml"] = "Terms.yaml"
         };
-        var job = TableJob.Create(1, ["terms.yaml"], "out.md", tmpDir.DirectoryPath, []);
+        const string Message = "Term 'Alpha' in '/work/glossary/Terms.yaml' conflicts with '/work/glossary/terms.yaml'.";
 
         // Act
-        var result = DictionaryGenerator.GenerateJob(job, FileAccessPolicy.AllowAll, hooks);
+        var redacted = DictionaryGenerator.Redact(Message, shown, StringComparison.Ordinal);
 
-        // Assert: the Markdown holds the opened file's term only, and the replacement is on disk
-        Assert.True(result.Succeeded);
-        Assert.Contains("- **Original**: Approved bytes", result.Markdown);
-        Assert.DoesNotContain("Swapped", result.Markdown);
-        Assert.Contains("Swapped", File.ReadAllText(input));
+        // Assert: each path is named as written, and neither full path remains
+        Assert.Equal("Term 'Alpha' in 'Terms.yaml' conflicts with 'terms.yaml'.", redacted);
+    }
+
+    /// <summary>
+    ///     Test that on a case-sensitive folder a conflict between two judged inputs whose names differ only in letter
+    ///     case names each file as it was written. Skips where the host cannot hold them as two files.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_Generate_CaseDistinctJudgedInputsConflict_NamesEachFileAsWritten()
+    {
+        // Arrange: two case-distinct table inputs that define the same term differently
+        using var tmpDir = new TestDirectory();
+        tmpDir.WriteCaseDistinctFilesOrSkip("terms.yaml", "Alpha: First\n", "Terms.yaml", "Alpha: Second\n");
+        var job = TableJob.Create(1, ["terms.yaml", "Terms.yaml"], "out.md", tmpDir.DirectoryPath, []);
+
+        // Act
+        var result = DictionaryGenerator.GenerateJob(job, TestScopes.Any);
+
+        // Assert: the conflict names both files as written and no full path
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(GenerationErrorKind.Conflict, error.Kind);
+        Assert.Contains("'terms.yaml'", error.Message);
+        Assert.Contains("'Terms.yaml'", error.Message);
+        Assert.DoesNotContain(tmpDir.DirectoryPath, error.Message);
     }
 }

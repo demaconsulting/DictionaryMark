@@ -45,7 +45,7 @@ public class ConfigurationSubsystemTests
         // Act
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(path));
 
-        // Assert: one judged job per table, labeled, based on and anchored at the file's folder
+        // Assert: one judged job per table, labeled, based on the file's folder
         Assert.Equal(2, jobs.Count);
         Assert.Equal(1, jobs[0].Index);
         Assert.Equal(2, jobs[1].Index);
@@ -53,7 +53,6 @@ public class ConfigurationSubsystemTests
         Assert.Equal(["b.yaml", "c/*.yaml"], jobs[1].InputPatterns);
         Assert.All(jobs, job => Assert.True(job.HasJudgedPaths));
         Assert.All(jobs, job => Assert.Equal(folder, job.BaseDirectory));
-        Assert.All(jobs, job => Assert.Equal(folder, job.ConfigDirectory));
     }
 
     /// <summary>
@@ -102,8 +101,6 @@ public class ConfigurationSubsystemTests
         Assert.Equal(config.RootText, fromKey.BaseDirectoryText);
         Assert.Equal(trusted, fromCaller.BaseDirectory);
         Assert.Equal(trusted, fromCaller.BaseDirectoryText);
-        Assert.Equal(config.BaseDirectory, fromKey.ConfigDirectory);
-        Assert.Equal(config.BaseDirectory, fromCaller.ConfigDirectory);
     }
 
     /// <summary>
@@ -121,7 +118,7 @@ public class ConfigurationSubsystemTests
         // Act
         var jobs = TableJob.FromConfigFile(config);
         var job = TableJob.Create(
-            null, ["terms.yaml"], null, config.RootDirectory!, [config.Defaults], config.RootText, true, config.BaseDirectory);
+            null, ["terms.yaml"], null, config.RootDirectory!, [config.Defaults], config.RootText, true);
 
         // Assert: no table jobs; the caller's job takes the defaults and judges only relative paths
         Assert.Empty(jobs);

@@ -21,7 +21,7 @@
 using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Dictionary;
-using DemaConsulting.DictionaryMark.Files;
+using DemaConsulting.FileScope;
 using DemaConsulting.DictionaryMark.Utilities;
 
 namespace DemaConsulting.DictionaryMark.Tests.Cli;
@@ -1146,7 +1146,7 @@ public class ContextTests
             Assert.Equal(Path.GetFullPath(tmpDir.DirectoryPath), context.RootDirectory);
             var job = Assert.Single(context.Jobs);
             Assert.Equal(["${" + VariableName + "}/a.yaml"], job.InputPatterns);
-            Assert.NotSame(FileAccessPolicy.AllowAll, context.FileAccess);
+            Assert.Equal(LinkMode.Within, context.FileAccess.LinkMode);
         }
         finally
         {
@@ -1488,31 +1488,32 @@ public class ContextTests
     }
 
     /// <summary>
-    ///     Reads the file-access policy of a run whose only input is one file.
+    ///     Reads the file-access scope options of a run whose only input is one file.
     /// </summary>
     /// <param name="workingDirectory">The working directory a relative input or folder is taken from.</param>
     /// <param name="input">The input as written.</param>
     /// <param name="mode">The value of <c>--file-access</c>, or <see langword="null"/>.</param>
     /// <param name="allowRoots">The values of <c>--allow-root</c>.</param>
-    /// <returns>The policy.</returns>
-    private static FileAccessPolicy ReadFileAccess(string workingDirectory, string input, string? mode, params string[] allowRoots) =>
+    /// <returns>The scope options.</returns>
+    private static ScopeOptions ReadFileAccess(string workingDirectory, string input, string? mode, params string[] allowRoots) =>
         Context.ReadFileAccess(mode, allowRoots, [input], workingDirectory);
 
     /// <summary>
-    ///     Determines whether a policy allows a file, observed through the library's public generation API: a
-    ///     configuration-table job (one with an index, so its input is judged) reads the file under the policy.
+    ///     Determines whether scope options allow a file, observed through the library's public generation API: a
+    ///     configuration-table job (one with an index, so its input is judged) reads the file under the options.
     /// </summary>
     /// <remarks>
     ///     A one-term dictionary is written at the path when no file is there, so a denial is the only expected
     ///     failure; any other failure fails the calling test rather than counting as "allowed". The file is deleted
-    ///     again afterwards only when this helper created it. The library resolves the real path of the file itself
-    ///     (including the macOS <c>/var</c> link of the temporary folder).
+    ///     again afterwards only when this helper created it. The input is written relative to the base folder, as a
+    ///     configuration file writes it, so a short (8.3) segment of the temporary folder's spelling is never part of
+    ///     the written path.
     /// </remarks>
-    /// <param name="policy">The policy.</param>
-    /// <param name="baseDirectory">The trusted folder the lookup starts from.</param>
+    /// <param name="options">The scope options.</param>
+    /// <param name="baseDirectory">The folder the job's relative input is taken from.</param>
     /// <param name="path">The full path of the file; its folder must exist.</param>
-    /// <returns><see langword="true"/> when the policy allows it and the job succeeds.</returns>
-    private static bool Allows(FileAccessPolicy policy, string baseDirectory, string path)
+    /// <returns><see langword="true"/> when the options allow it and the job succeeds.</returns>
+    private static bool Allows(ScopeOptions options, string baseDirectory, string path)
     {
         // Give the job a valid dictionary to read when the file does not exist yet
         var created = !File.Exists(path);
@@ -1523,9 +1524,9 @@ public class ContextTests
 
         try
         {
-            // An indexed job is judged by the policy; a denial counts as "not allowed"
-            var job = TableJob.Create(1, [path], null, baseDirectory, [], configDirectory: baseDirectory);
-            var result = DictionaryGenerator.GenerateJob(job, policy);
+            // An indexed job is judged by the options; a denial counts as "not allowed"
+            var job = TableJob.Create(1, [Path.GetRelativePath(baseDirectory, path)], null, baseDirectory, []);
+            var result = DictionaryGenerator.GenerateJob(job, options);
             if (result.Errors.Any(error => error.Kind == GenerationErrorKind.FileAccessDenied))
             {
                 return false;
@@ -1547,49 +1548,54 @@ public class ContextTests
     }
 
     /// <summary>
-    ///     Test that without either option the policy is the default, which allows every file.
+    ///     Test that without either option the scope options are FileScope's follow mode without roots, with the
+    ///     working directory as base folder.
     /// </summary>
     [Fact]
-    public void Context_ReadFileAccess_WithoutOptions_IsAllowAll()
+    public void Context_ReadFileAccess_WithoutOptions_IsFollowModeWithoutRoots()
     {
         // Arrange
         using var directory = new TemporaryDirectory();
 
         // Act
-        var policy = ReadFileAccess(directory.DirectoryPath, "in.yaml", null);
+        var options = ReadFileAccess(directory.DirectoryPath, "in.yaml", null);
 
         // Assert
-        Assert.Same(FileAccessPolicy.AllowAll, policy);
+        Assert.Equal(LinkMode.Follow, options.LinkMode);
+        Assert.Empty(options.Roots);
+        Assert.Equal(Path.GetFullPath(directory.DirectoryPath), options.BaseDirectory);
     }
 
     /// <summary>
-    ///     Test that each mode, in any letter case and with spaces around its tokens, builds its policy.
+    ///     Test that each mode, in any letter case and with spaces around its tokens, maps onto its FileScope link mode:
+    ///     any onto follow (no roots), roots onto within, and no-symlinks and roots,no-symlinks onto block, the contained
+    ///     modes with the default allowed folders as roots.
     /// </summary>
     /// <param name="mode">The value of <c>--file-access</c>.</param>
-    /// <param name="expected">The name of the policy.</param>
+    /// <param name="expected">The FileScope link mode.</param>
     [Theory]
-    [InlineData("any", "any")]
-    [InlineData("roots", "roots")]
-    [InlineData("no-symlinks", "no-symlinks")]
-    [InlineData("roots,no-symlinks", "roots+no-symlinks")]
-    [InlineData("NO-SYMLINKS, roots", "roots+no-symlinks")]
-    public void Context_ReadFileAccess_EachMode_BuildsItsPolicy(string mode, string expected)
+    [InlineData("any", LinkMode.Follow)]
+    [InlineData("roots", LinkMode.Within)]
+    [InlineData("no-symlinks", LinkMode.Block)]
+    [InlineData("roots,no-symlinks", LinkMode.Block)]
+    [InlineData("NO-SYMLINKS, roots", LinkMode.Block)]
+    public void Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode(string mode, LinkMode expected)
     {
         // Arrange
         using var directory = new TemporaryDirectory();
 
         // Act
-        var policy = ReadFileAccess(directory.DirectoryPath, "in.yaml", mode);
+        var options = ReadFileAccess(directory.DirectoryPath, "in.yaml", mode);
 
-        // Assert: the name, and the shared instances for the modes without folders
-        Assert.Equal(expected, policy.Name);
-        if (expected == "any")
+        // Assert: the link mode, and the working directory as the only default root of a contained mode
+        Assert.Equal(expected, options.LinkMode);
+        if (expected == LinkMode.Follow)
         {
-            Assert.Same(FileAccessPolicy.AllowAll, policy);
+            Assert.Empty(options.Roots);
         }
-        else if (expected == "no-symlinks")
+        else
         {
-            Assert.Same(FileAccessPolicy.NoSymlinks, policy);
+            Assert.Equal([Path.GetFullPath(directory.DirectoryPath)], options.Roots);
         }
     }
 
@@ -1620,8 +1626,8 @@ public class ContextTests
     }
 
     /// <summary>
-    ///     Test that <c>--allow-root</c> alone confines references to the folders it names (a relative folder taken from
-    ///     the working directory), which replace the default folders.
+    ///     Test that <c>--allow-root</c> alone selects the within mode confined to the folders it names (a relative
+    ///     folder taken from the working directory), which replace the default folders.
     /// </summary>
     [Fact]
     public void Context_ReadFileAccess_AllowRootAlone_ConfinesToTheNamedFolders()
@@ -1634,42 +1640,57 @@ public class ContextTests
         var input = Path.Combine(inputFolder, "in.yaml");
 
         // Act
-        var policy = ReadFileAccess(directory.DirectoryPath, input, null, "a", b);
+        var options = ReadFileAccess(directory.DirectoryPath, input, null, "a", b);
 
-        // Assert: the mode is roots; files in both folders are allowed; the folder of the input and the working
+        // Assert: the mode is within; files in both folders are allowed; the folder of the input and the working
         // directory are not default folders any more
-        Assert.Equal("roots", policy.Name);
-        Assert.True(Allows(policy, directory.DirectoryPath, Path.Combine(a, "x.yaml")));
-        Assert.True(Allows(policy, directory.DirectoryPath, Path.Combine(b, "y.yaml")));
-        Assert.False(Allows(policy, directory.DirectoryPath, Path.Combine(inputFolder, "z.yaml")));
-        Assert.False(Allows(policy, directory.DirectoryPath, Path.Combine(directory.DirectoryPath, "w.yaml")));
+        Assert.Equal(LinkMode.Within, options.LinkMode);
+        Assert.Equal([Path.GetFullPath(a), Path.GetFullPath(b)], options.Roots);
+        Assert.True(Allows(options, directory.DirectoryPath, Path.Combine(a, "x.yaml")));
+        Assert.True(Allows(options, directory.DirectoryPath, Path.Combine(b, "y.yaml")));
+        Assert.False(Allows(options, directory.DirectoryPath, Path.Combine(inputFolder, "z.yaml")));
+        Assert.False(Allows(options, directory.DirectoryPath, Path.Combine(directory.DirectoryPath, "w.yaml")));
     }
 
     /// <summary>
-    ///     Test that <c>--allow-root</c> with a mode that has no folders is a usage error that names the conflict.
+    ///     Test that <c>--allow-root</c> with <c>--file-access no-symlinks</c> is accepted and selects the block mode
+    ///     confined to the named folders, as <c>roots,no-symlinks</c> does.
     /// </summary>
-    /// <param name="mode">The value of <c>--file-access</c>.</param>
-    /// <param name="message">The message.</param>
-    /// <param name="hint">The hint.</param>
-    [Theory]
-    [InlineData(
-        "ANY",
-        "The options --file-access any and --allow-root cannot be used together.",
-        "--allow-root confines references to the folders it names: drop --file-access any, or write --file-access roots.")]
-    [InlineData(
-        "no-symlinks",
-        "The options --file-access no-symlinks and --allow-root cannot be used together.",
-        "To confine references to the folders and refuse links, write --file-access roots,no-symlinks with --allow-root.")]
-    public void Context_ReadFileAccess_AllowRootWithAnyOrNoSymlinks_IsUsageErrorNamingTheConflict(string mode, string message, string hint)
+    [Fact]
+    public void Context_ReadFileAccess_AllowRootWithNoSymlinks_IsBlockModeWithTheNamedFolders()
+    {
+        // Arrange
+        using var directory = new TemporaryDirectory();
+        var a = CreateDirectory(directory, "a");
+
+        // Act
+        var noSymlinks = ReadFileAccess(directory.DirectoryPath, "in.yaml", "no-symlinks", "a");
+        var both = ReadFileAccess(directory.DirectoryPath, "in.yaml", "roots,no-symlinks", "a");
+
+        // Assert
+        Assert.Equal(LinkMode.Block, noSymlinks.LinkMode);
+        Assert.Equal([Path.GetFullPath(a)], noSymlinks.Roots);
+        Assert.Equal(both, noSymlinks);
+    }
+
+    /// <summary>
+    ///     Test that <c>--allow-root</c> with <c>--file-access any</c>, which confines nothing, is a usage error that names
+    ///     the conflict.
+    /// </summary>
+    [Fact]
+    public void Context_ReadFileAccess_AllowRootWithAny_IsUsageErrorNamingTheConflict()
     {
         // Arrange
         using var directory = new TemporaryDirectory();
 
         // Act
-        var failure = Assert.Throws<ArgumentException>(() => ReadFileAccess(directory.DirectoryPath, "in.yaml", mode, "."));
+        var failure = Assert.Throws<ArgumentException>(() => ReadFileAccess(directory.DirectoryPath, "in.yaml", "ANY", "."));
 
         // Assert
-        Assert.Equal($"{message} {hint}", failure.Message);
+        Assert.Equal(
+            "The options --file-access any and --allow-root cannot be used together. "
+            + "--allow-root confines references to the folders it names: drop --file-access any, or write --file-access roots.",
+            failure.Message);
     }
 
     /// <summary>
@@ -1694,8 +1715,54 @@ public class ContextTests
     }
 
     /// <summary>
-    ///     Test that the default folders of <c>roots</c> are the working directory and the folder of each input outside
-    ///     it, once each.
+    ///     Test that an <c>--allow-root</c> naming a network location is a usage error, decided from its text so no host
+    ///     is contacted.
+    /// </summary>
+    /// <param name="root">The value of <c>--allow-root</c>.</param>
+    [Theory]
+    [InlineData("//dictionarymark-test.invalid/share")]
+    [InlineData(@"\\dictionarymark-test.invalid\share")]
+    public void Context_ReadFileAccess_AllowRootNetworkLocation_IsUsageError(string root)
+    {
+        // Arrange
+        using var directory = new TemporaryDirectory();
+
+        // Act
+        var failure = Assert.Throws<ArgumentException>(() => ReadFileAccess(directory.DirectoryPath, "in.yaml", null, root));
+
+        // Assert
+        Assert.Equal(
+            $"The folder '{root}' of --allow-root is a network location, and the contained file-access modes allow only "
+            + "folders on a local file system. Name a local folder, or use --file-access any.",
+            failure.Message);
+    }
+
+    /// <summary>
+    ///     Test that an <c>--allow-root</c> folder on a file system that is not known to be local (Linux's <c>/proc</c>)
+    ///     is a usage error naming the folder and the workaround. Linux only.
+    /// </summary>
+    [Fact]
+    public void Context_ReadFileAccess_AllowRootOnFileSystemNotLocal_IsUsageError()
+    {
+        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc/self"))
+        {
+            Assert.Skip("This scenario needs Linux and its /proc file system.");
+        }
+
+        // Arrange
+        using var directory = new TemporaryDirectory();
+
+        // Act
+        var failure = Assert.Throws<ArgumentException>(() => ReadFileAccess(directory.DirectoryPath, "in.yaml", "roots", "/proc"));
+
+        // Assert
+        Assert.StartsWith("The folder '/proc' of --allow-root is not on a file system known to be local", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("use --file-access any.", failure.Message);
+    }
+
+    /// <summary>
+    ///     Test that the default folders of the contained modes are the working directory and the folder of each input
+    ///     outside it, once each.
     /// </summary>
     [Fact]
     public void Context_DefaultRoots_AreTheWorkingDirectoryAndEachInputFolderOutsideIt()
@@ -1725,31 +1792,53 @@ public class ContextTests
     [Fact]
     public void Context_ReadFileAccess_RootsWithoutAllowRoot_UsesTheDefaultRoots()
     {
-        // Arrange: the input outside the working directory (the roots are taken when the policy is made, so the folders exist)
+        // Arrange: the input outside the working directory (the roots are opened when the options are read, so the
+        // folders exist)
         using var directory = new TemporaryDirectory();
         var work = CreateDirectory(directory, "work");
         var site = CreateDirectory(directory, "site");
         var input = Path.Combine(site, "in.yaml");
 
         // Act
-        var policy = ReadFileAccess(work, input, "roots");
+        var options = ReadFileAccess(work, input, "roots");
 
         // Assert
-        Assert.Equal("roots", policy.Name);
-        Assert.True(Allows(policy, work, Path.Combine(work, "x.yaml")));
-        Assert.True(Allows(policy, work, Path.Combine(site, "y.yaml")));
-        Assert.False(Allows(policy, work, Path.Combine(directory.DirectoryPath, "z.yaml")));
+        Assert.Equal(LinkMode.Within, options.LinkMode);
+        Assert.True(Allows(options, work, Path.Combine(work, "x.yaml")));
+        Assert.True(Allows(options, work, Path.Combine(site, "y.yaml")));
+        Assert.False(Allows(options, work, Path.Combine(directory.DirectoryPath, "z.yaml")));
     }
 
-    /// <summary>Test that without --file-access and --allow-root the context's policy allows every file.</summary>
+    /// <summary>
+    ///     Test that <c>--file-access no-symlinks</c> without <c>--allow-root</c> also confines references to the default
+    ///     folders: a file outside them is denied.
+    /// </summary>
     [Fact]
-    public void Context_Create_NoFileAccessOptions_IsAllowAll()
+    public void Context_ReadFileAccess_NoSymlinksWithoutAllowRoot_ConfinesToTheDefaultRoots()
+    {
+        // Arrange
+        using var directory = new TemporaryDirectory();
+        var work = CreateDirectory(directory, "work");
+
+        // Act
+        var options = ReadFileAccess(work, "in.yaml", "no-symlinks");
+
+        // Assert
+        Assert.Equal(LinkMode.Block, options.LinkMode);
+        Assert.True(Allows(options, work, Path.Combine(work, "x.yaml")));
+        Assert.False(Allows(options, work, Path.Combine(directory.DirectoryPath, "z.yaml")));
+    }
+
+    /// <summary>Test that without --file-access and --allow-root the context's options are the follow mode.</summary>
+    [Fact]
+    public void Context_Create_NoFileAccessOptions_IsFollowMode()
     {
         // Act
         using var context = Context.Create(["--input", "a.yaml"]);
 
         // Assert
-        Assert.Same(FileAccessPolicy.AllowAll, context.FileAccess);
+        Assert.Equal(LinkMode.Follow, context.FileAccess.LinkMode);
+        Assert.Empty(context.FileAccess.Roots);
     }
 
     /// <summary>Test that a repeated --file-access keeps the value of its last occurrence.</summary>
@@ -1760,7 +1849,7 @@ public class ContextTests
         using var context = Context.Create(["--file-access", "roots", "--file-access", "no-symlinks"]);
 
         // Assert
-        Assert.Same(FileAccessPolicy.NoSymlinks, context.FileAccess);
+        Assert.Equal(LinkMode.Block, context.FileAccess.LinkMode);
     }
 
     /// <summary>Test that a repeated --allow-root allows every folder it names.</summary>
@@ -1776,7 +1865,7 @@ public class ContextTests
         using var context = Context.Create(["--allow-root", a, "--allow-root", b]);
 
         // Assert
-        Assert.Equal("roots", context.FileAccess.Name);
+        Assert.Equal(LinkMode.Within, context.FileAccess.LinkMode);
         Assert.True(Allows(context.FileAccess, a, Path.Combine(a, "x.yaml")));
         Assert.True(Allows(context.FileAccess, b, Path.Combine(b, "y.yaml")));
         Assert.False(Allows(context.FileAccess, tmpDir.DirectoryPath, Path.Combine(tmpDir.DirectoryPath, "z.yaml")));
@@ -1812,12 +1901,11 @@ public class ContextTests
         using var context = Context.Create(["--config", path, "--file-access", "roots"]);
 
         // Assert
-        Assert.Equal("roots", context.FileAccess.Name);
+        Assert.Equal(LinkMode.Within, context.FileAccess.LinkMode);
         Assert.True(Allows(context.FileAccess, configFolder, Path.Combine(configFolder, "a.yaml")));
-        Assert.True(Allows(context.FileAccess, configFolder, Path.Combine(Environment.CurrentDirectory, $"b-{Guid.NewGuid():N}.yaml")));
+        Assert.True(Allows(context.FileAccess, Environment.CurrentDirectory, Path.Combine(Environment.CurrentDirectory, $"b-{Guid.NewGuid():N}.yaml")));
         Assert.False(Allows(context.FileAccess, configFolder, Path.Combine(other, "c.yaml")));
     }
-
     /// <summary>
     ///     Test that an argument error message is exactly the intended text, with no parameter-name suffix.
     /// </summary>

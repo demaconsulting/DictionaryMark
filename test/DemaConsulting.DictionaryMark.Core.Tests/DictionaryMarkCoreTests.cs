@@ -19,10 +19,9 @@
 // SOFTWARE.
 
 using DemaConsulting.DictionaryMark.Configuration;
-using DemaConsulting.DictionaryMark.Core.Tests.Files;
 using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
 using DemaConsulting.DictionaryMark.Dictionary;
-using DemaConsulting.DictionaryMark.Files;
+using DemaConsulting.FileScope;
 using DemaConsulting.DictionaryMark.Paths;
 
 namespace DemaConsulting.DictionaryMark.Core.Tests;
@@ -83,7 +82,7 @@ public class DictionaryMarkCoreTests
         var job = TableJob.ForInputs(["glossary/*.yaml"], tmpDir.DirectoryPath);
 
         // Act
-        var result = DictionaryGenerator.Generate([job], FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate([job], TestScopes.Any);
 
         // Assert: the Markdown is returned, nothing is written
         Assert.True(result.Succeeded);
@@ -117,7 +116,7 @@ public class DictionaryMarkCoreTests
         };
 
         // Act
-        var result = DictionaryGenerator.Generate([TableJob.ForInputs([input], tmpDir.DirectoryPath, settings, output)], FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate([TableJob.ForInputs([input], tmpDir.DirectoryPath, settings, output)], TestScopes.Any);
 
         // Assert
         Assert.True(result.Succeeded);
@@ -129,11 +128,12 @@ public class DictionaryMarkCoreTests
     }
 
     /// <summary>
-    ///     Test that a configuration file with two tables runs under a combined policy with environment variables refused:
-    ///     the table inside the allowed folder is written, the one reaching outside is denied, and every job runs.
+    ///     Test that a configuration file with two tables runs in a contained scope (the block link mode) with
+    ///     environment variables refused: the table inside the allowed folder is written, the one reaching outside is
+    ///     denied, and every job runs.
     /// </summary>
     [Fact]
-    public void DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob()
+    public void DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob()
     {
         // Arrange: a repository folder with a configuration file; one table reads a file outside the repository
         using var tmpDir = new TestDirectory();
@@ -142,14 +142,13 @@ public class DictionaryMarkCoreTests
         File.WriteAllText(tmpDir.GetFilePath(Path.Combine("outside", "secret.yaml")), "Secret: Hidden\n");
         var path = tmpDir.GetFilePath(Path.Combine("repo", "dictionarymark.yaml"));
         File.WriteAllText(path, "tables:\n  - input: terms.yaml\n    output: docs/terms.md\n  - input: ../outside/secret.yaml\n    output: docs/secret.md\n");
-        var policy = FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(repo), FileAccessPolicy.NoSymlinks);
+        var fileAccess = TestScopes.Block(repo);
 
         // Act
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(path, allowEnvironmentVariables: false));
-        var result = DictionaryGenerator.Generate(jobs, policy);
+        var result = DictionaryGenerator.Generate(jobs, fileAccess);
 
         // Assert: one success, one denial naming the path as written, and the run-level summary
-        Assert.Equal("roots+no-symlinks", policy.Name);
         Assert.False(result.Succeeded);
         Assert.True(result.Jobs[0].Succeeded);
         Assert.True(File.Exists(Path.Combine(repo, "docs", "terms.md")));
@@ -184,7 +183,7 @@ public class DictionaryMarkCoreTests
 
         // Act
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(path), overrides);
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Any);
 
         // Assert: table (caller), "Glossary" (table), alphabetical (defaults), "Term"/"Definition" (built-in)
         Assert.True(result.Succeeded);
@@ -211,7 +210,7 @@ public class DictionaryMarkCoreTests
         {
             // Act
             var allowed = DictionaryGenerator.Generate(
-                TableJob.FromConfigFile(ConfigFile.Load(path, allowEnvironmentVariables: true)), FileAccessPolicy.AllowAll);
+                TableJob.FromConfigFile(ConfigFile.Load(path, allowEnvironmentVariables: true)), TestScopes.Any);
             var written = Path.Combine(tmpDir.DirectoryPath, "secret-folder", "terms.md");
             var expandedWritten = File.Exists(written);
             Directory.Delete(Path.Combine(tmpDir.DirectoryPath, "secret-folder"), recursive: true);
@@ -252,7 +251,7 @@ public class DictionaryMarkCoreTests
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(path, allowEnvironmentVariables: false));
 
         // Act
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(repo));
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Within(repo));
 
         // Assert: the share is refused, the outside output is denied and nothing is created for it, the last job runs
         Assert.False(result.Succeeded);
@@ -284,8 +283,8 @@ public class DictionaryMarkCoreTests
 
         // Act
         var loadError = Assert.Throws<DictionaryFormatException>(() => YamlDictionaryLoader.Load(malformed));
-        var invalid = DictionaryGenerator.GenerateJob(TableJob.ForInputs([malformed], tmpDir.DirectoryPath), FileAccessPolicy.AllowAll);
-        var conflict = DictionaryGenerator.GenerateJob(TableJob.ForInputs([a, b], tmpDir.DirectoryPath), FileAccessPolicy.AllowAll);
+        var invalid = DictionaryGenerator.GenerateJob(TableJob.ForInputs([malformed], tmpDir.DirectoryPath), TestScopes.Any);
+        var conflict = DictionaryGenerator.GenerateJob(TableJob.ForInputs([a, b], tmpDir.DirectoryPath), TestScopes.Any);
         var detected = ConflictDetector.Detect(YamlDictionaryLoader.Load(a).Concat(YamlDictionaryLoader.Load(b)).ToList());
         var configError = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(config));
         var widthError = Assert.Throws<ArgumentException>(
@@ -331,7 +330,7 @@ public class DictionaryMarkCoreTests
         try
         {
             // Act
-            result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+            result = DictionaryGenerator.Generate(jobs, TestScopes.Any);
         }
         finally
         {
@@ -495,9 +494,9 @@ public class DictionaryMarkCoreTests
     }
 
     /// <summary>
-    ///     Test that a configuration glob whose match is reached through a folder link leading out of the allowed folder
-    ///     is denied by the real path of the opened file, although its path as written lies inside, and that the denial
-    ///     names the match as written.
+    ///     Test that a configuration glob whose walk meets a folder link leading out of the allowed folder is denied by
+    ///     where the link leads, although its path as written lies inside, and that the denial names the link as
+    ///     written and no name found outside.
     /// </summary>
     [Fact]
     public void DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath()
@@ -512,12 +511,13 @@ public class DictionaryMarkCoreTests
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
 
         // Act
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(repo));
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Within(repo));
 
         // Assert: denied, named as written, and nothing written
         var error = Assert.Single(result.Jobs[0].Errors);
         Assert.Equal(GenerationErrorKind.FileAccessDenied, error.Kind);
-        Assert.Contains("'linked/secret.yaml'", error.Message);
+        Assert.Contains("'linked'", error.Message);
+        Assert.DoesNotContain("secret.yaml", error.Message);
         Assert.DoesNotContain(tmpDir.DirectoryPath, error.Message);
         Assert.False(File.Exists(Path.Combine(repo, "terms.md")));
     }
@@ -539,7 +539,7 @@ public class DictionaryMarkCoreTests
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
 
         // Act
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(repo));
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Within(repo));
 
         // Assert: both denied, and the messages differ only in the file name
         var existing = Assert.Single(result.Jobs[0].Errors);
@@ -550,40 +550,134 @@ public class DictionaryMarkCoreTests
     }
 
     /// <summary>
-    ///     Test that a judged input replaced by another file after it was opened and approved is parsed from the bytes of
-    ///     the opened file, not from the replacement, so the bytes parsed are always the bytes judged.
+    ///     Test that in the block link mode a configuration input reached through a link is denied, whether it is named
+    ///     literally or matched by a glob, although both the link and its target lie inside the allowed folder.
     /// </summary>
     [Fact]
-    public void DictionaryMarkCore_Generate_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes()
+    public void DictionaryMarkCore_Generate_BlockMode_LiteralAndGlobLinksDenied()
     {
-        // Arrange: a configuration table under a roots policy; once opened, its input is moved and replaced
+        // Arrange: repo/alias is a folder link to repo/real, which holds the glossary
         using var tmpDir = new TestDirectory();
         var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
-        var input = tmpDir.GetFilePath(Path.Combine("repo", "terms.yaml"));
-        File.WriteAllText(input, "Original: Approved bytes\n");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("repo", "real", "terms.yaml")), "Alpha: First\n");
+        FileTestSupport.CreateDirectoryLinkOrSkip(Path.Combine(repo, "alias"), Path.Combine(repo, "real"));
         var config = tmpDir.GetFilePath(Path.Combine("repo", "dictionarymark.yaml"));
-        File.WriteAllText(config, "tables:\n  - input: terms.yaml\n    output: terms.md\n");
-        var job = Assert.Single(TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false)));
-        var hooks = new FileOpenHooks
-        {
-            AfterOpen = path =>
-            {
-                File.Move(path, path + ".old");
-                File.WriteAllText(path, "Swapped: Replacement bytes\n");
-            }
-        };
+        File.WriteAllText(config,
+            "tables:\n  - input: alias/terms.yaml\n    output: literal.md\n" +
+            "  - input: alias/*.yaml\n    output: glob.md\n" +
+            "  - input: real/terms.yaml\n    output: real.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
 
         // Act
-        var result = DictionaryGenerator.GenerateJob(job, FileAccessPolicy.UnderRoots(repo), hooks);
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Block(repo));
 
-        // Assert: the written output holds the opened file's term only
-        Assert.True(result.Succeeded);
-        var written = File.ReadAllText(Path.Combine(repo, "terms.md"));
-        Assert.Contains("- **Original**: Approved bytes", written);
-        Assert.DoesNotContain("Swapped", written);
-        Assert.Contains("Swapped", File.ReadAllText(input));
+        // Assert: both link reads are denied as links, nothing is written for them, and the direct read succeeds
+        var literal = Assert.Single(result.Jobs[0].Errors);
+        var glob = Assert.Single(result.Jobs[1].Errors);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, literal.Kind);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, glob.Kind);
+        Assert.Contains("symbolic link or junction", literal.Message);
+        Assert.Contains("symbolic link or junction", glob.Message);
+        Assert.False(File.Exists(Path.Combine(repo, "literal.md")));
+        Assert.False(File.Exists(Path.Combine(repo, "glob.md")));
+        Assert.True(result.Jobs[2].Succeeded);
     }
 
+    /// <summary>
+    ///     Test that in the within link mode a literal configuration input reached through a link is read when the link
+    ///     leads to a folder inside the allowed folder, and denied when it leads out of it.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_WithinMode_LinkInsideFollowedLinkLeavingDenied()
+    {
+        // Arrange: repo/inside links to repo/real; repo/leaving links to a folder outside the repository
+        using var tmpDir = new TestDirectory();
+        var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("repo", "real", "terms.yaml")), "Alpha: First\n");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("outside", "terms.yaml")), "Secret: Hidden\n");
+        FileTestSupport.CreateDirectoryLinkOrSkip(Path.Combine(repo, "inside"), Path.Combine(repo, "real"));
+        FileTestSupport.CreateDirectoryLinkOrSkip(Path.Combine(repo, "leaving"), Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "outside"));
+        var config = tmpDir.GetFilePath(Path.Combine("repo", "dictionarymark.yaml"));
+        File.WriteAllText(config,
+            "tables:\n  - input: inside/terms.yaml\n    output: inside.md\n" +
+            "  - input: leaving/terms.yaml\n    output: leaving.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Within(repo));
+
+        // Assert: the link inside is followed; the link leaving is denied, named as written, and nothing is written
+        Assert.True(result.Jobs[0].Succeeded);
+        Assert.Contains("- **Alpha**: First", File.ReadAllText(Path.Combine(repo, "inside.md")));
+        var denial = Assert.Single(result.Jobs[1].Errors);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, denial.Kind);
+        Assert.Contains("'leaving/terms.yaml'", denial.Message);
+        Assert.DoesNotContain(tmpDir.DirectoryPath, denial.Message);
+        Assert.False(File.Exists(Path.Combine(repo, "leaving.md")));
+    }
+
+    /// <summary>
+    ///     Test that in a contained link mode a configuration input with a second hard link is denied, while the same
+    ///     file is read in the follow mode, so a hard link cannot give a second name to a file outside the allowed
+    ///     folder.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied()
+    {
+        // Arrange: terms.yaml has a second hard link, alias.yaml, in the same folder
+        using var scratch = ScratchDirectory.Create("dictionarymark-");
+        scratch.WriteText("terms.yaml", "Alpha: First\n");
+        if (!scratch.TryCreateLink(LinkKind.HardLink, "alias.yaml", "terms.yaml", out _, out var reason))
+        {
+            Assert.Skip("Hard links cannot be created in this environment: " + reason);
+        }
+
+        var config = scratch.WriteText("dictionarymark.yaml", "tables:\n  - input: terms.yaml\n    output: terms.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
+
+        // Act
+        var contained = DictionaryGenerator.Generate(jobs, TestScopes.Within(scratch.Path));
+        var trusted = DictionaryGenerator.Generate(jobs, TestScopes.Any);
+
+        // Assert: denied as a hard link in the contained mode, read in the follow mode
+        var denial = Assert.Single(contained.Jobs[0].Errors);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, denial.Kind);
+        Assert.Contains("more than one hard link", denial.Message);
+        Assert.True(trusted.Succeeded);
+    }
+
+    /// <summary>
+    ///     Test that <c>${NAME}</c> references in a trusted configuration file's root key and table input are expanded
+    ///     from the environment when the jobs run.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_EnvironmentReferencesInRootAndInput_Expanded()
+    {
+        // Arrange: the root key names the repository through one variable and the input file through another
+        using var tmpDir = new TestDirectory();
+        var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("repo", "glossary", "terms.yaml")), "Alpha: First\n");
+        var config = tmpDir.GetFilePath(Path.Combine("tools", "dictionarymark.yaml"));
+        File.WriteAllText(config,
+            "root: ${DICTIONARYMARK_CORE_SYSTEM_REPO}\ntables:\n  - input: glossary/${DICTIONARYMARK_CORE_SYSTEM_FILE}\n    output: terms.md\n");
+        Environment.SetEnvironmentVariable("DICTIONARYMARK_CORE_SYSTEM_REPO", repo);
+        Environment.SetEnvironmentVariable("DICTIONARYMARK_CORE_SYSTEM_FILE", "terms.yaml");
+        try
+        {
+            // Act
+            var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
+            var result = DictionaryGenerator.Generate(jobs, TestScopes.Any);
+
+            // Assert: the expanded input was read and the output written below the expanded root
+            Assert.True(result.Succeeded);
+            Assert.Contains("- **Alpha**: First", File.ReadAllText(Path.Combine(repo, "terms.md")));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DICTIONARYMARK_CORE_SYSTEM_REPO", null);
+            Environment.SetEnvironmentVariable("DICTIONARYMARK_CORE_SYSTEM_FILE", null);
+        }
+    }
     /// <summary>
     ///     Test that a judged input one byte longer than the 16 MiB limit fails its job with a read error naming the
     ///     input as written, while a later job still runs.
@@ -604,7 +698,7 @@ public class DictionaryMarkCoreTests
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
 
         // Act
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(repo));
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Within(repo));
 
         // Assert
         var error = Assert.Single(result.Jobs[0].Errors);
@@ -629,7 +723,7 @@ public class DictionaryMarkCoreTests
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
 
         // Act
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Any);
 
         // Assert: refused by its name on Windows before anything is listed, and by its file type elsewhere
         var error = Assert.Single(result.Jobs[0].Errors);
@@ -670,7 +764,7 @@ public class DictionaryMarkCoreTests
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
 
         // Act
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Any);
 
         // Assert
         var error = Assert.Single(result.Jobs[0].Errors);
@@ -692,7 +786,7 @@ public class DictionaryMarkCoreTests
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
 
         // Act
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Any);
 
         // Assert: refused, with the control character shown as '?'
         var error = Assert.Single(result.Jobs[0].Errors);
@@ -717,7 +811,7 @@ public class DictionaryMarkCoreTests
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
 
         // Act
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Any);
 
         // Assert
         var error = Assert.Single(result.Jobs[0].Errors);
@@ -744,7 +838,7 @@ public class DictionaryMarkCoreTests
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
 
         // Act
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Any);
 
         // Assert: both refused as invalid patterns naming the pattern as written; the valid table ran
         var colon = Assert.Single(result.Jobs[0].Errors);
@@ -774,7 +868,7 @@ public class DictionaryMarkCoreTests
 
         // Act
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Any);
 
         // Assert: read and written below the root; nothing written below the configuration file's folder
         Assert.True(result.Succeeded);
@@ -799,11 +893,11 @@ public class DictionaryMarkCoreTests
         File.WriteAllText(path, "root: ../shared\n");
         var config = ConfigFile.Load(path, allowEnvironmentVariables: false);
         TableJob Relocated(string input) => TableJob.Create(
-            null, [input], null, config.RootDirectory!, [config.Defaults], config.RootText, true, config.BaseDirectory);
+            null, [input], null, config.RootDirectory!, [config.Defaults], config.RootText, true);
 
         // Act
-        var relative = DictionaryGenerator.GenerateJob(Relocated("terms.yaml"), FileAccessPolicy.UnderRoots(repo));
-        var absolute = DictionaryGenerator.GenerateJob(Relocated(Path.GetFullPath(outside)), FileAccessPolicy.UnderRoots(repo));
+        var relative = DictionaryGenerator.GenerateJob(Relocated("terms.yaml"), TestScopes.Within(repo));
+        var absolute = DictionaryGenerator.GenerateJob(Relocated(Path.GetFullPath(outside)), TestScopes.Within(repo));
 
         // Assert: the relocated relative input is denied; the absolute input the caller chose is read
         Assert.Equal(GenerationErrorKind.FileAccessDenied, Assert.Single(relative.Errors).Kind);
@@ -828,7 +922,7 @@ public class DictionaryMarkCoreTests
         var job = TableJob.ForInputs(["terms.yaml"], Path.GetDirectoryName(Path.GetFullPath(input))!, null, output);
 
         // Act
-        var result = DictionaryGenerator.Generate([job], FileAccessPolicy.UnderRoots(allowed));
+        var result = DictionaryGenerator.Generate([job], TestScopes.Within(allowed));
 
         // Assert
         Assert.True(result.Succeeded);
@@ -852,7 +946,7 @@ public class DictionaryMarkCoreTests
         var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
 
         // Act
-        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Any);
 
         // Assert: both refused as output failures naming the path as written; nothing created
         var network = Assert.Single(result.Jobs[0].Errors);

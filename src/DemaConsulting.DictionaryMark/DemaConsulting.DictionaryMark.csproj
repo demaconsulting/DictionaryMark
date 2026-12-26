@@ -58,9 +58,10 @@
   </ItemGroup>
 
   <!-- The library the tool is a thin command-line front end for. The tool uses only its public API (no
-       InternalsVisibleTo). YamlDotNet and Microsoft.Extensions.FileSystemGlobbing come through it, are still shipped
-       with the tool, and so keep their license conclusions below. The library is not published as its own package
-       yet, so the tool package bundles its assembly. -->
+       InternalsVisibleTo). YamlDotNet and DemaConsulting.FileScope come through it (FileScope is a public dependency of
+       the library, whose ScopeOptions the tool builds from its file-access options), are shipped with the tool, and so
+       keep their license conclusions below. The library is not published as its own package yet, so the tool package
+       bundles its assembly. -->
   <ItemGroup>
     <ProjectReference Include="..\DemaConsulting.DictionaryMark.Core\DemaConsulting.DictionaryMark.Core.csproj" />
   </ItemGroup>
@@ -74,12 +75,12 @@
 
   <!-- SBOM license conclusions of the shipped third-party packages -->
   <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
+    <SbomMarkConclude Include="DemaConsulting.FileScope" Version="[0.2.0, 0.3.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression; the package is DEMA Consulting's own library, license text MIT, reviewed 2026-12-26" />
     <SbomMarkConclude Include="DemaConsulting.HelpCards" Version="[0.1.0, 0.2.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
     <SbomMarkConclude Include="DemaConsulting.TestResults" Version="[1.0.0, 2.0.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
-    <SbomMarkConclude Include="Microsoft.Extensions.FileSystemGlobbing" Version="[10.0.0, 11.0.0)" Declared="MIT"
-                      License="MIT" Reason="nuspec MIT expression; upstream LICENSE.TXT (MIT); notices are repo-wide, N/A reviewed 2026-12-13" />
     <SbomMarkConclude Include="Polyfill" Version="[11.0.0, 12.0.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression; upstream license.txt at 11.4.5 (MIT text); source-only reviewed 2026-12-13" />
     <SbomMarkConclude Include="YamlDotNet" Version="[18.0.0, 19.0.0)" Declared="MIT"

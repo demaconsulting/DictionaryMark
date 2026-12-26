@@ -21,9 +21,9 @@
 using System.Globalization;
 using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Dictionary;
-using DemaConsulting.DictionaryMark.Files;
 using DemaConsulting.DictionaryMark.Paths;
 using DemaConsulting.DictionaryMark.Utilities;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.DictionaryMark.Cli;
 
@@ -140,11 +140,12 @@ internal sealed partial class Context : IDisposable
     public bool UsesConfigTables { get; private init; }
 
     /// <summary>
-    ///     Gets the file-access policy that judges the inputs and outputs of config-file table jobs and the relative
-    ///     command-line paths a config <c>root</c> key relocates, built from
-    ///     --file-access and --allow-root; <see cref="FileAccessPolicy.AllowAll"/> when neither was given.
+    ///     Gets the FileScope scope options that judge the inputs and outputs of config-file table jobs and the
+    ///     relative command-line paths a config <c>root</c> key relocates, built from --file-access and --allow-root:
+    ///     the <see cref="LinkMode.Follow"/> mode without roots, with the working directory as base folder, when
+    ///     neither was given.
     /// </summary>
-    public FileAccessPolicy FileAccess { get; private init; } = FileAccessPolicy.AllowAll;
+    public ScopeOptions FileAccess { get; private init; } = new() { BaseDirectory = Environment.CurrentDirectory };
 
     /// <summary>
     ///     Gets the proposed exit code for the application (0 for success, 1 for errors).
@@ -167,7 +168,7 @@ internal sealed partial class Context : IDisposable
     ///     isolated from the immutable <c>Context</c> properties. This separation means <c>Context</c> is always
     ///     fully initialized or never created. The steps are, in order: parse the arguments; resolve --root
     ///     against the working directory; resolve --config against the working directory (never the root);
-    ///     build the file-access policy from --file-access and --allow-root, so a mistake there is reported
+    ///     build the file-access scope options from --file-access and --allow-root, so a mistake there is reported
     ///     before any input is opened; load the config, which also resolves its <c>root</c> key as text only (the
     ///     key is untrusted content and is never probed) and, when a restrictive file-access mode is in effect
     ///     (anything but <c>any</c>, including the mode implied by --allow-root), refuses <c>${VAR}</c> in the
@@ -183,8 +184,9 @@ internal sealed partial class Context : IDisposable
     /// <exception cref="ArgumentException">
     ///     Thrown when arguments are invalid, an option is repeated, --input or --output is combined with a
     ///     config file that defines tables, the column-width count does not match the table shape, or the
-    ///     file-access options are invalid (an unknown mode, --allow-root with any or no-symlinks, or an
-    ///     --allow-root folder that does not exist).
+    ///     file-access options are invalid (an unknown mode, --allow-root with any, an --allow-root folder that does
+    ///     not exist or is a network location, an allowed folder that is not on a file system known to be local, or a
+    ///     contained mode on a platform without race-safe file operations).
     /// </exception>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when the --root directory or config file path is malformed, invalid or missing, the config file is
@@ -208,19 +210,19 @@ internal sealed partial class Context : IDisposable
             ? PathResolver.ResolvePath(parser.ConfigPath, Environment.CurrentDirectory, "config file path")
             : null;
 
-        // Build the file-access policy before any input is opened; the default roots are the working directory
-        // and the config file's folder
+        // Build the file-access scope options before any input is opened; the default roots are the working
+        // directory and the config file's folder
         var fileAccess = ReadFileAccess(
             parser.FileAccessMode,
             parser.AllowRoots,
             configPath is null ? [] : [configPath],
             Environment.CurrentDirectory);
 
-        // Load the config file; its content is untrusted, so ${VAR} in its paths is expanded only when no restrictive
-        // file-access mode is in effect (the policy is exactly AllowAll for no options and for --file-access any).
-        // Command-line paths are trusted and are expanded in every mode by the resolver calls above and in the jobs
+        // Load the config file; its content is untrusted, so ${VAR} in its paths is expanded only when no contained
+        // file-access mode is in effect (the follow mode for no options and for --file-access any). Command-line
+        // paths are trusted and are expanded in every mode by the resolver calls above and in the jobs
         var config = configPath != null
-            ? ConfigFile.Load(configPath, allowEnvironmentVariables: ReferenceEquals(fileAccess, FileAccessPolicy.AllowAll))
+            ? ConfigFile.Load(configPath, allowEnvironmentVariables: fileAccess.LinkMode == LinkMode.Follow)
             : null;
 
         // Select the effective root (and its text before normalization) and the effective top-level formatting settings
@@ -281,10 +283,10 @@ internal sealed partial class Context : IDisposable
     ///     table, with the command line as the highest formatting layer and --root (when given) replacing the config
     ///     file's root and folder as the base directory. Otherwise, when --input was given, a single command-line job is
     ///     created with the command line and config defaults as layers and the root or else the working directory as
-    ///     base directory. The command-line job receives the root's text before normalization, so the file-access
-    ///     resolver's text rules see its paths as written, and is told when its base directory is the config file's
-    ///     <c>root</c> key (no --root option), which makes the relative paths that key moves judged by the file-access
-    ///     policy; its trusted folder for the file-access checks is the config file's folder.
+    ///     base directory. The command-line job receives the root's text before normalization, so the never-list
+    ///     rules of the file-access checks see its paths as written, and is told when its base directory is the
+    ///     config file's <c>root</c> key (no --root option), which makes the relative paths that key moves judged by
+    ///     the file-access scope options.
     /// </remarks>
     /// <param name="parser">The parsed arguments.</param>
     /// <param name="config">The loaded config file, or null.</param>
@@ -339,8 +341,7 @@ internal sealed partial class Context : IDisposable
                     baseDirectory,
                     [commandLine, config?.Defaults],
                     baseDirectoryText,
-                    rootFromConfig,
-                    config?.BaseDirectory)
+                    rootFromConfig)
             ];
         }
 

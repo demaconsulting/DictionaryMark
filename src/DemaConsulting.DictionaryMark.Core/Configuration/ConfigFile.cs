@@ -19,8 +19,10 @@
 // SOFTWARE.
 
 using System.Globalization;
+using System.Text;
 using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.Paths;
+using DemaConsulting.FileScope;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -65,8 +67,8 @@ namespace DemaConsulting.DictionaryMark.Configuration;
 ///     </para>
 ///     <para>
 ///         The content of a configuration file is treated as untrusted: the <c>root</c> key is resolved as text and
-///         never probed, and the files the tables read and write are judged by the
-///         <see cref="Files.FileAccessPolicy"/> passed to <see cref="DictionaryGenerator.Generate"/>.
+///         never probed, and the files the tables read and write are judged by the FileScope
+///         <see cref="ScopeOptions"/> passed to <see cref="DictionaryGenerator.Generate"/>.
 ///     </para>
 ///     <para>Instances are immutable and therefore thread-safe.</para>
 /// </remarks>
@@ -92,7 +94,8 @@ public sealed class ConfigFile
 
     /// <summary>
     ///     Gets the full path of the folder that contains the configuration file: the default base of relative table
-    ///     paths, and the trusted folder the file-access policy starts from for the jobs of this file.
+    ///     paths. It is not trusted or allowed by itself: a caller that confines the jobs of this file names it among
+    ///     its roots when it should be allowed.
     /// </summary>
     public string BaseDirectory { get; }
 
@@ -159,15 +162,17 @@ public sealed class ConfigFile
     ///     </para>
     ///     <para>
     ///         Pass <paramref name="allowEnvironmentVariables"/> as <see langword="false"/> whenever the file may come
-    ///         from someone you do not fully trust (typically whenever a restrictive
-    ///         <see cref="Files.FileAccessPolicy"/> is used): a <c>${VAR}</c> reference in <c>root</c>, a table
+    ///         from someone you do not fully trust (typically whenever a contained FileScope link mode,
+    ///         <see cref="LinkMode.Within"/> or <see cref="LinkMode.Block"/>, is used): a <c>${VAR}</c> reference in
+    ///         <c>root</c>, a table
     ///         <c>input</c> or a table <c>output</c> is then refused before anything is expanded, because expanding it
     ///         would let the configuration read the process environment. The refusal message never names the variable
     ///         or reveals whether it is defined.
     ///     </para>
     ///     <para>
-    ///         Side effects: reads the configuration file and the process environment (only when expansion is
-    ///         allowed); writes nothing. Stateless and thread-safe.
+    ///         Side effects: reads the configuration file (through a trusted FileScope scope, which refuses anything
+    ///         that is not a regular file) and the process environment (only when expansion is allowed); writes
+    ///         nothing. Stateless and thread-safe.
     ///     </para>
     /// </remarks>
     /// <param name="path">
@@ -299,11 +304,14 @@ public sealed class ConfigFile
     /// <exception cref="InvalidOperationException">Thrown for read, parse, empty or non-mapping errors.</exception>
     private static YamlMappingNode ReadRootMapping(string fullPath, string prefix)
     {
-        // Read the file, reporting a missing file separately from other read failures
+        // Read the file through a trusted scope, reporting a missing file separately from other read failures; the
+        // bytes are decoded as UTF-8 unless a byte order mark names another encoding
         string content;
         try
         {
-            content = File.ReadAllText(fullPath);
+            using var scope = Scope.Trusted(Path.GetDirectoryName(fullPath) ?? fullPath);
+            using var reader = new StreamReader(new MemoryStream(scope.ReadAllBytes(fullPath)), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            content = reader.ReadToEnd();
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {

@@ -47,15 +47,16 @@ public enum GenerationErrorKind
     InvalidPattern,
 
     /// <summary>
-    ///     An input does not exist: a glob pattern matched no files, a folder of a pattern does not exist, or a
-    ///     literal input file was not found.
+    ///     An input does not exist: a glob pattern matched no files, or a literal input file was not found.
     /// </summary>
     InputNotFound,
 
     /// <summary>
-    ///     The <see cref="Files.FileAccessPolicy"/> denied a judged input or output (or could not be applied because the
-    ///     real path of the file cannot be determined). Nothing was read from or written to that path. The message ends
-    ///     with a hint on how to allow the file.
+    ///     The FileScope scope built from the caller's <c>ScopeOptions</c> denied a judged input or output (outside the
+    ///     roots, a link, a hard link, a file system not known to be local, another mounted file system, a short 8.3
+    ///     name, or a file that changed while it was checked), or the options could not be applied (for example a root
+    ///     that does not exist). Nothing was read from or written to that path. The message starts with
+    ///     <c>file-access-denied:</c> and ends with a hint on how to allow the file.
     /// </summary>
     FileAccessDenied,
 

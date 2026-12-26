@@ -1,7 +1,12 @@
 DictionaryMark Core turns YAML glossary files into Markdown dictionaries (bullet lists or tables). It is the library
 behind the `dictionarymark` command-line tool: load and validate glossary files, detect terms that two files define
-differently, format the entries, and run whole generation jobs from a configuration file, with a file-access policy
-that confines what an untrusted configuration may read and write. It targets .NET 10 and .NET 11.
+differently, format the entries, and run whole generation jobs from a configuration file, with every file access
+decided by [DemaConsulting.FileScope](https://www.nuget.org/packages/DemaConsulting.FileScope), which confines what an
+untrusted configuration may read and write. It targets .NET 10 and .NET 11.
+
+FileScope is a public dependency: `DictionaryGenerator` takes FileScope's `ScopeOptions` (namespace
+`DemaConsulting.FileScope`), and the package comes with this one. DictionaryMark Core publishes no file-confinement API
+of its own.
 
 Format entries you load yourself (`DemaConsulting.DictionaryMark.Dictionary`):
 
@@ -22,21 +27,22 @@ var markdown = MarkdownFormatter.Format(entries, new MarkdownOptions
 });
 ```
 
-Run jobs, with errors returned as data (`Configuration`, `Files`):
+Run jobs, with errors returned as data (`Configuration`, with FileScope's `ScopeOptions`):
 
 ```csharp
 using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Dictionary;
-using DemaConsulting.DictionaryMark.Files;
+using DemaConsulting.FileScope;
 
 // A trusted job from your own paths: a glob relative to a base folder, Markdown returned (no file written)
 var job = TableJob.ForInputs(["glossary/*.yaml"], "/repo", new FormattingSettings { Format = OutputFormat.Table });
-var markdown = DictionaryGenerator.GenerateJob(job, FileAccessPolicy.AllowAll).Markdown;
+var markdown = DictionaryGenerator.GenerateJob(job, new ScopeOptions { BaseDirectory = "/repo" }).Markdown;
 
-// Jobs from a configuration file that may be untrusted: refuse ${VAR} references and confine the files it names
+// Jobs from a configuration file that may be untrusted: refuse ${VAR} references and confine the files it names to
+// /repo, following no link (LinkMode.Within would follow a link that stays under a root)
 var config = ConfigFile.Load("/repo/dictionarymark.yaml", allowEnvironmentVariables: false);
-var policy = FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots("/repo"), FileAccessPolicy.NoSymlinks);
-var result = DictionaryGenerator.Generate(TableJob.FromConfigFile(config), policy);
+var fileAccess = new ScopeOptions { BaseDirectory = "/repo", LinkMode = LinkMode.Block, Roots = ["/repo"] };
+var result = DictionaryGenerator.Generate(TableJob.FromConfigFile(config), fileAccess);
 foreach (var error in result.AllErrors)
 {
     Console.Error.WriteLine(error); // for example "Error: table job 2 ('docs/b.md'): file-access-denied: ..."
@@ -45,21 +51,24 @@ foreach (var error in result.AllErrors)
 
 Error model: a call that cannot start throws (`ArgumentException` for invalid arguments or settings,
 `InvalidOperationException` from `ConfigFile.Load` and `PathResolver`, `DictionaryFormatException` from
-`YamlDictionaryLoader`, `IOException` when a file the caller names cannot be read). `DictionaryGenerator` never throws
-for a problem with a job's files: every failure is a `GenerationError` with a `GenerationErrorKind`, one failing job
-never stops the others, and a failed job writes no output file. Messages are complete sentences meant for users; a
-message about a path from a configuration file names the path as written, never the absolute host path.
+`YamlDictionaryLoader`, `IOException` or `UnauthorizedAccessException` when a file the caller names cannot be read).
+`DictionaryGenerator` never throws for a problem with a job's files: every failure is a `GenerationError` with a
+`GenerationErrorKind`, one failing job never stops the others, and a failed job writes no output file. Messages are
+complete sentences meant for users; a message about a path from a configuration file names the path as written, never
+the absolute host path.
 
 Side effects and thread safety: the library never writes to the console and never changes the current directory or
 the environment. `DictionaryGenerator` reads the input files, lists glob folders, creates output folders and writes
-output files; `ConfigFile.Load` and the loaders only read. All entry points are static and stateless, and every
-returned object (configurations, jobs, settings, policies, results) is immutable, so everything may be used from
-several threads; only concurrent jobs that write the same output file conflict.
+output files atomically (a link at the output path is replaced, never written through); `ConfigFile.Load` and the
+loaders only read. All entry points are static and stateless, and every returned object (configurations, jobs,
+settings, results) is immutable, so everything may be used from several threads; only concurrent jobs that write the
+same output file conflict.
 
 Paths (`DemaConsulting.DictionaryMark.Paths`): `PathResolver` resolves a path a user wrote against a base folder exactly
-as the jobs do, expanding `${NAME}` environment variables (not `%NAME%`); `..` is allowed, so it is not a traversal
-guard. Use `ResolveExistingDirectory` for a trusted root folder, `ResolveDirectory` for one taken from untrusted text,
-and `ContainsEnvironmentReference` to refuse `${NAME}` in untrusted text without reading the environment.
+as the jobs do, expanding `${NAME}` environment variables (not `%NAME%`), which FileScope does not do; `..` is allowed,
+so it is not a traversal guard. Use `ResolveExistingDirectory` for a trusted root folder, `ResolveDirectory` for one
+taken from untrusted text, and `ContainsEnvironmentReference` to refuse `${NAME}` in untrusted text without reading the
+environment.
 
-Where to start: `DictionaryGenerator` and `TableJob` to run jobs, `ConfigFile` for the configuration file format,
-`FileAccessPolicy` for the trust model, and `YamlDictionaryLoader` for the glossary file format.
+Where to start: `DictionaryGenerator` and `TableJob` to run jobs (with FileScope's `ScopeOptions` and `LinkMode` for the
+trust model), `ConfigFile` for the configuration file format, and `YamlDictionaryLoader` for the glossary file format.
