@@ -10,14 +10,17 @@ trees. Each unit is additionally verified by its own unit tests (see *FileRefere
 The subsystem tests use a resolver with the default policy and with combined built-in policies over real temporary
 trees, the race-free check with the tree changed inside the open seams (`FileOpenHooks`, real implementations supplied
 by the tests), the paths that are refused under every policy, the byte limit, the facts a denial carries, and the
-output-path check. No mocking is applied at the subsystem boundary: the units call the real operating system. The
-consumers of the subsystem (`Context` and `DictionaryGenerator`) verify in their own tests that they build the policy
-and map every refusal to their own error; they do not repeat the subsystem's mechanics.
+output-path check. No mocking is applied at the subsystem boundary: the units call the real operating system. Only
+`FileAccessPolicy` is public; the resolver and the real-path unit are internal to the library and are reached through
+its `InternalsVisibleTo` grant to the test project. The consumer of the subsystem in the library, `DictionaryGenerator`,
+verifies in its own tests that it maps every refusal to a `GenerationError` of its job; it does not repeat the
+subsystem's mechanics. The dictionarymark tool builds a policy from its options with the public factories and verifies
+that in its own tests.
 
 ### Test Environment
 
-- **Framework**: xUnit v3 running under the .NET SDK, invoked by `build.ps1` and the CI pipeline on Windows, Linux
-  and macOS with .NET 10 and 11.
+- **Framework**: xUnit v3 running under the .NET SDK in `DemaConsulting.DictionaryMark.Core.Tests`, invoked by
+  `build.ps1` and the CI pipeline on Windows, Linux and macOS with .NET 10 and 11.
 - **Files**: per-test temporary directories (`FileTestDirectory`), deleted by the test.
 - **Links**: directory links fall back to an NTFS junction on Windows, which needs no privilege, so link and race
   scenarios run everywhere; a file symbolic link needs a privilege on Windows, so the one scenario that needs only

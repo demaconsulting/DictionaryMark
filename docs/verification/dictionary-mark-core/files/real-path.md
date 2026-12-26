@@ -9,7 +9,7 @@ The `RealPath` unit (`RealPath`, `NativeMethods` and `FileOpenHooks`) is verifie
 The unit is verified against the real operating system, because its purpose is to call it: real temporary files and
 folders are opened with `RealPath.OpenForRead`, and the facts reported by `RealPath.Inspect` and
 `RealPath.TryGetCanonicalDirectory` are compared with what the test created. The tests reach the internal unit through
-the assembly's `InternalsVisibleTo` grant. Every scenario that exists on one operating system only runs there and skips
+the library's `InternalsVisibleTo` grant. Every scenario that exists on one operating system only runs there and skips
 elsewhere with the reason; the CI matrix (Windows, Linux and macOS) runs each of them, and the requirements link them
 with source filters, so only runs on the right system count. The named-pipe open runs with no time limit and no
 duration is asserted: an open that blocked would never return, which the time limit of the CI job reports.
@@ -26,7 +26,7 @@ duration is asserted: an open that blocked would never return, which the time li
 #### Acceptance Criteria
 
 - All tests in `RealPathTests.cs` that run on an operating system pass there with zero failures.
-- Every `DictionaryMark-RealPath-*` requirement has at least one passing test scenario on each system it names.
+- Every `DictionaryMarkCore-RealPath-*` requirement has at least one passing test scenario on each system it names.
 - A wrong or missing real path where the system can tell it, a real path for a deleted file, a device or pipe reported
   as a regular file, or a blocked open constitutes a failure.
 

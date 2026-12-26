@@ -1,24 +1,28 @@
 ### ConfigFile
 
-The `ConfigFile` unit is verified with unit tests in `ConfigFileTests.cs`. Tests write
-configuration files into temporary directories, call `ConfigFile.Load`, and assert on the
-loaded defaults, root directory and table jobs, or on the exception message.
+The `ConfigFile` unit and its `ConfigTable` records are verified with unit tests in `ConfigFileTests.cs`. Tests write
+configuration files into temporary directories, call the public `ConfigFile.Load`, and assert on the loaded defaults,
+root directory and its text, and tables (`ConfigTable` index, inputs, output and settings), or on the exception
+message.
 
 #### Verification Approach
 
 `ConfigFile` reads real files and uses its documented dependencies directly:
 
-- **YamlDotNet** — the real parser is used, so malformed YAML produces the real `YamlException`
-  that `ConfigFile` must wrap.
-- **PathResolver** — the real resolver is used for the `root` key, so the root tests confirm
-  `${VAR}` expansion, `..` normalization and that the key is resolved as text only (a folder that
-  does not exist, or a network share, is accepted without being probed) through `ConfigFile`.
-- **File system** — configuration files and root directories are created in a
-  `TemporaryDirectory`. Nothing is mocked.
+- **YamlDotNet** — the real parser is used, so malformed YAML produces the real `YamlException` that `ConfigFile` must
+  wrap in an `InvalidOperationException` naming the file.
+- **PathResolver** — the real resolver of the Paths subsystem is used for the `root` key, so the root tests confirm
+  `${VAR}` expansion, `..` normalization and that the key is resolved as text only (a folder that does not exist, or a
+  network share, is accepted without being probed) through `ConfigFile`.
+- **File system** — configuration files and root directories are created in a `TestDirectory`. Nothing is mocked.
+
+The refusal of environment references is checked for the file, table and key it names and for the absence of the
+variable; its library-neutral wording (no caller option) is checked by the Configuration subsystem tests. Turning the
+tables into jobs is verified by the TableJob unit tests and the Configuration subsystem tests.
 
 #### Test Environment
 
-Tests use `TemporaryDirectory` for automatic cleanup. Tests of `${VAR}` expansion set a uniquely
+Tests use `TestDirectory` for automatic cleanup. Tests of `${VAR}` expansion set a uniquely
 named environment variable and remove it in a `finally` block; the test class runs in the
 `Sequential` collection.
 
@@ -32,14 +36,13 @@ named environment variable and remove it in a `finally` block; the test class ru
 
 **ConfigFile_Load_DefaultsAndTables_ParsesAllKeys**: A file using every top-level formatting key
 (with `format: TABLE` to check case-insensitivity) and one job overriding `format`, `kind` and
-`column-widths` is loaded; every value, the file path, the base directory and the job index must
+`column-widths` is loaded; every value, the file path, the base directory and the table index must
 be read. This scenario is tested by `ConfigFile_Load_DefaultsAndTables_ParsesAllKeys`.
 
 **ConfigFile_Load_InputAsString_ReturnsSinglePattern** and
 **ConfigFile_Load_InputAsSequence_ReturnsAllPatterns**: A string input gives one pattern kept as
-written (`../shared/*.yaml`); a sequence input gives every pattern in order; jobs are numbered from
-
-1. These scenarios are tested by the tests of the same names.
+written (`../shared/*.yaml`); a sequence input gives every pattern in order; tables are numbered
+from 1. These scenarios are tested by the tests of the same names.
 
 **ConfigFile_Load_DefinitionHeaderAlias_IsAccepted** and
 **ConfigFile_Load_BothDefHeaderAliases_Throws**: `definition-header` sets the definition header,

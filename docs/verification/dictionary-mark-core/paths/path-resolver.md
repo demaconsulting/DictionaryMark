@@ -2,17 +2,21 @@
 
 The `PathResolver` unit is verified with unit tests in `PathResolverTests.cs`. Tests call each
 method with controlled paths, base directories and environment variables, and assert on the
-returned path or the exception message.
+returned path or the exception message. `PathResolver` is public API of the library: `ResolvePath`,
+`ResolveDirectory`, `ResolveExistingDirectory`, `ExpandEnvironmentVariables` and `ContainsEnvironmentReference` are
+public, while `Combine` and `IsInvalidPathException` are internal and are reached through the library's
+`InternalsVisibleTo` grant to its test project. The public members are also verified through the public API alone by
+the system scenario **PathResolution** (see *DictionaryMarkCore Verification Design*).
 
 #### Verification Approach
 
 `PathResolver` has no dependencies to mock. Its collaborators are the .NET path and environment
 APIs and, for `ResolveExistingDirectory`, the real file system (`ResolveDirectory` never touches it). Directories and
-files are created in a `TemporaryDirectory` so that existence checks run against real paths.
+files are created in a `TestDirectory` so that existence checks run against real paths.
 
 #### Test Environment
 
-Tests use `TemporaryDirectory` for automatic cleanup. Tests of `${VAR}` expansion set a uniquely
+Tests use `TestDirectory` for automatic cleanup. Tests of `${VAR}` expansion set a uniquely
 named environment variable and remove it in a `finally` block; the test class runs in the
 `Sequential` collection.
 

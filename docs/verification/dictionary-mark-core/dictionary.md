@@ -2,22 +2,32 @@
 
 ### Verification Approach
 
-The Dictionary subsystem is verified through integration tests in `DictionarySubsystemTests.cs`
-that exercise the complete pipeline from YAML loading through conflict detection to Markdown
-formatting. Tests directly instantiate `YamlDictionaryLoader`, `ConflictDetector`, and
-`MarkdownFormatter` without mocking, composing them as the subsystem does in production.
-Temporary YAML files written inline provide controlled input data for each scenario. Individual
-units are additionally covered by unit-level tests in `YamlDictionaryLoaderTests.cs`,
-`ConflictDetectorTests.cs`, `MarkdownFormatterTests.cs`, and `DictionaryGeneratorTests.cs`.
+The Dictionary subsystem is verified through integration tests in `DictionarySubsystemTests.cs` that exercise the
+complete pipeline from YAML loading through conflict detection to Markdown formatting, and the generation of table
+jobs under a file-access policy. Pipeline scenarios call `YamlDictionaryLoader`, `ConflictDetector` and
+`MarkdownFormatter` directly, composing them as the subsystem does in production. Generation scenarios build their
+jobs through the public API of the library - `TableJob.ForInputs` for a caller's job, `ConfigFile.Load` with
+`TableJob.FromConfigFile` for configuration tables, and `TableJob.Create` for a job relocated by a configuration
+`root` key - and call `DictionaryGenerator.Generate`, asserting on the returned `GenerationResult` (its job results,
+their `GenerationErrorKind` and the error text of `GenerationError.ToString()`) and on the files written. No mocking
+is applied at the subsystem boundary: the Configuration, Files and Paths subsystems run their real logic against
+real files.
+
+Individual units are additionally covered by unit-level tests in `YamlDictionaryLoaderTests.cs`,
+`ConflictDetectorTests.cs`, `MarkdownFormatterTests.cs` and `DictionaryGeneratorTests.cs`. The `DictionaryEntry` data
+type is verified here by `DictionaryEntryTests.cs`, because it has no behavior beyond its constructors; the other data
+types (`DeprecatedEntry`, `MarkdownOptions`, `InputKind`, `OutputFormat`, `SortOrder`) are exercised through the unit
+tests of the units that use them.
 
 ### Test Environment
 
-N/A - standard test environment. Tests that load YAML files use `TemporaryDirectory` to create
-temporary files that are cleaned up automatically after each test.
+N/A - standard test environment. Tests that load YAML files use `TestDirectory` to create temporary files that are
+cleaned up automatically after each test; the test classes run in the `Sequential` collection.
 
 ### Acceptance Criteria
 
-- All integration tests in `DictionarySubsystemTests.cs` pass with zero failures.
+- All integration tests in `DictionarySubsystemTests.cs` and all tests in `DictionaryEntryTests.cs` pass with zero
+  failures.
 - All subsystem requirements have at least one passing test scenario.
 - No tests are skipped or marked as expected failures.
 
@@ -45,11 +55,10 @@ that cross-file conflicts are detected.
 This scenario is tested by
 `DictionarySubsystem_ConflictDetection_ConflictingEntries_ReturnsConflicts`.
 
-**DictionarySubsystem_Generation_ValidYaml_GeneratesMarkdown**: A temporary YAML file
-containing two entries (`API` and `CI`) is passed to `DictionaryGenerator.Generate` via a
-`Context` created with `--input`; standard output is redirected to capture the generated
-Markdown. The captured output must contain `"API"` and `"CI"` and `context.ExitCode` must be
-zero, confirming the full generation pipeline operates end-to-end.
+**DictionarySubsystem_Generation_ValidYaml_GeneratesMarkdown**: A temporary YAML file containing two entries (`API`
+and `CI`) is the only input of a job built with `TableJob.ForInputs` and no output file, which is passed to
+`DictionaryGenerator.Generate`. The Markdown returned in the job result must contain `"API"` and `"CI"` and the run
+must report `Succeeded`, confirming the full generation pipeline operates end-to-end.
 This scenario is tested by `DictionarySubsystem_Generation_ValidYaml_GeneratesMarkdown`.
 
 **DictionarySubsystem_TableGeneration_ColumnWidths_GeneratesProportionalSeparator**: A temporary YAML
@@ -59,38 +68,58 @@ entry row, confirming that column widths flow from the options through the forma
 This scenario is tested by
 `DictionarySubsystem_TableGeneration_ColumnWidths_GeneratesProportionalSeparator`.
 
-**DictionarySubsystem_Generation_MultipleJobs_GeneratesEachOutput**: A configuration file with two jobs
-(table and bullets) writing into a missing `out` directory is passed through `Context` to
-`DictionaryGenerator.Generate`. Both outputs must exist with their own formats and the exit code must
-be zero, confirming per-job generation, path resolution against the job's base directory and output
-directory creation.
+**DictionarySubsystem_Generation_MultipleJobs_GeneratesEachOutput**: A configuration file with two tables (table and
+bullets) writing into a missing `out` directory is loaded with `ConfigFile.Load`, turned into jobs with
+`TableJob.FromConfigFile` and passed to `DictionaryGenerator.Generate`. Both outputs must exist with their own formats
+and the run must report `Succeeded`, confirming per-job generation, path resolution against the job's base directory
+and output directory creation.
 This scenario is tested by `DictionarySubsystem_Generation_MultipleJobs_GeneratesEachOutput`.
 
-**DictionarySubsystem_FileAccess_ConfigJobOutsideRoots_DeniedAndOtherJobsRun**: Test that the dictionary subsystem
-judges config-file table inputs and outputs by the file-access policy: a table whose input lies outside the allowed
-folder fails with file-access-denied, while the other tables still generate their output. This scenario is tested by
+**DictionarySubsystem_FileAccess_ConfigJobOutsideRoots_DeniedAndOtherJobsRun**: With the configuration folder as the
+only allowed root (`FileAccessPolicy.UnderRoots`), a table whose input `../other/secret.yaml` lies outside it must
+fail with one `FileAccessDenied` error and write nothing, while the other table still generates its output and the
+run reports failure. This scenario is tested by
 `DictionarySubsystem_FileAccess_ConfigJobOutsideRoots_DeniedAndOtherJobsRun`.
 
-**DictionarySubsystem_FileAccess_NetworkPattern_RefusedAndOtherJobsRun**: Test that a configuration table whose input
-pattern names a network share is refused before anything is listed and writes nothing, while the other table still
-generates its output and the exit code is 1. This scenario is tested by
+**DictionarySubsystem_FileAccess_NetworkPattern_RefusedAndOtherJobsRun**: Under `FileAccessPolicy.AllowAll`, a
+configuration table whose input pattern names the network share `//dictionarymark-test.invalid/share/*.yaml` must
+fail with one `InvalidPattern` error before anything is listed and write nothing, while the other table still
+generates its output and the run reports failure. This scenario is tested by
 `DictionarySubsystem_FileAccess_NetworkPattern_RefusedAndOtherJobsRun`.
 
-**DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup**: Test that literal configuration inputs are judged
-before they are looked up: with the configuration folder as the only allowed root, a missing file outside it fails its
-table with `file-access-denied`, a missing file inside it fails its table with `Input file '...' was not found.`, and a
-third table still generates its output. This scenario is tested by
+**DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup**: With the configuration folder as the only
+allowed root, a missing literal input outside it must fail its table with `FileAccessDenied`
+(`Error: table job 1 ('outside.md'): file-access-denied:`), a missing literal input inside it must fail its table
+with `InputNotFound` (`Error: table job 2 ('inside.md'): Input file 'missing.yaml' was not found.`), no error may
+contain the allowed folder, and a third table must still generate its output. This scenario is tested by
 `DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup`.
 
-**DictionarySubsystem_FileAccess_ConfigRootRelocatedCommandLineJob_DeniedOutsideRoots**: Test that the dictionary
-subsystem judges the relative command-line paths that a configuration `root` key relocates: an input and an output
-moved outside the allowed folder fail with a non-zero exit code and write nothing. This scenario is tested by
-`DictionarySubsystem_FileAccess_ConfigRootRelocatedCommandLineJob_DeniedOutsideRoots`.
+**DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths**: With the configuration folder as the
+only allowed root, a denied table input (`../other/more.yaml`), a denied glob match (`../other/*.yaml`) and a denied
+output (`../out/c.md`) must each be reported as `file-access-denied` after the job label with the path as written
+(the glob match relative to the base directory), no error may contain the temporary folder, and the denied output's
+folder must not be created. This scenario is tested by
+`DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths`.
 
-**DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths**: Test that a denied table input
-(`../other/more.yaml`), a denied glob match (`../other/*.yaml`) and a denied output (`../out/c.md`) are each reported as
-`file-access-denied` with the path as written (the glob match relative to the base directory) after the job label, with
-no part of the temporary folder in the output, and that the denied output's folder was not created. The inside-roots
-missing input of `DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup` is reported as
-`Input file 'missing.yaml' was not found.` without the allowed folder. These scenarios are tested by the tests of the
-same names.
+**DictionarySubsystem_FileAccess_ConfigRootRelocatedCommandLineJob_DeniedOutsideRoots**: A configuration file without
+tables has a `root` key naming a folder outside the only allowed root. A caller's job built with `TableJob.Create`
+on that root (relocated, so its relative paths are judged) with the relative input `secret.yaml`, and a second job
+with the relative output `result.md`, must each fail with one `FileAccessDenied` error and write nothing. This
+scenario is tested by `DictionarySubsystem_FileAccess_ConfigRootRelocatedCommandLineJob_DeniedOutsideRoots`.
+
+**DictionaryEntry_Constructor_ValidArgs_SetsProperties** and
+**DictionaryEntry_Constructor_EmptyStrings_SetsProperties**: The constructor must keep the term and definition as given,
+including empty strings. These scenarios are tested by the tests of the same names.
+
+**DictionaryEntry_Constructor_TermAndDefinition_HasDefaultMetadata** and
+**DictionaryEntry_Constructor_FullMetadata_SetsProperties**: The short constructor must apply the default metadata
+(part of speech `noun`, no variants, visible, no source), and the full constructor must keep the part of speech,
+variants, visibility and source it is given. These scenarios are tested by the tests of the same names.
+
+**DictionaryEntry_Constructor_Collections_AreReadOnlyCopies**: Changing the source lists after construction must not
+change the entry, and adding to `Pos` or `Variants` through a cast must throw `NotSupportedException`. This scenario
+is tested by `DictionaryEntry_Constructor_Collections_AreReadOnlyCopies`.
+
+**DictionaryEntry_Constructor_NullDefinition_ThrowsArgumentNullException**: A null definition must be rejected with
+`ArgumentNullException`. This scenario is tested by
+`DictionaryEntry_Constructor_NullDefinition_ThrowsArgumentNullException`.

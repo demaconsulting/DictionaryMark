@@ -3,10 +3,10 @@
 ### Verification Approach
 
 Microsoft.Extensions.FileSystemGlobbing resolves user-supplied glob patterns to concrete file
-paths. DictionaryMark uses `Matcher`, `Matcher.AddInclude`, `Matcher.Execute`,
-`PatternMatchingResult.Files`, `FilePatternMatch.Path`, and `DirectoryInfoWrapper` from the
+paths. It is used only inside the DictionaryMarkCore library, which uses `Matcher`, `Matcher.AddInclude`,
+`Matcher.Execute`, `PatternMatchingResult.Files`, `FilePatternMatch.Path`, and `DirectoryInfoWrapper` from the
 `Microsoft.Extensions.FileSystemGlobbing` and `Microsoft.Extensions.FileSystemGlobbing.Abstractions`
-namespaces, all called through `GlobMatcher`. FileSystemGlobbing is verified indirectly by the
+namespaces, all called through the library's internal `GlobMatcher`. FileSystemGlobbing is verified indirectly by the
 `GlobMatcherTests` unit tests. Each scenario drives `GlobMatcher.GetFiles` with a specific pattern
 or file-system state and asserts the expected result. Because `GlobMatcher` delegates all glob
 execution to FileSystemGlobbing, correct test outcomes constitute evidence that the required

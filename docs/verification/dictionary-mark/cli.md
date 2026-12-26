@@ -2,16 +2,20 @@
 
 ### Verification Approach
 
-The Cli subsystem is verified through integration tests in `CliSubsystemTests.cs` that exercise
-`Context` and `Program` together. Tests pass controlled argument arrays to `Context.Create`,
-then invoke `Program.Run` with the resulting context; captured console output and exit codes are
-asserted. No mocking is applied at the subsystem boundary: all collaborators (`Context`,
-`ConfigFile`, `TableJob`, `Program`, `Validation`, `DictionaryGenerator`) execute their real
-logic, exercising the argument-parsing, configuration, job-building and output-routing paths in
-combination. Error paths that must stop the run are exercised through `Program.Main` so that the
-exit code and stderr message are asserted. Tests that write log or results files
-use `TemporaryDirectory` to create and clean up temporary file-system fixtures automatically. The
-help command is verified through `HelpCommand.Create`, which writes to in-memory writers.
+The Cli subsystem consists of the `Context` and `HelpCommand` units. It is verified through integration tests in
+`CliSubsystemTests.cs` that exercise `Context` and `Program` together. Tests pass controlled argument arrays to
+`Context.Create`, then invoke `Program.Run` with the resulting context; captured console output and exit codes are
+asserted. No mocking is applied at the subsystem boundary: the tool's units (`Context`, `Program`, `Validation`) and
+the public types of the DictionaryMarkCore library that `Context` builds and `Program` calls (`ConfigFile`, `TableJob`,
+`FileAccessPolicy`, `DictionaryGenerator`) execute their real logic, exercising the argument-parsing, configuration,
+job-building and output-routing paths in combination. Error paths that must stop the run are exercised through
+`Program.Main` so that the exit code and stderr message are asserted. Tests that write log or results files use
+`TemporaryDirectory` to create and clean up temporary file-system fixtures automatically. The help command is
+verified through `HelpCommand.Create`, which writes to in-memory writers.
+
+The configuration file format, the table jobs and their formatting precedence are library behavior: their unit and
+subsystem scenarios are described in *ConfigFile Verification*, *TableJob Verification* and *Configuration
+Verification* of the DictionaryMarkCore library. The scenarios below verify how the command line combines with them.
 
 ### Test Environment
 

@@ -2,20 +2,25 @@
 
 #### Verification Approach
 
-`YamlDictionaryLoader` is a `static` class whose behavior depends on the file system and the
-`YamlDotNet` library. Tests create temporary YAML files with controlled content using
-`Path.GetTempFileName`, invoke `YamlDictionaryLoader.Load`, and assert on the returned entry list or the
-expected exception type. The file system and `YamlDotNet` run with their real implementations; no
-mocking or stubbing is used.
+`YamlDictionaryLoader` is a public `static` class whose behavior depends on the file system and the `YamlDotNet`
+library; it reports every syntax or structure problem of a file as a `DictionaryFormatException` (which derives from
+`FormatException`, names the file in `FilePath` and keeps the parser's error as its inner exception), so a caller never
+sees a YamlDotNet type. Tests create temporary YAML files with controlled content using `Path.GetTempFileName`, invoke
+`YamlDictionaryLoader.Load` or `LoadDeprecated` (by path, or with the bytes of a file for the content overloads), and
+assert on the returned entry list or on the expected exception type, `FilePath` and message. The constructors of
+`DictionaryFormatException` are verified in the same test class. The file system and `YamlDotNet` run with their real
+implementations; no mocking or stubbing is used.
 
 #### Test Environment
 
-Tests create temporary files using `Path.GetTempFileName` and delete them in `finally` blocks after each
-test. No other environment setup beyond the standard test runner is required.
+Tests create temporary files using `Path.GetTempFileName` and delete them in `finally` blocks after each test; two
+exception scenarios pass bytes to a content overload with a file path in the temporary folder that is never created.
+No other environment setup beyond the standard test runner is required.
 
 #### Acceptance Criteria
 
 - All unit tests in `YamlDictionaryLoaderTests.cs` pass with zero failures.
+- All requirements linked to the `YamlDictionaryLoader` unit have at least one passing test scenario.
 - No tests are skipped or marked as expected failures.
 
 #### Test Scenarios
@@ -34,15 +39,15 @@ path that does not exist on disk causes `Load` to throw `FileNotFoundException`,
 errors from the file system are surfaced to the caller as documented. This scenario is tested by
 `YamlDictionaryLoader_Load_NonExistentFile_ThrowsFileNotFoundException`.
 
-**YamlDictionaryLoader_Load_NestedYaml_ThrowsInvalidOperationException**: Verifies that a YAML file
+**YamlDictionaryLoader_Load_NestedYaml_ThrowsDictionaryFormatException**: Verifies that a YAML file
 containing a nested mapping with an unsupported key causes `Load` to throw
-`InvalidOperationException`, confirming that invalid entry objects are rejected as invalid structure.
-This scenario is tested by `YamlDictionaryLoader_Load_NestedYaml_ThrowsInvalidOperationException`.
+`DictionaryFormatException`, confirming that invalid entry objects are rejected as invalid structure.
+This scenario is tested by `YamlDictionaryLoader_Load_NestedYaml_ThrowsDictionaryFormatException`.
 
-**YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException**: Verifies that a YAML file
-whose root node is a sequence rather than a mapping causes `Load` to throw `InvalidOperationException`,
+**YamlDictionaryLoader_Load_ListYaml_ThrowsDictionaryFormatException**: Verifies that a YAML file
+whose root node is a sequence rather than a mapping causes `Load` to throw `DictionaryFormatException`,
 confirming that non-mapping root nodes are rejected. This scenario is tested by
-`YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException`.
+`YamlDictionaryLoader_Load_ListYaml_ThrowsDictionaryFormatException`.
 
 **YamlDictionaryLoader_Load_SingleEntry_ReturnsOneEntry**: Verifies that a YAML file containing a
 single key-value pair returns a list with exactly one `DictionaryEntry` bearing the correct term and
@@ -54,10 +59,10 @@ as the `filePath` argument causes `Load` to throw `ArgumentNullException`, confi
 enforces a non-null precondition. This scenario is tested by
 `YamlDictionaryLoader_Load_NullFilePath_ThrowsArgumentNullException`.
 
-**YamlDictionaryLoader_Load_DuplicateKey_ThrowsInvalidOperationException**: Verifies that a YAML file
+**YamlDictionaryLoader_Load_DuplicateKey_ThrowsDictionaryFormatException**: Verifies that a YAML file
 containing two entries with the same key (case-insensitive, e.g., `"Term1"` and `"term1"`) causes `Load`
-to throw `InvalidOperationException`, confirming that duplicate keys within the same file are rejected.
-This scenario is tested by `YamlDictionaryLoader_Load_DuplicateKey_ThrowsInvalidOperationException`.
+to throw `DictionaryFormatException`, confirming that duplicate keys within the same file are rejected.
+This scenario is tested by `YamlDictionaryLoader_Load_DuplicateKey_ThrowsDictionaryFormatException`.
 
 **YamlDictionaryLoader_Load_PlainString_HasDefaultMetadata**: A plain string yields the default
 `pos` and visibility. This scenario is tested by
@@ -109,3 +114,17 @@ gives the same entries as loading the file by path, for each supported encoding.
 **YamlDictionaryLoader_LoadDeprecated_Content_EqualsPathOverload**: Test that loading deprecated terms from the bytes of
 a file gives the same entries as loading the file by path, for each supported encoding. This scenario is tested by
 `YamlDictionaryLoader_LoadDeprecated_Content_EqualsPathOverload`.
+
+**YamlDictionaryLoader_Load_MalformedYaml_ThrowsDictionaryFormatExceptionWithParserCause**: Loading the bytes
+`Alpha: [unclosed` must throw `DictionaryFormatException` whose `FilePath` is the full path of the file, whose inner
+exception is YamlDotNet's `YamlException`, and whose message is the parser's message. This scenario is tested by
+`YamlDictionaryLoader_Load_MalformedYaml_ThrowsDictionaryFormatExceptionWithParserCause`.
+
+**YamlDictionaryLoader_LoadDeprecated_MissingUse_ExceptionNamesFile**: Loading a deprecated term without `use` must
+throw `DictionaryFormatException` whose `FilePath` is the full path of the file and whose message is exactly
+`Deprecated term 'old' in '{path}' must have a non-empty 'use' value.` This scenario is tested by
+`YamlDictionaryLoader_LoadDeprecated_MissingUse_ExceptionNamesFile`.
+
+**DictionaryFormatException_Constructors_KeepMessageFileAndCause**: The parameterless, message, message-and-cause and
+message-file-and-cause constructors must keep the message, the file path (null when not given) and the inner
+exception. This scenario is tested by `DictionaryFormatException_Constructors_KeepMessageFileAndCause`.

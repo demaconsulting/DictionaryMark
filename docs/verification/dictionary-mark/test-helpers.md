@@ -16,6 +16,14 @@ and correctly asserts on process output or exit code implicitly proves that `Run
 process, drained both output streams without deadlock, and returned the exit code faithfully. No
 dedicated tests exist for `Runner` itself.
 
+The `LinkSupport` class in `test/DemaConsulting.DictionaryMark.Tests/Helpers/LinkSupport.cs` creates a directory link
+for the integration test that checks that an input reached through a link is denied under `--file-access
+no-symlinks`: it creates a symbolic link, or on Windows a junction when a symbolic link needs a privilege, and skips
+the test with the reason when the host can create neither. The tool tests see only the public API of the
+DictionaryMarkCore library, so they keep this small copy of the link helper of the library tests. Its correctness is
+demonstrated transitively by that integration test, which observes the denial of the linked input; no dedicated tests
+exist for it.
+
 ### Test Environment
 
 N/A - `TestHelpers` is test-only infrastructure.

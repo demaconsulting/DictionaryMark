@@ -18,6 +18,15 @@ input files of `test/DemaConsulting.DictionaryMark.Tests/TestData/HelpExamples/`
 before every command, runs the compiled tool there with `Runner.RunInDirectory`, and the runner
 compares the exit code and the output with the `exit` and `expect` values of the example.
 
+The tool is a thin front end over the public API of the DictionaryMarkCore library: it parses the command line,
+builds the file-access policy and the table jobs with the library's public types, calls the library's generator, and
+reports the returned results. The library behavior behind the tool - loading and formatting dictionaries, conflict
+detection, configuration files, table jobs, file-access confinement and path resolution - is verified by the
+DictionaryMarkCore system, subsystem and unit tests (see *DictionaryMarkCore Verification Design*), and several tool
+system requirements list the library system requirements they rely on as children. The integration tests below prove
+these behaviors once more end to end through the compiled tool, together with the tool's own options, output routing
+and exit codes.
+
 ## Test Environment
 
 - **Test framework**: xUnit v3 with `[Collection("Sequential")]` to prevent parallel execution.
@@ -32,6 +41,8 @@ compares the exit code and the output with the `exit` and `expect` values of the
   `Environment.CurrentDirectory` and deletes it on disposal (see
   *DictionaryMark Test Helpers Verification Design*).
 - **External dependencies**: None — the tool is self-contained.
+- **Links**: the scenario that denies an input reached through a directory link creates the link with the
+  `LinkSupport` test helper (a junction on Windows, which needs no privilege), so it runs on every CI machine.
 
 ## Acceptance Criteria
 
@@ -76,6 +87,12 @@ self-validation tests, print a summary, and exit with code zero when all tests p
 ensures the tool is fit for use in regulated environments that require qualification evidence.
 This scenario is tested by `DictionaryMark_ValidateFlag_Provided_RunsValidation`.
 
+**ValidationDepth**: When `--validate` is combined with `--depth 3`, the self-validation report must use level-three
+headings. This scenario is tested by `DictionaryMark_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel`.
+
+**DefaultBanner**: When the tool is run without arguments, it must print its banner and run its default logic. This
+scenario is tested by `DictionaryMark_NoArguments_Invoked_DisplaysBanner`.
+
 **SilentMode**: When the `--silent` flag is provided, the tool must suppress all console output
 while still generating any requested output files. This ensures the tool integrates quietly into
 automated pipelines.
@@ -119,7 +136,8 @@ This scenario is tested by `DictionaryMark_Generate_MultipleInputs_MergesEntries
 **ConflictDetection**: When two or more input files define the same term differently, the tool
 must report the conflict, write nothing to the output, and exit with a non-zero code. This
 ensures conflicting definitions are never silently accepted.
-This scenario is tested by `DictionaryMark_Generate_ConflictingEntries_ReportsError`.
+This scenario is tested by `DictionaryMark_Generate_ConflictingEntries_ReportsError` and
+`DictionaryMark_Generate_ConflictingEntries_ExitCodeIsNonZero`.
 
 **SectionHeading**: When the `--section` flag is provided with heading text, the tool must
 prefix the output with a Markdown heading at the configured depth. This ensures the optional
@@ -154,7 +172,13 @@ This scenario is tested by `DictionaryMark_Generate_SectionWithDepth_OutputsHead
 **ValidationResultsTRX**: When `--validate --results <file.trx>` is provided, the tool must
 write self-validation results in TRX (MSTest) format to the specified file. This ensures the
 tool can supply qualification evidence compatible with .NET test tooling.
-This scenario is tested by `DictionaryMark_ValidateWithTrxResults_Requested_GeneratesTrxFile`.
+The legacy `--result` alias must write the same results file.
+This scenario is tested by `DictionaryMark_ValidateWithTrxResults_Requested_GeneratesTrxFile` and
+`DictionaryMark_ResultAlias_LegacyFlag_WritesResultsFile`.
+
+**ValidationResultsBadExtension**: When `--validate --results` names a file with an unsupported extension, the tool
+must exit with a non-zero exit code. This scenario is tested by
+`DictionaryMark_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero`.
 
 **ValidationResultsJUnit**: When `--validate --results <file.xml>` is provided, the tool must
 write self-validation results in JUnit XML format to the specified file. This ensures the tool

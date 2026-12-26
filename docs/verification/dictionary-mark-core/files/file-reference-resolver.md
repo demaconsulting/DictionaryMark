@@ -11,11 +11,13 @@ the output-path tests are DictionaryMark's.
 The resolver is exercised against real temporary trees and the real operating system. Open failures, real paths, file
 types and folder locations that cannot be produced on demand are injected through the internal `FileOpenHooks` seams
 (`BeforeOpen`, `Open`, `AfterOpen`, `RealPathOf`, `IsRegularFileOf`, `DirectoryLocationOf`), reached through the
-assembly's `InternalsVisibleTo` grant, so no test needs a file permission, a lock or a timing window. The race-free
+library's `InternalsVisibleTo` grant, so no test needs a file permission, a lock or a timing window. The race-free
 check is proven by changing the tree inside the seams (a folder swapped for a link after the open, a root replaced by a
 link before it) and asserting that the decision follows the opened file. Policies are the real built-in policies and,
 for the fail-closed handling of a policy that throws or answers nothing, a recording test policy (`RecordingPolicy`,
-derived from `FileAccessPolicy`). The documented dependencies `FileAccessPolicy` and `RealPath` are used unmocked.
+derived from `FileAccessPolicy`). The documented dependencies `FileAccessPolicy` and `RealPath` are used unmocked. The
+whole unit is internal to the library; because `FileReferenceFailureKind` is internal, the theories that expect a
+failure kind take its name and parse it in the test.
 
 #### Test Environment
 
@@ -29,7 +31,7 @@ derived from `FileAccessPolicy`). The documented dependencies `FileAccessPolicy`
 #### Acceptance Criteria
 
 - All tests in the five test files pass with zero failures on each operating system of the CI matrix.
-- Every `DictionaryMark-FileReferenceResolver-*` requirement has at least one passing test scenario.
+- Every `DictionaryMarkCore-FileReferenceResolver-*` requirement has at least one passing test scenario.
 - A byte read before the policy allowed the file, a path opened that the pre-check or the text rules should have
   refused, a host directory in a message, or anything created by the output check constitutes a failure.
 

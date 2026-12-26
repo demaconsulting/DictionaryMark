@@ -1,24 +1,25 @@
 ### GlobMatcher
 
 The `GlobMatcher` unit is verified with unit tests in `GlobMatcherTests.cs`. Tests use real
-temporary files and directories to exercise file-system glob matching behavior.
+temporary files and directories to exercise file-system glob matching behavior. `GlobMatcher` is internal to the
+library; the tests reach it through the library's `InternalsVisibleTo` grant to its test project.
 
 #### Verification Approach
 
-`GlobMatcher` is a static class with no injectable dependencies. Tests exercise `GetFiles`
+`GlobMatcher` is an internal static class with no injectable dependencies. Tests exercise `GetFiles` and `Resolve`
 directly against the real file system:
 
 - **`Microsoft.Extensions.FileSystemGlobbing`** — The `Matcher` and `DirectoryInfoWrapper`
-  types are exercised through real file-system fixtures created with `TemporaryDirectory`
+  types are exercised through real file-system fixtures created with `TestDirectory`
   (for multi-file directory tests) or `Path.GetTempFileName()` (for single-file tests). No
   mocking is applied; the OTS library must behave correctly against real paths.
 - **File system** — Real files and directories are created as test fixtures to verify actual
-  matching, deduplication, and sorting behavior. `TemporaryDirectory` provides automatic
+  matching, deduplication, and sorting behavior. `TestDirectory` provides automatic
   cleanup for directory-based tests.
 
 #### Test Environment
 
-N/A - standard test environment. Tests use `TemporaryDirectory` to create real file-system
+N/A - standard test environment. Tests use `TestDirectory` to create real file-system
 fixtures for glob pattern matching.
 
 #### Acceptance Criteria
@@ -60,7 +61,7 @@ deduplication is applied. This scenario is tested by
 
 **GlobMatcher_GetFiles_AbsolutePathGlobPattern_ReturnsMatchingFiles**: Verifies that an
 absolute path glob pattern (e.g. `C:\tmp\abc\*.yaml`) returns matching files found under a
-`TemporaryDirectory` fixture, confirming wildcard expansion works for absolute base paths. This
+`TestDirectory` fixture, confirming wildcard expansion works for absolute base paths. This
 scenario is tested by `GlobMatcher_GetFiles_AbsolutePathGlobPattern_ReturnsMatchingFiles`.
 
 **GlobMatcher_GetFiles_AbsolutePathGlobPattern_NoMatches_ReturnsEmpty**: Verifies that an
@@ -109,3 +110,7 @@ globbing library alone rejects) must both match. This scenario is tested by
 **GlobMatcher_Resolve_ParentSegmentLiteral_ReturnsFile**: The literal `../shared/terms.yaml` must
 resolve against the base directory. This scenario is tested by
 `GlobMatcher_Resolve_ParentSegmentLiteral_ReturnsFile`.
+
+**GlobMatcher_GetFiles_RootedPathWithDotSegments_ReturnsFullyQualifiedPath**: A rooted path that contains `.` and
+`..` segments must be returned as the fully qualified path of the file. This scenario is tested by
+`GlobMatcher_GetFiles_RootedPathWithDotSegments_ReturnsFullyQualifiedPath`.

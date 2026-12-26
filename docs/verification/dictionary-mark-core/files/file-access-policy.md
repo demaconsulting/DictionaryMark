@@ -1,17 +1,18 @@
 ### FileAccessPolicy
 
-The `FileAccessPolicy` unit (`FileAccessPolicy` with its built-in policies, `FileAccessRequest` and
-`FileAccessDecision`) is verified with unit tests in `FileAccessPolicyTests.cs`, adapted from CanvasNet's.
+The `FileAccessPolicy` unit (the public, closed `FileAccessPolicy` with its built-in policies and factories, and the
+internal `FileAccessRequest` and `FileAccessDecision`) is verified with unit tests in `FileAccessPolicyTests.cs`,
+adapted from CanvasNet's.
 
 #### Verification Approach
 
-The policies are asked directly (`Check`, and the internal `PreCheck` and `RequiresRealPath` through the assembly's
-`InternalsVisibleTo` grant) with `FileAccessRequest`s that the test builds over real temporary folders, because roots
-and anchors are compared in their real location: the real path in a request is the real location of a folder (from the
-`RealPath` unit, a documented dependency) joined with the file name. A link that exists only in the request (a real
-path that differs from the written one) needs no link on disk; the scenarios that need a real link above the anchor use
-a directory link or, on Windows, a junction. The combination scenario uses named recording test policies
-(`RecordingPolicy`) as parts. No mocking is needed.
+The policies are asked directly (the internal `Check`, `PreCheck` and `RequiresRealPath`, through the library's
+`InternalsVisibleTo` grant to its test project) with `FileAccessRequest`s that the test builds over real temporary
+folders, because roots and anchors are compared in their real location: the real path in a request is the real location
+of a folder (from the `RealPath` unit, a documented dependency) joined with the file name. A link that exists only in
+the request (a real path that differs from the written one) needs no link on disk; the scenarios that need a real link
+above the anchor use a directory link or, on Windows, a junction. The combination scenario uses named recording test
+policies (`RecordingPolicy`) as parts. No mocking is needed.
 
 #### Test Environment
 
@@ -22,7 +23,7 @@ a directory link or, on Windows, a junction. The combination scenario uses named
 #### Acceptance Criteria
 
 - All tests in `FileAccessPolicyTests.cs` pass with zero failures.
-- Every `DictionaryMark-FileAccessPolicy-*` requirement has at least one passing test scenario.
+- Every `DictionaryMarkCore-FileAccessPolicy-*` requirement has at least one passing test scenario.
 - An allowed file outside a root, a denied file whose real path equals its written path below the anchor, a wrong
   name, or an accepted invalid argument constitutes a failure.
 

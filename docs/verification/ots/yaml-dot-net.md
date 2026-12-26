@@ -2,17 +2,17 @@
 
 ### Verification Approach
 
-YamlDotNet parses YAML dictionary files into an in-memory representation used by
-`YamlDictionaryLoader`. DictionaryMark relies on `YamlStream`, `YamlMappingNode`, `YamlScalarNode`,
-and `YamlSequenceNode` from the `YamlDotNet.RepresentationModel` namespace to convert raw YAML text
-into term-keyed entries: plain-string definitions, object-form approved-term entries, and
-deprecated-term entries. YamlDotNet is verified indirectly by the `YamlDictionaryLoaderTests` unit
-tests. Each scenario drives `YamlDictionaryLoader.Load` or `YamlDictionaryLoader.LoadDeprecated`
-with a specific YAML input and asserts the expected outcome. Because `YamlDictionaryLoader`
-delegates all parsing to YamlDotNet, correct test outcomes constitute evidence that the required
-YamlDotNet APIs function as specified. No separate qualification testing is required. When this OTS
-dependency is updated, the full CI pipeline is re-executed and all test scenarios must continue to
-pass before the update is accepted.
+YamlDotNet parses YAML dictionary files into an in-memory representation used by `YamlDictionaryLoader`. YamlDotNet is
+used only inside the DictionaryMarkCore library, which relies on `YamlStream`, `YamlMappingNode`, `YamlScalarNode`, and
+`YamlSequenceNode` from the `YamlDotNet.RepresentationModel` namespace to convert raw YAML text into term-keyed entries:
+plain-string definitions, object-form approved-term entries, and deprecated-term entries. YamlDotNet is verified
+indirectly by the `YamlDictionaryLoaderTests` unit tests. Each scenario drives `YamlDictionaryLoader.Load` or
+`YamlDictionaryLoader.LoadDeprecated` with a specific YAML input and asserts the expected outcome. Because
+`YamlDictionaryLoader` delegates all parsing to YamlDotNet, correct test outcomes constitute evidence that the required
+YamlDotNet APIs function as specified. The loader reports every YAML problem as the library's own
+`DictionaryFormatException`, so no YamlDotNet type reaches a caller of the library or the dictionarymark tool. No
+separate qualification testing is required. When this OTS dependency is updated, the full CI pipeline is re-executed and
+all test scenarios must continue to pass before the update is accepted.
 
 ### Test Scenarios
 
@@ -39,29 +39,29 @@ with an object-form entry whose `definition`, `pos`, `variants`, and `visible` f
 with every field read, normalized, and de-duplicated is expected.
 This scenario is tested by `YamlDictionaryLoader_Load_ObjectEntry_ReadsAllFields`.
 
-**YamlDictionaryLoader_Load_NestedYaml_ThrowsInvalidOperationException**:
+**YamlDictionaryLoader_Load_NestedYaml_ThrowsDictionaryFormatException**:
 `YamlDictionaryLoader.Load` is called with a YAML file whose entry value is a nested mapping with a
 key that is not an object-form field, verifying that YamlDotNet exposes the nested
-`YamlMappingNode` keys for validation. An `InvalidOperationException` is expected.
-This scenario is tested by `YamlDictionaryLoader_Load_NestedYaml_ThrowsInvalidOperationException`.
+`YamlMappingNode` keys for validation. A `DictionaryFormatException` is expected.
+This scenario is tested by `YamlDictionaryLoader_Load_NestedYaml_ThrowsDictionaryFormatException`.
 
 **YamlDictionaryLoader_Load_SequenceValue_Throws**: `YamlDictionaryLoader.Load` is called with a
 YAML file whose entry value is a sequence, verifying that YamlDotNet parses the value as a
-`YamlSequenceNode`, which is neither a definition string nor an object. An
-`InvalidOperationException` is expected.
+`YamlSequenceNode`, which is neither a definition string nor an object. A
+`DictionaryFormatException` is expected.
 This scenario is tested by `YamlDictionaryLoader_Load_SequenceValue_Throws`.
 
-**YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException**: `YamlDictionaryLoader.Load`
+**YamlDictionaryLoader_Load_ListYaml_ThrowsDictionaryFormatException**: `YamlDictionaryLoader.Load`
 is called with a YAML file whose root node is a sequence rather than a mapping, verifying that
 `YamlDocument.RootNode` and `YamlMappingNode` pattern-matching correctly reject non-mapping root
-nodes. An `InvalidOperationException` is expected.
-This scenario is tested by `YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException`.
+nodes. A `DictionaryFormatException` is expected.
+This scenario is tested by `YamlDictionaryLoader_Load_ListYaml_ThrowsDictionaryFormatException`.
 
-**YamlDictionaryLoader_Load_DuplicateKey_ThrowsInvalidOperationException**:
+**YamlDictionaryLoader_Load_DuplicateKey_ThrowsDictionaryFormatException**:
 `YamlDictionaryLoader.Load` is called with a YAML file containing a case-insensitively duplicate
 key, verifying that the duplicate-key detection layer built on top of YamlDotNet's node enumeration
-operates correctly. An `InvalidOperationException` is expected.
-This scenario is tested by `YamlDictionaryLoader_Load_DuplicateKey_ThrowsInvalidOperationException`.
+operates correctly. A `DictionaryFormatException` is expected.
+This scenario is tested by `YamlDictionaryLoader_Load_DuplicateKey_ThrowsDictionaryFormatException`.
 
 **YamlDictionaryLoader_LoadDeprecated_ValidEntries_ReturnsEntries**:
 `YamlDictionaryLoader.LoadDeprecated` is called with a YAML file of deprecated-term entries written

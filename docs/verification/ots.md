@@ -1,17 +1,19 @@
 # OTS Verification
 
 This document describes the verification approach for Off-the-Shelf (OTS) software items
-used by DictionaryMark. The following OTS items are covered.
+used by DictionaryMark: by the DictionaryMarkCore library and by the dictionarymark tool. The following OTS items are
+covered.
 
-Runtime OTS items, which ship with the tool:
+Runtime OTS items, which ship with the library or the tool:
 
 - **DemaConsulting.HelpCards**: `docs/verification/ots/help-cards.md`
 - **DemaConsulting.TestResults**: `docs/verification/ots/test-results.md`
 - **Microsoft.Extensions.FileSystemGlobbing**: `docs/verification/ots/file-system-globbing.md`
 - **YamlDotNet**: `docs/verification/ots/yaml-dot-net.md`
 
-OTS tools, which build, test, lint, and document the tool but never ship:
+OTS tools, which build, test, lint, and document the library and the tool but never ship:
 
+- **ApiMark**: `docs/verification/ots/tools/apimark.md`
 - **BuildMark**: `docs/verification/ots/tools/buildmark.md`
 - **CanvasNet**: `docs/verification/ots/tools/canvasnet.md`
 - **FileAssert**: `docs/verification/ots/tools/fileassert.md`
@@ -63,10 +65,15 @@ Evidence is collected for each OTS item through one or more of the following mec
   asserts after its `end` step that `.sonarqube/**/report-task.txt` records the submitted
   analysis task (`ceTaskId=`), FileAssert asserts after `dotnet pack` that the tool package carries the
   CycloneDX and SPDX SBOMs that SbomMark embeds, and FileAssert asserts that SysML2Tools rendered every declared view
-  to a well-formed SVG file.
+  to a well-formed SVG file. ApiMark has no self-validation either, so FileAssert asserts after the build that it
+  generated the API reference of the library (the landing page, one page per public namespace, the type pages, and no
+  page for an internal type).
 - **xUnit test-run results**: xUnit is verified by self-validation evidence embedded in the
   CI test run itself; every test discovered, executed, and reported by xUnit provides evidence
   that the framework is functioning correctly.
+- **Unit tests of the DictionaryMarkCore library**, for an OTS library that the library uses at run time: YamlDotNet is
+  verified by the `YamlDictionaryLoader` unit tests and Microsoft.Extensions.FileSystemGlobbing by the `GlobMatcher`
+  unit tests, which run the real OTS library.
 - **Integration tests of DictionaryMark**, for a library that the tool uses at run time:
   DemaConsulting.HelpCards is verified by the HelpCommand unit tests, which validate the shipped
   cards with warnings treated as errors, and by the integration tests that run the compiled tool

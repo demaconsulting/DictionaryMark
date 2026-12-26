@@ -6,9 +6,11 @@
 instantiates `Context` from real argument arrays and calls `Validation.Run` when the validate
 flag is set, no mocking is required. Tests pass controlled argument arrays and assert on
 captured standard output content and exit codes. The real collaborators (`Context`,
-`Validation`, `DictionaryGenerator`) execute their full logic, which is appropriate for this
-orchestration unit whose sole responsibility is dispatching to those collaborators based on
-the parsed flags.
+`Validation`, and the DictionaryMarkCore library's `DictionaryGenerator`) execute their full logic, which is
+appropriate for this orchestration unit whose responsibility is dispatching to those collaborators based on the parsed
+flags and reporting the `GenerationResult` the library returns: the Markdown of each job without an output file on
+standard output, each error line on standard error in job order followed by the run-level errors, and a non-zero exit
+code when the run failed.
 
 ### Test Environment
 
@@ -62,7 +64,8 @@ This scenario is tested by `Program_Run_NoArguments_DisplaysDefaultBehavior`.
 **Program_Run_WithInputPatterns_InvokesDictionaryGeneration**: `Program.Run` is called with a
 context created from `["--input", tmpFile]` where `tmpFile` is a temporary YAML file containing
 a dictionary entry. Standard output must contain the entry term and exit code must be zero,
-confirming the input flag dispatches to `DictionaryGenerator.Generate`.
+confirming the input flag dispatches to the library's `DictionaryGenerator.Generate` and that the returned Markdown
+is written to standard output.
 This scenario is tested by `Program_Run_WithInputPatterns_InvokesDictionaryGeneration`.
 
 **Program_Version_Read_ReturnsNonEmptyString**: The `Program.Version` static property is read.
@@ -111,8 +114,9 @@ be 1 and standard error must be a single `Error: Failed to open log file` line, 
 This scenario is tested by `Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne`.
 
 **Program_IsExpectedError_ExpectedFailure_ReturnsTrue**: `Program.IsExpectedError` is called with
-one exception of every expected kind (argument, operation, I/O and its subclasses, access, format,
-invalid data, and YamlDotNet's `YamlException`). Each must be classed as expected. Only the
+one exception of every expected kind (argument, operation, I/O and its subclasses, access, format, and
+invalid data). Each must be classed as expected. No YAML parser exception reaches the tool: the library wraps or
+reports every YAML problem, so none is listed. Only the
 classification is verified here; the report and exit code are verified end to end by the
 `Program_Main_*` scenarios.
 This scenario is tested by `Program_IsExpectedError_ExpectedFailure_ReturnsTrue`.

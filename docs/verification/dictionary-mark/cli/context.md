@@ -15,12 +15,20 @@ directly:
 - **File system** — tests that exercise log file writing, configuration files and root
   directories create temporary files via `TemporaryDirectory` for automatic cleanup. No
   file-system behavior is stubbed or replaced.
-- **ConfigFile, TableJob, PathResolver** — documented dependencies of `Context`; they run their
-  real logic, so the configuration and root tests confirm how `Context` combines them.
+- **ConfigFile, TableJob, FileAccessPolicy, PathResolver** — documented dependencies of `Context` from the public API
+  of the DictionaryMarkCore library; they run their real logic, so the configuration and root tests confirm how
+  `Context` combines them. The tool tests see only this public API.
+- **File-access policies** — the policy that `Context` builds is a closed library type whose decision method is
+  internal to the library, so the tests observe what it allows through generation: a test helper (`Allows`) writes
+  a one-term dictionary at the probed path when no file is there, runs a configuration-table job (one with an index,
+  so its input is judged) reading that path through `DictionaryGenerator.GenerateJob` under the policy, and treats
+  the path as allowed when no error of kind `FileAccessDenied` is reported; it deletes the file again only when it
+  created it. The library resolves the real path of the file itself.
 
 #### Test Environment
 
-Tests that write log or configuration files use `TemporaryDirectory` for automatic cleanup.
+Tests that write log or configuration files use `TemporaryDirectory` for automatic cleanup. The file-access probe of
+the working directory uses a uniquely named file, which the helper deletes when it created it.
 Tests of a relative `--root` or `--config` must not change `Environment.CurrentDirectory`: they
 create a uniquely named directory under the working directory (the test output folder) and delete
 it in a `finally` block. Tests of `${VAR}` expansion set a uniquely named environment variable and
@@ -356,9 +364,11 @@ tokens, builds its policy. This scenario is tested by `Context_ReadFileAccess_Ea
 **Context_ReadFileAccess_InvalidMode_IsUsageErrorListingTheModes**: Test that a value that is not a mode is a usage
 error that lists the modes. This scenario is tested by `Context_ReadFileAccess_InvalidMode_IsUsageErrorListingTheModes`.
 
-**Context_ReadFileAccess_AllowRootAlone_ConfinesToTheNamedFolders**: Test that `--allow-root` alone confines references
-to the folders it names (a relative folder taken from the working directory), which replace the default folders. This
-scenario is tested by `Context_ReadFileAccess_AllowRootAlone_ConfinesToTheNamedFolders`.
+**Context_ReadFileAccess_AllowRootAlone_ConfinesToTheNamedFolders**: Test that `--allow-root` alone builds the `roots`
+policy confined to the folders it names (a relative folder taken from the working directory), which replace the
+default folders: observed through generation, a file in each named folder is read, while a file in the folder of the
+input and a file in the working directory are denied. This scenario is tested by
+`Context_ReadFileAccess_AllowRootAlone_ConfinesToTheNamedFolders`.
 
 **Context_ReadFileAccess_AllowRootWithAnyOrNoSymlinks_IsUsageErrorNamingTheConflict**: Test that `--allow-root` with a
 mode that has no folders is a usage error that names the conflict. This scenario is tested by
@@ -373,8 +383,9 @@ the working directory and the folder of each input outside it, once each. This s
 `Context_DefaultRoots_AreTheWorkingDirectoryAndEachInputFolderOutsideIt`.
 
 **Context_ReadFileAccess_RootsWithoutAllowRoot_UsesTheDefaultRoots**: Test that `--file-access roots` without
-`--allow-root` allows the working directory and the folder of the input, and nothing else. This scenario is tested by
-`Context_ReadFileAccess_RootsWithoutAllowRoot_UsesTheDefaultRoots`.
+`--allow-root` allows the working directory and the folder of the input, and nothing else: observed through
+generation, a file in each of the two folders is read and a file in their parent folder is denied. This scenario is
+tested by `Context_ReadFileAccess_RootsWithoutAllowRoot_UsesTheDefaultRoots`.
 
 **Context_Create_NoFileAccessOptions_IsAllowAll**: Test that without --file-access and --allow-root the context's policy
 allows every file. This scenario is tested by `Context_Create_NoFileAccessOptions_IsAllowAll`.
@@ -382,15 +393,18 @@ allows every file. This scenario is tested by `Context_Create_NoFileAccessOption
 **Context_Create_FileAccessRepeated_LastValueWins**: Test that a repeated --file-access keeps the value of its last
 occurrence. This scenario is tested by `Context_Create_FileAccessRepeated_LastValueWins`.
 
-**Context_Create_AllowRootRepeated_AllFoldersAllowed**: Test that a repeated --allow-root allows every folder it names.
+**Context_Create_AllowRootRepeated_AllFoldersAllowed**: Test that a repeated `--allow-root` allows every folder it
+names: observed through generation, a file in each named folder is read and a file in their parent folder is denied.
 This scenario is tested by `Context_Create_AllowRootRepeated_AllFoldersAllowed`.
 
 **Context_Create_FileAccessMistake_ReportedBeforeConfigIsLoaded**: Test that a mistake in the file-access options is
 reported before the config file is loaded. This scenario is tested by
 `Context_Create_FileAccessMistake_ReportedBeforeConfigIsLoaded`.
 
-**Context_Create_RootsWithConfig_DefaultRootsIncludeConfigFolder**: Test that --file-access roots without --allow-root
-allows the working directory and the config file's folder. This scenario is tested by
+**Context_Create_RootsWithConfig_DefaultRootsIncludeConfigFolder**: Test that `--file-access roots` without
+`--allow-root` allows the working directory and the config file's folder: observed through generation, a file in the
+configuration folder and a uniquely named file in the working directory are read, and a file in another folder is
+denied. This scenario is tested by
 `Context_Create_RootsWithConfig_DefaultRootsIncludeConfigFolder`.
 
 **Context_Create_UnknownArgument_MessageHasNoParameterName**: Verifies that the message of the
