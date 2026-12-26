@@ -494,6 +494,13 @@ reviews:
       - "test/**/Files/RealPathTests.cs"
 
   # OTS Tools
+  - id: OTS-ApiMark
+    title: Review that ApiMark Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/apimark.yaml"
+      - "docs/design/ots/tools/apimark.md"
+      - "docs/verification/ots/tools/apimark.md"
+
   - id: OTS-BuildMark
     title: Review that BuildMark Provides Required Functionality
     paths:

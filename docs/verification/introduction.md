@@ -52,6 +52,7 @@ Runtime OTS items:
 
 OTS tools:
 
+- **ApiMark**: Markdown API reference generator of the library.
 - **BuildMark**: build-notes documentation tool.
 - **CanvasNet**: diagram and image rendering tool.
 - **FileAssert**: document assertion tool.

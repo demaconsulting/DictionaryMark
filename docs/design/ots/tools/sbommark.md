@@ -5,8 +5,9 @@ This document describes the integration and usage design for the `SbomMark` OTS 
 ### Purpose
 
 SbomMark (`DemaConsulting.SbomMark.MSBuild` and `DemaConsulting.SbomMark.Tool`) is chosen to give the
-DictionaryMark tool package its software bill of materials (SBOM): a CycloneDX 1.6 and an SPDX 2.3
-document that describe the package, the components it contains, and the files it ships. Consumers of the
+DictionaryMark tool package and the DictionaryMark.Core library package their software bills of materials (SBOMs):
+a CycloneDX 1.6 and an SPDX 2.3 document that describe each package, the components it contains, and the files it
+ships. Consumers of the
 package can use them to inventory its dependencies and match them against vulnerability data.
 
 ### Features Used
@@ -34,17 +35,20 @@ nuspec names only "Polyfill" as its author, and records the source repository an
 source-only package. The
 tool is multi-targeted, so the
 package ships one runtime folder per target framework, and every shipped binary is recorded under the component
-that brought it. The project
-references no sibling projects, so it needs neither bundled assets nor a list of published projects.
+that brought it. The tool project references the DictionaryMark.Core library project; a dotnet tool package carries
+every assembly it runs, so the tool package bundles the library assembly, and `sbommark verify` confirms that every
+file of the package, including that assembly, is listed in the SBOM. The library project carries the same SbomMark
+configuration, its own license conclusions and its own `sbom-decoration.yaml`, so the library package is checked the
+same way.
 
 The `sbommark` command is also consumed as a dotnet tool restored from the tool manifest. The CI build job
 runs `dotnet sbommark --validate --results artifacts/sbommark-self-validation-{os}.trx` before the build.
-After `dotnet pack` it loops over the packages in `src/DemaConsulting.DictionaryMark/bin/Release/*.nupkg`
-and, for each one, runs `dotnet sbommark verify <package>` and
+CI packs the library and then the tool into one flat `packages` folder, then loops over `packages/*.nupkg` (both
+packages, not the symbols packages) and, for each one, runs `dotnet sbommark verify <package>` and
 `dotnet sbommark check <package> --profile ntia-2021`, which fail the build on any finding. A further
 informational step runs `dotnet sbommark check <package> --profile bsi-tr-03183-2` for each package and
 never fails the job. The build job also runs
-`dotnet fileassert --results artifacts/fileassert-sbommark-{os}.trx sbommark`, which asserts that the
+`dotnet fileassert --results artifacts/fileassert-sbommark-{os}.trx sbommark`, which asserts that each
 package contains both SBOMs and stores the results as OTS evidence. Each invocation is a single process
 call with no persistent state.
 

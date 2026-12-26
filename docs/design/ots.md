@@ -50,6 +50,7 @@ OTS tools build, test, lint, and document DictionaryMark but never ship. They ar
 
 ![OTS Tools](ToolchainView.svg)
 
+- ApiMark (*apimark.md*) — Markdown API reference generator of the library
 - BuildMark (*buildmark.md*) — build-notes documentation tool
 - CanvasNet (*canvasnet.md*) — diagram and image rendering tool
 - FileAssert (*fileassert.md*) — document assertion tool
