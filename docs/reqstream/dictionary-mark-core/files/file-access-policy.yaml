@@ -31,10 +31,10 @@ sections:
                   platform's case rule and in each folder's written and real spelling, the real path compared exactly
                   in the letter case stored on disk), that refuses a path as written outside every
                   folder before the file is opened, that compares the real path only with each folder's real location
-                  captured when the policy is created (a folder that does not exist then allows no file), that explains
-                  a denial with a reason and a hint, and that rejects a missing, empty or invalid folder, and on Windows
-                  a folder in a device namespace other than an ordinary extended-length drive or volume path, when it is
-                  created.
+                  captured when the policy is created, that explains a denial with a reason and a hint, that rejects a
+                  null, empty or invalid folder, and on Windows a folder in a device namespace other than an ordinary
+                  extended-length drive or volume path, when it is created, and that accepts a folder that does not
+                  exist when it is created but allows no file through it, even after the folder is created.
                 justification: |
                   A build server confines configuration files to chosen folders; a link that stays inside is fine,
                   one that leads out is not, and a path outside the folders is never even opened. Looking a folder up
@@ -46,6 +46,7 @@ sections:
                   - FileAccessPolicy_UnderRoots_SiblingWithSharedPrefix_IsDenied
                   - FileAccessPolicy_UnderRoots_RealPathOutsideEveryRoot_IsDeniedWithReasonAndHint
                   - FileAccessPolicy_UnderRoots_RootCreatedAfterThePolicy_AllowsNothing
+                  - FileAccessPolicy_UnderRoots_NonexistentRoot_IsCreatedAndAllowsNothing
                   - FileAccessPolicy_UnderRoots_WrittenPathOutsideEveryRoot_IsDeniedByThePreCheck
                   - FileAccessPolicy_UnderRoots_InvalidRoots_Throw
                   - FileAccessPolicy_UnderRoots_RealPathInOtherCase_IsMatchedByItsStoredCase

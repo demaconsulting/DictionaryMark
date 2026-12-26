@@ -10,13 +10,11 @@ sections:
             requirements:
               - id: DictionaryMarkCore-GlobMatcher-GetFiles
                 title: >-
-                  The GlobMatcher shall resolve files matching the provided glob patterns and return
-                  a sorted, deduplicated list of matching file paths.
+                  The GlobMatcher shall return the full paths of the existing files that the given literal paths and
+                  glob patterns (with the wildcards * and **) name.
                 justification: |
                   Glob patterns allow users to specify multiple input files concisely, supporting
-                  workflows where dictionary files follow consistent naming conventions. Sorted and
-                  deduplicated output produces deterministic results regardless of pattern order or
-                  overlap between patterns.
+                  workflows where dictionary files follow consistent naming conventions.
                 children:
                   - DictionaryMark-OTS-FileSystemGlobbing
                   - DictionaryMark-OTS-FileSystemGlobbing-RecursiveWildcard
@@ -24,12 +22,46 @@ sections:
                   - DictionaryMark-OTS-FileSystemGlobbing-NoMatch
                 tests:
                   - GlobMatcher_GetFiles_ExistingAbsolutePath_ReturnsFile
+                  - GlobMatcher_GetFiles_RootedPathWithDotSegments_ReturnsFullyQualifiedPath
+                  - GlobMatcher_GetFiles_AbsolutePathGlobPattern_ReturnsMatchingFiles
+                  - GlobMatcher_GetFiles_RelativeGlobPattern_ReturnsMatchingFiles
+
+              - id: DictionaryMarkCore-GlobMatcher-GetFilesNoMatch
+                title: >-
+                  When asked for files without strict checking, the GlobMatcher shall leave out, without an error, a
+                  literal path or glob pattern that names no existing file, returning an empty list when nothing
+                  matches.
+                justification: |
+                  A caller that only wants to know which files exist must not have to handle an error for a pattern that
+                  matches nothing.
+                tests:
                   - GlobMatcher_GetFiles_NonExistentAbsolutePath_ReturnsEmpty
                   - GlobMatcher_GetFiles_EmptyPatternList_ReturnsEmpty
-                  - GlobMatcher_GetFiles_DuplicateAbsolutePaths_DeduplicatesResults
-                  - GlobMatcher_GetFiles_AbsolutePathGlobPattern_ReturnsMatchingFiles
                   - GlobMatcher_GetFiles_AbsolutePathGlobPattern_NoMatches_ReturnsEmpty
-                  - GlobMatcher_GetFiles_RelativeGlobPattern_ReturnsMatchingFiles
+
+              - id: DictionaryMarkCore-GlobMatcher-ResultOrder
+                title: >-
+                  The GlobMatcher shall return each matched file once, sorted case-insensitively with the exact spelling
+                  breaking ties, however many patterns name it.
+                justification: |
+                  Sorted and deduplicated output produces deterministic results regardless of pattern order or overlap
+                  between patterns.
+                tests:
+                  - GlobMatcher_GetFiles_DuplicateAbsolutePaths_DeduplicatesResults
+                  - GlobMatcher_Resolve_LiteralAndGlob_ReturnsFiles
+                  - "ubuntu@GlobMatcher_GetFiles_FilesDifferingOnlyInCase_AreBothReturned"
+                  - "ubuntu@GlobMatcher_Resolve_FilesDifferingOnlyInCase_AreBothReturned"
+
+              - id: DictionaryMarkCore-GlobMatcher-CaseDistinctResults
+                title: >-
+                  On Linux, the GlobMatcher shall return two files whose names differ only in letter case as two
+                  results.
+                justification: |
+                  Linux file systems are case-sensitive, so such names are two different files; merging them would
+                  silently drop one dictionary.
+                tests:
+                  - "ubuntu@GlobMatcher_GetFiles_FilesDifferingOnlyInCase_AreBothReturned"
+                  - "ubuntu@GlobMatcher_Resolve_FilesDifferingOnlyInCase_AreBothReturned"
 
               - id: DictionaryMarkCore-GlobMatcher-NullCollectionRejection
                 title: The GlobMatcher shall throw an exception when a null patterns collection is provided.
@@ -48,9 +80,9 @@ sections:
 
               - id: DictionaryMarkCore-GlobMatcher-StrictResolve
                 title: >-
-                  The GlobMatcher shall resolve patterns strictly, failing with an error that names the
-                  pattern or full path when a glob matches no file or a literal directory or file does
-                  not exist, and supporting relative, absolute and UNC paths.
+                  When resolving strictly, the GlobMatcher shall fail with an error that names the pattern when a glob
+                  pattern matches no file, and with an error that names the full path when a literal file or its folder
+                  does not exist.
                 justification: |
                   A path or glob that matches nothing must never silently produce an empty glossary.
                 children:
@@ -59,11 +91,27 @@ sections:
                   - DictionaryMark-OTS-FileSystemGlobbing-RelativePaths
                   - DictionaryMark-OTS-FileSystemGlobbing-NoMatch
                 tests:
-                  - GlobMatcher_Resolve_LiteralAndGlob_ReturnsFiles
                   - GlobMatcher_Resolve_GlobWithNoMatch_ThrowsNamingPattern
                   - GlobMatcher_Resolve_MissingFileOrDirectory_ThrowsDistinctErrors
+
+              - id: DictionaryMarkCore-GlobMatcher-ResolvePaths
+                title: >-
+                  When resolving strictly, the GlobMatcher shall return the full paths of the files named by relative
+                  and absolute literal paths and glob patterns.
+                justification: |
+                  Strict resolution is what generation uses, so it must accept every form of path a user writes.
+                tests:
+                  - GlobMatcher_Resolve_LiteralAndGlob_ReturnsFiles
                   - GlobMatcher_Resolve_RelativeLiteral_ResolvesFullPath
-                  - GlobMatcher_Resolve_UncPath_ResolvesOnWindows
+
+              - id: DictionaryMarkCore-GlobMatcher-UncPaths
+                title: >-
+                  On Windows, the GlobMatcher shall resolve a literal path and a glob pattern that name files on a UNC
+                  share.
+                justification: |
+                  Windows teams keep shared glossaries on network shares, which callers name by UNC path.
+                tests:
+                  - "windows@GlobMatcher_Resolve_UncPath_ResolvesOnWindows"
 
               - id: DictionaryMarkCore-GlobMatcher-EnvironmentVariables
                 title: >-

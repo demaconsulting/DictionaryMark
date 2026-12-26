@@ -17,18 +17,43 @@ sections:
           - id: DictionaryMarkCore-Files-ReferenceResolution
             title: >-
               The Files subsystem shall resolve a referenced path - relative, with dot-dot segments, or absolute -
-              against a base directory, reading every regular local file under the default policy, treating every
-              spelling of a path as one file read once per resolver, and reporting a path that names no file,
-              including a dangling link, as no file rather than a failure.
+              against a base directory, reading every regular local file under the default policy.
             justification: |
               Configuration files name their inputs the way Pandoc documents name files; a caller needs one
-              deterministic lookup and a clear distinction between "not there" and "refused".
+              deterministic lookup.
             children:
               - DictionaryMarkCore-FileReferenceResolver-Candidates
-              - DictionaryMarkCore-FileReferenceResolver-MissingFiles
-              - DictionaryMarkCore-FileReferenceResolver-Cache
             tests:
               - FilesSubsystem_ReferenceResolution_RelativeDotDotAndAbsoluteReferences_AreReadUnderTheDefaultPolicy
+
+          - id: DictionaryMarkCore-Files-MissingFile
+            title: >-
+              The Files subsystem shall report a referenced path for which no file exists as no file rather than as a
+              failure.
+            justification: |
+              A missing file is an ordinary outcome that the caller handles in its own way, distinct from a refusal.
+            children:
+              - DictionaryMarkCore-FileReferenceResolver-MissingFiles
+            tests:
+              - FilesSubsystem_ReferenceResolution_RelativeDotDotAndAbsoluteReferences_AreReadUnderTheDefaultPolicy
+              - FilesSubsystem_BoundedReading_UnreadableFile_IsCannotReadNotMissing
+
+          - id: DictionaryMarkCore-Files-CacheOnce
+            title: >-
+              The Files subsystem shall treat spellings of a reference that resolve to the same full path (relative or
+              absolute, with . or .. segments, with either separator) as one file read at most once per resolver, and
+              shall treat spellings that differ only in letter case as separate references on every platform.
+            justification: |
+              Reading one file once per operation bounds the cost of a hostile input and stops a file changing between
+              two reads of one run. Whether a folder is case-sensitive cannot be told reliably, so two spellings that
+              differ only in letter case may be two files and must not share an entry.
+            children:
+              - DictionaryMarkCore-FileReferenceResolver-Cache
+              - DictionaryMarkCore-FileReferenceResolver-CacheSameFullPath
+              - DictionaryMarkCore-FileReferenceResolver-CacheCaseDistinct
+              - DictionaryMarkCore-FileReferenceResolver-CacheNoReread
+            tests:
+              - FilesSubsystem_ReferenceResolution_EquivalentSpellings_ReadOncePerResolver
 
           - id: DictionaryMarkCore-Files-AccessPolicy
             title: >-
@@ -53,10 +78,9 @@ sections:
 
           - id: DictionaryMarkCore-Files-RaceFreeCheck
             title: >-
-              The Files subsystem shall decide about the file that was opened, not about its name: the real path
-              it judges shall come from the open file itself and the bytes it returns shall be read from that same
-              open file, so a link swapped in or out of the directory tree after the open does not change the
-              decision or what is read.
+              The Files subsystem shall decide about the file that was opened, not about its name, taking the real path
+              it judges from the open file itself, so a link swapped in or out of the directory tree after the open does
+              not change the decision.
             justification: |
               A check by name followed by an open by name can be raced by another process that changes the tree
               in between; deciding on the open file removes that window on every supported operating system.
@@ -69,6 +93,20 @@ sections:
               - "windows@FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile"
               - "ubuntu@FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile"
               - "macos@FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile"
+
+          - id: DictionaryMarkCore-Files-RaceFreeBytes
+            title: >-
+              The Files subsystem shall return the bytes of the file that was opened and approved, even when the file is
+              moved or replaced by a link after the open.
+            justification: |
+              Deciding on one file and returning the bytes of another would let a process that changes the tree slip a
+              file past the policy.
+            children:
+              - DictionaryMarkCore-FileReferenceResolver-RaceFree
+            tests:
+              - "windows@FilesSubsystem_RaceFreeCheck_AllowedOpenThenSwap_ReturnsTheOpenedFilesBytes"
+              - "ubuntu@FilesSubsystem_RaceFreeCheck_AllowedOpenThenSwap_ReturnsTheOpenedFilesBytes"
+              - "macos@FilesSubsystem_RaceFreeCheck_AllowedOpenThenSwap_ReturnsTheOpenedFilesBytes"
 
           - id: DictionaryMarkCore-Files-AlwaysRefused
             title: >-
@@ -92,21 +130,31 @@ sections:
               - DictionaryMarkCore-RealPath-Unavailable
               - DictionaryMarkCore-RealPath-NetworkLocation
             tests:
-              - FilesSubsystem_AlwaysRefused_NetworkDeviceAndNonRegularReferences_AreRefusedUnderAllowAll
+              - FilesSubsystem_AlwaysRefused_NetworkDeviceAndNonRegularReferences_AreRefusedUnderEveryPolicy
 
           - id: DictionaryMarkCore-Files-BoundedReading
             title: >-
-              The Files subsystem shall read a file with shared access, never reporting an unreadable file as
-              missing, within a configured byte limit (16 MiB by default) that also stops a stream that never
-              ends.
+              The Files subsystem shall read a referenced file, also while another process holds it open for writing,
+              up to a configured byte limit (16 MiB by default), refusing a longer file as too large.
             justification: |
-              Files named by a configuration file are untrusted input; an unbounded read would exhaust memory, and
-              an inaccessible file must not be mistaken for a missing one.
+              Files named by a configuration file are untrusted input; an unbounded read would exhaust memory, and a
+              concurrent writer must not turn a read into a sharing failure.
             children:
               - DictionaryMarkCore-FileReferenceResolver-Reading
               - DictionaryMarkCore-FileReferenceResolver-Limits
             tests:
               - FilesSubsystem_BoundedReading_SizeLimit_ReadsAtTheLimitAndRefusesALongerFile
+
+          - id: DictionaryMarkCore-Files-UnreadableNotMissing
+            title: >-
+              The Files subsystem shall report an existing file that cannot be opened as a read failure naming the
+              reference, never as a missing file.
+            justification: |
+              An inaccessible file must not be mistaken for a missing one, or a caller would report the wrong problem.
+            children:
+              - DictionaryMarkCore-FileReferenceResolver-Reading
+            tests:
+              - FilesSubsystem_BoundedReading_UnreadableFile_IsCannotReadNotMissing
 
           - id: DictionaryMarkCore-Files-ReferenceFailureReporting
             title: >-
@@ -137,6 +185,14 @@ sections:
               the folders the host allowed, through a link the policy refuses, to a device, or to a network share.
             children:
               - DictionaryMarkCore-FileReferenceResolver-OutputPath
+              - DictionaryMarkCore-FileReferenceResolver-OutputArguments
+              - DictionaryMarkCore-FileReferenceResolver-OutputPathText
+              - DictionaryMarkCore-FileReferenceResolver-OutputPolicyFirst
+              - DictionaryMarkCore-FileReferenceResolver-OutputExistingEntry
+              - DictionaryMarkCore-FileReferenceResolver-OutputMissingRealPath
+              - DictionaryMarkCore-FileReferenceResolver-OutputNetworkTarget
+              - DictionaryMarkCore-FileReferenceResolver-OutputRealPathUnavailable
+              - DictionaryMarkCore-FileReferenceResolver-OutputRealPathPolicy
             tests:
               - FilesSubsystem_OutputPaths_NeverListAndPolicyApplyBeforeAnyWrite
 

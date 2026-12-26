@@ -65,3 +65,18 @@ sections:
               - ubuntu@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
               - ubuntu@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
               - ubuntu@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
+
+          - id: DictionaryMarkCore-Platform-MacOS
+            title: The library shall run on macOS operating systems.
+            justification: |
+              macOS is a common developer platform; system tests on macos-latest confirm the library operates
+              correctly there, including the macOS file-system behavior its file-access checks rely on.
+            tags: [system]
+            tests:
+              # Test source pattern "macos@" ensures these tests ran on macOS.
+              # This filtering is necessary to prove macOS functionality.
+              - macos@DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
+              - macos@DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
+              - macos@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
+              - macos@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+              - macos@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory

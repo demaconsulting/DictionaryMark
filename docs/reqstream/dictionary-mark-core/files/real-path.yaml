@@ -97,6 +97,7 @@ sections:
                   written and the real path classified the same way.
                 tests:
                   - "windows@RealPath_IsNetworkLocation_UncAndLocalPaths_AreClassified"
+                  - "windows@RealPath_IsNetworkLocation_MappedNetworkDrive_IsNetworkLocation"
 
               - id: DictionaryMarkCore-RealPath-Comparison
                 title: >-

@@ -22,15 +22,17 @@ sections:
 
               - id: DictionaryMarkCore-PathResolver-EnvironmentVariables
                 title: >-
-                  The PathResolver unit shall expand ${VAR} references in the path, but never in the base
-                  directory, and fail with an error naming the variable, the path's description and the path when a
-                  variable is undefined or empty.
+                  The PathResolver unit shall replace every ${VAR} reference written in the path, but never one in the
+                  base directory, by the variable's value, and fail with an error naming the variable, the path's
+                  description and the path when a variable is undefined or empty.
                 justification: |
                   Environment variables let paths differ between machines; expanding an already resolved base
                   directory a second time could corrupt it.
                 tests:
                   - PathResolver_ResolvePath_EnvironmentVariable_Expanded
                   - PathResolver_ExpandEnvironmentVariables_Undefined_ThrowsNamingVariableAndDescription
+                  - PathResolver_ExpandEnvironmentVariables_EmptyValue_ThrowsNamingVariable
+                  - PathResolver_ResolvePath_EmptyValue_ThrowsNamingVariable
                   - PathResolver_Combine_BaseDirectory_NotExpanded
 
               - id: DictionaryMarkCore-PathResolver-GlobCombine
@@ -44,11 +46,18 @@ sections:
                   - PathResolver_Combine_GlobPattern_NotNormalized
 
               - id: DictionaryMarkCore-PathResolver-NullValidation
-                title: The PathResolver unit shall reject null arguments.
+                title: >-
+                  The PathResolver unit shall reject a null argument to any of its path, directory, expansion and
+                  detection operations with an ArgumentNullException that names the parameter.
                 justification: |
-                  Rejecting null arguments makes the contract explicit and prevents null reference failures.
+                  Rejecting null arguments makes the contract explicit and prevents null reference failures; naming the
+                  parameter tells the caller which argument was wrong.
                 tests:
-                  - PathResolver_ResolvePath_NullArguments_Throw
+                  - PathResolver_ResolvePath_NullArgument_ThrowsNamingParameter
+                  - PathResolver_ResolveDirectory_NullArgument_ThrowsNamingParameter
+                  - PathResolver_ResolveExistingDirectory_NullArgument_ThrowsNamingParameter
+                  - PathResolver_ExpandEnvironmentVariables_NullArgument_ThrowsNamingParameter
+                  - PathResolver_ContainsEnvironmentReference_NullPath_ThrowsArgumentNullException
 
               - id: DictionaryMarkCore-PathResolver-EnvironmentReferenceDetection
                 title: >-

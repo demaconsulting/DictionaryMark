@@ -31,8 +31,8 @@ sections:
 
               - id: DictionaryMarkCore-ConfigFile-InputForms
                 title: >-
-                  The ConfigFile unit shall accept a job input as either a single string or a sequence of
-                  strings, keeping each pattern as written.
+                  The ConfigFile unit shall accept a job input as either a single scalar or a sequence of
+                  scalars, keeping each pattern as written.
                 justification: |
                   Most jobs read one glob, but some combine several dictionaries; patterns are resolved later
                   against the job's base directory, so they must not be altered while loading.
@@ -49,6 +49,7 @@ sections:
                 tests:
                   - ConfigFile_Load_MissingFile_ThrowsNamingFile
                   - ConfigFile_Load_InvalidYaml_ThrowsNamingFile
+                  - ConfigFile_Load_PathInvalidCharacter_ThrowsNamingFile
                   - ConfigFile_Load_NonMappingRoot_Throws
                   - ConfigFile_Load_EmptyFile_Throws
 
@@ -70,7 +71,8 @@ sections:
                 title: >-
                   The ConfigFile unit shall reject unknown keys, the keys input, output, log, results, validate,
                   silent, version and help at the top level, and both definition-header aliases in one mapping,
-                  with an error naming the key, the job and the file.
+                  with an error naming the file and the key, and the table by its 1-based index when the key is inside
+                  a table.
                 justification: |
                   Ignoring a misspelled or misplaced key would silently generate the wrong output.
                 tests:
@@ -93,13 +95,10 @@ sections:
 
               - id: DictionaryMarkCore-ConfigFile-Root
                 title: >-
-                  The ConfigFile unit shall accept an optional top-level non-empty root string, resolve it
-                  relative to the configuration file's directory with ${VAR} expansion (unless the caller does not
-                  allow environment references) and parent-directory
-                  normalization as text only, without accessing the file system (so a folder that does not exist
-                  or a network location is accepted), and reject a root with wildcard characters, an undefined
-                  variable or a malformed path, or a root key inside a table job, with an error naming the file
-                  and the job.
+                  The ConfigFile unit shall resolve an optional top-level root key relative to the configuration file's
+                  folder as text only, normalizing parent-directory segments and expanding ${VAR} references when
+                  environment references are allowed, without accessing the file system, so a folder that does not
+                  exist or a network location is accepted as written.
                 justification: |
                   The root key lets a configuration file kept in a tools folder use repository-relative paths.
                   The file's content is not trusted, so the key only moves where relative paths point and is
@@ -108,22 +107,38 @@ sections:
                   - ConfigFile_Load_Root_ResolvedRelativeToConfigDirectory
                   - ConfigFile_Load_RootWithParentSegments_Normalized
                   - ConfigFile_Load_RootEnvironmentVariable_Expanded
-                  - ConfigFile_Load_RootUndefinedVariable_ThrowsNamingFile
                   - ConfigFile_Load_RootMissingDirectory_ResolvedAsTextWithoutError
                   - ConfigFile_Load_RootNetworkShare_ResolvedAsTextWithoutError
-                  - ConfigFile_Load_RootInvalidCharacter_ThrowsNamingFile
-                  - ConfigFile_Load_RootInvalidValue_Throws
-                  - ConfigFile_Load_RootInTableJob_ThrowsNamingJob
                   - ConfigFile_Load_NoRoot_RootDirectoryIsNull
+
+              - id: DictionaryMarkCore-ConfigFile-RootErrors
+                title: >-
+                  The ConfigFile unit shall reject a top-level root key that is a sequence, a mapping or empty, that
+                  names an undefined variable, or that is a malformed path, with an error naming the file and the root
+                  key.
+                justification: |
+                  A top-level root belongs to no table, so the file and the key are what the author needs to find the
+                  mistake.
+                tests:
+                  - ConfigFile_Load_RootInvalidValue_Throws
+                  - ConfigFile_Load_RootUndefinedVariable_ThrowsNamingFile
+                  - ConfigFile_Load_RootInvalidCharacter_ThrowsNamingFile
+
+              - id: DictionaryMarkCore-ConfigFile-RootInTable
+                title: >-
+                  The ConfigFile unit shall reject a root key inside a table with an error naming the file, the table by
+                  its 1-based index and the key.
+                justification: |
+                  One root applies to the whole file; a root key in a table would suggest a per-table root that does not
+                  exist.
+                tests:
+                  - ConfigFile_Load_RootInTableJob_ThrowsNamingJob
 
               - id: DictionaryMarkCore-ConfigFile-EnvironmentReferences
                 title: >-
                   The ConfigFile unit shall, when told that environment references are not allowed, refuse a ${VAR}
-                  reference in the root key, in any input pattern and in the output path of a table job, in file
-                  order and before the root is resolved, with an error that names the file, the job and the key and
-                  never the variable's name or value or whether it is defined, shall load literal paths (including
-                  text such as $NAME and %NAME%) unchanged, and shall, when they are allowed (the default), expand
-                  them in the root key and keep input and output paths as written.
+                  reference in the top-level root key before the root is resolved, with an error that names the file and
+                  the key root and is the same whether or not the variable is defined.
                 justification: |
                   The file's content is untrusted; expanding a ${VAR} reference in it would let it read the process
                   environment. Checking before the root is resolved matters because resolving would otherwise report an
@@ -134,7 +149,75 @@ sections:
                   - DictionaryMarkCore-PathResolver-EnvironmentReferenceDetection
                 tests:
                   - ConfigFile_Load_EnvironmentReferencesNotAllowed_RootReference_ThrowsNamingFileAndKeyWithoutLeak
+
+              - id: DictionaryMarkCore-ConfigFile-EnvironmentReferencesTables
+                title: >-
+                  The ConfigFile unit shall, when told that environment references are not allowed, refuse a ${VAR}
+                  reference in any input pattern or in the output path of a table, also when the variable is undefined,
+                  with an error that names the file, the table by its 1-based index and the key.
+                justification: |
+                  A reference in a table path could read the process environment and leak it through the name of a
+                  file the job writes; naming the table and the key lets the author find it.
+                tags: [security]
+                children:
+                  - DictionaryMarkCore-PathResolver-EnvironmentReferenceDetection
+                tests:
                   - ConfigFile_Load_EnvironmentReferencesNotAllowed_InputReference_ThrowsNamingJobAndKey
                   - ConfigFile_Load_EnvironmentReferencesNotAllowed_OutputReference_ThrowsNamingJobAndKey
+
+              - id: DictionaryMarkCore-ConfigFile-EnvironmentReferencesNoLeak
+                title: >-
+                  The ConfigFile unit shall never name a variable, its value or whether it is defined in the error that
+                  refuses an environment reference.
+                justification: |
+                  The error may be shown to the untrusted author of the file; it must not leak what the refusal
+                  protects.
+                tags: [security]
+                tests:
+                  - ConfigFile_Load_EnvironmentReferencesNotAllowed_RootReference_ThrowsNamingFileAndKeyWithoutLeak
+                  - ConfigFile_Load_EnvironmentReferencesNotAllowed_InputReference_ThrowsNamingJobAndKey
+                  - ConfigFile_Load_EnvironmentReferencesNotAllowed_OutputReference_ThrowsNamingJobAndKey
+
+              - id: DictionaryMarkCore-ConfigFile-EnvironmentReferencesLiteralText
+                title: >-
+                  The ConfigFile unit shall, when told that environment references are not allowed, load paths without a
+                  ${VAR} reference unchanged, including text such as $NAME and %NAME% that other syntaxes would expand.
+                justification: |
+                  Refusing references must not refuse literal paths, and only the ${VAR} form is ever expanded.
+                tests:
                   - ConfigFile_Load_EnvironmentReferencesNotAllowed_NoReferences_Loads
+
+              - id: DictionaryMarkCore-ConfigFile-EnvironmentReferencesAllowed
+                title: >-
+                  The ConfigFile unit shall, when environment references are allowed (the default), expand them in the
+                  root key and keep the input and output paths of the tables as written.
+                justification: |
+                  A trusted file may name a machine-specific root through a variable; table paths are expanded when the
+                  job runs, against the job's base directory.
+                tests:
                   - ConfigFile_Load_EnvironmentReferencesAllowed_RootReferenceExpanded
+                  - ConfigFile_Load_RootEnvironmentVariable_Expanded
+
+              - id: DictionaryMarkCore-ConfigFile-ScalarText
+                title: >-
+                  The ConfigFile unit shall read any YAML scalar given for a text-valued key - an input, an output, the
+                  root, a section heading or a column header - as its text exactly as written, including a number or a
+                  boolean such as 2024 or true.
+                justification: |
+                  A section named 2024 or an output named 10 is ordinary text to the author; rejecting it, or reading it
+                  as another value, would force needless quoting.
+                tests:
+                  - ConfigFile_Load_NumberAndBooleanScalars_ReadAsWrittenText
+
+              - id: DictionaryMarkCore-ConfigFile-ConfigTableInvariants
+                title: >-
+                  The ConfigTable record shall reject an index below 1, a null or empty input list or one holding a null
+                  or blank pattern, a null or blank output, and null settings, both when it is constructed and when it is
+                  copied with changed values.
+                justification: |
+                  A table is public data that callers can build themselves; a table that breaks these rules could not be
+                  turned into a job, so it must fail where it is made.
+                tests:
+                  - ConfigTable_Constructor_InvalidValues_Throw
+                  - ConfigTable_Constructor_NullInputs_ThrowsArgumentNullException
+                  - ConfigTable_With_InvalidValue_Throws

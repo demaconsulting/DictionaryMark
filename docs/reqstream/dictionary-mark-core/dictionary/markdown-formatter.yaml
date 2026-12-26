@@ -68,6 +68,19 @@ sections:
                   - MarkdownFormatter_Format_InvisibleEntry_IsOmitted
                   - MarkdownFormatter_Format_Metadata_IsNotRendered
 
+              - id: DictionaryMarkCore-Formatter-EmptyInput
+                title: >-
+                  The MarkdownFormatter class shall format an empty list of entries as a table with its header row,
+                  separator row and a single row of N/A cells in table format, and with no bullet lines in bullet
+                  format.
+                justification: |
+                  An empty pipe table without data rows is not rendered as a table by every Markdown renderer, so the
+                  placeholder row keeps it valid; a bullet list has no such constraint, so an empty list stays empty.
+                tests:
+                  - MarkdownFormatter_Format_EmptyTableEntries_EmitsNaRow
+                  - MarkdownFormatter_FormatDeprecated_Empty_HasNotApplicableRow
+                  - MarkdownFormatter_Format_EmptyEntries_ReturnsEmptyOutput
+
               - id: DictionaryMarkCore-Formatter-Deprecated
                 title: >-
                   The MarkdownFormatter class shall format deprecated entries as a table with the
@@ -80,7 +93,6 @@ sections:
                   - MarkdownFormatter_FormatDeprecated_TableWithoutWhere_HasTwoColumns
                   - MarkdownFormatter_FormatDeprecated_CustomHeaders_AreUsed
                   - MarkdownFormatter_FormatDeprecated_BulletsAndPipes_AreRendered
-                  - MarkdownFormatter_FormatDeprecated_Empty_HasNotApplicableRow
 
               - id: DictionaryMarkCore-Formatter-ColumnWidths
                 title: >-
@@ -97,6 +109,18 @@ sections:
                   - MarkdownFormatter_Format_TableWithoutColumnWidths_UsesDefaultSeparator
                   - MarkdownFormatter_Format_BulletsWithColumnWidths_Unchanged
                   - MarkdownFormatter_Format_ColumnWidthCountMismatch_ThrowsArgumentException
+
+              - id: DictionaryMarkCore-Formatter-ColumnWidthsPositive
+                title: >-
+                  The MarkdownFormatter class shall reject table output whose column widths include zero or a negative
+                  value with an ArgumentException, while ignoring the widths of bullet output.
+                justification: |
+                  Column widths are relative weights; a zero or negative weight cannot size a column, and an all-zero
+                  set has no total to divide by, while bullet output has no columns to size.
+                tests:
+                  - MarkdownFormatter_Format_NonPositiveColumnWidths_ThrowsArgumentException
+                  - MarkdownFormatter_FormatDeprecated_NonPositiveColumnWidths_ThrowsArgumentException
+                  - MarkdownFormatter_Format_BulletsWithNonPositiveWidths_IgnoresWidths
 
               - id: DictionaryMarkCore-Formatter-ColumnWidthsDeprecated
                 title: >-

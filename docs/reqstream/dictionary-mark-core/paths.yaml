@@ -12,34 +12,57 @@ sections:
         requirements:
           - id: DictionaryMarkCore-Paths-FileMatching
             title: >-
-              The Paths subsystem shall match literal paths and glob patterns to files against a base directory,
-              returning a sorted, deduplicated list and failing with an error that names the pattern when a pattern
-              matches nothing.
+              The Paths subsystem shall match literal paths and glob patterns, relative or absolute, to the full paths
+              of existing files against a base directory.
             justification: |
-              Glob patterns let users name many dictionary files concisely; deterministic results and a precise error
-              for a pattern that matches nothing keep generated glossaries complete and reproducible.
+              Glob patterns let users name many dictionary files concisely, while literal paths name one file; both are
+              written relative to a directory other than the working directory.
             children:
               - DictionaryMarkCore-GlobMatcher-GetFiles
+              - DictionaryMarkCore-GlobMatcher-GetFilesNoMatch
+              - DictionaryMarkCore-GlobMatcher-ResolvePaths
+              - DictionaryMarkCore-GlobMatcher-UncPaths
               - DictionaryMarkCore-GlobMatcher-NullCollectionRejection
               - DictionaryMarkCore-GlobMatcher-InvalidPatternRejection
-              - DictionaryMarkCore-GlobMatcher-StrictResolve
               - DictionaryMarkCore-GlobMatcher-EnvironmentVariables
             tests:
+              - PathsSubsystem_FileMatching_LiteralAndGlob_ResolvedAgainstBaseDirectory
               - PathsSubsystem_GlobMatcher_ResolvesFiles
+
+          - id: DictionaryMarkCore-Paths-FileMatchingOrder
+            title: >-
+              The Paths subsystem shall return each matched file once, in case-insensitive order, whatever the order and
+              overlap of the patterns.
+            justification: |
+              Deterministic results keep generated glossaries reproducible regardless of how the patterns are written.
+            children:
+              - DictionaryMarkCore-GlobMatcher-ResultOrder
+              - DictionaryMarkCore-GlobMatcher-CaseDistinctResults
+            tests:
+              - PathsSubsystem_FileMatching_DuplicatesAndOrder_SortedAndDeduplicated
+
+          - id: DictionaryMarkCore-Paths-FileMatchingNoMatch
+            title: >-
+              The Paths subsystem shall fail strict matching with an error that names the pattern as written when a glob
+              pattern matches no file, and the full path when a literal file does not exist.
+            justification: |
+              A path or glob that matches nothing must never silently produce an empty or partial glossary, and the
+              error must tell the author which entry to fix.
+            children:
+              - DictionaryMarkCore-GlobMatcher-StrictResolve
+            tests:
+              - PathsSubsystem_FileMatching_UnmatchedPattern_FailsNamingThePattern
 
           - id: DictionaryMarkCore-Paths-PathResolution
             title: >-
               The Paths subsystem shall resolve user-written input patterns, output paths and directories against a
-              caller-supplied base directory, expanding ${VAR} references and supporting parent-directory segments,
-              and shall detect ${VAR} references without reading the environment.
+              caller-supplied base directory, expanding ${VAR} references and supporting parent-directory segments.
             justification: |
               Paths come from command lines, configuration files and library callers, relative to different
-              directories; one shared resolution makes them behave the same everywhere, and detecting a reference
-              without expanding it lets a caller refuse it in untrusted text.
+              directories; one shared resolution makes them behave the same everywhere.
             children:
               - DictionaryMarkCore-PathResolver-ResolvePath
               - DictionaryMarkCore-PathResolver-EnvironmentVariables
-              - DictionaryMarkCore-PathResolver-EnvironmentReferenceDetection
               - DictionaryMarkCore-PathResolver-GlobCombine
               - DictionaryMarkCore-PathResolver-NullValidation
               - DictionaryMarkCore-PathResolver-ExistingDirectory
@@ -48,4 +71,16 @@ sections:
             tests:
               - PathsSubsystem_PathResolution_ParentSegments_ResolvesFiles
               - PathsSubsystem_PathResolution_RootDirectoryWithParentSegments_ResolvesFiles
+              - PathsSubsystem_EnvironmentVariables_DetectedThenExpandedForMatching
+
+          - id: DictionaryMarkCore-Paths-EnvironmentReferenceDetection
+            title: >-
+              The Paths subsystem shall detect ${VAR} references in a path without reading the environment.
+            justification: |
+              Detecting a reference without expanding it lets a caller refuse it in untrusted text without learning
+              whether the variable is defined.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-PathResolver-EnvironmentReferenceDetection
+            tests:
               - PathsSubsystem_EnvironmentVariables_DetectedThenExpandedForMatching

@@ -34,6 +34,17 @@ sections:
                   - TableJob_Create_BulletsWithMismatchedWidths_IgnoresWidths
                   - TableJob_Create_TableWithMatchingWidths_SetsColumnWidths
 
+              - id: DictionaryMarkCore-TableJob-ColumnWidthsPositive
+                title: >-
+                  The TableJob unit shall reject, with an ArgumentException naming the job and the width, a table job
+                  whose column widths include zero or a negative value, while accepting a width of 1.
+                justification: |
+                  Column widths are relative weights, so a zero or negative weight cannot size a column; rejecting it
+                  when the job is built stops a broken table before it runs.
+                tests:
+                  - TableJob_Create_NonPositiveColumnWidth_ThrowsNamingJob
+                  - TableJob_Create_ColumnWidthOfOne_IsAccepted
+
               - id: DictionaryMarkCore-TableJob-DeprecatedTermHeader
                 title: >-
                   The TableJob unit shall use the term header "Not used" for deprecated tables when no layer
@@ -84,16 +95,18 @@ sections:
                 title: >-
                   The TableJob unit shall reject a job without input patterns, with a null input pattern list or
                   pattern, or without a configuration file, and shall keep its own copy of the input patterns it is
-                  given.
+                  given, exposing them read-only.
                 justification: |
                   A job without inputs cannot generate anything and must fail when it is built, not when it runs; a job
-                  is immutable, so a caller changing its list afterwards must not change the job.
+                  is immutable, so neither a caller changing its list afterwards nor code writing to the exposed list
+                  may change the job.
                 tests:
                   - TableJob_ForInputs_NoInputs_Throws
                   - TableJob_Create_NoInputs_Throws
                   - TableJob_Create_NullInputList_ThrowsArgumentNullException
                   - TableJob_Create_NullInputPattern_ThrowsArgumentException
                   - TableJob_Create_InputList_IsCopied
+                  - TableJob_InputPatterns_CannotBeChangedThroughTheExposedList
                   - TableJob_FromConfigFile_NullConfig_ThrowsArgumentNullException
 
               - id: DictionaryMarkCore-TableJob-IndexRange

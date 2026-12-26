@@ -27,6 +27,10 @@ sections:
               - DictionaryMarkCore-ConfigFile-TablesStructure
               - DictionaryMarkCore-ConfigFile-KeyValidation
               - DictionaryMarkCore-ConfigFile-ValueValidation
+              - DictionaryMarkCore-ConfigFile-ScalarText
+              - DictionaryMarkCore-ConfigFile-RootErrors
+              - DictionaryMarkCore-ConfigFile-RootInTable
+              - DictionaryMarkCore-ConfigFile-ConfigTableInvariants
             tests:
               - ConfigurationSubsystem_FromConfigFile_TablesBecomeJudgedJobs
               - ConfigurationSubsystem_FromConfigFile_ColumnWidthMismatch_ThrowsNamingFileAndTable
@@ -35,7 +39,8 @@ sections:
             title: >-
               The Configuration subsystem shall make one labeled table job per table of a loaded configuration file,
               in file order, and one unlabeled job from input patterns, an optional output path and optional settings
-              that a caller names, rejecting a job without inputs and column widths that do not match the table.
+              that a caller names, rejecting a job without inputs and column widths whose count does not match the
+              table or that include a width that is not positive.
             justification: |
               The generator runs jobs, not files: every source of work - a configuration file or a caller's own paths -
               must end up as the same kind of job, and a job that cannot be generated must be rejected before it runs.
@@ -45,11 +50,13 @@ sections:
               - DictionaryMarkCore-TableJob-Inputs
               - DictionaryMarkCore-TableJob-IndexRange
               - DictionaryMarkCore-TableJob-ColumnWidthsCount
+              - DictionaryMarkCore-TableJob-ColumnWidthsPositive
               - DictionaryMarkCore-TableJob-ColumnWidthsCopied
             tests:
               - ConfigurationSubsystem_FromConfigFile_TablesBecomeJudgedJobs
               - ConfigurationSubsystem_FromConfigFile_NoTables_CallerBuildsRelocatedJob
               - ConfigurationSubsystem_FromConfigFile_ColumnWidthMismatch_ThrowsNamingFileAndTable
+              - ConfigurationSubsystem_FromConfigFile_NonPositiveColumnWidth_ThrowsNamingFileAndTable
 
           - id: DictionaryMarkCore-Configuration-Precedence
             title: >-
@@ -100,15 +107,44 @@ sections:
           - id: DictionaryMarkCore-Configuration-EnvironmentReferences
             title: >-
               The Configuration subsystem shall, when the caller disallows environment references, refuse a ${VAR}
-              reference in the root key, an input pattern or an output path of a configuration file with an error that
-              names the file, the table and the key but reveals nothing about any variable, and shall otherwise expand
-              such references.
+              reference in a table's input pattern or output path with an error that names the file, the table and the
+              key but reveals nothing about any variable.
             justification: |
               The content of a configuration file is not trusted; a ${VAR} reference in one of its paths could read the
               process environment and leak it through a file name or an error message. The caller, which knows how far
-              it trusts the file, decides.
+              it trusts the file, decides; naming the table and the key lets the author find the reference.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-ConfigFile-EnvironmentReferencesTables
+              - DictionaryMarkCore-ConfigFile-EnvironmentReferencesNoLeak
+              - DictionaryMarkCore-ConfigFile-EnvironmentReferencesLiteralText
+            tests:
+              - ConfigurationSubsystem_EnvironmentReferences_TableRefusalNamesFileTableAndKey
+
+          - id: DictionaryMarkCore-Configuration-EnvironmentReferencesRoot
+            title: >-
+              The Configuration subsystem shall, when the caller disallows environment references, refuse a ${VAR}
+              reference in the top-level root key with an error that names the file and the key root, names no table,
+              and reveals nothing about any variable.
+            justification: |
+              The root key moves every relative path of the file, so a reference in it is as dangerous as one in a
+              table path; a top-level root belongs to no table, so the error names only the file and the key.
             tags: [security]
             children:
               - DictionaryMarkCore-ConfigFile-EnvironmentReferences
+              - DictionaryMarkCore-ConfigFile-EnvironmentReferencesNoLeak
+            tests:
+              - ConfigurationSubsystem_EnvironmentReferences_RootRefusalNamesFileAndKey
+              - ConfigurationSubsystem_EnvironmentReferences_ExpandedOrRefused
+
+          - id: DictionaryMarkCore-Configuration-EnvironmentReferencesExpanded
+            title: >-
+              The Configuration subsystem shall expand a ${VAR} reference in the root key of a configuration file when
+              the caller allows environment references.
+            justification: |
+              A trusted configuration file may name a machine-specific root folder through an environment variable, as
+              a command line can.
+            children:
+              - DictionaryMarkCore-ConfigFile-EnvironmentReferencesAllowed
             tests:
               - ConfigurationSubsystem_EnvironmentReferences_ExpandedOrRefused

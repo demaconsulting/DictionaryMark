@@ -67,8 +67,8 @@ sections:
               - id: DictionaryMarkCore-YamlLoader-RichEntries
                 title: >-
                   The YamlDictionaryLoader class shall load an approved-term entry given as either a
-                  definition string or an object with definition, pos, variants and visible fields,
-                  applying the defaults noun, no variants and visible.
+                  definition string or an object with definition, pos, variants (one string or a list of
+                  strings) and visible fields, applying the defaults noun, no variants and visible.
                 justification: |
                   A single YAML file must serve both the generated glossary and other tools that need
                   part of speech and alternate spellings, while flat term/definition files keep working.
@@ -76,6 +76,7 @@ sections:
                   - YamlDictionaryLoader_Load_PlainString_HasDefaultMetadata
                   - YamlDictionaryLoader_Load_ObjectEntry_ReadsAllFields
                   - YamlDictionaryLoader_Load_PosString_VisibleString_Accepted
+                  - YamlDictionaryLoader_Load_VariantsAsSingleString_IsOneVariant
                   - YamlDictionaryLoader_Load_Term_IsWhitespaceNormalized
 
               - id: DictionaryMarkCore-YamlLoader-DefinitionRequired
@@ -102,6 +103,7 @@ sections:
                 tests:
                   - YamlDictionaryLoader_Load_UnknownKey_Throws
                   - YamlDictionaryLoader_Load_InvalidFieldValue_Throws
+                  - YamlDictionaryLoader_Load_VariantsAsMapping_ThrowsNamingStringOrList
                   - YamlDictionaryLoader_Load_EmptyTerm_Throws
                   - YamlDictionaryLoader_Load_SequenceValue_Throws
 
@@ -115,18 +117,27 @@ sections:
                 tests:
                   - YamlDictionaryLoader_LoadDeprecated_ValidEntries_ReturnsEntries
                   - YamlDictionaryLoader_LoadDeprecated_Invalid_Throws
-                  - DictionaryEntry_Constructor_TermAndDefinition_HasDefaultMetadata
-                  - DictionaryEntry_Constructor_FullMetadata_SetsProperties
-                  - DictionaryEntry_Constructor_NullDefinition_ThrowsArgumentNullException
 
               - id: DictionaryMarkCore-YamlLoader-Content
                 title: >-
                   The YamlDictionaryLoader class shall load approved-term and deprecated-term entries from the bytes of
-                  a file that were already read, decoding them as UTF-8 unless a byte order mark names another
-                  encoding, with the same entries, validation and source as loading the file by its path.
+                  a file that were already read, with the same entries, validation and source as loading the file by
+                  its path.
                 justification: |
                   A caller that judged a file through the file-access policy must parse exactly the bytes it judged,
                   rather than reading the file again by name.
+                tests:
+                  - YamlDictionaryLoader_Load_Content_EqualsPathOverload
+                  - YamlDictionaryLoader_LoadDeprecated_Content_EqualsPathOverload
+
+              - id: DictionaryMarkCore-YamlLoader-Encoding
+                title: >-
+                  The YamlDictionaryLoader class shall decode a dictionary file, whether read by its path or given as
+                  bytes, as UTF-8 unless a byte order mark names another encoding, accepting UTF-8 with or without a
+                  byte order mark and UTF-16 with one.
+                justification: |
+                  Dictionary files are written by editors on every platform; non-ASCII terms such as "Café" must load
+                  the same whichever of these common encodings the editor chose.
                 tests:
                   - YamlDictionaryLoader_Load_Content_EqualsPathOverload
                   - YamlDictionaryLoader_LoadDeprecated_Content_EqualsPathOverload

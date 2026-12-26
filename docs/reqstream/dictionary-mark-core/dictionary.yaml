@@ -21,6 +21,8 @@ sections:
               - DictionaryMarkCore-YamlLoader-DefinitionRequired
               - DictionaryMarkCore-YamlLoader-FieldValidation
               - DictionaryMarkCore-YamlLoader-Deprecated
+              - DictionaryMarkCore-YamlLoader-Content
+              - DictionaryMarkCore-YamlLoader-Encoding
               - DictionaryMarkCore-YamlLoader-FormatException
             tests:
               - DictionarySubsystem_BulletGeneration_ValidYaml_GeneratesBulletMarkdown
@@ -34,6 +36,7 @@ sections:
             children:
               - DictionaryMarkCore-ConflictDetector-Detect
               - DictionaryMarkCore-ConflictDetector-CaseInsensitive
+              - DictionaryMarkCore-ConflictDetector-WhitespaceNormalization
               - DictionaryMarkCore-ConflictDetector-Deduplication
               - DictionaryMarkCore-ConflictDetector-NullRejection
               - DictionaryMarkCore-ConflictDetector-FieldWise
@@ -53,6 +56,7 @@ sections:
               - DictionaryMarkCore-Formatter-Sorting
               - DictionaryMarkCore-Formatter-Deduplication
               - DictionaryMarkCore-Formatter-HiddenEntries
+              - DictionaryMarkCore-Formatter-EmptyInput
               - DictionaryMarkCore-Formatter-Deprecated
             tests:
               - DictionarySubsystem_BulletGeneration_ValidYaml_GeneratesBulletMarkdown
@@ -71,6 +75,7 @@ sections:
               - DictionaryMarkCore-DictionaryGenerator-ConflictReporting
               - DictionaryMarkCore-DictionaryGenerator-OutputRouting
               - DictionaryMarkCore-DictionaryGenerator-StrictInputs
+              - DictionaryMarkCore-DictionaryGenerator-CaseDistinctInputs
               - DictionaryMarkCore-DictionaryGenerator-RichEntries
               - DictionaryMarkCore-DictionaryGenerator-DeprecatedKind
               - DictionaryMarkCore-DictionaryGenerator-OutputDirectories
@@ -82,16 +87,28 @@ sections:
           - id: DictionaryMarkCore-Dictionary-ColumnWidths
             title: >-
               The Dictionary subsystem shall size generated table columns in proportion to the requested column
-              widths, rescaling for deprecated tables without a Where column.
+              widths.
             justification: |
               Proportional columns keep long definitions readable when tables are rendered to fixed-width
               pages.
             children:
               - DictionaryMarkCore-Formatter-ColumnWidths
-              - DictionaryMarkCore-Formatter-ColumnWidthsDeprecated
+              - DictionaryMarkCore-Formatter-ColumnWidthsPositive
               - DictionaryMarkCore-DictionaryGenerator-ColumnWidths
             tests:
               - DictionarySubsystem_TableGeneration_ColumnWidths_GeneratesProportionalSeparator
+
+          - id: DictionaryMarkCore-Dictionary-ColumnWidthsDeprecated
+            title: >-
+              The Dictionary subsystem shall size a deprecated-terms table by all 3 column widths when it has a Where
+              column, and otherwise by the first 2 widths rescaled over their own total.
+            justification: |
+              The Where column is only shown when a term needs it, so the remaining columns must still fill the table
+              in the requested ratio.
+            children:
+              - DictionaryMarkCore-Formatter-ColumnWidthsDeprecated
+            tests:
+              - DictionarySubsystem_DeprecatedTable_ColumnWidths_RescaledWithoutWhereAndAllThreeWithWhere
 
           - id: DictionaryMarkCore-Dictionary-TableJobs
             title: >-
@@ -103,43 +120,102 @@ sections:
             children:
               - DictionaryMarkCore-DictionaryGenerator-TableJobs
               - DictionaryMarkCore-DictionaryGenerator-JobErrors
+              - DictionaryMarkCore-DictionaryGenerator-JobLabels
+              - DictionaryMarkCore-DictionaryGenerator-JobsFailedSummary
               - DictionaryMarkCore-DictionaryGenerator-JobPaths
             tests:
               - DictionarySubsystem_Generation_MultipleJobs_GeneratesEachOutput
 
           - id: DictionaryMarkCore-Dictionary-FileAccess
             title: >-
-              The Dictionary subsystem shall read every input file of a configuration-file table job through the
-              file-access policy of the run, parsing exactly the bytes the policy approved, shall judge a literal
-              input before looking it up, shall refuse an input
-              pattern that breaks a never-list rule before any of its folders is listed, shall check the job's
-              output path by the same policy before creating anything, shall fail only that job when a path is
-              refused (with a file-access-denied error when the policy denies it, or with a read or write error for
-              any other refusal), and shall read and write the paths of a trusted job without judging them,
-              except as required by DictionaryMarkCore-Dictionary-FileAccessConfigRoot.
+              The Dictionary subsystem shall judge every input file of a configuration-file table job by the
+              file-access policy of the run before parsing it, and shall fail the job with a file-access-denied error
+              when the policy denies an input.
             justification: |
-              The dictionary pipeline is where table inputs are read and outputs are written, so it is where the
-              policy must be applied; a refusal must not stop the other jobs, and configuration content must not
-              learn whether a file it may not read exists.
+              The dictionary pipeline is where table inputs are read, so it is where the policy must be applied to
+              them; a caller must be able to tell a refusal from an ordinary read failure.
+            tags: [security]
             children:
               - DictionaryMarkCore-DictionaryGenerator-FileAccessInputs
-              - DictionaryMarkCore-DictionaryGenerator-FileAccessOutputs
-              - DictionaryMarkCore-DictionaryGenerator-FileAccessPatterns
+              - DictionaryMarkCore-DictionaryGenerator-JudgedBytes
+              - DictionaryMarkCore-DictionaryGenerator-RefusalFailsJob
               - DictionaryMarkCore-YamlLoader-Content
             tests:
               - DictionarySubsystem_FileAccess_ConfigJobOutsideRoots_DeniedAndOtherJobsRun
-              - DictionarySubsystem_FileAccess_NetworkPattern_RefusedAndOtherJobsRun
+
+          - id: DictionaryMarkCore-Dictionary-FileAccessLiteralBeforeLookup
+            title: >-
+              The Dictionary subsystem shall judge a literal input of a configuration-file table job before looking it
+              up, so a missing file outside the allowed folders is denied while a missing file inside them is reported
+              as not found.
+            justification: |
+              Configuration content must not learn whether a file it may not read exists.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-LiteralBeforeLookup
+            tests:
               - DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup
+
+          - id: DictionaryMarkCore-Dictionary-FileAccessPatternNeverList
+            title: >-
+              The Dictionary subsystem shall refuse an input pattern of a configuration-file table job that breaks a
+              never-list rule before any of its folders is listed.
+            justification: |
+              Listing a pattern on a network share would contact the host before any match could be judged.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-FileAccessPatterns
+            tests:
+              - DictionarySubsystem_FileAccess_NetworkPattern_RefusedAndOtherJobsRun
+
+          - id: DictionaryMarkCore-Dictionary-FileAccessOutputs
+            title: >-
+              The Dictionary subsystem shall check the output path of a configuration-file table job by the file-access
+              policy of the run before creating any file or folder for it.
+            justification: |
+              A refused output must leave no trace on disk.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-FileAccessOutputs
+              - DictionaryMarkCore-DictionaryGenerator-OutputTextBeforeNormalization
+              - DictionaryMarkCore-DictionaryGenerator-OutputRefusalKinds
+            tests:
+              - DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths
+
+          - id: DictionaryMarkCore-Dictionary-FileAccessFailsOnlyJob
+            title: >-
+              The Dictionary subsystem shall fail only the job whose path is refused, and shall still generate the other
+              jobs of the run.
+            justification: |
+              One refused table must not hide the results of the others.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-JobErrors
+            tests:
+              - DictionarySubsystem_FileAccess_ConfigJobOutsideRoots_DeniedAndOtherJobsRun
+              - DictionarySubsystem_FileAccess_NetworkPattern_RefusedAndOtherJobsRun
+
+          - id: DictionaryMarkCore-Dictionary-FileAccessTrustedPaths
+            title: >-
+              The Dictionary subsystem shall read and write, without judging them, the paths of a caller's own job and
+              the absolute paths of a job whose base directory is a configuration file's root key.
+            justification: |
+              The paths a caller chose on purpose stay usable under any policy; only what configuration content names
+              or moves is untrusted.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-TrustedInputsByName
+            tests:
+              - DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged
 
           - id: DictionaryMarkCore-Dictionary-FileAccessConfigRoot
             title: >-
               The Dictionary subsystem shall read and write the relative input patterns and output path of a
               command-line job that the configuration file's root key relocates through the file-access policy of the
-              run, as it does for a configuration-file table job, and shall leave the other paths of a caller's
-              job not judged.
+              run, as it does for a configuration-file table job.
             justification: |
               A path the untrusted configuration file moved is as untrusted as a path it names; the dictionary pipeline
-              is where the policy is applied, so it must apply it to those paths too, while the paths the caller chose stay trusted.
+              is where the policy is applied, so it must apply it to those paths too.
             tags: [security]
             children:
               - DictionaryMarkCore-DictionaryGenerator-FileAccessConfigRoot
@@ -148,11 +224,11 @@ sections:
 
           - id: DictionaryMarkCore-Dictionary-FileAccessWrittenPaths
             title: >-
-              The Dictionary subsystem shall name a path of a configuration-file table job, or of a caller's job
-              that the configuration file's root key relocates, in every message about it (denied, not found, unreadable,
+              The Dictionary subsystem shall name a path of a configuration-file table job, or of a caller's job that
+              the configuration file's root key relocates, in every message about it (denied, not found, unreadable,
               invalid YAML, conflicting inputs, refused or failed output) as it was written, a glob match relative to
               the job's base directory, and never as an absolute path on the host, while keeping the file-access-denied
-              keyword and the job label, and shall keep naming the paths of the other trusted jobs in full.
+              keyword and the job label.
             justification: |
               The pipeline is where the messages are written, and the paths it judges come from untrusted configuration
               content whose author may be shown the messages; they must not reveal the layout of the machine that ran
@@ -163,3 +239,19 @@ sections:
             tests:
               - DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths
               - DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup
+              - DictionarySubsystem_FileAccess_InvalidYamlInJudgedInput_MessageShowsWrittenPath
+              - DictionarySubsystem_FileAccess_ConflictBetweenJudgedInputs_MessageShowsWrittenPaths
+              - DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath
+              - DictionarySubsystem_FileAccess_FailedJudgedOutput_MessageShowsWrittenPath
+
+          - id: DictionaryMarkCore-Dictionary-TrustedPathsInFull
+            title: >-
+              The Dictionary subsystem shall name the paths of a trusted job by their full paths in every message about
+              them (not found, invalid YAML, conflicting inputs, failed output).
+            justification: |
+              A trusted job's messages go to the caller who chose the paths, and the full path names exactly the file
+              that failed.
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathMessages
+            tests:
+              - DictionarySubsystem_FileAccess_TrustedJobPaths_MessagesShowFullPath

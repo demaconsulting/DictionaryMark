@@ -29,6 +29,19 @@ sections:
                 tests:
                   - ConflictDetector_Detect_CaseInsensitiveConflict_Detected
 
+              - id: DictionaryMarkCore-ConflictDetector-WhitespaceNormalization
+                title: >-
+                  The ConflictDetector class shall compare approved and deprecated terms with leading and trailing
+                  white space removed and every run of white space inside them treated as one space, naming a
+                  conflict by the term as written in the entry whose source comes first.
+                justification: |
+                  Terms that differ only in spacing name the same thing to a reader; comparing them as written would
+                  let a direct API caller pass "term" and " term " with different definitions without a conflict.
+                tests:
+                  - ConflictDetector_Detect_TermsDifferingOnlyInWhitespace_AreComparedAsOneTerm
+                  - ConflictDetector_Detect_IdenticalAfterWhitespaceNormalization_NoConflict
+                  - ConflictDetector_Detect_DeprecatedTermsDifferingOnlyInWhitespace_AreComparedAsOneTerm
+
               - id: DictionaryMarkCore-ConflictDetector-Deduplication
                 title: >-
                   The ConflictDetector class shall treat identical term-definition pairs as allowed

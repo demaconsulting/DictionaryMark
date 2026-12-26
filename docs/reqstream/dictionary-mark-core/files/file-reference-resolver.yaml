@@ -164,33 +164,59 @@ sections:
 
               - id: DictionaryMarkCore-FileReferenceResolver-Limits
                 title: >-
-                  The FileReferenceResolver class shall, under every policy, read at most the configured number of
-                  bytes of a file (16 MiB by default), accepting exactly the limit, refusing a longer file with
-                  TooLarge, and stopping a stream that never ends one chunk past the limit.
+                  The FileReferenceResolver class shall, under every policy, accept a file of exactly the configured
+                  number of bytes (16 MiB by default) and refuse a longer file with TooLarge, reading at most one byte
+                  past the limit, also from a stream that never ends.
                 justification: |
                   A configuration file is untrusted input; the size of the files it reads bounds memory whatever the
-                  host's policy.
+                  host's policy, and one extra byte is all it takes to prove that a file is too long.
                 tests:
                   - FileReferenceResolver_Resolve_MaxFileBytesAtLimitAndOneOver
                   - FileReferenceResolver_ReadBounded_EndlessStream_StopsAtTheBound
+                  - FileReferenceResolver_ReadBounded_FileOneByteOverTheLimit_ReadsAtMostOneExtraByte
 
               - id: DictionaryMarkCore-FileReferenceResolver-Cache
                 title: >-
-                  The FileReferenceResolver class shall open each distinct path at most once per instance,
-                  remembering a miss and a failure as well as a file, shall return the same file instance for every
-                  spelling of one path that has the same full path, shall keep paths and trusted folders that differ
-                  only in letter case as separate cache entries on every platform, and shall not read a file again
-                  after it changed.
+                  The FileReferenceResolver class shall open each distinct full path at most once per instance,
+                  remembering a path for which no file exists as well as a file that was read.
                 justification: |
                   Repeated reads would multiply the cost of a hostile input and let a file change between two reads
-                  of one operation. Whether a folder is case-sensitive cannot be told, so two paths that differ only
-                  in letter case may be two files; sharing an entry would let one reuse the other's bytes or captured
-                  folder location.
+                  of one operation.
                 tests:
                   - FileReferenceResolver_Resolve_SameFileTwice_IsOpenedOnceAndReturnsTheSameInstance
+                  - FileReferenceResolver_Resolve_CachedFile_IsReCheckedOnEveryResolveButReadOnce
+
+              - id: DictionaryMarkCore-FileReferenceResolver-CacheSameFullPath
+                title: >-
+                  The FileReferenceResolver class shall return the same file instance for every spelling of a reference
+                  that resolves to the same full path, whatever its separators and . or .. segments.
+                justification: |
+                  Two spellings of one path name one file, so they must share one read and one result.
+                tests:
+                  - FileReferenceResolver_Resolve_BackslashesAndDotSegments_NameOneFile
+                  - FileReferenceResolver_Resolve_SameFileTwice_IsOpenedOnceAndReturnsTheSameInstance
+
+              - id: DictionaryMarkCore-FileReferenceResolver-CacheCaseDistinct
+                title: >-
+                  The FileReferenceResolver class shall keep paths, and trusted folders, that differ only in letter case
+                  as separate cache entries on every platform.
+                justification: |
+                  Whether a folder is case-sensitive cannot be told, so two paths that differ only in letter case may be
+                  two files; sharing an entry would let one reuse the other's bytes or captured folder location.
+                tests:
                   - FileReferenceResolver_Resolve_SpellingsDifferingOnlyInCase_AreSeparateCacheEntries
                   - "ubuntu@FileReferenceResolver_Resolve_FilesDifferingOnlyInCase_AreReadSeparatelyWhereTheFolderIsCaseSensitive"
                   - FileReferenceResolver_Resolve_AnchorsDifferingOnlyInCase_AreCapturedSeparately
+
+              - id: DictionaryMarkCore-FileReferenceResolver-CacheNoReread
+                title: >-
+                  The FileReferenceResolver class shall return the bytes it first read for a cached file, without reading
+                  the file again after it changed.
+                justification: |
+                  One operation must see one version of each file; a second read could see different content than the
+                  first.
+                tests:
+                  - FileReferenceResolver_Resolve_SameFileTwice_IsOpenedOnceAndReturnsTheSameInstance
 
               - id: DictionaryMarkCore-FileReferenceResolver-Failures
                 title: >-
@@ -215,36 +241,100 @@ sections:
               - id: DictionaryMarkCore-FileReferenceResolver-OutputPath
                 title: >-
                   The FileReferenceResolver class shall check an output path without creating, writing or reading
-                  anything, applying in order: the path-text refusals; the policy's check of the path as written,
-                  before anything is opened; for an existing directory entry at the path (a link, including a dangling
-                  link, counting as one), the open and inspection of that entry, refusing an entry that cannot be
-                  opened and one that is not a regular file; for an output that does not exist yet, a real path made
-                  of the real location of its deepest existing folder followed by the rest of the path, refusing as
-                  CannotRead a folder above it that is a link whose target cannot be resolved; on Windows,
-                  the NetworkPath refusal of a local path whose real path is a network location; the
-                  RealPathUnavailable refusal when a restrictive policy needs a real path that cannot be determined;
-                  and the policy's check of the real path.
+                  anything at it or above it.
                 justification: |
                   An output named by a configuration file must be held to the rules of an input before any folder is
-                  created, so a refused output writes nothing; an output that does not exist yet has no open file to
-                  judge, so its folder is judged instead.
+                  created, so the check itself must leave no trace, whether it allows the output or refuses it.
                 tests:
-                  - FileReferenceResolver_CheckOutputPath_NullPath_Throws
                   - FileReferenceResolver_CheckOutputPath_InsideRootsWithMissingParents_IsAllowedAndCreatesNothing
                   - FileReferenceResolver_CheckOutputPath_ExistingFileInsideRoots_IsAllowedAndUnchanged
-                  - FileReferenceResolver_CheckOutputPath_OutsideRoots_IsAccessDeniedBeforeAnyOpen
+
+              - id: DictionaryMarkCore-FileReferenceResolver-OutputArguments
+                title: >-
+                  The FileReferenceResolver class shall reject a null output path with ArgumentNullException and refuse
+                  to check an output path with InvalidOperationException when no base directory is configured.
+                justification: |
+                  An output cannot be judged without a trusted origin, and a programming error must fail at the call
+                  that made it.
+                tests:
+                  - FileReferenceResolver_CheckOutputPath_NullPath_Throws
+                  - FileReferenceResolver_CheckOutputPath_NoBaseDirectory_ThrowsInvalidOperationException
+
+              - id: DictionaryMarkCore-FileReferenceResolver-OutputPathText
+                title: >-
+                  The FileReferenceResolver class shall refuse an output path by the path-text refusals it applies to a
+                  referenced path, under every policy, before any other check.
+                justification: |
+                  A network location, a device or an alternate data stream is never a safe output, whatever the host's
+                  policy.
+                tests:
                   - FileReferenceResolver_CheckOutputPath_NeverListText_IsRefusedUnderAllowAll
                   - "windows@FileReferenceResolver_CheckOutputPath_DeviceName_IsInvalidPathOnWindows"
+
+              - id: DictionaryMarkCore-FileReferenceResolver-OutputPolicyFirst
+                title: >-
+                  The FileReferenceResolver class shall let the policy refuse an output path as written before anything
+                  at the path is opened.
+                justification: |
+                  An output outside the allowed folders must never be touched, not even to inspect it.
+                tests:
+                  - FileReferenceResolver_CheckOutputPath_OutsideRoots_IsAccessDeniedBeforeAnyOpen
+
+              - id: DictionaryMarkCore-FileReferenceResolver-OutputExistingEntry
+                title: >-
+                  The FileReferenceResolver class shall open and inspect an existing directory entry at an output path,
+                  counting a link (also a dangling link) as an entry, and shall refuse an entry that cannot be opened
+                  with CannotRead and one that is not a regular file with NotARegularFile, under every policy.
+                justification: |
+                  Writing through a dangling link or to a folder or device would write somewhere the check never saw.
+                tests:
                   - FileReferenceResolver_CheckOutputPath_ExistingDirectory_IsNotARegularFile
+                  - FileReferenceResolver_CheckOutputPath_ExistingFileOpenFailure_IsCannotRead
+                  - FileReferenceResolver_CheckOutputPath_DanglingLinkAtOutput_IsRefusedUnderEveryPolicy
+
+              - id: DictionaryMarkCore-FileReferenceResolver-OutputMissingRealPath
+                title: >-
+                  The FileReferenceResolver class shall take as the real path of an output that does not exist yet the
+                  real location of its deepest existing folder followed by the rest of the path, refusing with
+                  CannotRead, under every policy, an output below a folder link whose target cannot be resolved.
+                justification: |
+                  An output that does not exist yet has no open file to judge, so its folder is judged instead; a link
+                  whose target is gone cannot be judged at all.
+                tests:
+                  - FileReferenceResolver_CheckOutputPath_MissingFileUnderParentLinkLeavingTheRoots_IsAccessDenied
+                  - FileReferenceResolver_CheckOutputPath_MissingFileUnderDirectoryLinkUnderNoSymlinks_IsAccessDenied
+                  - FileReferenceResolver_CheckOutputPath_DanglingLinkAboveMissingOutput_IsRefusedUnderEveryPolicy
+
+              - id: DictionaryMarkCore-FileReferenceResolver-OutputNetworkTarget
+                title: >-
+                  On Windows the FileReferenceResolver class shall refuse with NetworkPath an output path that is local
+                  as written but whose real path lies on a network share.
+                justification: |
+                  A link from a local folder to a share would make a configuration file write to the network where the
+                  host expected a local file.
+                tests:
+                  - "windows@FileReferenceResolver_CheckOutputPath_ParentOnNetworkShare_IsNetworkPath"
+
+              - id: DictionaryMarkCore-FileReferenceResolver-OutputRealPathUnavailable
+                title: >-
+                  The FileReferenceResolver class shall refuse an output path with RealPathUnavailable when a restrictive
+                  policy needs its real path and the real path cannot be determined.
+                justification: |
+                  A restrictive policy that cannot be applied must fail closed.
+                tests:
+                  - FileReferenceResolver_CheckOutputPath_RealPathUnavailable_IsRealPathUnavailable
+
+              - id: DictionaryMarkCore-FileReferenceResolver-OutputRealPathPolicy
+                title: >-
+                  The FileReferenceResolver class shall let the policy judge the real path of an output path, denying an
+                  output that is reached through a link the policy refuses.
+                justification: |
+                  A link inside the allowed folders can lead outside them; only the real path shows where the output
+                  would be written.
+                tests:
                   - FileReferenceResolver_CheckOutputPath_ExistingFileThroughDirectoryLinkUnderNoSymlinks_IsAccessDenied
                   - FileReferenceResolver_CheckOutputPath_MissingFileUnderParentLinkLeavingTheRoots_IsAccessDenied
                   - FileReferenceResolver_CheckOutputPath_MissingFileUnderDirectoryLinkUnderNoSymlinks_IsAccessDenied
-                  - FileReferenceResolver_CheckOutputPath_DanglingLinkAtOutput_IsRefusedUnderEveryPolicy
-                  - FileReferenceResolver_CheckOutputPath_DanglingLinkAboveMissingOutput_IsRefusedUnderEveryPolicy
-                  - FileReferenceResolver_CheckOutputPath_RealPathUnavailable_IsRealPathUnavailable
-                  - "windows@FileReferenceResolver_CheckOutputPath_ParentOnNetworkShare_IsNetworkPath"
-                  - FileReferenceResolver_CheckOutputPath_ExistingFileOpenFailure_IsCannotRead
-                  - FileReferenceResolver_CheckOutputPath_NoBaseDirectory_ThrowsInvalidOperationException
 
               - id: DictionaryMarkCore-FileReferenceResolver-PatternText
                 title: >-
