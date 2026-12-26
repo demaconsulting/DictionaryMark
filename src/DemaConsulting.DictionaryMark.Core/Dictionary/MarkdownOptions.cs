@@ -45,7 +45,10 @@ public sealed class MarkdownOptions
     /// <summary>Gets or initializes the Markdown heading level of the section heading (1-6, default: 1; other values are clamped).</summary>
     public int HeadingDepth { get; init; } = 1;
 
-    /// <summary>Gets or initializes the term column header (table format only).</summary>
+    /// <summary>
+    ///     Gets or initializes the term column header (table format only); default <c>Term</c>. For deprecated terms
+    ///     set <c>Not used</c> yourself, as the <see cref="MarkdownFormatter.FormatDeprecated"/> example shows.
+    /// </summary>
     public string TermHeader { get; init; } = "Term";
 
     /// <summary>Gets or initializes the definition column header (table format only).</summary>
@@ -54,7 +57,10 @@ public sealed class MarkdownOptions
     /// <summary>Gets or initializes the kind of entries being formatted; the default is <see cref="InputKind.Terms"/>.</summary>
     public InputKind Kind { get; init; } = InputKind.Terms;
 
-    /// <summary>Gets or initializes the "use instead" column header (deprecated kind, table format only).</summary>
+    /// <summary>
+    ///     Gets or initializes the "use instead" column header (deprecated kind, table format only); see the
+    ///     <see cref="MarkdownFormatter.FormatDeprecated"/> example.
+    /// </summary>
     public string UseHeader { get; init; } = "Use instead";
 
     /// <summary>Gets or initializes the "where used" column header (deprecated kind, table format only).</summary>

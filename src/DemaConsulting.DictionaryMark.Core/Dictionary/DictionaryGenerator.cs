@@ -50,12 +50,17 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///         changed there by another computer or program may go unnoticed.
 ///     </para>
 ///     <para>
-///         <b>Side effects.</b> Reads the input files, lists the folders of glob patterns, reads environment variables
-///         referenced by <c>${NAME}</c> in job paths, creates missing parent folders of output files and writes the
-///         output files atomically (a temporary file next to the output is renamed over it, so a link or hard link at
-///         the output path is replaced, never written through). A contained scope holds handles to its root folders
-///         while a job runs. It never writes to the console and never changes the current directory or the
-///         environment.
+///         <b>Side effects.</b> All file access goes through DemaConsulting.FileScope. For each job the generator
+///         creates a scope from the caller's <see cref="ScopeOptions"/>, with the job's base folder, for the judged
+///         paths, and a trusted FileScope scope with the same base folder for the other paths. Through these scopes it
+///         reads the input files, lists the folders of glob patterns, creates missing parent folders of output files
+///         and writes the output files atomically (a temporary file next to the output is renamed over it, so a link or
+///         hard link at the output path is replaced, never written through). It reads the environment variables that
+///         <c>${NAME}</c> references in job paths name. A contained scope holds handles to its root folders while a
+///         job runs, and releases them when the job ends. Every outcome (the Markdown, the written outputs, the errors
+///         and the reduced-guarantee report) is returned in <see cref="GenerationResult"/> and
+///         <see cref="JobResult"/>: expected failures are <see cref="GenerationError"/>s, and only invalid arguments
+///         throw.
 ///     </para>
 ///     <para>
 ///         <b>Thread safety.</b> All members are static and keep no state between calls, so they may be called

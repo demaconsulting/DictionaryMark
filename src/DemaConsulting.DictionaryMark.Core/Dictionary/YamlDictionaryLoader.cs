@@ -31,11 +31,48 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Two file kinds exist. An <b>approved-terms</b> file (<see cref="Load(string)"/>) maps each term to a
-///         definition string, or to an object with <c>definition</c> (required), <c>pos</c> (part of speech: a string
-///         or list of <c>noun</c>, <c>verb</c>, <c>adjective</c>, <c>adverb</c>, <c>proper-noun</c>), <c>variants</c>
-///         (other spellings: one string or a list of strings) and <c>visible</c> (<c>false</c> keeps a term out of the
-///         Markdown):
+///         Two file kinds exist. An <b>approved-terms</b> file (<see cref="Load(string)"/>) is a YAML mapping from each
+///         term to either a definition string (the plain form) or an object (the object form) with these keys:
+///     </para>
+///     <list type="table">
+///         <listheader>
+///             <term>Key</term>
+///             <description>Value, default and rules</description>
+///         </listheader>
+///         <item>
+///             <term><c>definition</c></term>
+///             <description>
+///                 Required, also for a hidden term: a non-empty scalar, read as its text.
+///             </description>
+///         </item>
+///         <item>
+///             <term><c>pos</c></term>
+///             <description>
+///                 Optional part of speech: one string or a list of <c>noun</c>, <c>verb</c>, <c>adjective</c>,
+///                 <c>adverb</c> and <c>proper-noun</c>, matched without regard to letter case and kept in lower case
+///                 with duplicates removed; an empty list is an error. Default <c>noun</c>
+///                 (<see cref="DictionaryEntry.Pos"/>).
+///             </description>
+///         </item>
+///         <item>
+///             <term><c>variants</c></term>
+///             <description>
+///                 Optional other spellings: one string or a list of strings, each with its whitespace normalized,
+///                 duplicates removed without regard to letter case, empty items dropped. Default none
+///                 (<see cref="DictionaryEntry.Variants"/>).
+///             </description>
+///         </item>
+///         <item>
+///             <term><c>visible</c></term>
+///             <description>
+///                 Optional <c>true</c> or <c>false</c> (a YAML boolean or that text in any letter case). Default
+///                 <c>true</c>; <c>false</c> keeps the term out of the Markdown, while
+///                 <see cref="ConflictDetector"/> still checks it (<see cref="DictionaryEntry.Visible"/>).
+///             </description>
+///         </item>
+///     </list>
+///     <para>
+///         Any other key in an object, and a key given twice, is an error. Both forms may be mixed in one file:
 ///     </para>
 ///     <code>
 ///     API: Application Programming Interface
@@ -43,6 +80,10 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///       definition: To prepare a pump for operation
 ///       pos: verb
 ///       variants: [priming]
+///     internal-codename:
+///       definition: The project name used before release
+///       pos: [noun, proper-noun]
+///       visible: false
 ///     </code>
 ///     <para>
 ///         A <b>deprecated-terms</b> file (<see cref="LoadDeprecated(string)"/>) maps each term that should no longer
@@ -85,8 +126,9 @@ public static partial class YamlDictionaryLoader
     ///     Reads the entire file (decoded as UTF-8 unless a byte order mark names another encoding) before parsing, so
     ///     I/O errors are reported before any parsing. Only the first YAML document is read. The root must be a mapping
     ///     of scalar term to either a non-empty definition string or an object. A definition is required for every
-    ///     entry, regardless of <c>visible</c>; null and empty values are errors. Reads the file; writes nothing.
-    ///     Stateless and thread-safe.
+    ///     entry, regardless of <c>visible</c>; null and empty values are errors (the object form is described on
+    ///     <see cref="YamlDictionaryLoader"/>). Side effects: reads the named file through a trusted FileScope scope
+    ///     and returns its entries; every failure is one of the exceptions below. Stateless and thread-safe.
     /// </remarks>
     /// <param name="filePath">
     ///     Absolute or relative path to the YAML file (a relative path is taken from the current directory). Must not
@@ -132,7 +174,8 @@ public static partial class YamlDictionaryLoader
     ///     Exists so that a caller which read and approved the bytes of a file (for example after a security check)
     ///     parses exactly those bytes, rather than reading the file again by name. The bytes are decoded as
     ///     <see cref="Load(string)"/> decodes a file: UTF-8 unless a byte order mark names another encoding. Parsing
-    ///     and validation are those of <see cref="Load(string)"/>. Touches no file. Stateless and thread-safe.
+    ///     and validation are those of <see cref="Load(string)"/>. Side effects: parses the given bytes in memory and
+    ///     returns their entries; every failure is one of the exceptions below. Stateless and thread-safe.
     /// </remarks>
     /// <param name="filePath">
     ///     The path of the file the bytes came from, made full and used as the entry source and in messages; the file
@@ -190,8 +233,9 @@ public static partial class YamlDictionaryLoader
     /// <remarks>
     ///     The root must be a mapping of scalar term to an object with a required non-empty <c>use</c> string (the
     ///     replacement) and an optional <c>where</c> string. Deprecated entries never carry a definition. Reading,
-    ///     decoding and the first-document rule are those of <see cref="Load(string)"/>. Reads the file; writes
-    ///     nothing. Stateless and thread-safe.
+    ///     decoding and the first-document rule are those of <see cref="Load(string)"/>. Side effects: reads the named
+    ///     file through a trusted FileScope scope and returns its entries; every failure is one of the exceptions below.
+    ///     Stateless and thread-safe.
     /// </remarks>
     /// <param name="filePath">
     ///     Absolute or relative path to the YAML file (a relative path is taken from the current directory). Must not
@@ -236,7 +280,8 @@ public static partial class YamlDictionaryLoader
     /// <remarks>
     ///     Exists so that a caller which read and approved the bytes of a file parses exactly those bytes. The bytes
     ///     are decoded as <see cref="LoadDeprecated(string)"/> decodes a file. Parsing and validation are those of
-    ///     <see cref="LoadDeprecated(string)"/>. Touches no file. Stateless and thread-safe.
+    ///     <see cref="LoadDeprecated(string)"/>. Side effects: parses the given bytes in memory and returns their
+    ///     entries; every failure is one of the exceptions below. Stateless and thread-safe.
     /// </remarks>
     /// <param name="filePath">
     ///     The path of the file the bytes came from, made full and used as the entry source and in messages; the file

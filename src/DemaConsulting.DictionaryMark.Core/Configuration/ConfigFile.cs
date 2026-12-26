@@ -189,9 +189,9 @@ public sealed class ConfigFile
     ///         or reveals whether it is defined.
     ///     </para>
     ///     <para>
-    ///         Side effects: reads the configuration file (through a trusted FileScope scope, which refuses anything
-    ///         that is not a regular file) and the process environment (only when expansion is allowed); writes
-    ///         nothing. Stateless and thread-safe.
+    ///         Side effects: reads the configuration file through a trusted FileScope scope, which accepts only a
+    ///         regular file, and, only when expansion is allowed, the process environment. The outcome is the returned
+    ///         <see cref="ConfigFile"/>, or an <see cref="InvalidOperationException"/>. Stateless and thread-safe.
     ///     </para>
     /// </remarks>
     /// <param name="path">

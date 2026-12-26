@@ -28,8 +28,8 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 /// <remarks>
 ///     <para>
 ///         The formatter takes already loaded and checked entries (see <see cref="YamlDictionaryLoader"/> and
-///         <see cref="ConflictDetector"/>) and returns the Markdown text; it never writes a file. The layout is chosen
-///         by <see cref="MarkdownOptions"/>. All members are static, stateless and thread-safe.
+///         <see cref="ConflictDetector"/>) and returns the Markdown text as a string, for the caller to write or show. The layout is
+///         chosen by <see cref="MarkdownOptions"/>. All members are static, stateless and thread-safe.
 ///     </para>
 ///     <para>
 ///         <b>Every value stays on one line.</b> A term, definition, <c>use</c>, <c>where</c>, header or heading may
@@ -138,6 +138,35 @@ public static partial class MarkdownFormatter
     ///     Thrown when the table format is used with <see cref="MarkdownOptions.ColumnWidths"/> whose count is not 3, or
     ///     that holds a width of zero or less (bullet output ignores the widths, so it never throws for them).
     /// </exception>
+    /// <example>
+    ///     Format a deprecated-terms file as a table. <see cref="MarkdownOptions.TermHeader"/> defaults to <c>Term</c>,
+    ///     so a direct call sets <c>Not used</c> itself (<see cref="Configuration.TableJob"/> does this for deprecated
+    ///     jobs), and names the column of replacements with <see cref="MarkdownOptions.UseHeader"/>. With the file
+    ///     <code language="yaml">
+    ///     whitelist: { use: allowlist, where: Product A }
+    ///     master branch: { use: main branch }
+    ///     </code>
+    ///     the call
+    ///     <code language="csharp">
+    ///     using DemaConsulting.DictionaryMark.Dictionary;
+    ///
+    ///     var entries = YamlDictionaryLoader.LoadDeprecated("deprecated.yaml");
+    ///     var markdown = MarkdownFormatter.FormatDeprecated(entries, new MarkdownOptions
+    ///     {
+    ///         Format = OutputFormat.Table,
+    ///         TermHeader = "Not used",
+    ///         UseHeader = "Use instead",
+    ///         WhereHeader = "Where it was used",
+    ///     });
+    ///     </code>
+    ///     returns this table; the where column is shown because one entry has a where value:
+    ///     <code language="markdown">
+    ///     | Not used | Use instead | Where it was used |
+    ///     | :--- | :--- | :--- |
+    ///     | whitelist | allowlist | Product A |
+    ///     | master branch | main branch |  |
+    ///     </code>
+    /// </example>
     public static string FormatDeprecated(IReadOnlyList<DeprecatedEntry> entries, MarkdownOptions options)
     {
         // Validate input

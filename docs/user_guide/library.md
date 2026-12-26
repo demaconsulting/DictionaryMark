@@ -29,7 +29,7 @@ library API.
 ## Generate a Glossary
 
 This job reads `glossary.yaml` from the current folder and returns its terms as a table under a `Glossary` heading. A
-job without an output file writes nothing and returns the Markdown in `JobResult.Markdown`; pass `outputFile` to
+job without an output file returns the Markdown in `JobResult.Markdown`; pass `outputFile` to
 `TableJob.ForInputs` to write it to a file instead.
 
 ```csharp

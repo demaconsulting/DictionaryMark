@@ -63,12 +63,16 @@ the absolute host path. A caller that sets `ScopeOptions.AcceptReducedGuarantees
 system that is not known to be local (a container's overlay, a WSL `/mnt` drive); each job that did so reports
 `JobResult.ReducedGuarantees` (and the run `GenerationResult.ReducedGuarantees`), so the caller can warn its users.
 
-Side effects and thread safety: the library never writes to the console and never changes the current directory or
-the environment. `DictionaryGenerator` reads the input files, lists glob folders, creates output folders and writes
-output files atomically (a link at the output path is replaced, never written through); `ConfigFile.Load` and the
-loaders only read. All entry points are static and stateless, and every returned object (configurations, jobs,
-settings, results) is immutable, so everything may be used from several threads; only concurrent jobs that write the
-same output file conflict.
+Side effects and thread safety: every file access goes through DemaConsulting.FileScope. `DictionaryGenerator` reads
+the input files, lists glob folders, creates output folders and writes output files atomically (a link at the output
+path is replaced, never written through), through a scope built from the caller's `ScopeOptions` for the paths it
+judges and a trusted scope for the others; `ConfigFile.Load` reads the configuration file (through a trusted scope, or
+through the caller's `ScopeOptions`), and the loaders read the file they are given or parse the given bytes. Job paths
+and, when allowed, configuration paths read the environment variables that their `${NAME}` references name. Every
+outcome is reported through the documented results (`GenerationResult`, `JobResult`, the returned entries and
+configurations) or the documented exceptions. All entry points are static and stateless, and every returned object
+(configurations, jobs, settings, results) is immutable, so everything may be used from several threads; only concurrent
+jobs that write the same output file conflict.
 
 Paths (`DemaConsulting.DictionaryMark.Paths`): `PathResolver` resolves a path a user wrote against a base folder exactly
 as the jobs do, expanding `${NAME}` environment variables (not `%NAME%`), which FileScope does not do; `..` is allowed,

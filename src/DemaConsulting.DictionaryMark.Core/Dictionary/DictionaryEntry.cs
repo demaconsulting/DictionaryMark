@@ -27,7 +27,9 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///     Immutable; once constructed, no property can change. Term and Definition are guaranteed
 ///     non-null because the constructor rejects null arguments. The optional metadata (part of
 ///     speech, variants, visibility, source) has defaults so a flat term/definition entry stays
-///     valid. Thread-safe for concurrent reads; no shared mutable state.
+///     valid. Thread-safe for concurrent reads; no shared mutable state. The YAML object form that sets this
+///     metadata (<c>definition</c>, <c>pos</c>, <c>variants</c>, <c>visible</c>) is described, with an example, on
+///     <see cref="YamlDictionaryLoader"/>.
 /// </remarks>
 public sealed class DictionaryEntry
 {
