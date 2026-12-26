@@ -62,7 +62,7 @@ namespace DemaConsulting.DictionaryMark;
 ///
 ///     var host = HelpSource.FromFiles(new Dictionary&lt;string, string&gt;
 ///     {
-///         ["glossary.md"] = "---\ntitle: Glossary\nsummary: Build the glossary.\ntags:\n  - tutorial\n---\n"
+///         ["my-terms.md"] = "---\ntitle: My terms\nsummary: Keep the terms of My App.\ntags:\n  - tutorial\n---\n"
 ///             + "See [[configuration]].",
 ///         ["configuration.md"] = "---\nextends: configuration\n---\n\n## In My App\n\nPick the file in Settings.",
 ///     }, name: "my-app").Imports(DictionaryMarkHelp.Source);
