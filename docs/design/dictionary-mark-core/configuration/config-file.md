@@ -49,16 +49,17 @@ is rejected at the top level and in a job. `root` inside a job is rejected with 
 **FilePath**: `string` — Full path of the configuration file.
 
 **BaseDirectory**: `string` — Directory that contains the configuration file. Default base
-directory for the paths of table jobs, and the trusted folder that the file-access checks of its
-jobs start from (`TableJob.ConfigDirectory`).
+directory for the paths of table jobs. It is not an allowed folder of the file-access checks by
+itself: the roots of the contained link modes are always the caller's (the DictionaryMark tool
+includes this folder in its default roots when it lies outside the working directory).
 
 **RootDirectory**: `string?` — Full path of the top-level `root` key, resolved as text only; `null`
 when the key is absent. The folder is never probed, so it may not exist.
 
 **RootText**: `string?` — The `root` key with `${VAR}` expanded and rooted at the file's directory, but
 not normalized; `null` when the key is absent. Normalization can change what the text names (on Linux
-and macOS a leading `//` collapses to `/`), so the file-access resolver's text rules are given the
-job paths built on this text.
+and macOS a leading `//` collapses to `/`), so the never-list rules of the file-access checks are
+given the job paths built on this text.
 
 **Defaults**: `FormattingSettings` — Top-level formatting defaults; members not given are `null`.
 
@@ -93,7 +94,7 @@ valid values, so these checks matter only to a library caller that builds a tabl
 - *Parameters*: `string path` — path of the configuration file (normally already a full path);
   `bool allowEnvironmentVariables` — optional, default `true`; `false` refuses `${VAR}` references in the root,
   input and output paths. Pass `false` whenever the file may come from someone the caller does not fully
-  trust (typically whenever a restrictive `FileAccessPolicy` is used).
+  trust (typically whenever a contained FileScope link mode, `LinkMode.Within` or `LinkMode.Block`, is used).
 - *Returns*: `ConfigFile` — the validated configuration.
 - *Preconditions*: `path` is not null.
 - *Postconditions*: Every key has been validated; `RootDirectory`, when set, is a normalized full
@@ -102,7 +103,8 @@ valid values, so these checks matter only to a library caller that builds a tabl
 
 Algorithm:
 
-1. Read the file with `File.ReadAllText` and parse it with `YamlStream`.
+1. Read the bytes of the file through a trusted FileScope scope (`Scope.Trusted(folder).ReadAllBytes`), decode them
+   as UTF-8 unless a byte order mark names another encoding, and parse the text with `YamlStream`.
 2. Take the first document. It must not be empty and its root must be a `YamlMappingNode`.
 3. For each top-level key: `tables` is read by `ReadTables`; `root` is read as a non-empty
    scalar (its text as written); `input` and `output` throw; command-line-only keys throw; formatting keys are applied
@@ -118,20 +120,17 @@ Algorithm:
    `Environment variable 'X' ... is not defined`, which would let the file learn whether a variable is set. The
    file's content is untrusted, so expanding a reference in it would let it read the process environment (for
    example a secret) and leak it through a created file name or a message. The caller decides (the DictionaryMark
-   tool passes `false` whenever its file-access policy is not `AllowAll`). The check is a rule of the path text,
+   tool passes `false` whenever its link mode is not `LinkMode.Follow`). The check is a rule of the path text,
    like an unknown key, so the whole file is refused rather than only one job; this also fails closed, because a
    hostile file runs none of its jobs.
-6. When `root` was given, resolve it with
-   `PathResolver.ResolveDirectory(root, BaseDirectory, "root key")`. This expands `${VAR}`,
-   roots the value at the file's directory, normalizes `..` and rejects wildcards, as text only.
-   The expanded and rooted text before normalization is kept as `RootText`
-   (`PathResolver.Combine(root, BaseDirectory, "root key")`).
-   The key is untrusted content whose only role is the base that relative job paths are combined
-   with, so it is never probed: a folder that does not exist, or a network share, is left to the
-   file-access resolver, which judges each job's inputs and outputs when the job runs (denied or not
-   found). The root is validated even when the caller will replace it with a trusted folder (the
-   `rootDirectory` argument of `TableJob.FromConfigFile`), so a file's validity does not depend on
-   the caller.
+6. When `root` was given, resolve it with `PathResolver.ResolveDirectory(root, BaseDirectory, "root key")`. This expands
+   `${VAR}`, roots the value at the file's directory, normalizes `..` and rejects wildcards, as text only. The expanded
+   and rooted text before normalization is kept as `RootText` (`PathResolver.Combine(root, BaseDirectory, "root key")`).
+   The key is untrusted content whose only role is the base that relative job paths are combined with, so it is never
+   probed: a folder that does not exist, or a network share, is left to the file access of each job (the never list and
+   the FileScope scope of the caller's options), which decides each job's inputs and outputs when the job runs (refused,
+   denied or not found). The root is validated even when the caller will replace it with a trusted folder (the
+   `rootDirectory` argument of `TableJob.FromConfigFile`), so a file's validity does not depend on the caller.
 
 Value parsing uses the same rules as the DictionaryMark tool's command line: choices are
 case-insensitive; `depth` and the `column-widths` items are parsed with `NumberStyles.None` and the
@@ -170,7 +169,7 @@ the key. Examples:
   offending text, so it is identical whether the variable is defined or not.
 - A configuration file path that `Path.GetFullPath` rejects is reported as
   `Config file '{path}': invalid path: {reason}`, and a path-validation exception while reading
-  the file is reported as `cannot be read: {reason}`.
+  the file (including FileScope's `PathException`, an `ArgumentException`) is reported as `cannot be read: {reason}`.
 - `ArgumentNullException` — `path` is null (a programming error, not wrapped).
 
 File-system and YAML parser exceptions are wrapped, so callers handle only `InvalidOperationException` for every
@@ -189,6 +188,7 @@ DictionaryMark tool reports it as `Error: {message}` with exit code 1.
 - **OutputFormat**, **SortOrder**, **InputKind** — Dictionary subsystem enums; the values of the formatting keys.
 - **YamlDotNet** — OTS library; `YamlStream`, `YamlMappingNode`, `YamlSequenceNode`,
   `YamlScalarNode` and `YamlException`.
+- **FileScope** — OTS library; `Scope.Trusted` and `ReadAllBytes` read the file (see *FileScope*).
 
 #### Callers
 
@@ -197,5 +197,5 @@ DictionaryMark tool reports it as `Error: {message}` with exit code 1.
 - **Library callers** — load a configuration file with `ConfigFile.Load`, choosing whether `${VAR}` references are
   allowed.
 - **Context.Create** (DictionaryMark tool) — loads the file named by `--config` with
-  `allowEnvironmentVariables: ReferenceEquals(fileAccess, FileAccessPolicy.AllowAll)`, so `${VAR}` references are
-  refused under every restrictive file-access mode.
+  `allowEnvironmentVariables: FileAccess.LinkMode == LinkMode.Follow`, so `${VAR}` references are refused under
+  every contained file-access mode.

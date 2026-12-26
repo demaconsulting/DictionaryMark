@@ -1,9 +1,10 @@
 # OTS Dependencies
 
 The two local systems depend on four runtime OTS packages. The DictionaryMarkCore library uses
-YamlDotNet and Microsoft.Extensions.FileSystemGlobbing; the DictionaryMark tool uses
-DemaConsulting.TestResults and DemaConsulting.HelpCards, and receives the two library dependencies
-only transitively through DictionaryMarkCore. All four ship in the tool package. Each is covered by a
+YamlDotNet and DemaConsulting.FileScope (a public dependency, because its `ScopeOptions` appears in
+the library's API); the DictionaryMark tool uses DemaConsulting.TestResults and DemaConsulting.HelpCards,
+and receives the two library dependencies transitively through DictionaryMarkCore (it also uses
+FileScope's types directly to build its scope options). All four ship in the tool package. Each is covered by a
 dedicated integration design file in the `ots/` sub-folder. The OTS tools that build and document
 both systems are listed under *OTS Tools* below.
 
@@ -30,26 +31,31 @@ SBOM generated during each build is the authoritative source for currently pinne
 
 All four OTS packages are consumed through their published NuGet APIs without wrapper or adapter layers, keeping
 integration code minimal and direct. Each integration point is contained within a few units: YamlDotNet in the
-DictionaryMarkCore units `YamlDictionaryLoader` and `ConfigFile` (parsing); Microsoft.Extensions.FileSystemGlobbing in
-the DictionaryMarkCore unit `GlobMatcher`; DemaConsulting.TestResults in the tool unit `Validation`; and
-DemaConsulting.HelpCards in the tool unit `HelpCommand`. Each unit declares its dependency in the SysML2 model, so a
-future replacement or upgrade affects only the units listed there. No YamlDotNet type crosses the public API of
-DictionaryMarkCore: its `YamlException` is wrapped in `DictionaryFormatException` by `YamlDictionaryLoader` and in
-`InvalidOperationException` by `ConfigFile`, with the parser's exception as the inner exception, and the tool
-neither references YamlDotNet nor treats `YamlException` as an expected error. The test project of the tool also uses
-the test helpers of DemaConsulting.HelpCards to validate the help cards and run their examples.
+DictionaryMarkCore units `YamlDictionaryLoader` and `ConfigFile` (parsing); DemaConsulting.FileScope in the
+DictionaryMarkCore units `JobFileAccess` (every file access of a table job), `DictionaryGenerator` (`ScopeOptions` in
+its public API), `YamlDictionaryLoader` and `ConfigFile` (trusted reads) and `PathResolver` (path validation), and in
+the tool unit `Context` (building and validating the scope options); DemaConsulting.TestResults in the tool unit
+`Validation`; and DemaConsulting.HelpCards in the tool unit `HelpCommand`. Each unit declares its dependency in the
+SysML2 model, so a future replacement or upgrade affects only the units listed there. No YamlDotNet type crosses the
+public API of DictionaryMarkCore: its `YamlException` is wrapped in `DictionaryFormatException` by
+`YamlDictionaryLoader` and in `InvalidOperationException` by `ConfigFile`, with the parser's exception as the inner
+exception, and the tool neither references YamlDotNet nor treats `YamlException` as an expected error. FileScope's
+`ScopeOptions` and `LinkMode` are part of the public API of DictionaryMarkCore on purpose, but no FileScope message or
+exception crosses its result API: the faults are mapped to `GenerationErrorKind` values by `JobFileAccess`. The test
+project of the tool also uses the test helpers of DemaConsulting.HelpCards to validate the help cards and run their
+examples.
 
 ## Qualification Strategy
 
 Runtime OTS items are qualified by the integration tests of the repository-level project
-`test/OtsSoftwareTests/`, which has one test file per item: `YamlDotNetTests.cs`, `FileSystemGlobbingTests.cs`,
+`test/OtsSoftwareTests/`, which has one test file per item: `YamlDotNetTests.cs`, `FileScopeTests.cs`,
 `TestResultsTests.cs` and `HelpCardsTests.cs`. Each test calls the OTS API directly and proves one feature listed under
 *Features Used* in the integration design of the item. The project references no local project, so its evidence does
 not depend on the behavior of the consuming units, and it references the same package versions as the `src` projects,
 so it qualifies the versions that ship; an upgrade of a runtime OTS package changes both. The OTS requirements under
 `docs/reqstream/ots/` link only these tests. A few further tests pin library behavior that the consuming units must
-allow for without relying on it (for example that `?` is not a wildcard of the glob matcher), so that a change in an
-upgrade is noticed.
+allow for without relying on it (for example that FileScope does not classify a `//host` path as a network path on
+Linux and macOS, which is why DictionaryMarkCore keeps its own never list), so that a change in an upgrade is noticed.
 
 The unit and integration tests of the consuming units, in `test/DemaConsulting.DictionaryMark.Core.Tests/` and
 `test/DemaConsulting.DictionaryMark.Tests/`, exercise each OTS item through the production path. They are supplemental

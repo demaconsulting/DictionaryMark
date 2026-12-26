@@ -15,15 +15,11 @@ input-files:
   - docs/design/dictionary-mark-core/dictionary/conflict-detector.md
   - docs/design/dictionary-mark-core/dictionary/markdown-formatter.md
   - docs/design/dictionary-mark-core/dictionary/dictionary-generator.md
+  - docs/design/dictionary-mark-core/dictionary/job-file-access.md
   - docs/design/dictionary-mark-core/configuration.md
   - docs/design/dictionary-mark-core/configuration/config-file.md
   - docs/design/dictionary-mark-core/configuration/table-job.md
-  - docs/design/dictionary-mark-core/files.md
-  - docs/design/dictionary-mark-core/files/file-reference-resolver.md
-  - docs/design/dictionary-mark-core/files/file-access-policy.md
-  - docs/design/dictionary-mark-core/files/real-path.md
   - docs/design/dictionary-mark-core/paths.md
-  - docs/design/dictionary-mark-core/paths/glob-matcher.md
   - docs/design/dictionary-mark-core/paths/path-resolver.md
   - docs/design/dictionary-mark.md
   - docs/design/dictionary-mark/program.md
@@ -37,7 +33,7 @@ input-files:
   - docs/design/dictionary-mark/utilities/temporary-directory.md
   - docs/design/ots.md
   - docs/design/ots/yaml-dot-net.md
-  - docs/design/ots/file-system-globbing.md
+  - docs/design/ots/file-scope.md
   - docs/design/ots/test-results.md
   - docs/design/ots/help-cards.md
   - docs/design/ots/tools/apimark.md

@@ -6,7 +6,7 @@
 
 `TableJob` is a public sealed class of the library: one fully resolved unit of generation work, and the input of
 `DictionaryGenerator`. It says which inputs to read, where to write (or that the Markdown is only returned), which
-directory relative paths resolve against, which paths the file-access policy judges, and how to format the output.
+directory relative paths resolve against, which paths the file-access scope options judge, and how to format the output.
 A caller builds a trusted job from its own paths with `ForInputs`, one job per table of a configuration file with
 `FromConfigFile`, or any job with `Create`. `TableJob` is the single place where the formatting precedence (the
 layers given, highest first, then the built-in defaults) is applied and where the column widths are checked against
@@ -35,13 +35,8 @@ one is taken from the current directory when the job runs).
 never-list rules of the file-access checks are applied to the job's paths rooted at this text, because normalization
 can hide a network path (on Linux and macOS a leading `//` collapses to `/`).
 
-**ConfigDirectory**: `string?` — Full path of the trusted folder that the file-access checks of the job start from
-(normally the folder of the configuration file the job came from); `null` when the job is not tied to a configuration
-file, in which case the generator uses `BaseDirectory`. It never comes from the content of a configuration file (unlike
-its `root` key), so a policy such as `NoSymlinks` can trust it and everything above it.
-
-**Label**: `string?` — `table job {index} ('{output}')` for a job with an index; `null` otherwise, so the error
-messages of such a job have no prefix.
+**Label**: `string?` — `table job {index} ('{output}')` for a job with an index, computed in the constructor; `null`
+otherwise, so the error messages of such a job have no prefix.
 
 **Options**: `MarkdownOptions` — Effective formatting options of the job: the merged layers with the built-in defaults
 filled in. `FormattingSettings` and `MarkdownOptions` each keep their own read-only copy of the column widths they are
@@ -51,8 +46,8 @@ given, and `FormattingSettings` equality compares the widths by content.
 did not override with a trusted folder, so a relative path the job names is moved by that untrusted key. It matters
 only for a job without an index.
 
-**HasJudgedPaths**: `bool` — `Index != null || RelativePathsJudged`: the file-access policy judges at least one path of
-the job, so the generator creates a resolver for it.
+**HasJudgedPaths**: `bool` — `Index != null || RelativePathsJudged`: the file-access scope options judge at least one
+path of the job, so the job's file access creates a scope from the caller's options for it.
 
 Invariants: `InputPatterns` is never empty and holds no null pattern; `Index` is `null` or at least 1;
 `Options.ColumnWidths` is either `null` or has exactly the number of table columns (2 for terms, 3 for deprecated),
@@ -60,19 +55,23 @@ each of them 1 or greater; `InputPatterns` cannot be changed after creation; `La
 non-null.
 
 `BaseDirectoryText`, `RelativePathsJudged`, `HasJudgedPaths` and `IsJudged` are public so that a caller can see which
-paths the policy judges; they are read-only and pure.
+paths the scope options judge; they are read-only and pure.
+
+The allowed folders of the contained link modes are the roots of the caller's `ScopeOptions`, never a folder taken
+from the job or from the content of a configuration file, so a configuration file cannot move its own allowed folders.
 
 #### Key Methods
 
 **ForInputs**: Creates a trusted job from paths the caller chose.
 
-- *Parameters*: `IReadOnlyList<string> inputPatterns` — paths or glob patterns (wildcards `*` and `**`; a pattern that
-  contains `?` is handled as a pattern, but `?` matches only a literal `?`, see *GlobMatcher Design*), absolute or
-  relative to the base directory, optionally with `${NAME}` references; `string baseDirectory`;
+- *Parameters*: `IReadOnlyList<string> inputPatterns` — paths or glob patterns (wildcards `*` within one folder, `**`
+  as a whole segment for any number of folders, `?` for one character and `[...]` for one character of a set, matched
+  ignoring letter case; see *JobFileAccess Design*), absolute or relative to the base directory, optionally with
+  `${NAME}` references; `string baseDirectory`;
   `FormattingSettings? settings` — optional, `null` for the built-in defaults (a bullet list); `string? outputFile` —
   optional, `null` to only return the Markdown.
 - *Returns*: `TableJob` — equivalent to `Create(null, inputPatterns, outputFile, baseDirectory, [settings])`: no
-  index, no label, and no path judged by the file-access policy.
+  index, no label, and no path judged by the file-access scope options.
 - *Preconditions*: `inputPatterns` and `baseDirectory` are not null; `inputPatterns` is not empty and holds no
   null pattern.
 - *Postconditions*: As for `Create`. Touches no file.
@@ -88,8 +87,8 @@ paths the policy judges; they are read-only and pure.
 - *Preconditions*: `config` is not null.
 - *Postconditions*: Each job has the table's `Index` (so every path is judged), the layers `[overrides,
   table.Settings, config.Defaults]`, the base directory `rootDirectory`, else `config.RootDirectory`, else
-  `config.BaseDirectory`, the base directory text `rootDirectory`, else `config.RootText`, else
-  `config.BaseDirectory`, and `ConfigDirectory` = `config.BaseDirectory`. Touches no file.
+  `config.BaseDirectory`, and the base directory text `rootDirectory`, else `config.RootText`, else
+  `config.BaseDirectory`. Touches no file.
 
 **Create**: Creates a job by merging formatting layers and validating the result.
 
@@ -97,8 +96,7 @@ paths the policy judges; they are read-only and pure.
   `IReadOnlyList<FormattingSettings?> layers` — highest precedence first, `null` elements skipped;
   `string? baseDirectoryText` — optional, the base directory as text before normalization (`null` means
   `baseDirectory`); `bool baseIsConfigRoot` — optional, `true` when the base directory is a configuration file's
-  `root` key that the caller did not override (sets `RelativePathsJudged`); `string? configDirectory` — optional,
-  the trusted folder of the configuration file the job is tied to (sets `ConfigDirectory`).
+  `root` key that the caller did not override (sets `RelativePathsJudged`).
 - *Returns*: `TableJob`.
 - *Preconditions*: `inputPatterns`, `baseDirectory` and `layers` are not null; `inputPatterns` is not empty and
   holds no null pattern; `index` is `null` or at least 1.
@@ -118,7 +116,7 @@ Algorithm:
    effective format is `Bullets`, the widths are dropped (set to `null`) without checking their count or values.
 4. Build the `MarkdownOptions`, the label, and the job.
 
-**IsJudged**: Tells whether the file-access policy judges a path the job names.
+**IsJudged**: Tells whether the file-access scope options judge a path the job names.
 
 - *Parameters*: `string expandedPath` — an input pattern or output path after `${VAR}` expansion and before it is
   rooted at the base directory.
@@ -153,9 +151,10 @@ the job runs.
 
 - **Library callers** — build jobs with `ForInputs`, `FromConfigFile` or `Create` and pass them to
   `DictionaryGenerator`.
-- **DictionaryGenerator.GenerateJob** — reads `InputPatterns`, `OutputFile`, `BaseDirectory`, `BaseDirectoryText`,
-  `ConfigDirectory`, `Label` and `Options` to run the job, and `HasJudgedPaths` and `IsJudged` to decide which paths
-  go through the file-access resolver.
+- **DictionaryGenerator.GenerateJob** — reads `Label` and `Options` to run the job, and `HasJudgedPaths` to decide
+  whether the judged patterns are checked against the never list.
+- **JobFileAccess** — reads `InputPatterns`, `OutputFile`, `BaseDirectory`, `BaseDirectoryText`, `HasJudgedPaths` and
+  `IsJudged` to decide which scope serves each path.
 - **Context.Create** (DictionaryMark tool) — builds the jobs of a run with `FromConfigFile` (configuration tables) or
-  `Create` (the command-line job, with `baseIsConfigRoot` and `configDirectory` when a configuration file's `root`
-  key moves its relative paths).
+  `Create` (the command-line job, with `baseIsConfigRoot` when a configuration file's `root` key moves its relative
+  paths).

@@ -11,7 +11,7 @@ instances that the Dictionary subsystem runs. It contains two units and two supp
 - `ConfigFile` loads and validates a YAML configuration file: formatting defaults, the optional `root` key, and
   optional table jobs; see *ConfigFile Design*.
 - `TableJob` is one resolved generation job: input patterns, output path, base directory, trust model (which paths the
-  file-access policy judges), and the effective Markdown options after the formatting precedence is applied; see
+  file-access scope options judge), and the effective Markdown options after the formatting precedence is applied; see
   *TableJob Design*.
 - `ConfigTable` is a supporting record: one table of a configuration file as written (documented with `ConfigFile`).
   Its constructor and every `with` expression validate its members, so no caller can hold a table with an index below
@@ -47,9 +47,9 @@ lines: a caller such as the DictionaryMark tool maps its options to `FormattingS
 - *Role*: Provider — library callers build jobs; `DictionaryGenerator` runs them
 - *Contract*: `ForInputs(inputPatterns, baseDirectory, settings, outputFile)` gives a trusted job;
   `FromConfigFile(config, overrides, rootDirectory)` gives one judged job per table; `Create(index, inputPatterns,
-  outputFile, baseDirectory, layers, baseDirectoryText, baseIsConfigRoot, configDirectory)` gives full control. The
-  job exposes `Index`, `InputPatterns`, `OutputFile`, `BaseDirectory`, `BaseDirectoryText`, `ConfigDirectory`,
-  `Label`, `Options`, `RelativePathsJudged`, `HasJudgedPaths` and `IsJudged(expandedPath)`.
+  outputFile, baseDirectory, layers, baseDirectoryText, baseIsConfigRoot)` gives full control. The job exposes
+  `Index`, `InputPatterns`, `OutputFile`, `BaseDirectory`, `BaseDirectoryText`, `Label`, `Options`,
+  `RelativePathsJudged`, `HasJudgedPaths` and `IsJudged(expandedPath)`.
 - *Constraints*: Pure; touches no file. Throws `ArgumentNullException` for a null argument,
   `ArgumentOutOfRangeException` for an index below 1, and `ArgumentException` for an empty input list, a null input
   pattern, or, for table output, a column-width count that does not match the table shape or a width of zero or less.
@@ -88,14 +88,22 @@ lines: a caller such as the DictionaryMark tool maps its options to `FormattingS
 - *Constraints*: `YamlException` is wrapped in `InvalidOperationException` and never escapes; see *YamlDotNet
   Integration Design*.
 
+**FileScope**: OTS confined file-access library.
+
+- *Type*: In-process .NET public API (NuGet package)
+- *Role*: Consumer — `ConfigFile` reads the configuration file the caller names through a trusted scope
+  (`Scope.Trusted(folder).ReadAllBytes`)
+- *Contract*: see *FileScope*.
+- *Constraints*: Its read exceptions are wrapped in `InvalidOperationException` (`file not found` or `cannot be
+  read: {reason}`) and never escape.
+
 ### Design
 
 A caller loads the configuration file with `ConfigFile.Load`, deciding whether `${VAR}` references in its paths may
 be expanded, and turns it into jobs with `TableJob.FromConfigFile`. A caller without a configuration file, or with a
 file that has no tables, builds its own job with `TableJob.ForInputs` or `TableJob.Create`, optionally applying the
 file's `Defaults` as a layer and its `root` key as the base directory (`baseDirectoryText` = `RootText`,
-`baseIsConfigRoot` = `true`, `configDirectory` = `BaseDirectory`), which makes the relative paths that key moves
-judged by the file-access policy.
+`baseIsConfigRoot` = `true`), which makes the relative paths that key moves judged by the file-access scope options.
 
 The formatting precedence is applied in one place, `TableJob.Create`:
 
@@ -112,9 +120,9 @@ The base directory of a job built by `FromConfigFile` follows this precedence:
 | :--- | :--- | :--- | :--- |
 | Configuration table `input` / `output` | `rootDirectory` argument | config `root` | configuration file folder |
 
-The trusted folder of the file-access checks (`ConfigDirectory`) is always the configuration file's folder, never the
-`root` key, so a configuration file cannot move its own trusted origin. Configuration validation is fail-fast: a
-caller learns about an invalid file before any job runs.
+The allowed folders of the file-access checks are always the roots of the caller's `ScopeOptions`, never the `root`
+key, so a configuration file cannot move its own allowed folders. Configuration validation is fail-fast: a caller
+learns about an invalid file before any job runs.
 
 **FormattingSettings** (supporting value type): an immutable public sealed record with the nullable init-only members
 `Format`, `SectionHeading`, `HeadingDepth`, `SortBy`, `TermHeader`, `DefinitionHeader`, `Kind`, `UseHeader`,

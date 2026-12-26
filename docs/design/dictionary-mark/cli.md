@@ -8,12 +8,12 @@ The Cli subsystem handles command-line argument parsing, program output, and the
 command for DictionaryMark. It contains two units:
 
 - `Context` encapsulates all argument-parsing logic, selects the root (base) directory, builds the
-  file-access policy of the run and the generation jobs with the public API of the DictionaryMarkCore
-  library, and owns both output channels (console and log file).
+  file-access scope options of the run (DemaConsulting.FileScope `ScopeOptions`) and the generation jobs
+  with the public API of the DictionaryMarkCore library, and owns both output channels (console and log file).
 - `HelpCommand` answers the built-in `help` command from the help cards embedded in the assembly.
 
 Boundaries: parsing `string[]` args into typed properties, mapping the options to the library's
-configuration types (a `FormattingSettings` layer, a trusted root, a `FileAccessPolicy`), loading the
+configuration types (a `FormattingSettings` layer, a trusted root, FileScope `ScopeOptions`), loading the
 configuration file and building the jobs through the library, opening an optional log file, routing
 normal output through `WriteLine`, routing errors through `WriteError`, exposing the derived
 `ExitCode`, and answering the `help` command. The configuration file schema (`ConfigFile`), the jobs
@@ -30,16 +30,17 @@ DictionaryMarkCore (see *Configuration Design*); the Cli subsystem only uses the
   `Help`, `Silent`, `Validate`; option properties `InputPatterns`, `OutputFile`, `Format`,
   `SortBy`, `SectionHeading`, `TermHeader`, `DefinitionHeader`, `HeadingDepth`, `ResultsFile`,
   `Kind`, `UseHeader`, `WhereHeader`, `TermHeaderSpecified`, `ColumnWidths`, `ConfigFilePath`,
-  `RootDirectory`, `CommandLineFormatting`, `FileAccess` (the file-access policy); the generation jobs `Jobs`
+  `RootDirectory`, `CommandLineFormatting`, `FileAccess` (the file-access `ScopeOptions`); the generation jobs `Jobs`
   and the flag `UsesConfigTables`; output methods `WriteLine(string)` and `WriteError(string)`; derived
   property `ExitCode` (0 or 1).
 - *Constraints*: `Context` implements `IDisposable`; callers must dispose to release the log file `StreamWriter`. Throws
   `ArgumentException` for unknown flags, invalid option values, repeated `--config` or `--root`, `--input`/`--output`
   combined with configuration tables, and a column-width count that does not match the table, and for invalid
-  file-access options (an unknown mode, `--allow-root` with `any` or `no-symlinks`, an `--allow-root` folder that does
-  not exist). Throws `InvalidOperationException` for an invalid or missing `--root` directory, an invalid configuration
-  file (including a `root` key that is malformed, has wildcards or an undefined variable; the key is never probed),
-  and an unopenable log file.
+  file-access options (an unknown mode, `--allow-root` with `any`, an `--allow-root` folder that does not exist or is a
+  network location, an allowed folder that is not on a file system known to be local, a contained mode on a platform
+  without race-safe file operations). Throws `InvalidOperationException` for an invalid or missing `--root` directory,
+  an invalid configuration file (including a `root` key that is malformed, has wildcards or an undefined variable; the
+  key is never probed), and an unopenable log file.
 
 **HelpCommand.TryRun(string[] args, out int exitCode)**: Answers the `help` command from the
 built-in help cards.
@@ -88,14 +89,16 @@ DictionaryMarkCore Dictionary subsystem.
 - *Constraints*: Throws `InvalidOperationException` for an undefined variable, a malformed path or a
   missing `--root` directory.
 
-**FileAccessPolicy**: The public file-access policy from the DictionaryMarkCore Files subsystem.
+**ScopeOptions** and **Scope**: The file-access options of the runtime OTS item DemaConsulting.FileScope, which the
+DictionaryMarkCore API takes.
 
-- *Type*: In-process .NET public API (DictionaryMarkCore)
-- *Role*: Consumer — `Context` builds the run's policy with `FileAccessPolicy.AllowAll`, `NoSymlinks`,
-  `UnderRoots` and `Combine`
-- *Contract*: see *FileAccessPolicy Design*
-- *Constraints*: `UnderRoots` captures the real location of each folder when it is created, so the folders must
-  exist before the run starts.
+- *Type*: In-process .NET public API (NuGet package, received through DictionaryMarkCore)
+- *Role*: Consumer — `Context` builds the run's `ScopeOptions` (`BaseDirectory`, `LinkMode`, `Roots`), creates a
+  contained `Scope` once to validate them, and uses `FsPath.IsUnder` and `FsPath.Classify` for the default and network
+  roots
+- *Contract*: see *FileScope* and *Context Design*
+- *Constraints*: `Scope.Create` opens each root, so the allowed folders must exist, be local and be supported by the
+  platform when the run starts.
 
 ### Design
 
@@ -107,13 +110,13 @@ command-line `FormattingSettings` layer. `Context.Create` then:
 
 1. Resolves `--root` against the working directory with `PathResolver.ResolveExistingDirectory` (it must exist).
 2. Resolves `--config` against the working directory (never the root) with `PathResolver.ResolvePath`, then builds the
-   file-access policy from `--file-access` and `--allow-root` (`Context.FileAccess.cs`, see *Context Design*), so a
-   mistake there is reported before any input is read, and then loads the configuration file with `ConfigFile.Load`,
+   file-access scope options from `--file-access` and `--allow-root` (`Context.FileAccess.cs`, see *Context Design*), so
+   a mistake there is reported before any input is read, and then loads the configuration file with `ConfigFile.Load`,
    which also resolves the file's `root` key against the file's directory as text only. The load is told to refuse
-   `${VAR}` references in the file's `root`, `input` and `output` whenever the policy is not the allow-all policy (any
-   mode but `any`, including the mode `--allow-root` implies), because the file's content is untrusted and must not
-   read the process environment; the `--config`, `--root`, `--input` and `--output` values typed on the command line
-   are expanded in every mode, and `--log` and `--results` are used as typed.
+   `${VAR}` references in the file's `root`, `input` and `output` whenever the link mode is not `LinkMode.Follow` (any
+   mode but `any`, including the mode `--allow-root` implies), because the file's content is untrusted and must not read
+   the process environment; the `--config`, `--root`, `--input` and `--output` values typed on the command line are
+   expanded in every mode, and `--log` and `--results` are used as typed.
 3. Selects the effective root: `--root`, else the configuration `root`, else none.
 4. Builds the jobs. With configuration tables, `TableJob.FromConfigFile(config, commandLine, commandLineRoot)` makes
    one judged job per table, with formatting layers command line, job and configuration defaults, and base directory
@@ -121,7 +124,7 @@ command-line `FormattingSettings` layer. `Context.Create` then:
    rejected. Without tables, when `--input` was given, `TableJob.Create` makes one command-line job with layers
    command line and configuration defaults, and base directory root, else the working directory; when no `--root` was
    given and the configuration file has a `root` key, the job is created with `baseIsConfigRoot` so that its relative
-   paths are judged by the file-access policy (they are untrusted content moved by that key), and every other
+   paths are judged by the file-access scope options (they are untrusted content moved by that key), and every other
    command-line job stays trusted.
 5. Opens the log file if `--log` was specified.
 

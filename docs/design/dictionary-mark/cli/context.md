@@ -5,12 +5,12 @@
 #### Purpose
 
 `Context` is created once per tool invocation via the `Create` factory method. It parses the argument list using the
-inner `ArgumentParser` helper, resolves the root directory, builds the file-access policy of the run, loads the
+inner `ArgumentParser` helper, resolves the root directory, builds the file-access scope options of the run, loads the
 configuration file, builds the generation jobs, opens any requested log file, and exposes the parsed flags as read-only
-properties. Everything it builds for generation (the policy, the configuration, the jobs) is built with the public API
-of the DictionaryMarkCore library; `Context` contains no dictionary logic of its own. It owns the two output channels
-— console and log file — through `WriteLine` and `WriteError`. It signals errors both at construction time
-(exceptions) and at runtime (via `_hasErrors` flag).
+properties. Everything it builds for generation (the scope options, the configuration, the jobs) is built with the
+public API of the DictionaryMarkCore library and the DemaConsulting.FileScope types that API takes; `Context` contains
+no dictionary logic of its own. It owns the two output channels — console and log file — through `WriteLine` and
+`WriteError`. It signals errors both at construction time (exceptions) and at runtime (via `_hasErrors` flag).
 
 #### Data Model
 
@@ -89,10 +89,10 @@ command-line job when `--input` was given, or none.
 generator does not read it (it derives the same fact from `TableJob.Index`); it is kept for the tool's own checks and
 tests.
 
-**FileAccess**: `FileAccessPolicy` — The file-access policy that judges the inputs and outputs of
+**FileAccess**: `ScopeOptions` — The FileScope scope options that decide the inputs and outputs of
 configuration-table jobs and the relative command-line paths a configuration `root` key moves, built
-from `--file-access` and `--allow-root`; default
-`FileAccessPolicy.AllowAll`. One policy per run, shared by every job.
+from `--file-access` and `--allow-root`; default `LinkMode.Follow` without roots, with the working
+directory as base folder. Immutable; one value per run, shared by every job.
 
 **ExitCode**: `int` — Computed property: returns `1` if `_hasErrors` is `true`, otherwise `0`.
 
@@ -107,16 +107,16 @@ from `--file-access` and `--allow-root`; default
    working directory (description `--root option`).
 3. If `--config` was given, resolve it with the library's public `PathResolver.ResolvePath` against the working
    directory (never the root; description `config file path`).
-4. Build the file-access policy with `ReadFileAccess` (see below), with the configuration file as
+4. Build the file-access scope options with `ReadFileAccess` (see below), with the configuration file as
    the only input whose folder joins the default roots. A mistake is reported here, before the
    configuration file or any input is read.
 5. If `--config` was given, load it with
-   `ConfigFile.Load(path, allowEnvironmentVariables: ReferenceEquals(fileAccess, FileAccessPolicy.AllowAll))`. The
+   `ConfigFile.Load(path, allowEnvironmentVariables: fileAccess.LinkMode == LinkMode.Follow)`. The
    configuration file's content is untrusted, so `${VAR}` references in its `root`, `input` and `output` are
    refused (see *ConfigFile Design*) whenever a file-access mode other than `any` is in effect. `ReadFileAccess`
-   returns exactly the `AllowAll` instance for no options and for `--file-access any`, and a different policy for
-   `roots`, `no-symlinks`, `roots,no-symlinks` and `--allow-root` (which implies `roots`), so this is the precise
-   test for "anything other than `any`", with no second parse of the mode. The paths typed on the command line
+   returns the follow mode only for no options and for `--file-access any`, and a contained mode for `roots`,
+   `no-symlinks`, `roots,no-symlinks` and `--allow-root` (which implies `roots`), so this is the precise test for
+   "anything other than `any`", with no second parse of the mode. The paths typed on the command line
    are trusted, and `${VAR}` references in `--config`, `--root`, `--input` and `--output` are expanded in every mode
    (by the `PathResolver` calls above and by the library's job resolution); `--log` and `--results` paths are used
    as typed, without expansion. Only the file's content is checked. The file is checked even when `--root` is given.
@@ -130,12 +130,10 @@ from `--file-access` and `--allow-root`; default
    configuration file's `root` key and folder as the base directory; the library adds the
    `Config file '{path}': ` prefix to a column-width error. Without tables, when `--input` was given,
    one command-line job
-   `TableJob.Create(null, inputs, output, base, layers, baseText, rootFromConfig, configDirectory)`
+   `TableJob.Create(null, inputs, output, base, layers, baseText, rootFromConfig)`
    is created, where `layers` is `[command line, config defaults]`, `baseText` is the root's text (or the working
-   directory), `rootFromConfig`
-   is `true` when no `--root` was given and the configuration file has a `root` key, and
-   `configDirectory` is the configuration file's folder (the trusted origin of the file-access checks);
-   the job's relative paths are then judged by the file-access policy (see *TableJob Design*), whereas
+   directory), and `rootFromConfig` is `true` when no `--root` was given and the configuration file has a `root` key;
+   the job's relative paths are then judged by the file-access scope options (see *TableJob Design*), whereas
    with `--root`, without a `root` key or without a configuration file the job stays trusted.
    The base directory comes from the private `SelectBaseDirectory(root, originDefault)`, which
    returns the root when set and otherwise the working directory.
@@ -194,21 +192,40 @@ The following flags are accepted by `Create`: `--version` (`-v`) → `Version`; 
 `--use-header <text>` → `UseHeader`; `--where-header <text>` → `WhereHeader`;
 `--column-widths <w1,w2[,w3]>` → `ColumnWidths`; `--config <file>` → `ConfigFilePath` (once
 only); `--root <dir>` → `RootDirectory` (once only, non-empty); `--file-access <mode>` → the mode
-of `FileAccess` (the last occurrence wins, as in CanvasNet); `--allow-root <dir>` → an allowed
-folder of `FileAccess` (repeatable).
+of `FileAccess` (the last occurrence wins); `--allow-root <dir>` → an allowed folder of `FileAccess`
+(repeatable).
 
-**ReadFileAccess** (internal static, `Context.FileAccess.cs`, ported from CanvasNet's
-`RenderCommand.FileAccess.cs`): builds the policy from the last `--file-access` value, the
-`--allow-root` values, the inputs whose folders join the default roots (the configuration file), and
-the working directory. `--allow-root` alone implies `roots`; an explicit mode is parsed first
-(`ParseFileAccessMode`), so a bad value is reported as such. `--allow-root` with `any` or
-`no-symlinks` throws `ArgumentException` naming the conflict and how to fix it. Without `roots` the
-result is `FileAccessPolicy.AllowAll` or `FileAccessPolicy.NoSymlinks`. With `roots`, the folders are
-the `--allow-root` values (each resolved against the working directory by `ResolveRoot`, which
-throws `ArgumentException` for a folder that does not exist), or else `DefaultRoots`; the result is
-`UnderRoots(folders)`, combined with `NoSymlinks` for `roots,no-symlinks`. The messages and hints are
-CanvasNet's, joined into one `ArgumentException` message (`"{message} {hint}"`) because DictionaryMark
-reports usage errors as `ArgumentException`.
+**ReadFileAccess** (internal static, `Context.FileAccess.cs`): builds the `ScopeOptions` of the run from the last
+`--file-access` value, the `--allow-root` values, the inputs whose folders join the default roots (the configuration
+file), and the working directory, following FileScope's command-line contract. The base folder is always the full path
+of the working directory. `--allow-root` alone implies `roots`; an explicit mode is parsed first
+(`ParseFileAccessMode`), so a bad value is reported as such. `--allow-root` with `any` throws `ArgumentException`
+naming the conflict and how to fix it (`The options --file-access any and --allow-root cannot be used together.
+--allow-root confines references to the folders it names: drop --file-access any, or write --file-access roots.`).
+The modes map as follows:
+
+| `--file-access` | `LinkMode` | Roots |
+| :--- | :--- | :--- |
+| `any` (default, also without options) | `Follow` | none |
+| `roots`, or `--allow-root` alone | `Within` | the `--allow-root` folders, else `DefaultRoots` |
+| `no-symlinks` | `Block` | the `--allow-root` folders, else `DefaultRoots` |
+| `roots,no-symlinks` | `Block` | the `--allow-root` folders, else `DefaultRoots` |
+
+So `no-symlinks` confines to the allowed folders too, and `--allow-root` with `no-symlinks` is accepted (the same as
+`roots,no-symlinks`). Each `--allow-root` value is resolved against the working directory by `ResolveRoot`, which
+refuses a network location from its text before anything is looked up
+(`The folder '{x}' of --allow-root is a network location, and the contained file-access modes allow only folders on a local file system. Name a local folder, or use --file-access any.`)
+and a value that is not an existing folder (`The folder '{x}' of --allow-root does not exist. ...`). For a contained
+mode, `CheckScope` then creates a `Scope` from the options once and disposes it, so that every reason the options cannot
+be used is a usage `ArgumentException` before any input is opened: a root on a file system not known to be local
+(`PathAccessException` with `NetworkRefused`:
+`The folder '{x}' {source} is not on a file system known to be local (for example a network share, a container's overlay file system, FAT or exFAT, HFS+, FUSE or a WSL /mnt drive), so --file-access {mode} cannot confine references to it. Place the files on a local folder, a bind-mounted volume or a tmpfs, or use --file-access any.`,
+where `{source}` is `of --allow-root` or
+`(a default allowed folder: the working directory or the configuration file's folder)`), a platform without race-safe
+operations (`PathException` with `Unsupported`:
+`This platform lacks the race-safe file operations that --file-access {mode} needs. Use --file-access any.`), and a root
+that does not exist (`PathException` with `NotFound`). `AllowHardLinks` and `AcceptReducedGuarantees` are never set, so
+the contained modes refuse hard-linked files and fail closed.
 
 **ParseFileAccessMode** (internal static): splits on `,`, trims and lower-cases each token; `any`
 alone is neither rule; otherwise every token must be `roots` or `no-symlinks`, each at most once,
@@ -216,7 +233,7 @@ in either order. Anything else throws `ArgumentException("'{text}' is not a valu
 --file-access. Use any (the default), roots, no-symlinks, or roots,no-symlinks.")`.
 
 **DefaultRoots** (internal static): the working directory first, then the folder of each input that
-is not the working directory or inside it (`IsSameOrUnder`, a lexical comparison under the platform's
+is not the working directory or inside it (FileScope's `FsPath.IsUnder`, a lexical comparison under the platform's
 case rule), without duplicates. An input whose path cannot be read is skipped.
 
 #### Error Handling
@@ -235,11 +252,12 @@ at the first one:
    that is malformed or does not exist (`Invalid --root option '...': ...`), or a malformed `--config` path
    (`Invalid config file path '...': ...`).
 3. **File-access option errors** (`ArgumentException`), found by `ReadFileAccess`: an unknown `--file-access` mode,
-   `--allow-root` combined with `any` or `no-symlinks`, or an `--allow-root` folder that does not exist. They are
-   found before the configuration file or any input is read.
+   `--allow-root` combined with `any`, an `--allow-root` folder that does not exist or is a network location, an
+   allowed folder that is not on a file system known to be local, or a contained mode on a platform without race-safe
+   file operations. They are found before the configuration file or any input is read.
 4. **Configuration-file errors** (`InvalidOperationException`), found by `ConfigFile.Load`: a missing or unreadable
    file, invalid YAML, a wrongly structured file, an unknown, misplaced or invalid key, or a `${VAR}` reference that a
-   restrictive mode refuses. The message names the file and the key, and the table job for a table key (see
+   contained mode refuses. The message names the file and the key, and the table job for a table key (see
    *ConfigFile Design*).
 5. **Job errors** (`ArgumentException`), found by `BuildJobs` and `TableJob`: `--input` or `--output` combined with
    configuration tables (the message names the file), or a column-width count that does not match the table.
@@ -272,8 +290,9 @@ All of the following DictionaryMarkCore members are public API; the tool has no 
   jobs (`FromConfigFile`, `Create`) and the formatting precedence layers.
 - **PathResolver** — DictionaryMarkCore Paths unit; the public `ResolvePath` and `ResolveExistingDirectory` resolve
   `--config` and `--root`.
-- **FileAccessPolicy** — DictionaryMarkCore Files unit; the policy built from `--file-access` and `--allow-root` with
-  the public factories.
+- **FileScope** — runtime OTS item; `ScopeOptions` and `LinkMode` (the options built from `--file-access` and
+  `--allow-root`), `Scope.Create` (their validation), `FsPath.IsUnder` and `FsPath.Classify` (default and network
+  roots), and `PathException` and `PathAccessException` (see *FileScope*).
 - **PathHelpers** — Utilities unit; `CreateParentDirectory` creates the folder of the log file.
 
 #### Callers

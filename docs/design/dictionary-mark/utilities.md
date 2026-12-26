@@ -11,12 +11,13 @@ missing folder of an output file; and `TemporaryDirectory`, a disposable helper 
 cleaning up temporary working folders. None of these units depends on any other DictionaryMark
 subsystem or on the DictionaryMarkCore library.
 
-Path resolution and file matching are not part of this subsystem: they belong to the public Paths
-subsystem of the DictionaryMarkCore library (`PathResolver`, and the internal `GlobMatcher`; see
-*Paths Design*). The two kinds of path service differ on purpose: the library's `PathResolver`
-expands `${VAR}` references and deliberately allows `..`, because users reference shared files
-outside the folder that holds their configuration, while `PathHelpers.SafePathCombine` rejects any
-path that leaves its base folder, because it protects the tool's own temporary files.
+Path resolution and file matching are not part of this subsystem: path resolution belongs to the public Paths subsystem
+of the DictionaryMarkCore library (`PathResolver`; see *Paths Design*), and file matching to the library's
+`JobFileAccess` unit, which lists glob patterns through DemaConsulting.FileScope (see *JobFileAccess Design*). The two
+kinds of path service differ on purpose: the library's `PathResolver` expands `${VAR}` references and deliberately
+allows `..`, because users reference shared files outside the folder that holds their configuration, while
+`PathHelpers.SafePathCombine` rejects any path that leaves its base folder, because it protects the tool's own temporary
+files.
 
 ### Interfaces
 

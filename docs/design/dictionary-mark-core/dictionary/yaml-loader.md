@@ -41,19 +41,21 @@ required non-empty `use` and an optional `where`; no definition. Returns
 `IReadOnlyList<DeprecatedEntry>`.
 
 **Load(filePath, content)** and **LoadDeprecated(filePath, content)**: The same parsing and validation as the path
-overloads, applied to the bytes of a file that were already read, so a caller that judged a file through the
-file-access resolver parses exactly the bytes it judged. The bytes are decoded as `File.ReadAllText` decodes a file
-(UTF-8 unless a byte order mark names another encoding, via `StreamReader` with
+overloads, applied to the bytes of a file that were already read, so a caller that read a file through a FileScope
+scope parses exactly the bytes of the file the scope approved. The bytes are decoded as `File.ReadAllText` decodes a
+file (UTF-8 unless a byte order mark names another encoding, via `StreamReader` with
 `detectEncodingFromByteOrderMarks`). `filePath` is used only as the entry `Source` (made full) and in messages. The
-path overloads read the file with `File.ReadAllText`; all four share the private `ReadRootMapping(content, source)`
-and the entry parsers.
+path overloads read the bytes of the file through a trusted FileScope scope (`Scope.Trusted().ReadAllBytes`, which
+follows links, enforces no roots and refuses anything that is not a regular file) and decode them the same way; all
+four share the private `ReadRootMapping(content, source)` and the entry parsers.
 
 #### Error Handling
 
 - `ArgumentNullException` — thrown when `filePath` is null; must be supplied by the caller.
-- `ArgumentException` — thrown when `filePath` is empty or not a valid path.
+- `ArgumentException` — thrown when `filePath` is empty or not a valid path (including FileScope's `PathException`).
 - `IOException` (including `FileNotFoundException` and `DirectoryNotFoundException`) and
-  `UnauthorizedAccessException` — thrown by the path overloads when the file cannot be read.
+  `UnauthorizedAccessException` (including FileScope's `PathAccessException`) — thrown by the path overloads when the
+  file cannot be read.
 - `DictionaryFormatException` — the single exception for every content problem, so a caller tells
   "the file is wrong" apart from "the file cannot be read" with one `catch`. It is thrown when the
   content is not syntactically valid YAML, the YAML root is not a mapping node, a key is non-scalar
@@ -71,9 +73,10 @@ and the entry parsers.
 `DictionaryFormatException(string? message, string? filePath, Exception? innerException = null)`,
 which the loader uses. Instances are immutable after construction.
 
-The caller (`DictionaryGenerator`) catches `IOException`, `UnauthorizedAccessException`, the
-path-validation exceptions and `DictionaryFormatException`, and returns each as a `GenerationError`
-of the job (`ReadFailed` or `InvalidDictionary`) without generating output.
+The caller (`DictionaryGenerator`) reads every input through its `JobFileAccess` (which reports a
+read failure as a `ReadFailed` error) and passes the bytes to the content overloads; it catches
+`DictionaryFormatException` and returns it as an `InvalidDictionary` error of the job without
+generating output.
 
 #### Dependencies
 
@@ -81,12 +84,13 @@ of the job (`ReadFailed` or `InvalidDictionary`) without generating output.
   `YamlException` are used to parse the YAML input file. They are used only inside this unit.
 - **DictionaryEntry**, **DeprecatedEntry** — Dictionary subsystem data models; output types
   constructed for each valid entry.
+- **FileScope** — OTS package; the path overloads read the file through `Scope.Trusted()` and
+  `ReadAllBytes` (see *FileScope*).
 
 #### Callers
 
-- **DictionaryGenerator.GenerateJob** — calls `YamlDictionaryLoader.Load(filePath)` (or `LoadDeprecated`) once per
-  resolved input file of a job that is read by name (a trusted path), and the content overloads once per judged input
-  file (every input of a configuration-table job, or a relative input that a configuration `root` key moves), with the
-  bytes returned by the job's `FileReferenceResolver`; accumulates the returned lists for conflict detection.
+- **DictionaryGenerator.GenerateJob** — calls the content overloads `YamlDictionaryLoader.Load(filePath, content)` (or
+  `LoadDeprecated`) once per resolved input file of a job, trusted or judged, with the bytes read through the job's
+  `JobFileAccess`; accumulates the returned lists for conflict detection.
 - **Library callers** — any caller of the public API may load glossary files directly and combine the result with
   `ConflictDetector` and `MarkdownFormatter`.

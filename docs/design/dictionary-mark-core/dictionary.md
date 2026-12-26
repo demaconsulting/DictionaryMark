@@ -5,9 +5,11 @@
 ### Overview
 
 The Dictionary subsystem (namespace `DemaConsulting.DictionaryMark.Dictionary`) loads, validates, and formats
-dictionary entries and runs whole generation jobs. It contains four processing units: `DictionaryGenerator` (job
+dictionary entries and runs whole generation jobs. It contains five processing units: `DictionaryGenerator` (job
 runner and main entry point of the library), `YamlDictionaryLoader` (YAML file reader), `ConflictDetector`
-(cross-file conflict validator), and `MarkdownFormatter` (Markdown renderer). All four are public static classes.
+(cross-file conflict validator), `MarkdownFormatter` (Markdown renderer), and `JobFileAccess` (the file access of one
+job through DemaConsulting.FileScope). The first four are public static classes; `JobFileAccess` is an internal
+sealed class.
 
 It also defines these public supporting types:
 
@@ -31,10 +33,10 @@ Markdown. The subsystem never writes to the console: it returns the Markdown and
 
 - *Type*: In-process .NET public API
 - *Role*: Provider — library callers (and the DictionaryMark tool's `Program`) run jobs
-- *Contract*: `Generate(IReadOnlyList<TableJob> jobs, FileAccessPolicy fileAccess)` runs every job in order and
-  returns a `GenerationResult`; `GenerateJob(TableJob job, FileAccessPolicy fileAccess)` runs one job and returns
-  a `JobResult`. Each job returns its Markdown (and writes it to its output file when it has one, creating missing
-  parent folders), or stops at its first problem and returns its errors; the remaining jobs still run. When any
+- *Contract*: `Generate(IReadOnlyList<TableJob> jobs, ScopeOptions fileAccess)` runs every job in order and
+  returns a `GenerationResult`; `GenerateJob(TableJob job, ScopeOptions fileAccess)` runs one job and returns
+  a `JobResult`. Each job returns its Markdown (and writes it atomically to its output file when it has one, creating
+  missing parent folders), or stops at its first problem and returns its errors; the remaining jobs still run. When any
   configuration-table job failed, a run-level `JobsFailed` error follows, counting table jobs only.
 - *Constraints*: Throws only `ArgumentNullException` (null argument) and `ArgumentException` (a null job). A job
   that fails writes no output file. Concurrent jobs that write the same output file race; avoiding that is the
@@ -49,7 +51,8 @@ with entries directly.
   one file; `ConflictDetector.Detect(entries, deprecated)` returns the conflict messages (empty when none);
   `MarkdownFormatter.Format(entries, options)` and `FormatDeprecated(entries, options)` return the Markdown.
 - *Constraints*: The loader throws `DictionaryFormatException` for any content problem, and `IOException` or
-  `UnauthorizedAccessException` when a file cannot be read; YamlDotNet exceptions never escape.
+  `UnauthorizedAccessException` when a file cannot be read (the path overloads read through a trusted FileScope
+  scope, whose `PathException` is an `ArgumentException`); YamlDotNet exceptions never escape.
 
 **OutputFormat**, **SortOrder**, **InputKind** and **MarkdownOptions**: Formatting types.
 
@@ -66,31 +69,31 @@ with entries directly.
 **TableJob**: One generation job from the Configuration subsystem.
 
 - *Type*: In-process .NET public API
-- *Role*: Consumer — `DictionaryGenerator` runs each job
-- *Contract*: Uses `InputPatterns`, `OutputFile`, `BaseDirectory`, `BaseDirectoryText`, `ConfigDirectory`,
-  `Label`, `Options`, `HasJudgedPaths` and `IsJudged`.
+- *Role*: Consumer — `DictionaryGenerator` and `JobFileAccess` run each job
+- *Contract*: Uses `InputPatterns`, `OutputFile`, `BaseDirectory`, `BaseDirectoryText`, `Label`, `Options`,
+  `HasJudgedPaths` and `IsJudged`.
 - *Constraints*: N/A
 
-**FileAccessPolicy** and **FileReferenceResolver**: The file-access engine from the Files subsystem.
+**ScopeOptions** and the FileScope scopes: The file-access decisions from the runtime OTS item DemaConsulting.FileScope.
 
-- *Type*: In-process .NET API (the policy is public; the resolver is internal)
-- *Role*: Consumer — `DictionaryGenerator` reads the judged input files and checks the judged output path through
-  one resolver per job, configured with the caller's policy
-- *Contract*: `Resolve(path)` returns the approved bytes or `null`; `CheckOutputPath(path)` returns when the output
-  may be written; `CheckPatternText(text)` checks a pattern against the never list; all three throw the internal
-  `FileReferenceException` (see *FileReferenceResolver Design*)
-- *Constraints*: The resolver's base directory is `TableJob.ConfigDirectory` (else `TableJob.BaseDirectory`).
+- *Type*: In-process .NET public API (NuGet package; `ScopeOptions` appears in the public signatures of
+  `DictionaryGenerator`)
+- *Role*: Consumer — `JobFileAccess` creates, per job, a trusted scope and a scope from the caller's `ScopeOptions`
+  with the job's base folder, and lists (`Glob`), opens (`TryOpenRead`) and writes (`TryWriteAllText`) every file of
+  the job through them
+- *Contract*: see *FileScope* and *JobFileAccess Design*
+- *Constraints*: A refusal is a `PathFault`, which `JobFileAccess` maps to a `GenerationErrorKind`; no FileScope
+  message text reaches a judged message, except the syntax message of an invalid glob pattern.
 
-**PathResolver** and **GlobMatcher**: Path services from the Paths subsystem.
+**PathResolver**: Path services from the Paths subsystem.
 
-- *Type*: In-process .NET API (`PathResolver` is public with internal members `Combine` and
-  `IsInvalidPathException`; `GlobMatcher` is internal)
-- *Role*: Consumer — `DictionaryGenerator` expands and roots the patterns and the output path, and resolves the
-  trusted patterns and the judged wildcard patterns to files
-- *Contract*: see *PathResolver Design* and *GlobMatcher Design*
-- *Constraints*: `GlobMatcher.Resolve` throws `InvalidOperationException` when a pattern matches nothing, a literal
-  path does not exist, or a variable is undefined. The wildcards are `*` and `**`; `?` is matched as a literal
-  character. Resolved files are compared by the host letter-case rule (`PathResolver.PathComparer`).
+- *Type*: In-process .NET API (`PathResolver` is public with internal members `Combine`, `IsInvalidPathException`
+  and `SortPaths`)
+- *Role*: Consumer — `JobFileAccess` expands the patterns and the output path, resolves the output path, and sorts the
+  resolved files
+- *Contract*: see *PathResolver Design*
+- *Constraints*: Every problem of a path a user wrote is an `InvalidOperationException`, which `JobFileAccess`
+  reports as an `InvalidPattern` or `OutputFailed` error.
 
 **YamlDotNet**: OTS YAML parsing library.
 
@@ -104,24 +107,27 @@ with entries directly.
 `DictionaryGenerator.Generate` runs every job in order, continuing after a failed job, and drives the pipeline of
 each job (`GenerateJob`) in five steps:
 
-1. Resolve the job's input patterns against its base directory. A trusted pattern goes to `GlobMatcher.Resolve`
-   (strict: `${VAR}` expansion, every pattern must match, literal paths must exist). A judged pattern (every
-   pattern of a configuration-table job, or a relative pattern that a configuration `root` key moves) is untrusted
-   content: it is first checked against the never list, a literal pattern is only expanded, rooted and normalized
-   as text and is never looked up, and only its wildcard patterns are listed by `GlobMatcher.Resolve`.
-2. Load each resolved file as the selected kind (`job.Options.Kind`) with `YamlDictionaryLoader`. Each judged file
-   is first read through the job's `FileReferenceResolver` (judged by the file-access policy; a refused match fails
-   the job, it is never skipped) and the loader parses the bytes the resolver returned.
+1. Check the judged input patterns against the never list (`JobFileAccess.CheckPatterns`), then open the job's scopes
+   (`JobFileAccess.Open`) and resolve its input patterns against its base directory (`ResolveInputs`). A pattern
+   without a wildcard names one file and is only resolved as text; a wildcard pattern (`*`, `**`, `?` or `[...]`,
+   matched ignoring letter case) is listed through the scope that serves it, must match at least one file, and fails
+   the job on a refused or unreadable entry. A judged pattern (every pattern of a configuration-table job, or a
+   relative pattern that a configuration `root` key moves) is untrusted content served by the scope from the caller's
+   options; any other pattern is served by the trusted scope.
+2. Load each resolved file as the selected kind (`job.Options.Kind`) with `YamlDictionaryLoader`. Each file is read
+   through the scope that serves it (`JobFileAccess.Read`; a judged file is decided on the opened handle and limited
+   to 16 MiB; a refused file fails the job, it is never skipped) and the loader parses the bytes that were read.
 3. Call `ConflictDetector.Detect(approved, deprecated)` to apply the shared conflict rule within the job; report
    each conflict and stop if any are found.
 4. Call `MarkdownFormatter.Format` (approved terms) or `MarkdownFormatter.FormatDeprecated` (deprecated terms)
    with `job.Options`, using only entries from the job's own input files.
-5. Return the Markdown in the `JobResult`, and, when the job has an output file, check a judged output with
-   `CheckOutputPath` before anything is created, create the missing parent folders and write the file.
+5. Return the Markdown in the `JobResult`, and, when the job has an output file, write it with `JobFileAccess.Write`:
+   a judged output is checked against the never list before anything is created, and the file is written atomically
+   with missing folders created.
 
-Each failure becomes a `GenerationError` with a `GenerationErrorKind` and the job's label; the internal
-`FileReferenceException` failure kinds of the Files subsystem are mapped to `FileAccessDenied`, `InvalidPattern`,
-`ReadFailed` or `OutputFailed` in one place (`DescribeRefusal`). A judged path is named in its messages as written,
+Each failure becomes a `GenerationError` with a `GenerationErrorKind` and the job's label; the FileScope faults are
+mapped to `FileAccessDenied`, `InvalidPattern`, `InputNotFound`, `ReadFailed` or `OutputFailed` in one place
+(`JobFileAccess`). A judged path is named in its messages as written,
 never by its absolute host path. When any configuration-table job (a job with an index) failed, a run-level
 `JobsFailed` summary `{failed table jobs} of {table jobs} table jobs failed.` follows the job errors; a caller-built
 job without an index is not counted in either number (see *DictionaryGenerator Design* for the full mapping).
@@ -133,8 +139,9 @@ Messages about paths fall into two classes:
   never-list input or output, an input that is not found, invalid YAML in an input, a conflict between two inputs, an
   input that cannot be read, and an output that cannot be written. A literal input is shown as the pattern was
   written, a glob match relative to the job's base directory (in full when the pattern itself is absolute), and an
-  output as written. The generator rebuilds the refusal text and replaces each judged full path in loader, conflict
-  and I/O messages by its shown text.
+  output as written. `JobFileAccess` builds each refusal text from the written path, and the generator replaces each
+  judged full path in loader and conflict messages by its shown text (`Redact`, matching by the host letter-case
+  rule).
 - **Trusted paths** (the paths of a job a caller built for its own paths) keep their full paths in every message,
   because the caller already knows them.
 

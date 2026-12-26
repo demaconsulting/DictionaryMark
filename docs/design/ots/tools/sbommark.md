@@ -39,7 +39,7 @@ tool project references the DictionaryMarkCore library project, which is not pub
 yet, so the tool package bundles the library assembly; `sbommark verify` confirms that every file of the package,
 including that assembly, is listed in the SBOM, and no list of published projects is needed. The library project
 carries the same SbomMark configuration (`SbomMarkConformance` `ntia-2021`, the same `WarningsNotAsErrors`, and its
-own license conclusions for YamlDotNet and Microsoft.Extensions.FileSystemGlobbing), so the library package that
+own license conclusions for YamlDotNet and DemaConsulting.FileScope), so the library package that
 `dotnet pack` builds is ready to be checked the same way once it is published.
 
 The `sbommark` command is also consumed as a dotnet tool restored from the tool manifest. The CI build job

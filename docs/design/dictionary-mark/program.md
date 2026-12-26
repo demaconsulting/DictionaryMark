@@ -90,7 +90,7 @@ context.FileAccess)` (static method; no instance is created) and passes the retu
 `No input files specified. Use --input (-i) to specify input YAML files.` and
 `Run with --help for usage information.` with `context.WriteLine`; the hint is not an error, so the exit code stays 0.
 
-- *Parameters*: `Context context` — provides the jobs, the file-access policy and the output channels.
+- *Parameters*: `Context context` — provides the jobs, the file-access scope options and the output channels.
 - *Returns*: `void`.
 - *Preconditions*: None.
 - *Postconditions*: Dictionary generation ran and its result was reported, or the hint was written to output.

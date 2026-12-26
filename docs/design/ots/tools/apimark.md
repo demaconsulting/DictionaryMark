@@ -39,7 +39,7 @@ library project sets `GenerateDocumentationFile`, which ApiMark needs, and these
 - `ApiMarkLibraryDescriptionFile` = `api-overview.md`, the landing text of `api.md`: the purpose of the library, its
   main scenarios as code snippets that must keep compiling, the error model, side effects and thread safety. A file is
   used rather than an inline description, which ApiMark limits in length.
-- `ApiMarkNamespaceDocs` items, one per public namespace (`Configuration`, `Dictionary`, `Files`, `Paths`), each with
+- `ApiMarkNamespaceDocs` items, one per public namespace (`Configuration`, `Dictionary`, `Paths`), each with
   its description file in `src/DemaConsulting.DictionaryMark.Core/api-namespaces/` and its `Namespace` metadata.
 - `ApiMarkPackDocs` = `true`, so `dotnet pack` ships the generated reference in the `api/` folder of the library's
   NuGet package. The library package is built by the solution-wide `dotnet pack` but is not published yet.
@@ -51,9 +51,9 @@ generate the reference. The output folder can be redirected for a review with
 
 ApiMark has no self-validation suite, so its OTS evidence is produced by FileAssert in CI: after the build step, the
 build job runs `dotnet fileassert --results artifacts/fileassert-apimark-{os}.trx apimark`, which runs two tests.
-`ApiMark_GeneratesApiReference` asserts that `api.md` exists and names the four namespaces, that each namespace page
+`ApiMark_GeneratesApiReference` asserts that `api.md` exists and names the three namespaces, that each namespace page
 exists, that the `DictionaryGenerator` page documents `GenerateJob`, and that at least 130 pages were generated.
 `ApiMark_DocumentsOnlyPublicApi` asserts that the `Paths` namespace page exists (so the check cannot pass on an empty
-folder) and that no page exists for the internal types `GlobMatcher`, `FileReferenceResolver`, `FileAccessRequest` and
-`RealPath`. The build job also captures the version of the package (`apimark-msbuild`) with VersionMark. The package
+folder) and that no page exists for an internal type of the library, such as `JobFileAccess`. The build job also
+captures the version of the package (`apimark-msbuild`) with VersionMark. The package
 version is managed by Dependabot like the other NuGet references.
