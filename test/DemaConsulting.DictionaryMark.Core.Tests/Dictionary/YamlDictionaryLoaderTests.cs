@@ -550,4 +550,36 @@ public class YamlDictionaryLoaderTests
         Assert.Equal("/repo/terms.yaml", withFile.FilePath);
         Assert.Same(cause, withFile.InnerException);
     }
+
+    /// <summary>
+    ///     Test that unquoted numbers and booleans are accepted as approved-term values and read as their text, in a
+    ///     simple definition, a rich definition and variants, for backward compatibility.
+    /// </summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_UnquotedNumbersAndBooleans_ReadAsText()
+    {
+        // Act
+        var entries = LoadText("Answer: 42\nFlag:\n  definition: true\n  variants: [3.14, false]\n");
+
+        // Assert: the scalars are kept as written
+        Assert.Equal("42", entries[0].Definition);
+        Assert.Equal("true", entries[1].Definition);
+        Assert.Equal(["3.14", "false"], entries[1].Variants);
+    }
+
+    /// <summary>
+    ///     Test that unquoted numbers and booleans are accepted as the use and where of a deprecated term and read as
+    ///     their text, for backward compatibility.
+    /// </summary>
+    [Fact]
+    public void YamlDictionaryLoader_LoadDeprecated_UnquotedNumbersAndBooleans_ReadAsText()
+    {
+        // Act
+        var entries = LoadDeprecatedText("old: { use: 2024, where: true }\n");
+
+        // Assert
+        var entry = Assert.Single(entries);
+        Assert.Equal("2024", entry.Use);
+        Assert.Equal("true", entry.Where);
+    }
 }

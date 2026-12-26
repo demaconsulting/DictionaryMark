@@ -52,6 +52,14 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///     bench mode: { use: Test Mode, where: Product A }
 ///     </code>
 ///     <para>
+///         <b>Scalar text.</b> Every text value (a definition, a variant, <c>use</c> and <c>where</c>) accepts any YAML
+///         scalar and reads it as its text exactly as written, so an unquoted number or boolean is not rejected:
+///         <c>Answer: 42</c> gives the definition <c>42</c>, <c>variants: [3.14, false]</c> the variants <c>3.14</c>
+///         and <c>false</c>, and <c>use: 2024</c> the replacement <c>2024</c>. This keeps existing glossaries working
+///         (configuration files follow the same rule); quote a value only when YAML syntax requires it. Only
+///         <c>visible</c> is read as a boolean.
+///     </para>
+///     <para>
 ///         Validation happens at load time, so consumers always receive validated, unambiguous data: terms are
 ///         whitespace-normalized, a duplicate term in one file (compared case-insensitively) is an error, and an empty
 ///         file gives no entries. Every content problem is a <see cref="DictionaryFormatException"/>. The returned
