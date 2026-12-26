@@ -18,35 +18,35 @@ everything from resolving input file paths through formatting the final Markdown
 **DictionaryGenerator.Generate**: The single public entry point for dictionary generation.
 
 - *Type*: In-process .NET public API
-- *Role*: Provider — other units invoke this to run the full pipeline
-- *Contract*: `Generate(Context context)` runs every job in `context.Jobs`; each job writes its
-  output to a file or stdout, or calls `context.WriteError` and stops on its first error; the
-  remaining jobs still run.
+- *Role*: Provider — the tool's `Program` and library callers invoke this to run the full pipeline
+- *Contract*: `Generate(jobs, fileAccess, configFilePath, jobCompleted)` runs every job; each job writes its
+  output to its output file and returns the Markdown, or returns its errors and stops on its first error; the
+  remaining jobs still run. Returns a `GenerationResult` and passes each `JobResult` to `jobCompleted` as the job
+  finishes; nothing is written to the console.
 - *Constraints*: A job that fails produces no output.
 
 **OutputFormat**: Enum defining the available output formats.
 
 - *Type*: In-process .NET public API
-- *Role*: Provider — shared with the Cli subsystem as the type of `context.Format`
+- *Role*: Provider — shared with the tool's Cli subsystem as the type of `context.Format`
 - *Contract*: Values `Bullets` (default) and `Table`.
 - *Constraints*: N/A
 
 **SortOrder**: Enum defining the available sort orders.
 
 - *Type*: In-process .NET public API
-- *Role*: Provider — shared with the Cli subsystem as the type of `context.SortBy`
+- *Role*: Provider — shared with the tool's Cli subsystem as the type of `context.SortBy`
 - *Contract*: Values `FileOrder` (default) and `Alphabetical`.
 - *Constraints*: N/A
 
-**Context**: The context object passed in from the Cli subsystem.
+**FileAccessOptions**: The file access of the run, from the Files subsystem.
 
 - *Type*: In-process .NET public API
-- *Role*: Consumer — `DictionaryGenerator` reads the jobs and output channels from `context`
-- *Contract*: Uses `context.Jobs`, `context.UsesConfigTables`, `context.WriteError`,
-  `context.WriteLine`.
+- *Role*: Consumer — `DictionaryGenerator` hands its policy to each job's resolver
+- *Contract*: see *FileAccessPolicy Design*.
 - *Constraints*: N/A
 
-**TableJob**: One generation job from the Cli subsystem.
+**TableJob**: One generation job, a unit of the library.
 
 - *Type*: In-process .NET API
 - *Role*: Consumer — `DictionaryGenerator` runs each job
@@ -80,7 +80,8 @@ everything from resolving input file paths through formatting the final Markdown
   configuration `root` key) and checks the judged output path through one resolver per job
 - *Contract*: `Resolve(path)` returns the approved bytes or `null`; `CheckOutputPath(path)` returns when the output
   may be written; both throw `FileReferenceException` (see *FileReferenceResolver Design*)
-- *Constraints*: The resolver's base directory is the configuration file's folder; `context.FileAccess` is its policy.
+- *Constraints*: The resolver's base directory is the configuration file's folder; the policy of the run's
+  `FileAccessOptions` is its policy.
 
 **YamlDotNet**: OTS YAML parsing library.
 
@@ -92,7 +93,7 @@ everything from resolving input file paths through formatting the final Markdown
 
 ### Design
 
-`DictionaryGenerator.Generate` runs every job in `context.Jobs` in order, continuing after a failed
+`DictionaryGenerator.Generate` runs every job in order, continuing after a failed
 job, and drives the pipeline of each job (`GenerateJob`) in five steps:
 
 1. Resolve the job's input patterns against its base directory. A trusted pattern (every pattern of a command-line
@@ -120,11 +121,11 @@ job, and drives the pipeline of each job (`GenerateJob`) in five steps:
 5. Write the string to the job's output file — rooted at the job's base directory as text and checked, before
    normalization, with `CheckOutputPath` for a judged output (a configuration-table output, or a relative command-line
    output moved by the configuration `root` key) before anything is created, then normalized
-   with `PathResolver.ResolvePath`, creating missing parent directories — or to stdout (via
-   `context.WriteLine`); on `IOException` or `UnauthorizedAccessException` during file write,
+   with `PathResolver.ResolvePath`, creating missing parent directories — and return it as the job's Markdown (a job
+   without an output file only returns it); on `IOException` or `UnauthorizedAccessException` during file write,
    report the error and return.
 
-Every job error is written through `context.WriteError`, prefixed with the job label (`table job {n} ('{output}')`) for
+Every job error is added to the job's result, prefixed with the job label (`table job {n} ('{output}')`) for
 configuration jobs. A judged path is named in its messages as written, never by its absolute path: a literal input as
 the pattern was written, a glob match relative to the job's base directory with `/` separators (in full when the pattern
 itself is absolute), an output as written, and a never-list pattern as written rather than expanded and rooted.

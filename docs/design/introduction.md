@@ -1,7 +1,8 @@
 # Introduction
 
 DictionaryMark is a .NET command-line application that reads YAML dictionary files and generates
-formatted Markdown output as bullet lists or tables.
+formatted Markdown output as bullet lists or tables. Its dictionary generation is the .NET library DictionaryMark Core,
+which other .NET programs can also call in-process.
 
 ## Purpose
 
@@ -18,6 +19,7 @@ The intended audience is code reviewers, compliance auditors, and future maintai
 Local items:
 
 - **DictionaryMark**: system, subsystem, and unit design.
+- **DictionaryMark Core**: system, subsystem, and unit design.
 
 OTS items:
 
@@ -56,34 +58,45 @@ inputs and judge config-job outputs](architecture.svg)
 ## Folder Layout
 
 - **src/** - source files and projects
-  - **DemaConsulting.DictionaryMark/** - DictionaryMark system source
+  - **DemaConsulting.DictionaryMark/** - DictionaryMark system source (the tool)
     - **Cli/** - Cli subsystem, including the built-in `help` command (`HelpCommand.cs`)
-    - **Dictionary/** - Dictionary subsystem
-    - **Files/** - Files subsystem
     - **SelfTest/** - SelfTest subsystem
     - **Utilities/** - Utilities subsystem
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
+  - **DemaConsulting.DictionaryMark.Core/** - DictionaryMark Core system source (the library), with the
+    `ConfigFile`, `TableJob` and `FormattingSettings` units at its root
+    - **Dictionary/** - Dictionary subsystem
+    - **Files/** - Files subsystem
+    - **Utilities/** - Utilities subsystem
 - **test/** - test projects
   - **DemaConsulting.DictionaryMark.Tests/** - DictionaryMark test source
     - **Cli/** - Cli subsystem tests
-    - **Dictionary/** - Dictionary subsystem tests
-    - **Files/** - Files subsystem tests
+    - **Dictionary/** - Dictionary subsystem and `DictionaryGenerator` tests, driven through the tool's `Context`
+    - **Files/** - link test support of the tool tests
     - **SelfTest/** - SelfTest subsystem tests
     - **Utilities/** - Utilities subsystem tests
     - **TestData/HelpExamples/** - input files that the help-card examples read
+  - **DemaConsulting.DictionaryMark.Core.Tests/** - DictionaryMark Core test source
+    - **Dictionary/** - Dictionary subsystem unit tests
+    - **Files/** - Files subsystem tests
+    - **Utilities/** - Utilities subsystem tests
 
 ## Companion Artifact Structure
 
 Each local software item has corresponding artifacts in parallel directory trees:
 
-- Requirements: `docs/reqstream/dictionary-mark.yaml`,
-  `docs/reqstream/dictionary-mark/{subsystem}/{item}.yaml`
-- Design: `docs/design/dictionary-mark.md`,
-  `docs/design/dictionary-mark/{subsystem}/{item}.md`
-- Verification design: `docs/verification/dictionary-mark.md`,
-  `docs/verification/dictionary-mark/{subsystem}/{item}.md`
-- Source code: `src/DemaConsulting.DictionaryMark/{Subsystem}/{Item}.cs`
-- Tests: `test/DemaConsulting.DictionaryMark.Tests/{Subsystem}/{Item}Tests.cs`
+- Requirements: `docs/reqstream/{system}.yaml`,
+  `docs/reqstream/{system}/{subsystem}/{item}.yaml`
+- Design: `docs/design/{system}.md`,
+  `docs/design/{system}/{subsystem}/{item}.md`
+- Verification design: `docs/verification/{system}.md`,
+  `docs/verification/{system}/{subsystem}/{item}.md`
+- Source code: `src/DemaConsulting.DictionaryMark/{Subsystem}/{Item}.cs` (tool) and
+  `src/DemaConsulting.DictionaryMark.Core/{Subsystem}/{Item}.cs` (library)
+- Tests: `test/DemaConsulting.DictionaryMark.Tests/{Subsystem}/{Item}Tests.cs` and
+  `test/DemaConsulting.DictionaryMark.Core.Tests/{Subsystem}/{Item}Tests.cs`
+
+where `{system}` is `dictionary-mark` (the tool) or `dictionary-mark-core` (the library).
 
 Runtime OTS items have integration and usage design documentation in parallel OTS folders:
 

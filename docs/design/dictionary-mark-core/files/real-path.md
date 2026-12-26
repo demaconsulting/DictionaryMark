@@ -26,7 +26,7 @@ a named pipe, which .NET cannot do for an open handle either.
 
 The unit's behavior is specified by the `DictionaryMark-RealPath-*` requirements (`FinalPath`, `Unavailable`,
 `RegularFile`, `NonBlockingOpen`, `CanonicalDirectory`, `NetworkLocation`, `Comparison`, and `ExactCase`) in
-`docs/reqstream/dictionary-mark/files/real-path.yaml`.
+`docs/reqstream/dictionary-mark-core/files/real-path.yaml`.
 
 #### Data Model
 

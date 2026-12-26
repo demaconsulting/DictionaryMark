@@ -33,7 +33,7 @@ open.
 The unit's behavior is specified by the `DictionaryMark-FileReferenceResolver-*` requirements (`Candidates`,
 `PathText`, `MissingFiles`, `PolicyEvaluation`, `NetworkTarget`, `RaceFree`, `RealPathUnavailable`, `RegularFile`,
 `Reading`, `Limits`, `Cache`, `Failures`, and `OutputPath`) in
-`docs/reqstream/dictionary-mark/files/file-reference-resolver.yaml`.
+`docs/reqstream/dictionary-mark-core/files/file-reference-resolver.yaml`.
 
 #### Data Model
 
@@ -174,5 +174,5 @@ refused under `no-symlinks` (fail closed).
 configuration file's folder as the base directory and the run's policy from `Context`, reads every input file the
 job's patterns match with `Resolve`, and checks the job's output with `CheckOutputPath`; before listing a job's
 patterns it checks each with `CheckPatternText`. The tests in
-`test/DemaConsulting.DictionaryMark.Tests/Files/` call it directly and reach the internal hooks constructor through
+`test/DemaConsulting.DictionaryMark.Core.Tests/Files/` call it directly and reach the internal hooks constructor through
 the assembly's `InternalsVisibleTo` grant to the test project.

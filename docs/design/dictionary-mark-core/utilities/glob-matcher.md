@@ -1,6 +1,6 @@
 ### GlobMatcher
 
-![Utilities Subsystem Structure](UtilitiesView.svg)
+![Utilities Subsystem Structure](CoreUtilitiesView.svg)
 
 #### Purpose
 

@@ -6,35 +6,32 @@ formatted Markdown output as bullet lists or tables.
 
 ## Architecture
 
-DictionaryMark is organized into five subsystems and one top-level Program unit.
+DictionaryMark is organized into three subsystems and one top-level Program unit, and runs the dictionary
+generation of the DictionaryMark Core library (see *DictionaryMark Core*) through its public API.
 
 ![System Structure](DictionaryMarkView.svg)
 
 **Program** is the entry point and execution orchestrator. It first offers the arguments to
 `HelpCommand`, which answers the `help` command. Otherwise it creates a `Context` from the
 command-line arguments, dispatches to version display, help display, self-validation, or
-Dictionary generation based on the parsed flags, and returns the exit code.
+Dictionary generation based on the parsed flags, and returns the exit code. For Dictionary generation it runs the jobs
+with the library's `DictionaryGenerator` and prints each job's errors and Markdown as the job finishes.
 
 **Cli Subsystem** contains `Context`, which handles all command-line argument parsing and owns
-the output streams for logging and results; `ConfigFile`, which loads the optional YAML
-configuration file; `TableJob`, which represents one generation job with its effective
-formatting; and `HelpCommand`, which answers the built-in `help` command from embedded help cards.
-
-**Dictionary Subsystem** contains `YamlDictionaryLoader`, `ConflictDetector`, `MarkdownFormatter`,
-`DictionaryGenerator`, and supporting data-model types. It reads YAML files, detects term
-conflicts, and renders Markdown output.
+the output streams for logging and results, loading the optional YAML configuration file with the library's
+`ConfigFile` and building the generation jobs (`TableJob`); and `HelpCommand`, which answers the built-in `help`
+command from embedded help cards.
 
 **SelfTest Subsystem** contains `Validation`, which runs in-process self-tests when the user
 invokes the tool with `--validate`.
 
-**Files Subsystem** contains `FileReferenceResolver`, `FileAccessPolicy`, and `RealPath`, adapted from
-CanvasNet. It decides which local files the tables of a configuration file may read and write, reads the input files
-it allows from the handle it judged, and checks every output path before anything is written. `Context` builds the
-policy of a run and `DictionaryGenerator` reads and checks each configuration-table job's files through it.
+**Utilities Subsystem** contains `PathHelpers` and `TemporaryDirectory`, providing shared path-safety and
+temporary-folder services consumed by the Cli and SelfTest subsystems.
 
-**Utilities Subsystem** contains `GlobMatcher`, `PathResolver`, `PathHelpers`, and
-`TemporaryDirectory`, providing shared file-matching, path-resolution and path-safety services
-consumed by the Cli, Dictionary and SelfTest subsystems.
+**DictionaryMark Core** (a separate system, the `DemaConsulting.DictionaryMark.Core` library) contains `ConfigFile`,
+`TableJob`, the Dictionary subsystem (YAML loading, conflict detection, Markdown formatting and `DictionaryGenerator`),
+the Files subsystem (file-access confinement of configuration-file tables) and the path and glob utilities. `Context`
+builds the run's `FileAccessOptions` and the jobs with it.
 
 ## External Interfaces
 
@@ -107,10 +104,10 @@ directory, and optional table jobs.
 
 ## Dependencies
 
+- **DictionaryMark Core**: the `DemaConsulting.DictionaryMark.Core` library, referenced as a project and bundled in
+  the tool package; the tool uses its public API only — see *DictionaryMark Core*
 - **YamlDotNet**: used for YAML parsing in `YamlDictionaryLoader` and `ConfigFile`; `DictionaryGenerator`
   and `Program` report its `YamlException` as an error — see *YamlDotNet*
-- **Microsoft.Extensions.FileSystemGlobbing**: used for glob-pattern file matching in `GlobMatcher` —
-  see *FileSystemGlobbing*
 - **DemaConsulting.TestResults**: used for structured test-result reporting in `Validation` —
   see *DemaConsulting.TestResults*
 - **DemaConsulting.HelpCards**: used for loading, validating, and serving the built-in help cards
@@ -179,15 +176,16 @@ The system has two security boundaries:
    code 1; any other exception is written as `Unexpected error: {message}` and re-thrown.
 3. If `--validate` is present, `Validation.Run` executes in-process self-tests and the tool exits.
    `context.HeadingDepth` controls the Markdown heading level of the validation report header.
-4. `DictionaryGenerator` runs every job in turn, continuing after a failed job. For each job:
+4. `Program.Generate` has the library's `DictionaryGenerator` run every job in turn, continuing after a failed job, and
+   writes each job's result as the job finishes. For each job:
 5. The job's input patterns are resolved against its base directory: `GlobMatcher.Resolve` resolves every trusted
    pattern and the judged wildcard patterns; a judged literal pattern (a configuration-table pattern, or a relative
    command-line pattern the configuration `root` key moves) is only expanded, rooted and normalized as text.
 6. `YamlDictionaryLoader.Load` reads each resolved YAML file and produces a `DictionaryEntry` list. For a
    judged file, each file is first read through the job's `FileReferenceResolver`, which judges the
    opened file by the policy, and the loader parses the bytes it returned.
-7. `ConflictDetector.Detect` scans the job's combined entry list; any conflict is reported via
-   `context.WriteError` and halts output generation for that job.
+7. `ConflictDetector.Detect` scans the job's combined entry list; any conflict is reported as a job error, which
+   `Program` writes via `context.WriteError`, and halts output generation for that job.
 8. `MarkdownFormatter.Format` renders the validated entries as a Markdown string, sizing table
    columns by the job's column widths when given.
 9. The formatted Markdown is written to the job's output file (resolved against its base
@@ -215,9 +213,10 @@ Base directory for relative input patterns and output paths:
   read up to 16 MiB.
 - **Output size**: no enforced limit; formatted output is buffered in memory before writing.
 - **Encoding**: all file I/O uses UTF-8 without BOM.
-- **Output folders**: every output path (Markdown output, log file, results file) is passed to
-  `PathHelpers.CreateParentDirectory` before the file is written, so a missing folder is created the same way for
-  every output, and a folder that cannot be created is reported as an error with exit code 1.
+- **Output folders**: the missing folder of every output path (Markdown output, log file, results file) is created
+  before the file is written (`PathHelpers.CreateParentDirectory` for the log and results files, the same steps in
+  `DictionaryGenerator` for the Markdown output), and a folder that cannot be created is reported as an error with exit
+  code 1.
 - **Exit-code contract**: exit code 0 means no errors recorded; exit code 1 means at least one
   error was written via `context.WriteError`. The `help` command has its own exit codes; see
   *Help Command*.

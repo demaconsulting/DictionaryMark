@@ -2,7 +2,7 @@
 # DictionaryMark DictionaryGenerator unit requirements
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Dictionary Requirements
         sections:
@@ -24,7 +24,7 @@ sections:
 
               - id: DictionaryMark-DictionaryGenerator-ConflictReporting
                 title: >-
-                  The DictionaryGenerator shall report an error and set a non-zero exit code when
+                  The DictionaryGenerator shall report an error, and return no Markdown for the job, when
                   conflicting definitions are detected across input files.
                 justification: |
                   Conflicting definitions indicate data quality issues that must be surfaced to the
@@ -35,7 +35,7 @@ sections:
               - id: DictionaryMark-DictionaryGenerator-OutputRouting
                 title: >-
                   The DictionaryGenerator shall write formatted Markdown output to the configured
-                  output file when specified, or to stdout when no output file is configured.
+                  output file when specified, and return the Markdown of every job that succeeded.
                 justification: |
                   Flexible output routing enables integration with both interactive use (stdout) and
                   documentation pipelines that consume generated Markdown files.
@@ -236,3 +236,15 @@ sections:
                   - DictionaryGenerator_Generate_MalformedYaml_ContinuesWithLaterJob
                   - DictionaryGenerator_Generate_ConfigInputOverSizeLimit_ReadError
                   - DictionaryGenerator_Generate_TrustedAbsoluteInputMissing_MessageKeepsFullPath
+
+              - id: DictionaryMark-DictionaryGenerator-Results
+                title: >-
+                  The DictionaryGenerator shall return the result of every job (its Markdown, or its errors without
+                  an Error: prefix) and the errors of the run, shall pass each job result to an optional callback in
+                  job order before the next job starts, and shall write nothing to the console.
+                justification: |
+                  A library caller decides how to show the outcome; the tool prints each job result as it finishes,
+                  exactly as it did when the generator wrote to the console itself.
+                tests:
+                  - DictionaryMarkCore_Generate_ConfigFileJobs_WritesEachOutput
+                  - DictionaryMarkCore_Generate_RootsDenyOutside_ReportsErrorsInResult

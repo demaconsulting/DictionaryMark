@@ -1,27 +1,27 @@
-### TableJob
+## TableJob
 
 The `TableJob` unit and its supporting `FormattingSettings` type are verified with unit tests in
 `TableJobTests.cs`. Tests build formatting layers in memory, call `TableJob.Create`, and assert on
 the resulting options, label and errors.
 
-#### Verification Approach
+### Verification Approach
 
 `TableJob` is a pure function of its arguments: it performs no I/O, and its only collaborators are
 the `FormattingSettings`, `MarkdownOptions` and enum value types, which are used directly. No
 mocking is needed. `FormattingSettings.Over` is verified in the same test class because it is
 the merge step that `TableJob.Create` relies on.
 
-#### Test Environment
+### Test Environment
 
 N/A - standard test environment. No files are created.
 
-#### Acceptance Criteria
+### Acceptance Criteria
 
 - All unit tests in `TableJobTests.cs` pass with zero failures.
 - All requirements linked to the `TableJob` unit have at least one passing test scenario.
 - No tests may be skipped or marked as expected failures.
 
-#### Test Scenarios
+### Test Scenarios
 
 **TableJob_Create_CommandLineLayer_OverridesJobAndDefaults**: Three layers all set the format and
 section heading; the command-line values must win, and lower layers must fill the members the
@@ -73,3 +73,10 @@ This scenario is tested by `TableJob_Create_NoInputs_Throws`.
 **FormattingSettings_Over_NonNullWins**: Merging must take the higher layer's non-null members and
 fill the rest from the lower layer, leaving members unset by both as `null`. This scenario is
 tested by `FormattingSettings_Over_NonNullWins`.
+
+**DictionaryMarkCore_Generate_ConfigFileJobs_WritesEachOutput**: `TableJob.FromConfigFile` is verified through the
+library system test that loads a configuration file with two tables, builds its jobs and runs them; both outputs must
+be written, which needs one job per table with the table's formatting and the configuration file's folder as base
+directory. The CLI scenarios of `Context` (`ContextTests.cs`) cover the precedence of the command line and `--root`
+and the `Config file '{path}': ` prefix through the same method. This scenario is tested by
+`DictionaryMarkCore_Generate_ConfigFileJobs_WritesEachOutput`.

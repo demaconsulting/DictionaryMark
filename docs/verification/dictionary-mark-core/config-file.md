@@ -1,10 +1,10 @@
-### ConfigFile
+## ConfigFile
 
 The `ConfigFile` unit is verified with unit tests in `ConfigFileTests.cs`. Tests write
 configuration files into temporary directories, call `ConfigFile.Load`, and assert on the
 loaded defaults, root directory and table jobs, or on the exception message.
 
-#### Verification Approach
+### Verification Approach
 
 `ConfigFile` reads real files and uses its documented dependencies directly:
 
@@ -16,19 +16,19 @@ loaded defaults, root directory and table jobs, or on the exception message.
 - **File system** — configuration files and root directories are created in a
   `TemporaryDirectory`. Nothing is mocked.
 
-#### Test Environment
+### Test Environment
 
 Tests use `TemporaryDirectory` for automatic cleanup. Tests of `${VAR}` expansion set a uniquely
 named environment variable and remove it in a `finally` block; the test class runs in the
 `Sequential` collection.
 
-#### Acceptance Criteria
+### Acceptance Criteria
 
 - All unit tests in `ConfigFileTests.cs` pass with zero failures.
 - All requirements linked to the `ConfigFile` unit have at least one passing test scenario.
 - No tests may be skipped or marked as expected failures.
 
-#### Test Scenarios
+### Test Scenarios
 
 **ConfigFile_Load_DefaultsAndTables_ParsesAllKeys**: A file using every top-level formatting key
 (with `format: TABLE` to check case-insensitivity) and one job overriding `format`, `kind` and

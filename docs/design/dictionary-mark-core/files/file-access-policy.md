@@ -23,7 +23,7 @@ refuse links. `FileAccessPolicy` expresses that rule once, as an immutable, thre
 written). The built-in policies cover the four modes of `--file-access` and compose.
 
 The unit's behavior is specified by the `DictionaryMark-FileAccessPolicy-*` requirements (`AllowAll`, `UnderRoots`,
-`NoSymlinks`, `Combine`, and `Decision`) in `docs/reqstream/dictionary-mark/files/file-access-policy.yaml`.
+`NoSymlinks`, `Combine`, and `Decision`) in `docs/reqstream/dictionary-mark-core/files/file-access-policy.yaml`.
 
 #### Data Model
 
@@ -99,6 +99,13 @@ other code, with no open in progress) is evaluated by resolving now.
   first denial and treats a part that returns `null` as a failure (`InvalidOperationException`), which the resolver
   turns into a denial.
 
+**FileAccessOptions** (public): the library's way to choose a policy, mirroring the tool's `--file-access` modes.
+`Any` wraps `AllowAll` and `NoSymlinks` wraps `NoSymlinks`; `Roots(allowedRoots, noSymlinks)` builds
+`UnderRoots(allowedRoots)` (combined with `NoSymlinks` when `noSymlinks` is true) when it is called, so the roots are
+validated and their real locations captured at once, and keeps their full paths in `AllowedRoots`. `ConfinesToRoots`
+and `RefusesSymlinks` report the mode; the internal `Policy` is what `DictionaryGenerator` hands to the resolver. The
+policy types stay internal.
+
 #### Error Handling
 
 Factories throw `ArgumentNullException` / `ArgumentException` for invalid arguments. `Check` never throws for a valid
@@ -123,5 +130,5 @@ file itself and is not denied by `NoSymlinks`.
 
 #### Callers
 
-`FileReferenceResolver` asks the policy for every opened file and every output. `Context` (Cli subsystem) creates the
-run's policy through the factories from `--file-access` and `--allow-root`.
+`FileReferenceResolver` asks the policy for every opened file and every output. The tool's `Context` creates the
+run's `FileAccessOptions` from `--file-access` and `--allow-root`, and `DictionaryGenerator` takes the policy from it.

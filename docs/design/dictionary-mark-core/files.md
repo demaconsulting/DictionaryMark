@@ -65,7 +65,8 @@ entry. No case sensitivity is detected.
 **FileAccessPolicy**: the rule of a run.
 
 - *Type*: In-process .NET internal API
-- *Role*: Provider - `Context` builds one policy per run from `--file-access` and `--allow-root`
+- *Role*: Provider - `FileAccessOptions` builds one policy per run (the tool's `Context` builds the options from
+  `--file-access` and `--allow-root`)
 - *Contract*: `FileAccessPolicy.AllowAll`, `FileAccessPolicy.NoSymlinks`, `FileAccessPolicy.UnderRoots(folders)`,
   `FileAccessPolicy.Combine(policies)`; `Name` gives `any`, `roots`, `no-symlinks` or `roots+no-symlinks`.
 - *Constraints*: immutable and thread-safe; `UnderRoots` captures the real location of each folder when it is created.
@@ -104,6 +105,6 @@ before each match is judged; no content is read until `Resolve` allows it.
 
 The subsystem depends only on the .NET base class library (`System.IO`, `System.Runtime.InteropServices`,
 `System.Collections.Generic`) and on the operating-system calls of the `RealPath` unit; it has no runtime NuGet
-dependency and no dependency on any other DictionaryMark subsystem. Its callers are `Context` (Cli), which builds the
-policy, and `DictionaryGenerator` (Dictionary), which reads table inputs and checks table outputs through it and maps a
-denial (`AccessDenied` or `RealPathUnavailable`) to the error `file-access-denied`.
+dependency and no dependency on any other DictionaryMark subsystem. Its callers are the tool's `Context` (Cli), which
+builds the `FileAccessOptions`, and `DictionaryGenerator` (Dictionary), which reads table inputs and checks table
+outputs through it and maps a denial (`AccessDenied` or `RealPathUnavailable`) to the error `file-access-denied`.

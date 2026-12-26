@@ -1,8 +1,8 @@
-### TableJob
+## TableJob
 
-![Cli Subsystem Structure](CliView.svg)
+![DictionaryMark Core Structure](DictionaryMarkCoreView.svg)
 
-#### Purpose
+### Purpose
 
 `TableJob` is one fully resolved unit of generation work: which inputs to read, where to write,
 which directory relative paths resolve against, and how to format the output. A run without a
@@ -11,7 +11,7 @@ one job per table. `TableJob` is the single place where the formatting precedenc
 then job, then configuration defaults, then built-in defaults) is applied and where the
 column-width count is checked against the effective table shape. Instances are immutable.
 
-#### Data Model
+### Data Model
 
 **Index**: `int?` — 1-based position of the job in the configuration file; `null` for the
 command-line job. A non-null index identifies a configuration-table job, which is always judged.
@@ -41,7 +41,13 @@ command-line job, so its error messages stay unchanged.
 
 **Options**: `MarkdownOptions` — Effective formatting options of the job.
 
-#### Key Methods
+**FormattingSettings** (supporting value type): an immutable record with the nullable members
+`Format`, `SectionHeading`, `HeadingDepth`, `SortBy`, `TermHeader`, `DefinitionHeader`, `Kind`,
+`UseHeader`, `WhereHeader` and `ColumnWidths`. A `null` member means "not specified at this
+layer". `Over(lower)` returns a new layer in which this layer's non-null members win and the lower
+layer fills the rest. `Empty` is the layer that specifies nothing.
+
+### Key Methods
 
 **Create**: Creates a job by merging formatting layers and validating the result.
 
@@ -69,6 +75,19 @@ Algorithm:
    dropped (set to `null`) without checking their count.
 4. Build the `MarkdownOptions` and the label.
 
+**FromConfigFile**: Creates one job per table of a configuration file.
+
+- *Parameters*: `ConfigFile config`; `FormattingSettings? overrides` — optional, the highest-precedence layer (the
+  tool's command line); `string? rootDirectory` — optional, a root directory that replaces the file's `root` key (the
+  tool's `--root`).
+- *Returns*: `IReadOnlyList<TableJob>` in table order; empty when the file has no tables.
+- *Preconditions*: `config` is not null.
+
+Each table becomes `Create(table.Index, table.Inputs, table.Output, baseDirectory, [overrides, table.Settings,
+config.Defaults], baseDirectoryText)`, where `baseDirectory` is `rootDirectory`, else `config.RootDirectory`, else
+`config.BaseDirectory`, and `baseDirectoryText` is `rootDirectory`, else `config.RootText`, else
+`config.BaseDirectory`. An `ArgumentException` of a table is rethrown as `Config file '{path}': {message}`.
+
 **IsJudged**: Tells whether the file-access policy judges a path the job names.
 
 - *Parameters*: `string expandedPath` — an input pattern or output path after `${VAR}` expansion and
@@ -79,23 +98,25 @@ Algorithm:
   `root` key; `false` otherwise.
 - *Preconditions*: `expandedPath` is not null.
 
-#### Error Handling
+### Error Handling
 
 - `ArgumentNullException` — a required argument is null (also `IsJudged`).
 - `ArgumentException` — `inputPatterns` is empty, or the column-width count does not match:
   `{label}: Column widths for terms tables require exactly 2 values, but 3 were given.` (the label
-  prefix is omitted for the command-line job). `Context.Create` adds the configuration file prefix
+  prefix is omitted for the command-line job). `FromConfigFile` adds the configuration file prefix
   for configuration jobs; `Program.Main` reports it as `Error: {message}` with exit code 1.
 
-#### Dependencies
+### Dependencies
 
-- **FormattingSettings** — supporting Cli type; the precedence layers.
+- **FormattingSettings** — supporting value type of this unit; the precedence layers.
+- **ConfigFile** — the tables and defaults that `FromConfigFile` turns into jobs.
 - **MarkdownOptions**, **OutputFormat**, **SortOrder**, **InputKind** — Dictionary subsystem types
   that describe the effective formatting.
 
-#### Callers
+### Callers
 
-- **Context.Create** — creates every job.
+- **Context.Create** (tool) — creates the command-line job with `Create` and the configuration jobs with
+  `FromConfigFile`.
 - **DictionaryGenerator.GenerateJob** — reads `InputPatterns`, `OutputFile`, `BaseDirectory`,
   `BaseDirectoryText`, `Label` and `Options` to run the job, and `HasJudgedPaths` and `IsJudged` to
   decide which paths go through the file-access resolver.

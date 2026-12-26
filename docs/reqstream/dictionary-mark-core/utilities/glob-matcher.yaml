@@ -2,7 +2,7 @@
 # DictionaryMark GlobMatcher unit requirements
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Utilities Requirements
         sections:

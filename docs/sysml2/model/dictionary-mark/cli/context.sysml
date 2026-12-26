@@ -1,8 +1,8 @@
 package DictionaryMark_Context {
-    private import DictionaryMark_ConfigFile::*;
-    private import DictionaryMark_TableJob::*;
-    private import DictionaryMark_PathResolver::*;
-    private import DictionaryMark_FileAccessPolicy::*;
+    private import DictionaryMarkCore_ConfigFile::*;
+    private import DictionaryMarkCore_TableJob::*;
+    private import DictionaryMarkCore_PathResolver::*;
+    private import DictionaryMarkCore_FileAccessPolicy::*;
     private import DictionaryMark_PathHelpers::*;
     private import SoftwareItemMetadata::*;
 

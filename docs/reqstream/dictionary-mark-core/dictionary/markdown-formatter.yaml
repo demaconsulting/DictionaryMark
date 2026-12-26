@@ -2,7 +2,7 @@
 # DictionaryMark MarkdownFormatter unit requirements
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Dictionary Requirements
         sections:

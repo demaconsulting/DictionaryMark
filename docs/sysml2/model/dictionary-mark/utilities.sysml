@@ -1,7 +1,5 @@
 package DictionaryMark_UtilitiesSubsystem {
-    public import DictionaryMark_GlobMatcher::*;
     public import DictionaryMark_PathHelpers::*;
-    public import DictionaryMark_PathResolver::*;
     public import DictionaryMark_TemporaryDirectory::*;
     private import SoftwareItemMetadata::*;
 
@@ -15,8 +13,6 @@ package DictionaryMark_UtilitiesSubsystem {
             requirementFiles = ("docs/reqstream/dictionary-mark/utilities.yaml");
         }
 
-        part globMatcher : GlobMatcher;
-        part pathResolver : PathResolver;
         part pathHelpers : PathHelpers;
         part temporaryDirectory : TemporaryDirectory;
     }

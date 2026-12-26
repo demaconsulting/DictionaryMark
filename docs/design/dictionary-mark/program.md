@@ -82,13 +82,25 @@ the detail (for example the file-access modes) is in the help topics.
 - *Postconditions*: Usage text written to context output.
 
 **RunToolLogic** *(private)*: If `context.Jobs` is non-empty (from `--input` patterns or
-configuration-file tables), calls `DictionaryGenerator.Generate(context)` directly (static method;
-no instance is created). Otherwise writes a hint directing the user to `--input` and `--help`.
+configuration-file tables), calls `Generate(context)`. Otherwise writes a hint directing the user to `--input` and
+`--help`.
 
 - *Parameters*: `Context context` — provides the jobs and output channels.
 - *Returns*: `void`.
 - *Preconditions*: None.
 - *Postconditions*: Dictionary generation attempted or hint written to output.
+
+**Generate** *(internal)*: Runs the jobs with the library's
+`DictionaryGenerator.Generate(context.Jobs, context.FileAccess, context.ConfigFilePath, callback)`. As each job
+finishes, the callback writes each of its errors as `context.WriteError("Error: {message}")` (setting exit code 1), or,
+when it succeeded and has no output file, its Markdown with `context.WriteLine`. Then each run error is written the
+same way. The output text, its order and the exit code are those the generator produced when it wrote to the context
+itself.
+
+- *Parameters*: `Context context` — provides the jobs, the file access and the output channels.
+- *Returns*: `void`.
+- *Preconditions*: `context` is non-null.
+- *Postconditions*: Every job has run and its outcome has been written.
 
 ### Error Handling
 
@@ -103,8 +115,8 @@ Two layers:
 When the first argument is `help`, `HelpCommand` answers and its exit code is returned without
 creating a `Context`.
 
-`Run` itself does not throw; subsystem errors (`Validation`, `DictionaryGenerator`) are handled
-internally via `context.WriteError`.
+`Run` itself does not throw; subsystem errors (`Validation`, and the job and run errors that `Generate` receives from
+`DictionaryGenerator`) are written via `context.WriteError`.
 
 ### Dependencies
 
@@ -112,8 +124,8 @@ internally via `context.WriteError`.
   supplies the footer that ends the usage text.
 - **Context** — CLI subsystem; provides parsed flags, output channels, and exit code state.
 - **Validation** — SelfTest subsystem; invoked when `--validate` is specified.
-- **DictionaryGenerator** — Dictionary subsystem; invoked when `--input` patterns or
-  configuration-file tables are specified.
+- **DictionaryGenerator** — Dictionary subsystem of the DictionaryMark Core library; invoked by `Generate` when
+  `--input` patterns or configuration-file tables are specified.
 - **YamlDotNet** — runtime OTS; `YamlException` is classed as an expected error.
 
 ### Callers

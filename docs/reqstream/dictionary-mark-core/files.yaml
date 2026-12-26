@@ -10,7 +10,7 @@
 # units.
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Files Requirements
         requirements:

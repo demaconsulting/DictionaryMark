@@ -21,21 +21,23 @@ Local items:
   - **Program**: entry point and execution orchestrator.
   - **Cli**: command-line interface subsystem.
     - **Context**: argument parser and I/O owner.
-    - **ConfigFile**: YAML configuration file loader and validator.
-    - **TableJob**: resolved table generation job with merged formatting settings.
     - **HelpCommand**: built-in help command.
+  - **SelfTest**: self-validation subsystem.
+    - **Validation**: self-validation test runner.
+  - **Utilities**: shared utility subsystem.
+    - **PathHelpers**: safe path combination utilities.
+    - **TemporaryDirectory**: disposable temporary directory helper.
+- **DictionaryMark Core**: system, subsystem, and unit verification of the library.
+  - **ConfigFile**: YAML configuration file loader and validator.
+  - **TableJob**: resolved table generation job with merged formatting settings.
   - **Dictionary**: dictionary processing subsystem.
     - **DictionaryGenerator**: orchestrates dictionary generation.
     - **YamlDictionaryLoader**: loads YAML approved-term and deprecated-term files.
     - **ConflictDetector**: detects term conflicts across files.
     - **MarkdownFormatter**: formats entries as Markdown.
-  - **SelfTest**: self-validation subsystem.
-    - **Validation**: self-validation test runner.
-  - **Utilities**: shared utility subsystem.
+  - **Utilities**: shared utility subsystem of the library.
     - **GlobMatcher**: file-matching via glob patterns.
     - **PathResolver**: path resolution against a root, with `..` and `${VAR}` support.
-    - **PathHelpers**: safe path combination utilities.
-    - **TemporaryDirectory**: disposable temporary directory helper.
   - **Files**: file-access confinement subsystem (adapted from CanvasNet).
     - **FileReferenceResolver**: reads judged files and checks output paths.
     - **FileAccessPolicy**: the file-access policy and its built-in modes.

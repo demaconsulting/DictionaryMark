@@ -43,9 +43,8 @@ thrown. (5) Return the combined path when the check passes.
 Steps: (1) reject a null, empty, or blank path via `ArgumentException.ThrowIfNullOrWhiteSpace`;
 (2) resolve the path with `Path.GetFullPath` and take its folder with `Path.GetDirectoryName`,
 returning when there is none (a root path); (3) call `Directory.CreateDirectory`, which creates
-every missing folder and leaves an existing folder unchanged. Every output path the tool writes
-(Markdown output, log file, results file) passes through this method, so a missing output folder
-is handled in one place.
+every missing folder and leaves an existing folder unchanged. The log and results files pass through this method; the
+library's `DictionaryGenerator` creates the folder of a Markdown output file with the same steps.
 
 #### Error Handling
 
@@ -78,5 +77,3 @@ and `System.IO.Directory` from the .NET base class library.
   caller-supplied relative path.
 - **Context** — calls `PathHelpers.CreateParentDirectory` before opening the log file.
 - **Validation** — calls `PathHelpers.CreateParentDirectory` before writing the results file.
-- **DictionaryGenerator** — calls `PathHelpers.CreateParentDirectory` before writing each output
-  file.

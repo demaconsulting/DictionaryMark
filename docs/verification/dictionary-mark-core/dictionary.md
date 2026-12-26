@@ -2,11 +2,11 @@
 
 ### Verification Approach
 
-The Dictionary subsystem is verified through integration tests in `DictionarySubsystemTests.cs`
-that exercise the complete pipeline from YAML loading through conflict detection to Markdown
-formatting. Tests directly instantiate `YamlDictionaryLoader`, `ConflictDetector`, and
-`MarkdownFormatter` without mocking, composing them as the subsystem does in production.
-Temporary YAML files written inline provide controlled input data for each scenario. Individual
+The Dictionary subsystem is verified through integration tests in `DictionarySubsystemTests.cs` (in the tool test
+project, driving generation through the tool's `Context` and `Program.Generate`) that exercise the complete pipeline
+from YAML loading through conflict detection to Markdown formatting. Tests directly instantiate
+`YamlDictionaryLoader`, `ConflictDetector`, and `MarkdownFormatter` without mocking, composing them as the subsystem
+does in production. Temporary YAML files written inline provide controlled input data for each scenario. Individual
 units are additionally covered by unit-level tests in `YamlDictionaryLoaderTests.cs`,
 `ConflictDetectorTests.cs`, `MarkdownFormatterTests.cs`, and `DictionaryGeneratorTests.cs`.
 

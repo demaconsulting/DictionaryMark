@@ -19,7 +19,7 @@ package DictionaryMarkDesignViews {
     }
 
     view DictionaryView {
-        expose DictionarySubsystem;
+        expose DictionaryMarkCore_DictionarySubsystem::DictionarySubsystem;
     }
 
     view SelfTestView {
@@ -31,7 +31,15 @@ package DictionaryMarkDesignViews {
     }
 
     view FilesView {
-        expose FilesSubsystem;
+        expose DictionaryMarkCore_FilesSubsystem::FilesSubsystem;
+    }
+
+    view DictionaryMarkCoreView {
+        expose DictionaryMarkCore::DictionaryMarkCoreSystem;
+    }
+
+    view CoreUtilitiesView {
+        expose DictionaryMarkCore_UtilitiesSubsystem::UtilitiesSubsystem;
     }
 
     view ToolchainView : InterconnectionView {

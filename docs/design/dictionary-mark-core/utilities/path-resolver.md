@@ -1,6 +1,6 @@
 ### PathResolver
 
-![Utilities Subsystem Structure](UtilitiesView.svg)
+![Utilities Subsystem Structure](CoreUtilitiesView.svg)
 
 #### Purpose
 
@@ -8,8 +8,10 @@
 into a path the file system can use. It expands `${VAR}` environment-variable references and roots
 relative paths at a base directory. It deliberately allows `..` segments, because users reference
 shared files outside the directory that holds their configuration. It is therefore a separate unit
-from `PathHelpers`, which is a path-traversal security boundary that rejects `..`. `PathResolver`
-is a static, stateless class; it reads environment variables but never modifies them.
+from the tool's `PathHelpers`, which is a path-traversal security boundary that rejects `..`. `PathResolver`
+is a static, stateless class; it reads environment variables but never modifies them. `ResolvePath` and
+`ResolveExistingDirectory` are public, for callers that accept paths in the configuration-file syntax (the tool
+resolves `--config` and `--root` with them); the other members are internal to the library.
 
 #### Data Model
 
@@ -109,7 +111,7 @@ N/A - uses only .NET base class library path and environment APIs.
 - **DictionaryGenerator.GenerateJob** — `ResolvePath` for the output file (description
   `output path`), and `Combine` for the input patterns of a configuration-table job (description
   `glossary path`).
-- **Context.Create** — `ResolvePath` for `--config` and `ResolveExistingDirectory` for `--root`.
+- **Context.Create** (tool) — `ResolvePath` for `--config` and `ResolveExistingDirectory` for `--root`.
 - **ConfigFile.Load** — `ResolveDirectory` for the `root` key, and `ContainsEnvironmentReference` for the root,
   input and output text when environment references are not allowed.
 - **IsInvalidPathException** — used by `DictionaryGenerator` (input resolution, reading and

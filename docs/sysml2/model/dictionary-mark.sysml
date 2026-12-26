@@ -1,9 +1,7 @@
 package DictionaryMark {
     public import DictionaryMark_Program::*;
     public import DictionaryMark_CliSubsystem::*;
-    public import DictionaryMark_DictionarySubsystem::*;
     public import DictionaryMark_SelfTestSubsystem::*;
-    public import DictionaryMark_FilesSubsystem::*;
     public import DictionaryMark_UtilitiesSubsystem::*;
     private import SoftwareItemMetadata::*;
 
@@ -26,13 +24,13 @@ package DictionaryMark {
 
         part program : Program;
         part cli : CliSubsystem;
-        part dictionary : DictionarySubsystem;
         part selfTest : SelfTestSubsystem;
-        part files : FilesSubsystem;
         part utilities : UtilitiesSubsystem;
         part yamlDotNet : YamlDotNet;
-        part fileSystemGlobbing : FileSystemGlobbing;
         part testResults : TestResults;
         part helpCards : HelpCards;
     }
+
+    // The tool runs the dictionary generation of the DictionaryMark Core library through its public API
+    dependency DictionaryMarkSystem to DictionaryMarkCore::DictionaryMarkCoreSystem;
 }

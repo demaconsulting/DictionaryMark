@@ -127,7 +127,7 @@ cells.
 - Pipe characters in values are silently escaped by `EscapePipe`.
 - An empty entry list produces a valid `N/A` table row rather than an error.
 - `ArgumentException` — thrown when table format is used with a column-width count that does not
-  match the table (2 for terms, 3 for deprecated). The Cli subsystem validates the count first, so
+  match the table (2 for terms, 3 for deprecated). `TableJob` validates the count first, so
   this is a defensive contract check.
 
 #### Dependencies

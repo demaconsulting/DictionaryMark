@@ -5,42 +5,55 @@
 #### Purpose
 
 `DictionaryGenerator` is a static class that orchestrates the full dictionary generation pipeline.
-The `Generate` static method runs every job of the context. For each job, `GenerateJob` resolves
+The `Generate` static method runs every job and returns the result of each one; it writes nothing to the console.
+For each job, `GenerateJob` resolves
 input file paths (using `GlobMatcher` for wildcard patterns and every command-line pattern), loads entries from each
 file via `YamlDictionaryLoader`,
 detects conflicts with `ConflictDetector`, formats output with `MarkdownFormatter`, and writes the
-result to the output file or stdout. A configuration-table job is judged by the run's file-access
-policy: its input files are read, and its output path is checked, through one `FileReferenceResolver`
+result to the output file, or returns it as the job's Markdown. A configuration-table job is judged by the run's
+file-access policy: its input files are read, and its output path is checked, through one `FileReferenceResolver`
 per job.
 
 #### Data Model
 
-N/A - static class with no instance state.
+`DictionaryGenerator` is a static class with no instance state. It returns its outcome in two result types:
+
+**JobResult**: `Job` (`TableJob`); `Markdown` (`string?`) — the formatted output when the job succeeded, also when it
+was written to the output file, `null` on failure; `Errors` (`IReadOnlyList<string>`) — the job's messages without
+the `Error: ` prefix, empty on success; `Succeeded` (`Markdown != null`).
+
+**GenerationResult**: `Jobs` (`IReadOnlyList<JobResult>`) in job order; `Errors` (`IReadOnlyList<string>`) — the
+run-level messages without the `Error: ` prefix; `Succeeded` (no run error and every job succeeded).
 
 #### Key Methods
 
 **Generate**: Runs every job.
 
-- *Parameters*: `Context context` — provides the jobs and the output channels.
-- *Returns*: `void`.
-- *Preconditions*: `context` is non-null.
-- *Postconditions*: Every job has run. When there are no jobs,
-  `Error: No input files found matching the specified patterns.` is reported. When
-  `context.UsesConfigTables` is true and at least one job failed,
-  `Error: {failed} of {total} table jobs failed.` is reported.
+- *Parameters*: `IReadOnlyList<TableJob> jobs`; `FileAccessOptions fileAccess` — the file access of the run;
+  `string? configFilePath` — the configuration file the jobs came from, whose folder is the trusted base directory of
+  the judged paths; `Action<JobResult>? jobCompleted` — called with each job's result in job order, before the next
+  job starts.
+- *Returns*: `GenerationResult`.
+- *Preconditions*: `jobs` and `fileAccess` are non-null.
+- *Postconditions*: Every job has run. When there are no jobs, the run error
+  `No input files found matching the specified patterns.` is returned. When any job has an `Index` (the jobs come
+  from configuration tables) and at least one job failed, the run error `{failed} of {total} table jobs failed.` is
+  returned.
 
-**GenerateJob** *(internal)*: Runs one job; returns `true` when the job produced its output.
+**GenerateJob** *(internal)*: Runs one job and returns its `JobResult`.
 
-- *Parameters*: `Context context`; `TableJob job`.
-- *Returns*: `bool` — `false` after reporting an error.
-- *Preconditions*: Arguments are non-null.
-- *Postconditions*: Output written to file or stdout, or an error reported and no output written.
+- *Parameters*: `TableJob job`; `FileAccessPolicy fileAccess` (the policy of the `FileAccessOptions`);
+  `string? configFilePath`.
+- *Returns*: `JobResult` — the Markdown, or the errors.
+- *Preconditions*: `job` and `fileAccess` are non-null.
+- *Postconditions*: Output written to the output file and returned, or returned only when the job has no output
+  file, or errors reported and no output written.
 
 Processing steps: (0) For a job with judged paths (`job.HasJudgedPaths`: a configuration-table job, or a command-line
 job whose relative paths the configuration `root` key moves, see `TableJob.IsJudged`), create one
 `FileReferenceResolver` with `BaseDirectory` = the configuration file's folder (never `--root` or the
 configuration `root` key, so a configuration file cannot move its own trusted origin) and `FileAccess` =
-`context.FileAccess`; any other command-line job gets none and is not judged. (0a) For such a job, check
+the policy of the run; any other command-line job gets none and is not judged. (0a) For such a job, check
 each judged input pattern before anything is listed (`CheckPatterns`). (1) Resolve input file paths — call
 `ResolveInputs(job)`, which returns the files and a map from each file a judged pattern named to the text shown for it in
 messages;
@@ -62,8 +75,8 @@ input files. (5) Write output — if `job.OutputFile` is set, expand and root it
 path) with `resolver.CheckOutputPath(pathText)` when the job has a resolver and the output is judged
 (`job.IsJudged` of the expanded output path; before anything is created), because
 normalization can hide a never-list path (on Linux and macOS a leading `//` collapses to `/`), then use the
-normalized path to create missing parent directories with
-`PathHelpers.CreateParentDirectory`, and write via `File.WriteAllText`; otherwise write via `context.WriteLine`. The base
+normalized path to create missing parent directories with `Directory.CreateDirectory` on the folder of the full path,
+and write via `File.WriteAllText`; in both cases return the Markdown. The base
 directory may be a root directory, the configuration file's directory, or the working directory; the generator does
 not distinguish them.
 
@@ -116,19 +129,19 @@ that cannot be applied (`AccessDenied` or `RealPathUnavailable`) reads
 mapping and hint); any other refusal reads `Failed to read file '{file}': {message}` or
 `Failed to write output file '{file}': {message}`, where `{file}` is the written text.
 
-**Report** *(private)*: Writes `Error: {text}` for the command-line job, or `Error: {label}: {text}` for a
-configuration job, through `context.WriteError`. Every job error goes through this method, so command-line messages are
-unchanged.
+**Report** *(private)*: Adds `{text}` for the command-line job, or `{label}: {text}` for a configuration job, to the
+job's errors. Every job error goes through this method, so command-line messages are unchanged; the tool writes each
+one as `Error: {message}`.
 
 #### Error Handling
 
 `GenerateJob` applies an early-return-on-error strategy within a job: each error condition calls
-`Report` (which calls `context.WriteError`, setting exit code to 1) and returns `false`. `Generate`
+`Report` (which adds the message to the job's errors) and the job stops without Markdown. `Generate`
 continues with the next job, so one run reports the failures of every job. Every expected exception
 is caught inside `GenerateJob`, so no job failure escapes to stop the jobs that follow it; there is no
 catch-all for unexpected exceptions.
 
-Error cases:
+Error cases (shown as the tool prints them; in the results they have no `Error: ` prefix):
 
 - **Invalid or unresolved input** — `InvalidOperationException` or a path-validation exception
   (`PathResolver.IsInvalidPathException`: `ArgumentException`, `NotSupportedException` or
@@ -171,7 +184,7 @@ Error cases:
   `"Error: Invalid output path '{file}': {message}"` with the output path as written.
 - **I/O or access error writing output** — `IOException`, `UnauthorizedAccessException` or a
   path-validation exception (`ArgumentException`, `NotSupportedException`, `PathTooLongException`) from
-  `PathHelpers.CreateParentDirectory` or `File.WriteAllText`. A path that
+  `Directory.CreateDirectory` or `File.WriteAllText`. A path that
   normalizes cleanly can still be rejected on write, for example a wildcard in a Windows file name.
   Reports `"Error: Failed to write output file '{file}': {message}"` with the output path as
   written (and, for a judged output, the operating system's quotation of its full path replaced by it).
@@ -182,8 +195,8 @@ two files by full path, redacted to the written text for judged files.
 
 #### Dependencies
 
-- **Context** — CLI subsystem; provides the jobs, output channel, and exit code.
-- **TableJob** — CLI subsystem; one job's inputs, output, base directory, label and options.
+- **TableJob** — library unit; one job's inputs, output, base directory, label and options.
+- **FileAccessOptions** — Files subsystem; the file access of the run.
 - **GlobMatcher** — Utilities subsystem; resolves the trusted patterns and the judged wildcard patterns to concrete
   file paths.
 - **FileReferenceResolver**, **FileReferenceOptions**, **FileReference**, **FileReferenceException** — Files
@@ -191,7 +204,6 @@ two files by full path, redacted to the written text for judged files.
   `root` key) and check the judged output path.
 - **PathResolver** — Utilities subsystem; expands and roots the input patterns of a configuration-table job and
   resolves the output path against the job's base directory.
-- **PathHelpers** — Utilities subsystem; `CreateParentDirectory` creates the folder of each output file.
 - **YamlDictionaryLoader** — Dictionary subsystem unit; loads approved-term and deprecated-term entries
   from each YAML file.
 - **ConflictDetector** — Dictionary subsystem unit; detects term conflicts across loaded entries.
@@ -200,5 +212,7 @@ two files by full path, redacted to the written text for judged files.
 
 #### Callers
 
-- **Program.RunToolLogic** — calls `DictionaryGenerator.Generate(context)` when `context.Jobs` is
-  non-empty. `Generate` is the sole public entry point of the Dictionary subsystem pipeline.
+- **Program.Generate** (tool) — calls `Generate(context.Jobs, context.FileAccess, context.ConfigFilePath, callback)`
+  when `context.Jobs` is non-empty, writing each job's errors as `Error: {message}` and the Markdown of a job without
+  an output file as the job finishes, then the run errors. `Generate` is the sole public entry point of the Dictionary
+  subsystem pipeline; library callers call it the same way.

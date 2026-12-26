@@ -5,11 +5,11 @@
 # that turns a path a configuration file names into the bytes of a regular file after a caller-chosen
 # FileAccessPolicy approved the opened file, and checks an output path before anything is written, together with its
 # FileReferenceOptions, FileReference, FileReferenceException and FileReferenceFailureKind types. The unit is adapted
-# from CanvasNet's FileReferenceResolver; see docs/verification/dictionary-mark/files/file-reference-resolver.md for
+# from CanvasNet's FileReferenceResolver; see docs/verification/dictionary-mark-core/files/file-reference-resolver.md for
 # the test-evidence mapping.
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Files Requirements
         sections:

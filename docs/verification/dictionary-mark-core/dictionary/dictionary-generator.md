@@ -3,8 +3,11 @@
 #### Verification Approach
 
 `DictionaryGenerator` is a `static` class that orchestrates the full dictionary pipeline by coordinating
-`GlobMatcher`, `YamlDictionaryLoader`, `ConflictDetector`, and `MarkdownFormatter`. Tests supply a
-`Context` constructed from controlled argument arrays and write temporary YAML files to disk using
+`GlobMatcher`, `YamlDictionaryLoader`, `ConflictDetector`, and `MarkdownFormatter`. Its tests live in the tool test
+project (`test/DemaConsulting.DictionaryMark.Tests/Dictionary/DictionaryGeneratorTests.cs`) and drive it the way the
+tool does: they supply a `Context` constructed from controlled argument arrays and call the tool's
+`Program.Generate(context)`, which runs `DictionaryGenerator.Generate` and prints each job result as it finishes. They
+also and write temporary YAML files to disk using
 `TemporaryDirectory`. Console standard output and standard error are redirected with `StringWriter`
 instances to capture generated output and error messages. All collaborating units (`GlobMatcher`,
 `PathResolver`, `YamlDictionaryLoader`, `ConflictDetector`, and `MarkdownFormatter`) run with their real
@@ -20,6 +23,9 @@ interfering between tests. No other environment setup is required beyond the sta
 #### Acceptance Criteria
 
 - All unit tests in `DictionaryGeneratorTests.cs` pass with zero failures.
+- The returned results and the job callback (`DictionaryMark-DictionaryGenerator-Results`) are verified through the
+  public API by the library system tests `DictionaryMarkCore_Generate_ConfigFileJobs_WritesEachOutput` and
+  `DictionaryMarkCore_Generate_RootsDenyOutside_ReportsErrorsInResult` (see *DictionaryMark Core*).
 - No tests are skipped or marked as expected failures.
 
 #### Test Scenarios

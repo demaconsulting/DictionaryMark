@@ -1,7 +1,8 @@
 ### FileAccessPolicy
 
-The `FileAccessPolicy` unit (`FileAccessPolicy` with its built-in policies, `FileAccessRequest` and
-`FileAccessDecision`) is verified with unit tests in `FileAccessPolicyTests.cs`, adapted from CanvasNet's.
+The `FileAccessPolicy` unit (`FileAccessPolicy` with its built-in policies, `FileAccessRequest`, `FileAccessDecision`
+and the public `FileAccessOptions`) is verified with unit tests in `FileAccessPolicyTests.cs`, adapted from
+CanvasNet's, and `FileAccessOptionsTests.cs`.
 
 #### Verification Approach
 
@@ -21,7 +22,7 @@ a directory link or, on Windows, a junction. The combination scenario uses named
 
 #### Acceptance Criteria
 
-- All tests in `FileAccessPolicyTests.cs` pass with zero failures.
+- All tests in `FileAccessPolicyTests.cs` and `FileAccessOptionsTests.cs` pass with zero failures.
 - Every `DictionaryMark-FileAccessPolicy-*` requirement has at least one passing test scenario.
 - An allowed file outside a root, a denied file whose real path equals its written path below the anchor, a wrong
   name, or an accepted invalid argument constitutes a failure.
@@ -104,3 +105,11 @@ null-holding list. This scenario is tested by `FileAccessPolicy_Combine_InvalidA
 **FileAccessDecision_Deny_KeepsReasonAndHintAndRejectsAnEmptyReason**: Validates that a decision keeps its reason and
 hint, that the allow decision is one instance, and that a denial needs a reason. This scenario is tested by
 `FileAccessDecision_Deny_KeepsReasonAndHintAndRejectsAnEmptyReason`.
+
+**FileAccessOptions_AnyAndNoSymlinks_UseBuiltInPolicies**: Validates that `FileAccessOptions.Any` and `NoSymlinks` use
+the built-in `AllowAll` and `NoSymlinks` policies, report their rules, and have no allowed folders. This scenario is
+tested by `FileAccessOptions_AnyAndNoSymlinks_UseBuiltInPolicies`.
+
+**FileAccessOptions_Roots_Folders_BuildsConfiningPolicy**: Validates that `FileAccessOptions.Roots` keeps the full
+paths of its folders, builds the `roots` or `roots+no-symlinks` policy, and refuses a list without folders. This
+scenario is tested by `FileAccessOptions_Roots_Folders_BuildsConfiningPolicy`.

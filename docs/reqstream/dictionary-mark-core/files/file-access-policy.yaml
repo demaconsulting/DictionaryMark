@@ -7,7 +7,7 @@
 # adapted from CanvasNet's FileAccessPolicy.
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Files Requirements
         sections:
@@ -91,3 +91,15 @@ sections:
                   A policy explains a denial in words that end up in the caller's diagnostic, without throwing.
                 tests:
                   - FileAccessDecision_Deny_KeepsReasonAndHintAndRejectsAnEmptyReason
+
+              - id: DictionaryMark-FileAccessPolicy-Options
+                title: >-
+                  The FileAccessOptions class shall offer the file-access modes any, no-symlinks, roots and
+                  roots,no-symlinks with the full paths of the allowed folders, building the policy of the mode when
+                  the options are created.
+                justification: |
+                  A library caller chooses the file access as the tool's options do, without the internal policy
+                  types; building the policy at once keeps the real locations of the folders captured up front.
+                tests:
+                  - FileAccessOptions_AnyAndNoSymlinks_UseBuiltInPolicies
+                  - FileAccessOptions_Roots_Folders_BuildsConfiningPolicy

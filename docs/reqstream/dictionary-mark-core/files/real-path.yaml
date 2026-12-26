@@ -7,7 +7,7 @@
 # The unit is adapted from CanvasNet's RealPath.
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Files Requirements
         sections:

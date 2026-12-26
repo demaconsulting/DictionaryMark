@@ -1,8 +1,8 @@
-### ConfigFile
+## ConfigFile
 
-![Cli Subsystem Structure](CliView.svg)
+![DictionaryMark Core Structure](DictionaryMarkCoreView.svg)
 
-#### Purpose
+### Purpose
 
 `ConfigFile` loads and validates the YAML configuration file named by `--config`. It is the only
 code that knows the configuration file schema. It turns the file into three parts: the top-level
@@ -33,7 +33,7 @@ The keys `input` and `output` are rejected at the top level, and the command-lin
 `results`, `validate`, `silent`, `version` and `help` are rejected anywhere. Any other unknown key
 is rejected at the top level and in a job. `root` inside a job is rejected with its own message.
 
-#### Data Model
+### Data Model
 
 **FilePath**: `string` — Full path of the configuration file.
 
@@ -57,13 +57,13 @@ job paths built on this text.
 (`IReadOnlyList<string>`, at least one, as written), `Output` (`string`, as written), `Settings`
 (`FormattingSettings`, the job's formatting keys).
 
-#### Key Methods
+### Key Methods
 
 **Load**: Loads and validates a configuration file.
 
 - *Parameters*: `string path` — path of the configuration file (normally already a full path);
   `bool allowEnvironmentVariables` — optional, default `true`; `false` refuses `${VAR}` references in the root,
-  input and output paths. The only production caller, `Context.Create`, always passes it explicitly.
+  input and output paths. The tool's `Context.Create` always passes it explicitly.
 - *Returns*: `ConfigFile` — the validated configuration.
 - *Preconditions*: `path` is not null.
 - *Postconditions*: Every key has been validated; `RootDirectory`, when set, is a normalized full
@@ -87,10 +87,10 @@ Algorithm:
    runs before step 6 because resolving the root would otherwise throw
    `Environment variable 'X' ... is not defined`, which would let the file learn whether a variable is set. The
    file's content is untrusted, so expanding a reference in it would let it read the process environment (for
-   example a secret) and leak it through a created file name or a message. The caller decides: `Context.Create`
-   passes `false` whenever a file-access mode other than `any` is in effect. The check is a rule of the path text,
-   like an unknown key, so the whole file is refused rather than only one job; this also fails closed, because a
-   hostile file runs none of its jobs.
+   example a secret) and leak it through a created file name or a message. The caller decides: the tool's
+   `Context.Create` passes `false` whenever a file-access mode other than `any` is in effect. The check is a rule of
+   the path text, like an unknown key, so the whole file is refused rather than only one job; this also fails closed,
+   because a hostile file runs none of its jobs.
 6. When `root` was given, resolve it with
    `PathResolver.ResolveDirectory(root, BaseDirectory, "root key")`. This expands `${VAR}`,
    roots the value at the file's directory, normalizes `..` and rejects wildcards, as text only.
@@ -106,7 +106,7 @@ Value parsing uses the same rules as the command line: choices are case-insensit
 the `column-widths` items are parsed with `NumberStyles.None` and the invariant culture, which
 rejects signs, decimal points and blanks.
 
-#### Error Handling
+### Error Handling
 
 Loading is fail-fast: the first problem throws `InvalidOperationException`. Every message starts
 with `Config file '{full path}': `, then `table job {n}: ` for a problem inside a job, and names
@@ -141,14 +141,14 @@ the key. Examples:
 File-system and YAML parser exceptions are wrapped, so callers only handle
 `InvalidOperationException`. `Program.Main` reports it as `Error: {message}` with exit code 1.
 
-#### Dependencies
+### Dependencies
 
-- **FormattingSettings** — supporting Cli type; the defaults and job layers.
+- **FormattingSettings** — supporting value type of `TableJob`; the defaults and job layers.
 - **PathResolver** — Utilities unit; resolves the `root` key and detects `${VAR}` references.
 - **YamlDotNet** — OTS library; `YamlStream`, `YamlMappingNode`, `YamlSequenceNode`,
   `YamlScalarNode` and `YamlException`.
 
-#### Callers
+### Callers
 
-- **Context.Create** — loads the file named by `--config`, with `${VAR}` references refused in its paths under a
+- **Context.Create** (tool) — loads the file named by `--config`, with `${VAR}` references refused in its paths under a
   restrictive file-access mode.

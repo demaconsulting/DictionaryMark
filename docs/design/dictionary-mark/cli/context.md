@@ -5,7 +5,7 @@
 #### Purpose
 
 `Context` is created once per tool invocation via the `Create` factory method. It parses the argument list using the
-inner `ArgumentParser` helper, resolves the root directory, builds the file-access policy of the run, loads the
+inner `ArgumentParser` helper, resolves the root directory, builds the file access of the run, loads the
 configuration file, builds the generation jobs, opens any requested log file, and exposes the parsed flags as read-only
 properties. It owns the two output channels — console and log file — through `WriteLine` and `WriteError`. It signals
 errors both at construction time (exceptions) and at runtime (via `_hasErrors` flag).
@@ -85,10 +85,10 @@ command-line job when `--input` was given, or none.
 
 **UsesConfigTables**: `bool` — `true` when `Jobs` come from the configuration file's `tables`.
 
-**FileAccess**: `FileAccessPolicy` — The file-access policy that judges the inputs and outputs of
+**FileAccess**: `FileAccessOptions` — The library's file access that judges the inputs and outputs of
 configuration-table jobs and the relative command-line paths a configuration `root` key moves, built
 from `--file-access` and `--allow-root`; default
-`FileAccessPolicy.AllowAll`. One policy per run, shared by every job.
+`FileAccessOptions.Any`. One instance per run, shared by every job; it builds its policy when it is created.
 
 **ExitCode**: `int` — Computed property: returns `1` if `_hasErrors` is `true`, otherwise `0`.
 
@@ -103,14 +103,14 @@ from `--file-access` and `--allow-root`; default
    working directory (description `--root option`).
 3. If `--config` was given, resolve it with `PathResolver.ResolvePath` against the working
    directory (never the root).
-4. Build the file-access policy with `ReadFileAccess` (see below), with the configuration file as
+4. Build the file access with `ReadFileAccess` (see below), with the configuration file as
    the only input whose folder joins the default roots. A mistake is reported here, before the
    configuration file or any input is read.
 5. If `--config` was given, load it with
-   `ConfigFile.Load(path, allowEnvironmentVariables: ReferenceEquals(fileAccess, FileAccessPolicy.AllowAll))`. The
+   `ConfigFile.Load(path, allowEnvironmentVariables: ReferenceEquals(fileAccess, FileAccessOptions.Any))`. The
    configuration file's content is untrusted, so `${VAR}` references in its `root`, `input` and `output` are
    refused (see *ConfigFile Design*) whenever a file-access mode other than `any` is in effect. `ReadFileAccess`
-   returns exactly the `AllowAll` instance for no options and for `--file-access any`, and a different policy for
+   returns exactly the `Any` instance for no options and for `--file-access any`, and a different instance for
    `roots`, `no-symlinks`, `roots,no-symlinks` and `--allow-root` (which implies `roots`), so this is the precise
    test for "anything other than `any`", with no second parse of the mode. The paths typed on the command line
    (`--config`, `--root`, `--input`, `--output`, `--log`, `--results`) are trusted and are expanded in every mode;
@@ -119,9 +119,11 @@ from `--file-access` and `--allow-root`; default
 6. Select the effective root: `--root`, else the configuration file's `RootDirectory`; and its text
    before normalization: `--root`, else the configuration file's `RootText`.
 7. Build the jobs (private `BuildJobs`). When the configuration file has tables, `--input` or
-   `--output` throws `ArgumentException` naming the file; otherwise each table becomes
+   `--output` throws `ArgumentException` naming the file; otherwise
+   `TableJob.FromConfigFile(config, command line, --root)` makes each table
    `TableJob.Create(index, inputs, output, base, [command line, job, config defaults], baseText)`,
-   where `baseText` is the root's text (or the configuration file's directory) chosen the same way. A
+   where `base` is `--root`, else the configuration `root`, else the configuration file's directory, and `baseText`
+   is the root's text (or the configuration file's directory) chosen the same way. A
    column-width error from `TableJob.Create` is re-thrown with the `Config file '{path}': `
    prefix. Without tables, when `--input` was given, one command-line job
    `TableJob.Create(null, inputs, output, base, [command line, config defaults], baseText, rootFromConfig)`
@@ -204,15 +206,16 @@ of `FileAccess` (the last occurrence wins, as in CanvasNet); `--allow-root <dir>
 folder of `FileAccess` (repeatable).
 
 **ReadFileAccess** (internal static, `Context.FileAccess.cs`, ported from CanvasNet's
-`RenderCommand.FileAccess.cs`): builds the policy from the last `--file-access` value, the
+`RenderCommand.FileAccess.cs`): builds the `FileAccessOptions` from the last `--file-access` value, the
 `--allow-root` values, the inputs whose folders join the default roots (the configuration file), and
 the working directory. `--allow-root` alone implies `roots`; an explicit mode is parsed first
 (`ParseFileAccessMode`), so a bad value is reported as such. `--allow-root` with `any` or
 `no-symlinks` throws `ArgumentException` naming the conflict and how to fix it. Without `roots` the
-result is `FileAccessPolicy.AllowAll` or `FileAccessPolicy.NoSymlinks`. With `roots`, the folders are
+result is `FileAccessOptions.Any` or `FileAccessOptions.NoSymlinks`. With `roots`, the folders are
 the `--allow-root` values (each resolved against the working directory by `ResolveRoot`, which
 throws `ArgumentException` for a folder that does not exist), or else `DefaultRoots`; the result is
-`UnderRoots(folders)`, combined with `NoSymlinks` for `roots,no-symlinks`. The messages and hints are
+`FileAccessOptions.Roots(folders, noSymlinks)`, which builds `UnderRoots(folders)`, combined with `NoSymlinks` for
+`roots,no-symlinks`. The messages and hints are
 CanvasNet's, joined into one `ArgumentException` message (`"{message} {hint}"`) because DictionaryMark
 reports usage errors as `ArgumentException`.
 
@@ -241,11 +244,12 @@ case rule), without duplicates. An input whose path cannot be read is skipped.
 - **OutputFormat** — Dictionary subsystem enum; type of the parsed `--format` flag value.
 - **SortOrder** — Dictionary subsystem enum; type of the parsed `--sort` flag value.
 - **InputKind** — Dictionary subsystem enum; type of the parsed `--kind` flag value.
-- **ConfigFile** — Cli unit; loads the configuration file given by `--config`.
-- **TableJob** and **FormattingSettings** — Cli unit and supporting type; the generation jobs and
+- **ConfigFile** — library unit; loads the configuration file given by `--config`.
+- **TableJob** and **FormattingSettings** — library unit and supporting type; the generation jobs and
   the formatting precedence layers.
-- **PathResolver** — Utilities unit; resolves `--config` and `--root`.
-- **FileAccessPolicy** — Files unit; the policy built from `--file-access` and `--allow-root`.
+- **PathResolver** — library Utilities unit; resolves `--config` and `--root`.
+- **FileAccessOptions** — library Files unit (FileAccessPolicy); the file access built from `--file-access` and
+  `--allow-root`.
 - **PathHelpers** — Utilities unit; `CreateParentDirectory` creates the folder of the log file.
 
 #### Callers
