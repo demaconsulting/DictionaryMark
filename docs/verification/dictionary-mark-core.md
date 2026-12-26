@@ -167,6 +167,14 @@ labels must name the table (`table job 2 ('docs/secret.md')`). A file with defau
 runs. This scenario is tested by `DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob` and
 `DictionaryMarkCore_FromConfigFile_CallerOverrides_TakePrecedence`.
 
+**LoadConfigConfined**: The confined configuration example of `DictionaryGenerator` is run as documented: a
+configuration file in the `tools` folder of a repository, with top-level defaults, `root: ..`, an approved table, a
+deprecated table and a table reaching `../outside.yaml`, is loaded with `ConfigFile.Load(path, fileAccess, false)` and
+its jobs are run with the same block-mode options over the repository. The approved and deprecated tables must be
+written, the third table must fail with `FileAccessDenied` and write nothing, the run must report
+`1 of 3 table jobs failed.`, and neither the file nor any job may report reduced guarantees. This scenario is tested by
+`DictionaryMarkCore_ConfinedConfigExample_LoadsAndGeneratesUnderConfinement`.
+
 **ConfigRoot**: A configuration file in a `tools` folder with `root: ../repo` and a table reading `terms.yaml` and
 writing `docs/terms.md` must read the input below `repo` and write `repo/docs/terms.md`, and nothing may be written
 below the `tools` folder. This scenario is tested by

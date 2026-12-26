@@ -21,6 +21,7 @@
 using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
 using DemaConsulting.DictionaryMark.Dictionary;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.DictionaryMark.Core.Tests.Configuration;
 
@@ -797,5 +798,76 @@ public class ConfigFileTests
         Assert.Equal("true", config.Tables[0].Settings.SectionHeading);
         Assert.Equal(["1.5", "false"], config.Tables[1].Inputs);
         Assert.Equal("10", config.Tables[1].Output);
+    }
+
+    /// <summary>
+    ///     Test that the overload with scope options takes a relative path from the base folder of the options and
+    ///     loads a file inside the roots of a contained scope, reporting no reduced guarantees on a local folder.
+    /// </summary>
+    [Fact]
+    public void ConfigFile_Load_ContainedScopeOptions_LoadsFileInsideRootsFromBaseDirectory()
+    {
+        // Arrange: a configuration file in a folder that is the base folder and the only root
+        using var tmpDir = new TestDirectory();
+        var path = WriteConfig(tmpDir, "format: table\n" + MinimalTables);
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var fileAccess = new ScopeOptions { BaseDirectory = folder, LinkMode = LinkMode.Block, Roots = [folder] };
+
+        // Act
+        var config = ConfigFile.Load("dictionarymark.yaml", fileAccess, allowEnvironmentVariables: false);
+
+        // Assert
+        Assert.Equal(Path.GetFullPath(path), config.FilePath);
+        Assert.Equal(OutputFormat.Table, config.Defaults.Format);
+        Assert.Single(config.Tables);
+        Assert.False(config.ReducedGuarantees);
+    }
+
+    /// <summary>
+    ///     Test that the overload with scope options refuses a configuration file outside the roots of a contained
+    ///     scope with an error that names the file and the reason, and that options that cannot be applied are an
+    ///     error that names the file.
+    /// </summary>
+    [Fact]
+    public void ConfigFile_Load_ContainedScopeOptions_FileOutsideRoots_ThrowsNamingFile()
+    {
+        // Arrange: the configuration file is in "config"; the only root is a sibling folder
+        using var tmpDir = new TestDirectory();
+        var path = WriteConfig(tmpDir, MinimalTables);
+        var full = Path.GetFullPath(path);
+        var other = Directory.CreateDirectory(Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "other")).FullName;
+        var missing = Path.Combine(other, "missing");
+        var outside = new ScopeOptions { BaseDirectory = other, LinkMode = LinkMode.Within, Roots = [other] };
+        var unusable = new ScopeOptions { BaseDirectory = other, LinkMode = LinkMode.Within, Roots = [missing] };
+
+        // Act
+        var refused = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(full, outside, allowEnvironmentVariables: false));
+        var settings = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(full, unusable, allowEnvironmentVariables: false));
+
+        // Assert
+        Assert.StartsWith($"Config file '{full}': cannot be read: ", refused.Message);
+        Assert.Contains("root", refused.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith($"Config file '{full}': the file-access settings cannot be applied: ", settings.Message);
+        Assert.IsAssignableFrom<PathException>(settings.InnerException);
+    }
+
+    /// <summary>
+    ///     Test that a configuration file whose content was read with reduced guarantees reports them, and one read
+    ///     with full guarantees does not.
+    /// </summary>
+    [Fact]
+    public void ConfigFile_FromContent_ReducedRead_ReportsReducedGuarantees()
+    {
+        // Arrange
+        var fullPath = Path.Combine(Path.GetTempPath(), "dictionarymark.yaml");
+
+        // Act
+        var reduced = ConfigFile.FromContent(fullPath, MinimalTables, allowEnvironmentVariables: false, reducedGuarantees: true);
+        var full = ConfigFile.FromContent(fullPath, MinimalTables, allowEnvironmentVariables: false, reducedGuarantees: false);
+
+        // Assert
+        Assert.True(reduced.ReducedGuarantees);
+        Assert.False(full.ReducedGuarantees);
+        Assert.Single(reduced.Tables);
     }
 }

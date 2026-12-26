@@ -21,6 +21,7 @@
 using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
 using DemaConsulting.DictionaryMark.Dictionary;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.DictionaryMark.Core.Tests.Configuration;
 
@@ -55,6 +56,32 @@ public class ConfigurationSubsystemTests
         Assert.All(jobs, job => Assert.Equal(folder, job.BaseDirectory));
     }
 
+    /// <summary>
+    ///     Test that a configuration file loaded through contained scope options is read when it lies inside the roots
+    ///     and its tables become jobs, and is refused, naming the file, when it lies outside them.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_LoadConfig_ContainedScopeOptions_ConfinesTheFile()
+    {
+        // Arrange: the configuration file is inside the root "config"; a copy lies outside it
+        using var tmpDir = new TestDirectory();
+        var path = WriteConfig(tmpDir, "tables:\n  - input: a.yaml\n    output: a.md\n");
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var outside = tmpDir.GetFilePath("outside.yaml");
+        File.Copy(path, outside);
+        var fileAccess = new ScopeOptions { BaseDirectory = folder, LinkMode = LinkMode.Within, Roots = [folder] };
+
+        // Act
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load("dictionarymark.yaml", fileAccess, allowEnvironmentVariables: false));
+        var refused = Assert.Throws<InvalidOperationException>(
+            () => ConfigFile.Load("../outside.yaml", fileAccess, allowEnvironmentVariables: false));
+
+        // Assert
+        var job = Assert.Single(jobs);
+        Assert.Equal(folder, job.BaseDirectory);
+        Assert.True(job.HasJudgedPaths);
+        Assert.StartsWith($"Config file '{Path.GetFullPath(outside)}': cannot be read: ", refused.Message);
+    }
     /// <summary>
     ///     Test that the caller's overrides win over a table's keys, which win over the file's defaults, and the built-in
     ///     defaults fill the rest.

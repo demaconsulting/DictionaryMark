@@ -292,6 +292,20 @@ sections:
           - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
           - DictionaryMarkCore_FromConfigFile_CallerOverrides_TakePrecedence
 
+      - id: DictionaryMarkCore-System-LoadConfigConfined
+        title: >-
+          The library shall load a configuration file through the caller's file-access options, refusing a file those
+          options do not allow and reporting whether the file was read with reduced guarantees.
+        justification: |
+          A caller that requires every file access to be confined, for example a build tool that finds the
+          configuration file inside an untrusted workspace, must be able to confine the configuration file itself and
+          not only the files its tables name.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Configuration-LoadConfigConfined
+        tests:
+          - DictionaryMarkCore_ConfinedConfigExample_LoadsAndGeneratesUnderConfinement
+
       - id: DictionaryMarkCore-System-ConfigFolderBase
         title: >-
           The library shall resolve the relative paths of a configuration file's tables against the configuration

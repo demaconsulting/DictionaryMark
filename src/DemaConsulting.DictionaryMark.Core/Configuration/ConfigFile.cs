@@ -52,7 +52,7 @@ namespace DemaConsulting.DictionaryMark.Configuration;
 ///         kind: deprecated
 ///     </code>
 ///     <para>
-///         <see cref="Load"/> is the only way to get an instance. Loading is fail-fast: the first problem stops it
+///         <c>Load</c> (two overloads) is the only way to get an instance. Loading is fail-fast: the first problem stops it
 ///         with an <see cref="InvalidOperationException"/> whose message starts with <c>Config file '{full path}': </c>
 ///         (and <c>table job {n}: </c> for a problem inside a table) and names the offending key. Input and output
 ///         strings are kept as written, because they are resolved only when a job runs, so a failure in one job does
@@ -68,7 +68,10 @@ namespace DemaConsulting.DictionaryMark.Configuration;
 ///     <para>
 ///         The content of a configuration file is treated as untrusted: the <c>root</c> key is resolved as text and
 ///         never probed, and the files the tables read and write are judged by the FileScope
-///         <see cref="ScopeOptions"/> passed to <see cref="DictionaryGenerator.Generate"/>.
+///         <see cref="ScopeOptions"/> passed to <see cref="DictionaryGenerator.Generate"/>. The file itself is read
+///         through a trusted scope by <see cref="Load(string, bool)"/> (for a path the user typed), or confined by
+///         the caller's <see cref="ScopeOptions"/> with <see cref="Load(string, ScopeOptions, bool)"/> (for a file
+///         whose location is not fully trusted).
 ///     </para>
 ///     <para>Instances are immutable and therefore thread-safe.</para>
 /// </remarks>
@@ -127,17 +130,32 @@ public sealed class ConfigFile
     public IReadOnlyList<ConfigTable> Tables { get; }
 
     /// <summary>
-    ///     Private constructor - use <see cref="Load"/> instead.
+    ///     Gets a value indicating whether the configuration file itself was read with reduced guarantees.
+    /// </summary>
+    /// <remarks>
+    ///     True only for <see cref="Load(string, ScopeOptions, bool)"/> with a contained
+    ///     <see cref="ScopeOptions"/> that sets <see cref="ScopeOptions.AcceptReducedGuarantees"/>, when the scope had
+    ///     no race safety or the file was on a file system that is not known to be local; a link changed there by
+    ///     another computer or program while the file was read may have gone unnoticed, so the caller shows a warning.
+    ///     Always false for <see cref="Load(string, bool)"/>, which reads through a trusted scope.
+    /// </remarks>
+    public bool ReducedGuarantees { get; }
+
+    /// <summary>
+    ///     Private constructor - use <see cref="Load(string, bool)"/> or <see cref="Load(string, ScopeOptions, bool)"/>
+    ///     instead.
     /// </summary>
     /// <param name="filePath">The full path of the file.</param>
     /// <param name="root">The resolved root directory and its unnormalized text, or null.</param>
     /// <param name="defaults">The top-level formatting defaults.</param>
     /// <param name="tables">The table jobs.</param>
+    /// <param name="reducedGuarantees">True when the file was read with reduced guarantees.</param>
     private ConfigFile(
         string filePath,
         (string Directory, string Text)? root,
         FormattingSettings defaults,
-        IReadOnlyList<ConfigTable> tables)
+        IReadOnlyList<ConfigTable> tables,
+        bool reducedGuarantees)
     {
         FilePath = filePath;
         BaseDirectory = Path.GetDirectoryName(filePath) ?? filePath;
@@ -145,6 +163,7 @@ public sealed class ConfigFile
         RootText = root?.Text;
         Defaults = defaults;
         Tables = [.. tables];
+        ReducedGuarantees = reducedGuarantees;
     }
 
     /// <summary>
@@ -198,7 +217,7 @@ public sealed class ConfigFile
         // Validate input
         ArgumentNullException.ThrowIfNull(path);
 
-        // Read and parse the file into its root mapping (a malformed path is reported with the file's context)
+        // Read the file through a trusted scope (a malformed path is reported with the file's context), then parse it
         string fullPath;
         try
         {
@@ -209,8 +228,106 @@ public sealed class ConfigFile
             throw new InvalidOperationException($"Config file '{path}': invalid path: {ex.Message}", ex);
         }
 
+        var content = ReadTrusted(fullPath, $"Config file '{fullPath}': ");
+        return FromContent(fullPath, content, allowEnvironmentVariables, reducedGuarantees: false);
+    }
+
+    /// <summary>
+    ///     Loads and validates a configuration file, reading it through a FileScope scope built from the caller's
+    ///     options.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Use this overload when the location of the configuration file is itself not fully trusted, for example a
+    ///         file found inside a workspace or named by other untrusted content, so the file must lie inside the
+    ///         allowed folders like the files its tables use; pass the same <see cref="ScopeOptions"/> to
+    ///         <see cref="DictionaryGenerator.Generate"/>. A path that the person running the program typed (a
+    ///         command-line option) is trusted, and <see cref="Load(string, bool)"/> reads it through a trusted scope,
+    ///         as FileScope recommends for command-line paths.
+    ///     </para>
+    ///     <para>
+    ///         The file is opened with <see cref="Scope.TryOpenRead"/> on a scope created from
+    ///         <paramref name="fileAccess"/>, with <paramref name="path"/> as written, so a contained scope
+    ///         (<see cref="LinkMode.Within"/> or <see cref="LinkMode.Block"/> with <see cref="ScopeOptions.Roots"/>)
+    ///         judges the written path and the opened file: a file outside the roots, reached through a refused link,
+    ///         hard-linked, or on a file system that is not known to be local is refused. With
+    ///         <see cref="ScopeOptions.AcceptReducedGuarantees"/> such a file system is accepted, and
+    ///         <see cref="ReducedGuarantees"/> reports it. The content is then validated exactly as by
+    ///         <see cref="Load(string, bool)"/>.
+    ///     </para>
+    ///     <para>
+    ///         <paramref name="allowEnvironmentVariables"/> has no default, so that a caller that confines the file
+    ///         decides explicitly whether its <c>${VAR}</c> references may read the process environment; pass
+    ///         <see langword="false"/> for a file you do not fully trust.
+    ///     </para>
+    ///     <para>
+    ///         Side effects: reads the configuration file through the scope created from
+    ///         <paramref name="fileAccess"/> (a contained scope holds handles to its roots until the method returns)
+    ///         and, only when <paramref name="allowEnvironmentVariables"/> is true, the process environment. The
+    ///         outcome is the returned <see cref="ConfigFile"/>, or an <see cref="InvalidOperationException"/>.
+    ///         Stateless and thread-safe.
+    ///     </para>
+    /// </remarks>
+    /// <param name="path">
+    ///     Path of the configuration file; a relative path is taken from the <see cref="ScopeOptions.BaseDirectory"/>
+    ///     of <paramref name="fileAccess"/>. Must not be null.
+    /// </param>
+    /// <param name="fileAccess">The FileScope options that decide whether the file may be read. Must not be null.</param>
+    /// <param name="allowEnvironmentVariables">
+    ///     True when <c>${VAR}</c> references in the file's path keys may be expanded; false to refuse them.
+    /// </param>
+    /// <returns>The validated configuration.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="path"/> or <paramref name="fileAccess"/> is null.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown for every problem that <see cref="Load(string, bool)"/> reports, with the same messages, and also when
+    ///     the options cannot be applied (<c>Config file '{full path}': the file-access settings cannot be applied:
+    ///     {reason}</c>, for example a root that does not exist) or when the scope refuses the file
+    ///     (<c>Config file '{full path}': cannot be read: {reason}</c>, for example a file outside the allowed
+    ///     folders). The FileScope exception, when there is one, is the inner exception.
+    /// </exception>
+    public static ConfigFile Load(string path, ScopeOptions fileAccess, bool allowEnvironmentVariables)
+    {
+        // Validate input
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(fileAccess);
+
+        // A relative path is taken from the base folder of the options, as FileScope resolves it
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(path, fileAccess.BaseDirectory);
+        }
+        catch (Exception ex) when (PathResolver.IsInvalidPathException(ex))
+        {
+            throw new InvalidOperationException($"Config file '{path}': invalid path: {ex.Message}", ex);
+        }
+
+        // Read the file through the caller's scope, then parse it
+        var (content, reducedGuarantees) = ReadConfined(path, fileAccess, $"Config file '{fullPath}': ");
+        return FromContent(fullPath, content, allowEnvironmentVariables, reducedGuarantees);
+    }
+
+    /// <summary>
+    ///     Parses and validates the content of a configuration file that has been read.
+    /// </summary>
+    /// <remarks>
+    ///     The common second half of both <c>Load</c> overloads, so a file is validated the same way however it was
+    ///     read; internal so that tests can give it content directly.
+    /// </remarks>
+    /// <param name="fullPath">The full path of the file.</param>
+    /// <param name="content">The text of the file.</param>
+    /// <param name="allowEnvironmentVariables">True when <c>${VAR}</c> references in path keys may be expanded.</param>
+    /// <param name="reducedGuarantees">True when the file was read with reduced guarantees.</param>
+    /// <returns>The validated configuration.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown for every content problem described on <see cref="Load(string, bool)"/>.
+    /// </exception>
+    internal static ConfigFile FromContent(string fullPath, string content, bool allowEnvironmentVariables, bool reducedGuarantees)
+    {
         var prefix = $"Config file '{fullPath}': ";
-        var root = ReadRootMapping(fullPath, prefix);
+        var root = ParseRootMapping(content, prefix);
 
         // Interpret each top-level key
         var defaults = FormattingSettings.Empty;
@@ -256,7 +373,7 @@ public sealed class ConfigFile
         // Resolve and validate the root directory relative to the configuration file
         (string Directory, string Text)? rootPaths = rawRoot != null ? ResolveRoot(rawRoot, fullPath, prefix) : null;
 
-        return new ConfigFile(fullPath, rootPaths, defaults, tables);
+        return new ConfigFile(fullPath, rootPaths, defaults, tables, reducedGuarantees);
     }
 
     /// <summary>
@@ -296,22 +413,19 @@ public sealed class ConfigFile
     }
 
     /// <summary>
-    ///     Reads the file and returns the root mapping of its first YAML document.
+    ///     Reads the text of a configuration file through a trusted scope.
     /// </summary>
     /// <param name="fullPath">The full path of the file.</param>
     /// <param name="prefix">The error-message prefix naming the file.</param>
-    /// <returns>The root mapping node.</returns>
-    /// <exception cref="InvalidOperationException">Thrown for read, parse, empty or non-mapping errors.</exception>
-    private static YamlMappingNode ReadRootMapping(string fullPath, string prefix)
+    /// <returns>The text of the file.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the file is missing or cannot be read.</exception>
+    private static string ReadTrusted(string fullPath, string prefix)
     {
-        // Read the file through a trusted scope, reporting a missing file separately from other read failures; the
-        // bytes are decoded as UTF-8 unless a byte order mark names another encoding
-        string content;
+        // Report a missing file separately from other read failures
         try
         {
             using var scope = Scope.Trusted(Path.GetDirectoryName(fullPath) ?? fullPath);
-            using var reader = new StreamReader(new MemoryStream(scope.ReadAllBytes(fullPath)), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            content = reader.ReadToEnd();
+            return Decode(new MemoryStream(scope.ReadAllBytes(fullPath)));
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -321,7 +435,78 @@ public sealed class ConfigFile
         {
             throw new InvalidOperationException($"{prefix}cannot be read: {ex.Message}", ex);
         }
+    }
 
+    /// <summary>
+    ///     Reads the text of a configuration file through a scope created from the caller's options.
+    /// </summary>
+    /// <remarks>
+    ///     Only the <c>Try</c> form of FileScope is used, so a contained scope that accepts reduced guarantees reads
+    ///     the file and reports it instead of refusing it.
+    /// </remarks>
+    /// <param name="path">The path as written, handed to the scope so that it judges the written text.</param>
+    /// <param name="fileAccess">The caller's options.</param>
+    /// <param name="prefix">The error-message prefix naming the file.</param>
+    /// <returns>The text of the file, and whether it was read with reduced guarantees.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when the options cannot be applied, or when the file is missing, refused or cannot be read.
+    /// </exception>
+    private static (string Content, bool ReducedGuarantees) ReadConfined(string path, ScopeOptions fileAccess, string prefix)
+    {
+        // Create the scope; options that cannot be applied are a problem of the caller's settings
+        Scope scope;
+        try
+        {
+            scope = Scope.Create(fileAccess);
+        }
+        catch (Exception ex) when (ex is PathException or PathAccessException or IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"{prefix}the file-access settings cannot be applied: {ex.Message}", ex);
+        }
+
+        // Open the file as written, so the scope judges the written path and the opened handle, then read it whole
+        using (scope)
+        {
+            try
+            {
+                if (!scope.TryOpenRead(path, out var file, out var decision))
+                {
+                    throw new InvalidOperationException(
+                        decision.Fault == PathFault.NotFound ? $"{prefix}file not found" : $"{prefix}cannot be read: {decision.Message}");
+                }
+
+                using (file)
+                {
+                    return (Decode(file.Stream), !scope.HasRaceSafety || decision.ReducedGuarantees || file.ReducedGuarantees);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException)
+            {
+                throw new InvalidOperationException($"{prefix}cannot be read: {ex.Message}", ex);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Decodes the bytes of a configuration file as UTF-8, unless a byte order mark names another encoding.
+    /// </summary>
+    /// <param name="stream">The content; it is read to its end.</param>
+    /// <returns>The text.</returns>
+    private static string Decode(Stream stream)
+    {
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>
+    ///     Parses the text of a configuration file and returns the root mapping of its first YAML document.
+    /// </summary>
+    /// <param name="content">The text of the file.</param>
+    /// <param name="prefix">The error-message prefix naming the file.</param>
+    /// <returns>The root mapping node.</returns>
+    /// <exception cref="InvalidOperationException">Thrown for parse, empty or non-mapping errors.</exception>
+    private static YamlMappingNode ParseRootMapping(string content, string prefix)
+    {
         // Parse the YAML text
         var yaml = new YamlStream();
         try

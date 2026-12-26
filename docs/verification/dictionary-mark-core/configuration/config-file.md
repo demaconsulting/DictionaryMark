@@ -164,3 +164,21 @@ tested by `ConfigTable_With_InvalidValue_Throws`.
 (`2024`, `true`, `1.5`, `false`, `10`, `2024.md`) must load without error, and every value must be the scalar's text
 exactly as written (for example the input `2024`, the output `10`, the inputs `1.5` and `false`, and a root folder
 named `2024`). This scenario is tested by `ConfigFile_Load_NumberAndBooleanScalars_ReadAsWrittenText`.
+
+**ConfigFile_Load_ContainedScopeOptions_LoadsFileInsideRootsFromBaseDirectory**: Verifies that `Load` with block-mode
+scope options whose base folder and only root is the configuration folder loads `dictionarymark.yaml` written as a
+relative path: `FilePath` is the full path in that folder, the defaults and the table are read, and
+`ReducedGuarantees` is false on a local folder. This scenario is tested by
+`ConfigFile_Load_ContainedScopeOptions_LoadsFileInsideRootsFromBaseDirectory`.
+
+**ConfigFile_Load_ContainedScopeOptions_FileOutsideRoots_ThrowsNamingFile**: Verifies that `Load` with within-mode scope
+options whose only root is a sibling folder refuses the configuration file with an `InvalidOperationException`
+starting `Config file '{full path}': cannot be read: ` and naming the roots, and that options whose root does not exist
+give `Config file '{full path}': the file-access settings cannot be applied: ` with FileScope's `PathException` as the
+inner exception. This scenario is tested by `ConfigFile_Load_ContainedScopeOptions_FileOutsideRoots_ThrowsNamingFile`.
+
+**ConfigFile_FromContent_ReducedRead_ReportsReducedGuarantees**: Verifies, through the internal `FromContent` seam
+that both `Load` overloads end in, that content read with reduced guarantees gives a `ConfigFile` whose
+`ReducedGuarantees` is true and content read with full guarantees one whose flag is false, with the tables parsed in
+both cases. A real read with reduced guarantees needs a file system that is not known to be local, so the seam proves
+the flag on every platform. This scenario is tested by `ConfigFile_FromContent_ReducedRead_ReportsReducedGuarantees`.

@@ -63,6 +63,85 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///         avoiding that is the caller's responsibility.
 ///     </para>
 /// </remarks>
+/// <example>
+///     Run the tables of a configuration file that may come from someone you do not fully trust, confining the file
+///     itself and every file its tables use to the repository folder. The configuration file
+///     <c>tools/dictionarymark.yaml</c> sets defaults for every table, moves the base of relative paths to the
+///     repository with <c>root</c>, and names an approved-terms table, a deprecated-terms table and a table that
+///     reaches outside the repository:
+///     <code language="yaml">
+///     format: table
+///     sort: alpha
+///     root: ..
+///     tables:
+///       - input: glossary/*.yaml
+///         output: docs/glossary.md
+///         section: Glossary
+///       - input: retired.yaml
+///         output: docs/retired.md
+///         kind: deprecated
+///       - input: ../outside.yaml
+///         output: docs/outside.md
+///     </code>
+///     The program loads the file and runs its jobs under the same scope options, warns about reduced guarantees,
+///     prints every error, and exits 1 when anything failed. Here the first two tables are written and the third
+///     fails with <c>Error: table job 3 ('docs/outside.md'): file-access-denied: ...</c>, followed by the run-level
+///     <c>Error: 1 of 3 table jobs failed.</c>
+///     <code language="csharp">
+///     using DemaConsulting.DictionaryMark.Configuration;
+///     using DemaConsulting.DictionaryMark.Dictionary;
+///     using DemaConsulting.FileScope;
+///
+///     // Confine everything to the repository folder, following no link below it
+///     var repo = Path.GetFullPath("/repo");
+///     var fileAccess = new ScopeOptions { BaseDirectory = repo, LinkMode = LinkMode.Block, Roots = [repo] };
+///
+///     // A problem with the configuration file itself is an InvalidOperationException naming the file and the key
+///     ConfigFile config;
+///     try
+///     {
+///         config = ConfigFile.Load("tools/dictionarymark.yaml", fileAccess, allowEnvironmentVariables: false);
+///     }
+///     catch (InvalidOperationException ex)
+///     {
+///         Console.Error.WriteLine($"Error: {ex.Message}");
+///         return 1;
+///     }
+///
+///     if (config.ReducedGuarantees)
+///     {
+///         Console.Error.WriteLine("Warning: the configuration file was read with reduced guarantees.");
+///     }
+///
+///     // Every job runs; the problems of its files come back as data
+///     var result = DictionaryGenerator.Generate(TableJob.FromConfigFile(config), fileAccess);
+///     foreach (var job in result.Jobs)
+///     {
+///         if (job.ReducedGuarantees)
+///         {
+///             Console.Error.WriteLine($"Warning: {job.Job.Label}: file access ran with reduced guarantees.");
+///         }
+///
+///         foreach (var error in job.Errors)
+///         {
+///             Console.Error.WriteLine(error);
+///         }
+///
+///         if (job.OutputWritten)
+///         {
+///             Console.WriteLine($"Wrote {job.Job.OutputFile}");
+///         }
+///     }
+///
+///     // The run-level errors follow, such as "Error: 1 of 3 table jobs failed."
+///     foreach (var error in result.Errors)
+///     {
+///         Console.Error.WriteLine(error);
+///     }
+///
+///     return result.Succeeded ? 0 : 1;
+///     </code>
+/// </example>
 public static class DictionaryGenerator
 {
     /// <summary>The message of a run without jobs.</summary>

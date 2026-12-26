@@ -35,6 +35,20 @@ sections:
               - ConfigurationSubsystem_FromConfigFile_TablesBecomeJudgedJobs
               - ConfigurationSubsystem_FromConfigFile_ColumnWidthMismatch_ThrowsNamingFileAndTable
 
+          - id: DictionaryMarkCore-Configuration-LoadConfigConfined
+            title: >-
+              The Configuration subsystem shall load a configuration file through a scope built from the caller's
+              file-access options, refusing a file outside what they allow with an error naming the file, and turn its
+              tables into jobs as for any loaded file.
+            justification: |
+              The Configuration subsystem is where the configuration file is read, so it is where the caller's options
+              must be applied to that file.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-ConfigFile-LoadWithScopeOptions
+            tests:
+              - ConfigurationSubsystem_LoadConfig_ContainedScopeOptions_ConfinesTheFile
+
           - id: DictionaryMarkCore-Configuration-TableJobs
             title: >-
               The Configuration subsystem shall make one labeled table job per table of a loaded configuration file,

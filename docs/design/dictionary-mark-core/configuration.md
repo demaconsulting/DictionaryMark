@@ -39,7 +39,12 @@ lines: a caller such as the DictionaryMark tool maps its options to `FormattingS
   `Config file '{full path}': `; a problem inside a table adds `table job {n}: `, and the message names the key. A
   refused `${VAR}` reference in the top-level `root` names the file and the key `root` (there is no table); one in a
   table `input` or `output` names the file, the table and the key. `ArgumentNullException` for a null path. Reads the
-  file; writes nothing.
+  file through a trusted FileScope scope.
+- *Overload*: `ConfigFile.Load(string path, ScopeOptions fileAccess, bool allowEnvironmentVariables)` reads the file
+  through a scope built from the caller's options (a relative path is taken from their base folder), so a contained
+  scope refuses a file outside its roots (`Config file '{full path}': cannot be read: {reason}`) and options that
+  cannot be applied (`... the file-access settings cannot be applied: {reason}`); `ConfigFile.ReducedGuarantees`
+  reports a file read with reduced guarantees.
 
 **TableJob.ForInputs**, **TableJob.FromConfigFile** and **TableJob.Create**: Build jobs.
 

@@ -92,7 +92,10 @@ those files are allowed. FileScope applies them to every input, glob match, and 
 
 The *File Access* section of the usage chapter describes the modes, the files that the contained modes refuse, and the
 file systems they need. Load an untrusted file with `allowEnvironmentVariables: false`, so that a `${VAR}` reference
-in its paths is refused instead of reading the environment:
+in its paths is refused instead of reading the environment. Pass the same `ScopeOptions` to `ConfigFile.Load` when the
+location of the file is not fully trusted either, so the file itself must lie inside the roots; a path that the person
+running your program typed can use `ConfigFile.Load(path, allowEnvironmentVariables)`, which reads it through a
+trusted scope:
 
 ```csharp
 using DemaConsulting.DictionaryMark.Configuration;
@@ -100,8 +103,8 @@ using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.FileScope;
 
 var repo = Environment.CurrentDirectory;
-var config = ConfigFile.Load(Path.Combine(repo, "dictionarymark.yaml"), allowEnvironmentVariables: false);
 var fileAccess = new ScopeOptions { BaseDirectory = repo, LinkMode = LinkMode.Block, Roots = [repo] };
+var config = ConfigFile.Load("dictionarymark.yaml", fileAccess, allowEnvironmentVariables: false);
 
 var result = DictionaryGenerator.Generate(TableJob.FromConfigFile(config), fileAccess);
 foreach (var error in result.AllErrors)
@@ -111,7 +114,8 @@ foreach (var error in result.AllErrors)
 ```
 
 A table that names a file outside the roots fails with an error of kind `FileAccessDenied`, and the other tables still
-run.
+run. A configuration file outside the roots is refused by `ConfigFile.Load` with an `InvalidOperationException` that
+names the file.
 
 ## Trusted and Confined Paths
 

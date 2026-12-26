@@ -221,3 +221,18 @@ sections:
                   - ConfigTable_Constructor_InvalidValues_Throw
                   - ConfigTable_Constructor_NullInputs_ThrowsArgumentNullException
                   - ConfigTable_With_InvalidValue_Throws
+
+              - id: DictionaryMarkCore-ConfigFile-LoadWithScopeOptions
+                title: >-
+                  ConfigFile shall load a configuration file through a FileScope scope built from the caller's options,
+                  taking a relative path from their base folder, refusing a file the scope does not allow and options
+                  that cannot be applied with an error naming the file, and reporting whether the file was read with
+                  reduced guarantees.
+                justification: |
+                  A caller that confines the files of a configuration's tables may need to confine the configuration
+                  file in the same way, and must learn when the file itself was read with weaker protection.
+                tags: [security]
+                tests:
+                  - ConfigFile_Load_ContainedScopeOptions_LoadsFileInsideRootsFromBaseDirectory
+                  - ConfigFile_Load_ContainedScopeOptions_FileOutsideRoots_ThrowsNamingFile
+                  - ConfigFile_FromContent_ReducedRead_ReportsReducedGuarantees

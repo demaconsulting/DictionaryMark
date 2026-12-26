@@ -38,16 +38,20 @@ using DemaConsulting.FileScope;
 var job = TableJob.ForInputs(["glossary/*.yaml"], "/repo", new FormattingSettings { Format = OutputFormat.Table });
 var markdown = DictionaryGenerator.GenerateJob(job, new ScopeOptions { BaseDirectory = "/repo" }).Markdown;
 
-// Jobs from a configuration file that may be untrusted: refuse ${VAR} references and confine the files it names to
-// /repo, following no link (LinkMode.Within would follow a link that stays under a root)
-var config = ConfigFile.Load("/repo/dictionarymark.yaml", allowEnvironmentVariables: false);
+// Jobs from a configuration file that may be untrusted: confine the file itself and the files it names to /repo,
+// following no link (LinkMode.Within would follow a link that stays under a root), and refuse ${VAR} references
 var fileAccess = new ScopeOptions { BaseDirectory = "/repo", LinkMode = LinkMode.Block, Roots = ["/repo"] };
+var config = ConfigFile.Load("dictionarymark.yaml", fileAccess, allowEnvironmentVariables: false);
 var result = DictionaryGenerator.Generate(TableJob.FromConfigFile(config), fileAccess);
 foreach (var error in result.AllErrors)
 {
     Console.Error.WriteLine(error); // for example "Error: table job 2 ('docs/b.md'): file-access-denied: ..."
 }
 ```
+
+`DictionaryGenerator` shows a complete program that loads a configuration file and runs its jobs under confinement.
+`ConfigFile.Load(path, allowEnvironmentVariables)` reads the file through a trusted scope, for a path that the person
+running the program typed.
 
 Error model: a call that cannot start throws (`ArgumentException` for invalid arguments or settings,
 `InvalidOperationException` from `ConfigFile.Load` and `PathResolver`, `DictionaryFormatException` from

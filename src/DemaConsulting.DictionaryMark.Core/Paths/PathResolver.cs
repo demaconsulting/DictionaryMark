@@ -148,7 +148,7 @@ public static partial class PathResolver
     /// </summary>
     /// <remarks>
     ///     Exists so that a caller which must not let untrusted text read the process environment can refuse the path
-    ///     without expanding it (as <see cref="Configuration.ConfigFile.Load"/> does when environment variables are
+    ///     without expanding it (as <see cref="Configuration.ConfigFile.Load(string, bool)"/> does when environment variables are
     ///     disallowed). It uses the same pattern as <see cref="ExpandEnvironmentVariables"/>, so what counts as a
     ///     reference can never diverge from what would be expanded, and it never reads the environment: the answer is
     ///     the same whether or not the variable is defined, which keeps it from becoming a way to probe the

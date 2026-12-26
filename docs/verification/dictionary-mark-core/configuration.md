@@ -82,3 +82,9 @@ they are not; the message must end with the library-neutral text `key 'root' mus
 references such as '${NAME}' while environment-variable expansion is disabled for this configuration file; write the
 path literally`, and must contain neither a command-line option (`--`) nor the variable name. This scenario is tested
 by `ConfigurationSubsystem_EnvironmentReferences_ExpandedOrRefused`.
+
+**ConfigurationSubsystem_LoadConfig_ContainedScopeOptions_ConfinesTheFile**: A configuration file inside the only root
+of within-mode scope options is loaded with `ConfigFile.Load(path, fileAccess, false)` and its table becomes one judged
+job based on the file's folder; a copy of the file outside the root is refused with an `InvalidOperationException`
+starting `Config file '{full path}': cannot be read: `. This scenario is tested by
+`ConfigurationSubsystem_LoadConfig_ContainedScopeOptions_ConfinesTheFile`.

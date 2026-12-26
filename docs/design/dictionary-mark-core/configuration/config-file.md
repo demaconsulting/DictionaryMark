@@ -66,6 +66,10 @@ given the job paths built on this text.
 **Tables**: `IReadOnlyList<ConfigTable>` — Table jobs in file order; empty when there is no
 `tables` key.
 
+**ReducedGuarantees**: `bool` — `true` when the file was read by `Load(path, fileAccess, ...)` through a scope without
+race safety, or the open was marked `PathDecision.ReducedGuarantees` or `ScopedFile.ReducedGuarantees` (only possible
+with `AcceptReducedGuarantees` in a contained mode); always `false` for `Load(path, allowEnvironmentVariables)`.
+
 **ConfigTable**: a public sealed record of the Configuration namespace, in its own source file
 (`ConfigTable.cs`), documented here because `ConfigFile` is the library code that creates it:
 `ConfigTable(int Index, IReadOnlyList<string> Inputs, string Output, FormattingSettings Settings)`.
@@ -136,6 +140,25 @@ Value parsing uses the same rules as the DictionaryMark tool's command line: cho
 case-insensitive; `depth` and the `column-widths` items are parsed with `NumberStyles.None` and the
 invariant culture, which rejects signs, decimal points and blanks.
 
+**Load (with scope options)**: `Load(string path, ScopeOptions fileAccess, bool allowEnvironmentVariables)` loads a
+configuration file whose location is not fully trusted.
+
+- *Parameters*: `string path` — a relative path is taken from `fileAccess.BaseDirectory`; `ScopeOptions fileAccess` —
+  the caller's FileScope options; `bool allowEnvironmentVariables` — required (no default), so a confining caller
+  decides explicitly.
+- *Returns*: `ConfigFile`, with `ReducedGuarantees` set as described under *Data Model*.
+- *Preconditions*: `path` and `fileAccess` are not null.
+- *Algorithm*: `Path.GetFullPath(path, fileAccess.BaseDirectory)` gives the full path for the messages; `Scope.Create`
+  creates the scope (a `PathException`, `PathAccessException`, `IOException` or `UnauthorizedAccessException` is
+  `the file-access settings cannot be applied: {reason}`); `Scope.TryOpenRead` opens `path` as written, so a contained
+  scope judges the written text and the opened handle (`NotFound` is `file not found`; any other refusal is
+  `cannot be read: {decision message}`); the stream is decoded as in step 1 and the scope is disposed. The text then
+  goes through the same steps 2 to 6 as `Load`. Only the `Try` form is used, so a scope that accepts reduced guarantees
+  reads the file and reports it instead of refusing it.
+
+Both overloads end in the internal `FromContent(fullPath, content, allowEnvironmentVariables, reducedGuarantees)`,
+which runs steps 2 to 6, so a file is validated the same way however it was read.
+
 #### Error Handling
 
 Loading is fail-fast: the first problem throws `InvalidOperationException`. Every message starts
@@ -170,7 +193,10 @@ the key. Examples:
 - A configuration file path that `Path.GetFullPath` rejects is reported as
   `Config file '{path}': invalid path: {reason}`, and a path-validation exception while reading
   the file (including FileScope's `PathException`, an `ArgumentException`) is reported as `cannot be read: {reason}`.
-- `ArgumentNullException` — `path` is null (a programming error, not wrapped).
+- With scope options: `the file-access settings cannot be applied: {reason}` when the scope cannot be created, and
+  `cannot be read: {reason}` when the scope refuses the file (for example a file outside the roots), with the FileScope
+  exception, when there is one, as the inner exception.
+- `ArgumentNullException` — `path` (or `fileAccess`) is null (a programming error, not wrapped).
 
 File-system and YAML parser exceptions are wrapped, so callers handle only `InvalidOperationException` for every
 problem of the file; the parser's `YamlException` is kept as the inner exception and never escapes the library. A
@@ -188,14 +214,15 @@ DictionaryMark tool reports it as `Error: {message}` with exit code 1.
 - **OutputFormat**, **SortOrder**, **InputKind** — Dictionary subsystem enums; the values of the formatting keys.
 - **YamlDotNet** — OTS library; `YamlStream`, `YamlMappingNode`, `YamlSequenceNode`,
   `YamlScalarNode` and `YamlException`.
-- **FileScope** — OTS library; `Scope.Trusted` and `ReadAllBytes` read the file (see *FileScope*).
+- **FileScope** — OTS library; `Scope.Trusted` and `ReadAllBytes` read the file, and with scope options
+  `Scope.Create`, `Scope.TryOpenRead`, `Scope.HasRaceSafety` and the reduced-guarantee flags (see *FileScope*).
 
 #### Callers
 
 - **TableJob.FromConfigFile** — reads `FilePath`, `BaseDirectory`, `RootDirectory`, `RootText`, `Defaults` and
   `Tables` to build one job per table.
 - **Library callers** — load a configuration file with `ConfigFile.Load`, choosing whether `${VAR}` references are
-  allowed.
+  allowed, and with scope options when the location of the file is not fully trusted.
 - **Context.Create** (DictionaryMark tool) — loads the file named by `--config` with
   `allowEnvironmentVariables: FileAccess.LinkMode == LinkMode.Follow`, so `${VAR}` references are refused under
   every contained file-access mode.

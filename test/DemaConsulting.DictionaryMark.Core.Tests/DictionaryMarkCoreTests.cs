@@ -168,6 +168,47 @@ public class DictionaryMarkCoreTests
     }
 
     /// <summary>
+    ///     Test that the confined configuration example of <see cref="DictionaryGenerator"/> works as documented: the
+    ///     configuration file is loaded through the same block-mode scope options as its jobs, the approved and
+    ///     deprecated tables inside the repository are written, the table reaching outside is denied, the run reports
+    ///     one failed table job, and nothing ran with reduced guarantees.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_ConfinedConfigExample_LoadsAndGeneratesUnderConfinement()
+    {
+        // Arrange: the repository of the example, with the configuration file in its tools folder and a file outside
+        using var tmpDir = new TestDirectory();
+        var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("repo", "glossary", "a.yaml")), "API: Application programming interface\n");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("repo", "retired.yaml")), "whitelist:\n  use: allowlist\n");
+        File.WriteAllText(tmpDir.GetFilePath("outside.yaml"), "Secret: Hidden\n");
+        File.WriteAllText(
+            tmpDir.GetFilePath(Path.Combine("repo", "tools", "dictionarymark.yaml")),
+            "format: table\nsort: alpha\nroot: ..\ntables:\n"
+            + "  - input: glossary/*.yaml\n    output: docs/glossary.md\n    section: Glossary\n"
+            + "  - input: retired.yaml\n    output: docs/retired.md\n    kind: deprecated\n"
+            + "  - input: ../outside.yaml\n    output: docs/outside.md\n");
+        var fileAccess = new ScopeOptions { BaseDirectory = repo, LinkMode = LinkMode.Block, Roots = [repo] };
+
+        // Act
+        var config = ConfigFile.Load("tools/dictionarymark.yaml", fileAccess, allowEnvironmentVariables: false);
+        var result = DictionaryGenerator.Generate(TableJob.FromConfigFile(config), fileAccess);
+
+        // Assert: two tables written, the third denied, one run-level summary, full guarantees throughout
+        Assert.True(result.Jobs[0].OutputWritten);
+        Assert.Contains("| API |", File.ReadAllText(Path.Combine(repo, "docs", "glossary.md")));
+        Assert.True(result.Jobs[1].OutputWritten);
+        Assert.Contains("| Not used |", File.ReadAllText(Path.Combine(repo, "docs", "retired.md")));
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, Assert.Single(result.Jobs[2].Errors).Kind);
+        Assert.False(File.Exists(Path.Combine(repo, "docs", "outside.md")));
+        var summary = Assert.Single(result.Errors);
+        Assert.Equal(GenerationErrorKind.JobsFailed, summary.Kind);
+        Assert.Equal("1 of 3 table jobs failed.", summary.Message);
+        Assert.False(config.ReducedGuarantees);
+        Assert.False(result.ReducedGuarantees);
+    }
+
+    /// <summary>
     ///     Test that a caller accepting reduced guarantees runs a configuration table on a file system that is not known
     ///     to be local (Linux's <c>/proc</c>) and learns which job ran with reduced guarantees: the judged table job
     ///     reports them, the caller's own trusted job does not, the run reports them, and every job succeeds. Linux only.
