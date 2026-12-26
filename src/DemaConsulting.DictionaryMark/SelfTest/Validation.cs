@@ -1192,7 +1192,12 @@ internal static partial class Validation
         var duplicateConfig = WriteFile(
             tempDir,
             "config/duplicate.yaml",
-            Lines("format: bullets", "format: table", "tables:", "  - input: terms.yaml", "    output: out/duplicate.md"));
+            Lines(
+                "format: bullets",
+                "format: table",
+                "tables:",
+                "  - input: terms.yaml",
+                "    output: out/duplicate.md"));
         var logFile = tempDir.GetFilePath("yaml.log");
 
         var exitCode = RunTool(SilentArg, LogArg, logFile, ConfigArg, configFile);
@@ -1240,8 +1245,8 @@ internal static partial class Validation
     /// <summary>
     ///     Checks the two results formats on a sample of one passed and one failed result: the TRX document holds each
     ///     result with its name and outcome in order and the message of the failure, and the JUnit document holds each
-    ///     test case in order, marks only the failed one with a failure that holds its message, and counts the tests and
-    ///     failures of the suite.
+    ///     test case in order, marks only the failed one with a failure that holds its message, and counts the tests
+    ///     and failures of the suite.
     /// </summary>
     /// <returns><see langword="null"/> when every check passed; otherwise the checks that failed.</returns>
     private static string? CheckResultsFormats()
@@ -1261,24 +1266,34 @@ internal static partial class Validation
         var trx = XDocument.Parse(SerializeResults(".trx", sample) ?? string.Empty).Root!;
         var results = trx.Descendants().Where(element => element.Name.LocalName == "UnitTestResult").ToList();
         Expect(failures, trx.Name.LocalName == "TestRun", "the TRX root is not TestRun");
-        Expect(failures, results.Select(result => (string?)result.Attribute("testName")).SequenceEqual(names), "TRX names or order differ");
+        Expect(
+            failures,
+            results.Select(result => (string?)result.Attribute("testName")).SequenceEqual(names),
+            "TRX names or order differ");
         Expect(
             failures,
             results.Select(result => (string?)result.Attribute("outcome")).SequenceEqual(["Passed", "Failed"]),
             "TRX outcomes differ");
         Expect(
             failures,
-            results.Count == 2 && results[1].Descendants().Any(element => element.Name.LocalName == "Message" && element.Value.Contains(FailureMessage)),
+            results.Count == 2
+                && results[1].Descendants().Any(element =>
+                    element.Name.LocalName == "Message" && element.Value.Contains(FailureMessage)),
             "the TRX failure has no message");
 
         var junit = XDocument.Parse(SerializeResults(".xml", sample) ?? string.Empty).Root!;
         var cases = junit.Descendants("testcase").ToList();
         var suite = junit.Elements("testsuite").SingleOrDefault();
         Expect(failures, junit.Name.LocalName == "testsuites", "the JUnit root is not testsuites");
-        Expect(failures, cases.Select(testCase => (string?)testCase.Attribute("name")).SequenceEqual(names), "JUnit names or order differ");
         Expect(
             failures,
-            cases.Count == 2 && !cases[0].Elements("failure").Any() && (cases[1].Element("failure")?.ToString().Contains(FailureMessage) ?? false),
+            cases.Select(testCase => (string?)testCase.Attribute("name")).SequenceEqual(names),
+            "JUnit names or order differ");
+        Expect(
+            failures,
+            cases.Count == 2
+                && !cases[0].Elements("failure").Any()
+                && (cases[1].Element("failure")?.ToString().Contains(FailureMessage) ?? false),
             "the JUnit failure is missing, misplaced or has no message");
         Expect(
             failures,

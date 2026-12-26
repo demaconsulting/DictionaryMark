@@ -236,8 +236,8 @@ sections:
                 title: >-
                   The Validation unit shall record the self-test DictionaryMark_YamlParsing as passed only when the
                   tool, run on a configuration file, writes the entries of a dictionary in document order from block
-                  and flow mappings and sequences, keeps the text of the plain values 042 and yes and of the quoted value
-                  'null', reads a file of only comments as no entries, reports the values ~ and empty and a malformed
+                  and flow mappings and sequences, keeps the text of the plain values 042 and yes and of the quoted
+                  value 'null', reads a file of only comments as no entries, reports the values ~ and empty and a malformed
                   dictionary as errors of their tables without writing them, and refuses a configuration file that
                   repeats a key.
                 justification: |
