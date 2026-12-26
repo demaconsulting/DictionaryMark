@@ -247,10 +247,11 @@ public static partial class PathResolver
     ///     Use it for a directory taken from untrusted content (such as the <c>root</c> key of a configuration file):
     ///     its only role is the base that relative paths are combined with, so it is never probed, and whether the
     ///     files reached through it exist, and may be read or written, is decided later by the file-access checks. A
-    ///     directory used as a base becomes the literal prefix of every rooted glob pattern, so a wildcard in it would
-    ///     corrupt the split between the literal folder and the wildcard remainder; wildcards are therefore rejected
-    ///     after expansion. The result is normalized like <see cref="ResolvePath"/>. Reads environment variables only;
-    ///     thread-safe.
+    ///     directory used as a base becomes the literal prefix of every rooted glob pattern, so a <c>*</c> or <c>?</c>
+    ///     in it would corrupt the split between the literal folder and the glob remainder (the glob matcher splits at
+    ///     the first of either character, although only <c>*</c> and <c>**</c> are wildcards and <c>?</c> matches
+    ///     itself); both characters are therefore rejected after expansion. The result is normalized like
+    ///     <see cref="ResolvePath"/>. Reads environment variables only; thread-safe.
     /// </remarks>
     /// <param name="path">The directory path to resolve. Must not be null.</param>
     /// <param name="baseDirectory">

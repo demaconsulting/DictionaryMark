@@ -203,10 +203,11 @@ public sealed class TableJob
     ///     <c>Create(null, inputPatterns, outputFile, baseDirectory, [settings])</c>. Pure; touches no file.
     /// </remarks>
     /// <param name="inputPatterns">
-    ///     The dictionary files to read: paths or glob patterns (<c>*</c>, <c>?</c>, <c>**</c>), absolute or relative
-    ///     to <paramref name="baseDirectory"/>, optionally with <c>${NAME}</c> environment-variable references. Must
-    ///     not be null or empty, and must not contain null. The list is copied. Every pattern must match at least one
-    ///     file when the job runs.
+    ///     The dictionary files to read: paths or glob patterns (wildcards <c>*</c> and <c>**</c>; a pattern that
+    ///     contains <c>?</c> is handled as a pattern, but <c>?</c> matches only a literal <c>?</c>), absolute or
+    ///     relative to <paramref name="baseDirectory"/>, optionally with <c>${NAME}</c> environment-variable
+    ///     references. Must not be null or empty, and must not contain null. The list is copied. Every pattern must
+    ///     match at least one file when the job runs.
     /// </param>
     /// <param name="baseDirectory">
     ///     The folder relative paths are taken from, normally a full path (a relative one is taken from the current

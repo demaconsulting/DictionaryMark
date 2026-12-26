@@ -42,8 +42,9 @@ internal static partial class GlobMatcher
     /// </remarks>
     /// <param name="patterns">
     ///     Collection of file path patterns to resolve. Patterns may be absolute or relative, with or
-    ///     without wildcard characters (<c>*</c>, <c>?</c>). Must not be null; each element must be
-    ///     non-null and non-empty.
+    ///     without wildcards (<c>*</c> and <c>**</c>). A pattern that contains <c>?</c> is also handled as
+    ///     a glob, but the globbing library matches <c>?</c> only as a literal <c>?</c>, not as a wildcard.
+    ///     Must not be null; each element must be non-null and non-empty.
     /// </param>
     /// <returns>
     ///     Sorted (ordinal, case-insensitive, with exact ordinal order breaking ties) list of absolute file paths
@@ -69,7 +70,7 @@ internal static partial class GlobMatcher
                 throw new ArgumentException("Pattern cannot be null or empty.", nameof(patterns));
             }
 
-            // Check if absolute path with no wildcards
+            // Check if absolute path with no glob characters ('?' selects the glob path but matches only itself)
             if (Path.IsPathRooted(pattern) && !pattern.Contains('*') && !pattern.Contains('?'))
             {
                 if (File.Exists(pattern))
@@ -129,7 +130,8 @@ internal static partial class GlobMatcher
     ///     Each pattern first has <c>${VAR}</c> environment-variable references expanded and, when
     ///     relative, is rooted at <paramref name="baseDirectory"/> by <see cref="PathResolver"/>. A
     ///     pattern containing <c>*</c> or <c>?</c> is then treated as an absolute glob and must match
-    ///     at least one file; <c>..</c> segments anywhere before the first wildcard are supported
+    ///     at least one file (only <c>*</c> and <c>**</c> are wildcards; <c>?</c> matches only a literal
+    ///     <c>?</c>); <c>..</c> segments anywhere before the first wildcard are supported
     ///     because the literal part of the pattern becomes the matcher's base directory. Any other
     ///     pattern is a literal path resolved with <see cref="Path.GetFullPath(string)"/> (absolute,
     ///     relative and UNC paths are supported) and must exist. Absolute patterns ignore the base
@@ -212,14 +214,17 @@ internal static partial class GlobMatcher
     /// <summary>
     ///     Matches an absolute path glob pattern against the file system.
     /// </summary>
-    /// <param name="pattern">Absolute path pattern containing wildcards.</param>
+    /// <param name="pattern">
+    ///     Absolute path pattern containing <c>*</c> or <c>?</c>; only <c>*</c> and <c>**</c> act as wildcards in
+    ///     the globbing library, which matches <c>?</c> as a literal character.
+    /// </param>
     /// <param name="files">Set to add matching file paths to.</param>
     private static void MatchAbsoluteGlob(string pattern, HashSet<string> files)
     {
         // Normalize to forward slashes so all subsequent index arithmetic is consistent
         var normalizedPattern = pattern.Replace('\\', '/');
 
-        // Find the last separator before the first wildcard to identify the base directory
+        // Find the last separator before the first glob character ('*' or '?') to identify the base directory
         var firstWildcard = normalizedPattern.IndexOfAny(['*', '?']);
         var lastSepBeforeWildcard = normalizedPattern.LastIndexOf('/', firstWildcard);
 

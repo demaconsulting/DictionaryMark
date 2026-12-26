@@ -373,10 +373,11 @@ public static class DictionaryGenerator
     ///     pattern of a command-line job whose relative paths the config <c>root</c> key relocates) goes through the
     ///     strict <see cref="GlobMatcher.Resolve(IEnumerable{string}, string)"/>, which checks that each literal file
     ///     exists. A judged pattern (see <see cref="TableJob.IsJudged"/>) is untrusted content: a pattern without
-    ///     wildcard characters
-    ///     (after <c>${VAR}</c> expansion) is only expanded, rooted at the job's base directory and normalized as
-    ///     text, never probed, because its file is read through the resolver, which applies the policy before it
-    ///     looks for the file and reports a missing file as not found. Only a real wildcard pattern, which has already
+    ///     <c>*</c> and without <c>?</c> (after <c>${VAR}</c> expansion) is only expanded, rooted at the job's base
+    ///     directory and normalized as text, never probed, because its file is read through the resolver, which
+    ///     applies the policy before it looks for the file and reports a missing file as not found. Only a glob
+    ///     pattern (one that contains <c>*</c> or <c>?</c>; the glob matcher treats only <c>*</c> and <c>**</c> as
+    ///     wildcards and matches <c>?</c> literally), which has already
     ///     passed the never-list check, is listed by the glob matcher; listing is the one access made for judged
     ///     content outside the resolver. Every file a judged pattern names is also returned in the judged map, which
     ///     tells the loader to read it through the resolver and gives the text to show for it in messages; a file
