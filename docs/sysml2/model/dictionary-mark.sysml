@@ -23,7 +23,9 @@ package DictionaryMark {
             testFiles = ("test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs");
             designFiles = ("docs/design/dictionary-mark.md");
             verificationFiles = ("docs/verification/dictionary-mark.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark.yaml");
+            requirementFiles = (
+                "docs/reqstream/dictionary-mark.yaml",
+                "docs/reqstream/dictionary-mark/platform-requirements.yaml");
         }
 
         part program : Program;
@@ -35,6 +37,7 @@ package DictionaryMark {
     }
 
     // The tool is a thin command-line front end: every dictionary capability lives in the
-    // DemaConsulting.DictionaryMark.Core library, which the tool references but does not contain.
+    // DemaConsulting.DictionaryMark.Core library, a separate dependency system in this repository
+    // that the tool references through its public API but does not contain.
     dependency DictionaryMarkDependsOnDictionaryMarkCore from DictionaryMarkSystem to DictionaryMarkCore::DictionaryMarkCoreSystem;
 }
