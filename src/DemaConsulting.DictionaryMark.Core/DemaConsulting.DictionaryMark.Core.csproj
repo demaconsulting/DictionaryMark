@@ -75,8 +75,8 @@
 
   <!-- Runtime Dependencies: DemaConsulting.FileScope (MIT) decides every file access of the table jobs (reads, glob
        listings, atomic writes) and is a PUBLIC API dependency: DictionaryGenerator takes its ScopeOptions, so a
-       consumer of this library references FileScope types directly and gets the package transitively. Keep the
-       version in step with test/OtsSoftwareTests, which qualifies it. -->
+       consumer of this library references FileScope types directly and gets the package transitively. The tool's
+       self-validation verifies the version referenced here, because the tool ships it. -->
   <ItemGroup>
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1" />

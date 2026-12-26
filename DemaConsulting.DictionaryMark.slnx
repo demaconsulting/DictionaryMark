@@ -6,6 +6,5 @@
   <Folder Name="/test/">
     <Project Path="test/DemaConsulting.DictionaryMark.Core.Tests/DemaConsulting.DictionaryMark.Core.Tests.csproj" />
     <Project Path="test/DemaConsulting.DictionaryMark.Tests/DemaConsulting.DictionaryMark.Tests.csproj" />
-    <Project Path="test/OtsSoftwareTests/OtsSoftwareTests.csproj" />
   </Folder>
 </Solution>
