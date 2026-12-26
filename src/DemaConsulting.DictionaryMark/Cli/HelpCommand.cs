@@ -24,12 +24,14 @@ using DemaConsulting.HelpCards.Loading;
 namespace DemaConsulting.DictionaryMark.Cli;
 
 /// <summary>
-///     Answers the <c>dictionarymark help</c> command from the help cards embedded in the tool assembly.
+///     Answers the <c>dictionarymark help</c> command from the tool's help cards and the library cards they import.
 /// </summary>
 /// <remarks>
-///     The only unit that references HelpCards. Creating an instance performs no I/O, and the catalog is
-///     built only when the first argument is <c>help</c>. The exit codes and the bypass of <see cref="Context"/>
-///     are described in the HelpCommand design.
+///     The only tool unit that references HelpCards. The library cards of <see cref="DictionaryMarkHelp"/> describe
+///     the formats and concepts without command-line text; the tool's source imports them and adds its own topics and
+///     overlays (<c>extends:</c>) that carry the options and command examples. Creating an instance performs no I/O,
+///     and the catalog is built only when the first argument is <c>help</c>. The exit codes and the bypass of
+///     <see cref="Context"/> are described in the HelpCommand design.
 /// </remarks>
 internal sealed class HelpCommand
 {
@@ -40,24 +42,21 @@ internal sealed class HelpCommand
 
     /// <summary>
     ///     Ids of the root cards: the topics that <c>dictionarymark help</c> lists. A missing or extra root card
-    ///     fails the catalog.
+    ///     fails the catalog. The library roots come first, because HelpCards lists the roots source by source and
+    ///     the imported library source must be added before the tool source.
     /// </summary>
     internal static readonly string[] RootCardIds =
     [
-        "getting-started", "command-line", "dictionary-files", "deprecated-terms", "output-formats",
-        "configuration", "file-access", "self-validation", "troubleshooting"
+        .. DictionaryMarkHelp.RootIds, "getting-started", "command-line", "self-validation"
     ];
 
     /// <summary>
-    ///     The closed tag vocabulary: every card carries one of these purpose tags, and no other tag.
-    /// </summary>
-    private static readonly string[] PurposeTags = ["tutorial", "reference", "troubleshooting"];
-
-    /// <summary>
-    ///     The cards embedded in the tool assembly; declared before <see cref="Default"/> so that it is
+    ///     The cards and overlays embedded in the tool assembly, importing the library source so that the overlays
+    ///     can extend library cards and the links can name them; declared before <see cref="Default"/> so that it is
     ///     initialized first. Creating the source reads nothing.
     /// </summary>
-    private static readonly HelpSource Cards = HelpSource.FromAssembly(typeof(HelpCommand).Assembly);
+    private static readonly HelpSource Cards = HelpSource.FromAssembly(typeof(HelpCommand).Assembly)
+        .Imports(DictionaryMarkHelp.Source);
 
     /// <summary>
     ///     The underlying command-line helper.
@@ -94,9 +93,8 @@ internal sealed class HelpCommand
         {
             ToolName = ToolName,
             Version = Program.Version,
-            ConfigureCatalog = (builder, _) => builder
+            ConfigureCatalog = (builder, _) => DictionaryMarkHelp.Configure(builder)
                 .AddSource(Cards)
-                .TagVocabulary(PurposeTags, PurposeTags)
                 .ExpectedRoots(RootCardIds),
             UsageLines = [$"{ToolName} help [topic]", $"{ToolName} help --search <words>"],
             IndexPreamble = $"Start with '{ToolName} help getting-started'.",

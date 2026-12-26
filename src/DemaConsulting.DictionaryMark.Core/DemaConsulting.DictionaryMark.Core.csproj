@@ -45,6 +45,9 @@
          the package identity comes from the properties above and the supplier defaults to the authors.
          Pack evaluates the NTIA 2021 profile, the same gate that CI applies to the tool package. -->
     <SbomMarkConformance>ntia-2021</SbomMarkConformance>
+    <!-- Credits the author of the source-only Polyfill package, which reaches the SBOM through the SBOM of
+         DemaConsulting.HelpCards and whose nuspec names only the package as its author. -->
+    <SbomMarkDecorationFile>sbom-decoration.yaml</SbomMarkDecorationFile>
     <!-- A stale license review (SBM3046, SBM3049) stays a visible warning, so a dependency bump is not a failed build. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>
 
@@ -68,6 +71,7 @@
 
   <!-- The description of each public namespace, shown in api.md and on the namespace page -->
   <ItemGroup>
+    <ApiMarkNamespaceDocs Include="api-namespaces/DictionaryMark.md" Namespace="DemaConsulting.DictionaryMark" />
     <ApiMarkNamespaceDocs Include="api-namespaces/Configuration.md" Namespace="DemaConsulting.DictionaryMark.Configuration" />
     <ApiMarkNamespaceDocs Include="api-namespaces/Dictionary.md" Namespace="DemaConsulting.DictionaryMark.Dictionary" />
     <ApiMarkNamespaceDocs Include="api-namespaces/Paths.md" Namespace="DemaConsulting.DictionaryMark.Paths" />
@@ -76,10 +80,15 @@
   <!-- Runtime Dependencies: DemaConsulting.FileScope (MIT) decides every file access of the table jobs (reads, glob
        listings, atomic writes) and is a PUBLIC API dependency: DictionaryGenerator takes its ScopeOptions, so a
        consumer of this library references FileScope types directly and gets the package transitively. The tool's
-       self-validation verifies the version referenced here, because the tool ships it. -->
+       self-validation verifies the version referenced here, because the tool ships it.
+       DemaConsulting.HelpCards (MIT) is also a PUBLIC API dependency: DictionaryMarkHelp exposes its HelpSource,
+       HelpCatalog and HelpCatalogBuilder, so it is a normal dependency of the package. Its build targets embed the
+       help cards of the Help folder as the resources 'DemaConsulting.DictionaryMark.Core.Help/<path>'; they apply
+       only to a project with a direct reference. -->
   <ItemGroup>
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1" />
+    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->
@@ -93,6 +102,10 @@
   <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
     <SbomMarkConclude Include="DemaConsulting.FileScope" Version="[0.2.0, 0.3.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression; the package is DEMA Consulting's own library, license text MIT, reviewed 2026-12-26" />
+    <SbomMarkConclude Include="DemaConsulting.HelpCards" Version="[0.1.0, 0.2.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
+    <SbomMarkConclude Include="Polyfill" Version="[11.0.0, 12.0.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression; upstream license.txt at 11.4.5 (MIT text); source-only reviewed 2026-12-13" />
     <SbomMarkConclude Include="YamlDotNet" Version="[18.0.0, 19.0.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression; upstream LICENSE.txt and LICENSE-libyaml both MIT reviewed 2026-12-13" />
   </ItemGroup>

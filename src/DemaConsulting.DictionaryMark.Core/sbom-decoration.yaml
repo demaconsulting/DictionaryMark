@@ -1,0 +1,15 @@
+---
+# textlint:ignore Cropp (the surname of the Polyfill author)
+# SbomMark decoration of the DictionaryMark Core package SBOM (applied by SbomMarkDecorationFile in the project file).
+# Polyfill is a source-only package that DemaConsulting.HelpCards compiles into its assembly and lists in its own SBOM,
+# so it reaches the SBOM of this package through that SBOM. The nuspec of Polyfill names "Polyfill" as its author, so
+# the SBOM would credit no person. The real author is Simon Cropp (license.txt: "Copyright (c) Simon Cropp").
+schema: sbommark-decoration/1
+overrides:
+  - match: {name: Polyfill}
+    supplier: {person: Simon Cropp, url: "https://github.com/SimonCropp/Polyfill"}
+    manufacturer: {person: Simon Cropp, url: "https://github.com/SimonCropp/Polyfill"}
+    source: "https://github.com/SimonCropp/Polyfill"
+    description: >-
+      Source-only package compiled into the assemblies of the packages that depend on it; it supplies newer .NET APIs
+      on older target frameworks.

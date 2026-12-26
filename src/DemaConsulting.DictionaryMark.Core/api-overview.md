@@ -70,5 +70,25 @@ so it is not a traversal guard. Use `ResolveExistingDirectory` for a trusted roo
 taken from untrusted text, and `ContainsEnvironmentReference` to refuse `${NAME}` in untrusted text without reading the
 environment.
 
+Help cards (`DemaConsulting.DictionaryMark`): `DictionaryMarkHelp` holds the help topics of the file formats, the
+output, the configuration file, and file access, as a DemaConsulting.HelpCards source and catalog with no command-line
+text. A host imports the source into its own, so its cards can link to the library topics and its overlays (`extends:`)
+can add to them:
+
+```csharp
+using DemaConsulting.DictionaryMark;
+using DemaConsulting.HelpCards.Catalog;
+using DemaConsulting.HelpCards.Loading;
+
+var host = HelpSource.FromFiles(new Dictionary<string, string>
+{
+    ["configuration.md"] = "---\nextends: configuration\n---\n\n## In My App\n\nPick the file in Settings.",
+}, name: "my-app").Imports(DictionaryMarkHelp.Source);
+
+var catalog = HelpCatalog.Create(b => DictionaryMarkHelp.Configure(b).AddSource(host));
+Console.WriteLine(catalog.Render(catalog.Find("configuration")!));
+```
+
 Where to start: `DictionaryGenerator` and `TableJob` to run jobs (with FileScope's `ScopeOptions` and `LinkMode` for the
-trust model), `ConfigFile` for the configuration file format, and `YamlDictionaryLoader` for the glossary file format.
+trust model), `ConfigFile` for the configuration file format, `YamlDictionaryLoader` for the glossary file format, and
+`DictionaryMarkHelp` for the help topics.

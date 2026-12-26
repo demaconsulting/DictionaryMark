@@ -32,18 +32,6 @@ examples:
         pos: [noun]
         variants: [bleed-valve, air bleed valve]
         visible: false
-  - name: bullets
-    kind: command
-    language: shell
-    description: Print the visible terms as a bullet list.
-    content: '{{tool}} --input glossary.yaml'
-    expect: '- **API**: Application Programming Interface'
-  - name: table
-    kind: command
-    language: shell
-    description: Print the visible terms as a table.
-    content: '{{tool}} --input glossary.yaml --format table --section Glossary'
-    expect: '| Product A | The main control unit. |'
 ---
 A dictionary file holds approved terms (full file: [[#sample]]). The root of
 the file is a YAML mapping of terms to entries:
@@ -100,5 +88,5 @@ These differences are a conflict, which is an error (more in
 
 A conflict message is the same whatever the order of the input files.
 
-The tool does not check approved terms against deprecated terms (more in
+DictionaryMark does not check approved terms against deprecated terms (more in
 [[deprecated-terms]]).

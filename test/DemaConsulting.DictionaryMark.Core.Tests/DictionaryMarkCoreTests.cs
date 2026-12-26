@@ -23,6 +23,8 @@ using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
 using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.Paths;
 using DemaConsulting.FileScope;
+using DemaConsulting.HelpCards.Catalog;
+using DemaConsulting.HelpCards.Loading;
 
 namespace DemaConsulting.DictionaryMark.Core.Tests;
 
@@ -984,6 +986,36 @@ public class DictionaryMarkCoreTests
         Assert.Equal(GenerationErrorKind.OutputFailed, colon.Kind);
         Assert.StartsWith("Failed to write output file 'terms.md:stream': ", colon.Message);
         Assert.False(File.Exists(tmpDir.GetFilePath("terms.md")));
+    }
+
+    /// <summary>
+    ///     Test that a host imports the library help cards into its own source: its overlay extends a library card,
+    ///     its card links to a library card, and the combined catalog lists the library topics before the host topic.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_HelpCards_HostImportsAndExtendsLibraryCards()
+    {
+        // Arrange: a host source with an overlay of the configuration card and a card that links to file-access
+        var host = HelpSource.FromFiles(
+            new Dictionary<string, string>
+            {
+                ["configuration.md"] = "---\nextends: configuration\n---\n\n## Host\n\nThe host picks the file.\n",
+                ["host-topic.md"] =
+                    "---\ntitle: Host topic\nsummary: A host topic.\ntags:\n  - reference\n---\nSee [[file-access]].\n"
+            },
+            name: "host").Imports(DictionaryMarkHelp.Source);
+
+        // Act: compose one catalog of the library and the host cards
+        var catalog = HelpCatalog.Create(builder => DictionaryMarkHelp.Configure(builder).AddSource(host));
+
+        // Assert: the configuration card holds the library text and the host text
+        var configuration = catalog.Find("configuration");
+        Assert.NotNull(configuration);
+        Assert.Contains("A configuration file keeps the formatting options", configuration.Body);
+        Assert.Contains("The host picks the file.", configuration.Body);
+
+        // Assert: the library roots come first, followed by the host card
+        Assert.Equal([.. DictionaryMarkHelp.RootIds, "host-topic"], catalog.Roots.Select(card => card.Id));
     }
 
     /// <summary>
