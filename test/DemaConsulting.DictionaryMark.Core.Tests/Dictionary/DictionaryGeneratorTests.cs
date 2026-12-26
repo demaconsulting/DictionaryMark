@@ -56,7 +56,7 @@ public class DictionaryGeneratorTests
     ///     Test that a job without an output file returns its Markdown to the caller.
     /// </summary>
     [Fact]
-    public void DictionaryGenerator_Generate_SingleYamlFile_WritesToStdout()
+    public void DictionaryGenerator_Generate_SingleYamlFile_ReturnsMarkdown()
     {
         // Arrange: create a temporary YAML file with one entry
         using var tmpDir = new TestDirectory();

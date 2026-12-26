@@ -18,7 +18,7 @@ sections:
                   A file the loader rejects as invalid is reported as an invalid-dictionary error of the job.
                 tests:
                   - DictionaryGenerator_Generate_NoInputPatterns_ReportsError
-                  - DictionaryGenerator_Generate_SingleYamlFile_WritesToStdout
+                  - DictionaryGenerator_Generate_SingleYamlFile_ReturnsMarkdown
 
               - id: DictionaryMarkCore-DictionaryGenerator-ConflictReporting
                 title: >-
@@ -38,7 +38,7 @@ sections:
                   Returning the text lets a caller print, embed or post-process it, while writing the file serves
                   documentation pipelines that consume generated Markdown files.
                 tests:
-                  - DictionaryGenerator_Generate_SingleYamlFile_WritesToStdout
+                  - DictionaryGenerator_Generate_SingleYamlFile_ReturnsMarkdown
                   - DictionaryGenerator_Generate_OutputFile_WritesToFile
 
               - id: DictionaryMarkCore-DictionaryGenerator-StrictInputs

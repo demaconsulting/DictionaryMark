@@ -38,10 +38,10 @@ marked `[Collection("Sequential")]` because some scenarios set environment varia
 
 #### Test Scenarios
 
-**DictionaryGenerator_Generate_SingleYamlFile_WritesToStdout**: Verifies that a trusted job with a single YAML input
+**DictionaryGenerator_Generate_SingleYamlFile_ReturnsMarkdown**: Verifies that a trusted job with a single YAML input
 and no output file returns Markdown containing the entry term in its job result, reports `Succeeded`, and does not
 write a file (`OutputWritten` false). This scenario is tested by
-`DictionaryGenerator_Generate_SingleYamlFile_WritesToStdout`.
+`DictionaryGenerator_Generate_SingleYamlFile_ReturnsMarkdown`.
 
 **DictionaryGenerator_Generate_ConflictingEntries_ReportsError**: Verifies that when the two inputs of a job define the
 same term with different definitions, the run fails with exactly one error of kind `Conflict` whose text starts
