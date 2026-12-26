@@ -1,10 +1,9 @@
 package DictionaryMarkCore_PathsSubsystem {
-    public import DictionaryMarkCore_GlobMatcher::*;
     public import DictionaryMarkCore_PathResolver::*;
     private import SoftwareItemMetadata::*;
 
     part def PathsSubsystem {
-        doc /* Path resolution with ${VAR} expansion (public API) and glob-based file matching (internal). */
+        doc /* ${VAR} expansion and the expand-then-resolve path helpers built on FileScope's FsPath (public API). */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Paths/PathsSubsystemTests.cs");
@@ -13,7 +12,6 @@ package DictionaryMarkCore_PathsSubsystem {
             requirementFiles = ("docs/reqstream/dictionary-mark-core/paths.yaml");
         }
 
-        part globMatcher : GlobMatcher;
         part pathResolver : PathResolver;
     }
 }

@@ -4,7 +4,7 @@
 // rendered diagram content.
 //
 // The repository holds two systems: the DictionaryMarkCore library (subsystems Dictionary,
-// Configuration, Files and Paths) and the DictionaryMark command-line tool (Program and the
+// Configuration and Paths) and the DictionaryMark command-line tool (Program and the
 // subsystems Cli, SelfTest and Utilities). Each system and subsystem has its own view.
 package DictionaryMarkDesignViews {
     private import StandardViewDefinitions::*;
@@ -27,10 +27,6 @@ package DictionaryMarkDesignViews {
 
     view ConfigurationView {
         expose ConfigurationSubsystem;
-    }
-
-    view FilesView {
-        expose FilesSubsystem;
     }
 
     view PathsView {

@@ -2,7 +2,6 @@ package DictionaryMark_Context {
     private import DictionaryMarkCore_ConfigFile::*;
     private import DictionaryMarkCore_TableJob::*;
     private import DictionaryMarkCore_PathResolver::*;
-    private import DictionaryMarkCore_FileAccessPolicy::*;
     private import DictionaryMark_PathHelpers::*;
     private import SoftwareItemMetadata::*;
 
@@ -26,8 +25,8 @@ package DictionaryMark_Context {
     dependency Context to TableJob;
     dependency Context to PathResolver;
 
-    // Context builds the file-access policy of the run from --file-access and --allow-root with the library's factories
-    dependency Context to FileAccessPolicy;
+    // Context builds the run's FileScope options from --file-access and --allow-root and validates the allowed folders
+    dependency Context to OtsDependencies::FileScope;
 
     // Context creates the missing folder of the log file before opening it
     dependency Context to PathHelpers;

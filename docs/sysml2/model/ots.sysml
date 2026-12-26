@@ -14,14 +14,14 @@ package OtsDependencies {
         }
     }
 
-    part def FileSystemGlobbing {
-        doc /* OTS: Microsoft.Extensions.FileSystemGlobbing, used for glob-based file matching. */
+    part def FileScope {
+        doc /* OTS: DemaConsulting.FileScope, the confined file access (scopes, link modes and roots), glob matching, atomic writes and path validation used by the library and the tool. */
 
         metadata info : SoftwareInfo {
-            designFiles = ("docs/design/ots/file-system-globbing.md");
-            verificationFiles = ("docs/verification/ots/file-system-globbing.md");
-            requirementFiles = ("docs/reqstream/ots/file-system-globbing.yaml");
-            testFiles = ("test/OtsSoftwareTests/FileSystemGlobbingTests.cs");
+            designFiles = ("docs/design/ots/file-scope.md");
+            verificationFiles = ("docs/verification/ots/file-scope.md");
+            requirementFiles = ("docs/reqstream/ots/file-scope.yaml");
+            testFiles = ("test/OtsSoftwareTests/FileScopeTests.cs");
         }
     }
 

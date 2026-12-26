@@ -34,6 +34,7 @@ package DictionaryMark {
         part utilities : UtilitiesSubsystem;
         part testResults : TestResults;
         part helpCards : HelpCards;
+        part fileScope : FileScope;
     }
 
     // The tool is a thin command-line front end: every dictionary capability lives in the

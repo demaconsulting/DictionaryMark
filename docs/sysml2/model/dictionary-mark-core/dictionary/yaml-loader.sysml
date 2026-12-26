@@ -16,6 +16,9 @@ package DictionaryMarkCore_YamlDictionaryLoader {
     // YamlDictionaryLoader parses approved-term and deprecated-term files as YAML documents and wraps parser errors
     dependency YamlDictionaryLoader to OtsDependencies::YamlDotNet;
 
+    // YamlDictionaryLoader reads a dictionary file named by path through a trusted FileScope scope
+    dependency YamlDictionaryLoader to OtsDependencies::FileScope;
+
     // YamlDictionaryLoader reports invalid dictionary content, naming the file when known, as a DictionaryFormatException
     dependency YamlDictionaryLoader to DictionaryMarkCore_DictionarySubsystem::DictionaryFormatException;
 }

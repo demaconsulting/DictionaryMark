@@ -4,7 +4,7 @@ package DictionaryMark_CliSubsystem {
     private import SoftwareItemMetadata::*;
 
     part def CliSubsystem {
-        doc /* Command-line interface: argument parsing, building the library's table jobs and file-access policy, I/O ownership, and the built-in help command. */
+        doc /* Command-line interface: argument parsing, building the library's table jobs and file-access options, I/O ownership, and the built-in help command. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.DictionaryMark.Tests/Cli/CliSubsystemTests.cs");

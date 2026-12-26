@@ -20,6 +20,9 @@ package DictionaryMarkCore_ConfigFile {
     dependency ConfigFile to OtsDependencies::YamlDotNet;
     dependency ConfigFile to PathResolver;
 
+    // ConfigFile reads the configuration file through a trusted FileScope scope
+    dependency ConfigFile to OtsDependencies::FileScope;
+
     // ConfigFile parses the format, sort and kind keys into the Dictionary subsystem's formatting enums
     dependency ConfigFile to DictionaryMarkCore_DictionarySubsystem::OutputFormat;
     dependency ConfigFile to DictionaryMarkCore_DictionarySubsystem::SortOrder;

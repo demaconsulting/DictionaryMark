@@ -1,6 +1,7 @@
 package DictionaryMarkCore_DictionarySubsystem {
     public import DictionaryMarkCore_ConflictDetector::*;
     public import DictionaryMarkCore_DictionaryGenerator::*;
+    public import DictionaryMarkCore_JobFileAccess::*;
     public import DictionaryMarkCore_MarkdownFormatter::*;
     public import DictionaryMarkCore_YamlDictionaryLoader::*;
     private import SoftwareItemMetadata::*;
@@ -16,6 +17,7 @@ package DictionaryMarkCore_DictionarySubsystem {
         }
 
         part dictionaryGenerator : DictionaryGenerator;
+        part jobFileAccess : JobFileAccess;
         part yamlDictionaryLoader : YamlDictionaryLoader;
         part conflictDetector : ConflictDetector;
         part markdownFormatter : MarkdownFormatter;
