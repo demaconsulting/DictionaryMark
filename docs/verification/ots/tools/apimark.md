@@ -36,12 +36,13 @@ solution; no tool manifest entry or network service is needed.
 - `ApiMark_GeneratesApiReference` passes, which requires all of the following:
   - exactly one `api.md`, containing `DemaConsulting.DictionaryMark.Configuration`,
     `DemaConsulting.DictionaryMark.Dictionary` and `DemaConsulting.DictionaryMark.Paths`;
-  - exactly one namespace page for each of the three namespaces
-    (`DemaConsulting.DictionaryMark.{Configuration,Dictionary,Paths}.md`);
-  - exactly one `DemaConsulting.DictionaryMark.Dictionary/DictionaryGenerator.md`, containing `GenerateJob`;
+  - exactly one page for the root namespace (`DemaConsulting.DictionaryMark.md`), containing `DictionaryMarkHelp`;
+  - exactly one namespace page for each of the three child namespaces, which ApiMark nests in the folder of the root
+    namespace (`DemaConsulting.DictionaryMark/{Configuration,Dictionary,Paths}.md`);
+  - exactly one `DemaConsulting.DictionaryMark/Dictionary/DictionaryGenerator.md`, containing `GenerateJob`;
   - at least 130 Markdown pages in the reference.
 - `ApiMark_DocumentsOnlyPublicApi` passes, which requires all of the following:
-  - exactly one `DemaConsulting.DictionaryMark.Paths.md` namespace page, so the reference was generated;
+  - exactly one `DemaConsulting.DictionaryMark/Paths.md` namespace page, so the reference was generated;
   - no page whose name contains `JobFileAccess`, the internal unit of the library, proving that internal types are not
     documented.
 - In the ReqStream trace matrix, `DictionaryMark-OTS-ApiMark` is linked to `ApiMark_GeneratesApiReference` and
@@ -50,9 +51,9 @@ solution; no tool manifest entry or network service is needed.
 ### Test Scenarios
 
 **ApiMark_GeneratesApiReference**: After the build, FileAssert checks the generated API reference of the
-DictionaryMarkCore library. The landing page is expected to name the three public namespaces, each namespace to have
-its page, the generator page to document `GenerateJob`, and the reference to hold at least 130 pages. This scenario is
-tested by `ApiMark_GeneratesApiReference`.
+DictionaryMarkCore library. The landing page is expected to name the child namespaces, the root namespace page to list
+`DictionaryMarkHelp`, each namespace to have its page, the generator page to document `GenerateJob`, and the reference
+to hold at least 130 pages. This scenario is tested by `ApiMark_GeneratesApiReference`.
 
 **ApiMark_DocumentsOnlyPublicApi**: After the build, FileAssert checks that the generated reference holds the `Paths`
 namespace page and no page for the internal type `JobFileAccess`, so only the public API is documented. This scenario is

@@ -15,10 +15,10 @@ sections:
               XML documentation.
             justification: |
               DemaConsulting.ApiMark.MSBuild generates the API reference of DemaConsulting.DictionaryMark.Core on
-              every build: a landing page, one page per public namespace (Configuration, Dictionary and Paths), and
-              one page per public type and member. Library callers, including automated agents, read the public API
-              from it. FileAssert checks the generated reference in CI: the landing page names the three namespaces,
-              each namespace page exists, the generator page documents GenerateJob, and there are at least 130 pages,
+              every build: a landing page, one page per public namespace (the root DemaConsulting.DictionaryMark and
+              its child namespaces Configuration, Dictionary and Paths), and one page per public type and member.
+              Library callers, including automated agents, read the public API from it. FileAssert checks the
+              generated reference in CI: the landing page names the child namespaces, each namespace page exists, the generator page documents GenerateJob, and there are at least 130 pages,
               proving ApiMark executed and generated the reference.
             tags: [ots]
             tests:

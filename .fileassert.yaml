@@ -41,16 +41,20 @@ tests:
         text:
           - contains: "DemaConsulting.DictionaryMark.Configuration"
           - contains: "DemaConsulting.DictionaryMark.Dictionary"
-
           - contains: "DemaConsulting.DictionaryMark.Paths"
-      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark.Configuration.md"
+      # ApiMark nests the page of a child namespace in the folder of its parent namespace, so the pages of the
+      # Configuration, Dictionary and Paths namespaces sit under the root namespace DemaConsulting.DictionaryMark.
+      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark.md"
         count: 1
-      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark.Dictionary.md"
+        text:
+          - contains: "DictionaryMarkHelp"
+      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark/Configuration.md"
         count: 1
-
-      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark.Paths.md"
+      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark/Dictionary.md"
         count: 1
-      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark.Dictionary/DictionaryGenerator.md"
+      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark/Paths.md"
+        count: 1
+      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark/Dictionary/DictionaryGenerator.md"
         count: 1
         text:
           - contains: "GenerateJob"
@@ -61,7 +65,7 @@ tests:
     description: "ApiMark generated no API reference page for an internal type of the DemaConsulting.DictionaryMark.Core library"
     tags: [apimark]
     files:
-      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark.Paths.md"
+      - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/DemaConsulting.DictionaryMark/Paths.md"
         count: 1
       - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/**/*JobFileAccess*"
         count: 0
