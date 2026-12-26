@@ -47,8 +47,11 @@ compiled tool and are described in *DictionaryMark Verification Design*.
 - **Environment variables**: tests of `${VAR}` expansion set a uniquely named variable in the test process and remove
   it in a `finally` block. Test classes that change process state (environment variables, the console streams) run in
   the `Sequential` collection, which is not run in parallel.
-- **External dependencies**: none. Network paths in the tests use the reserved `.invalid` host name and are refused
-  before any connection is attempted.
+- **Runtime dependencies**: the runtime OTS packages YamlDotNet (YAML parsing) and
+  Microsoft.Extensions.FileSystemGlobbing (glob matching), which the library references and the tests exercise only
+  through the library; their own verification is described in *OTS Verification*.
+- **External services**: none. The library needs no network service, database or other running process; network paths
+  in the tests use the reserved `.invalid` host name and are refused before any connection is attempted.
 - **File-system capabilities**: the real-path scenario creates a folder link (a symbolic link, or a junction on
   Windows); the alternate-data-stream scenario needs NTFS on Windows; the size-limit scenario writes one file of
   16 MiB + 1 bytes to the temporary folder.

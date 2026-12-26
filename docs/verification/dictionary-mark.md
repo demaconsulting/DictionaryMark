@@ -66,7 +66,10 @@ they reuse as children. These links record traceable reuse; they do not move Cor
   the tests use the reserved `.invalid` host name and are refused before any connection is attempted.
 - **File-system capabilities**: the scenarios that deny an input reached through a directory link create the link
   with the `LinkSupport` test helper (a symbolic link, or a junction on Windows, which needs no privilege). The
-  letter-case scenario needs a case-insensitive temporary folder (Windows and macOS by default).
+  letter-case scenarios need opposite folders: `DictionaryMark_FileAccess_AllowRootInOtherCase_AllowsConfigJobsInside`
+  needs a case-insensitive temporary folder (Windows and macOS by default), and
+  `DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside` needs a case-sensitive one (Ubuntu
+  by default).
 
 ## Acceptance Criteria
 
