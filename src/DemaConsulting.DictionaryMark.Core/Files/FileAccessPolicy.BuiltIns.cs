@@ -20,11 +20,9 @@
 
 namespace DemaConsulting.DictionaryMark.Files;
 
-/// <summary>
-///     The built-in policies of <see cref="FileAccessPolicy"/>: allow all, under roots, no symbolic links and combined,
-///     plus the link match that no-symlinks uses. The policies are private so that callers depend only on the factory
-///     members and the abstract contract.
-/// </summary>
+// The built-in policies of FileAccessPolicy: allow all, under roots, no symbolic links and combined, plus the link match
+// that no-symlinks uses. The policies are private so that callers depend only on the factory members. (The type's XML
+// documentation is on the declaration in FileAccessPolicy.cs, so the API reference shows one description.)
 public abstract partial class FileAccessPolicy
 {
     /// <summary>The separators a path is split at when its components are counted.</summary>

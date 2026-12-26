@@ -66,6 +66,14 @@
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
   </PropertyGroup>
 
+  <!-- The description of each public namespace, shown in api.md and on the namespace page -->
+  <ItemGroup>
+    <ApiMarkNamespaceDocs Include="api-namespaces/Configuration.md" Namespace="DemaConsulting.DictionaryMark.Configuration" />
+    <ApiMarkNamespaceDocs Include="api-namespaces/Dictionary.md" Namespace="DemaConsulting.DictionaryMark.Dictionary" />
+    <ApiMarkNamespaceDocs Include="api-namespaces/Files.md" Namespace="DemaConsulting.DictionaryMark.Files" />
+    <ApiMarkNamespaceDocs Include="api-namespaces/Paths.md" Namespace="DemaConsulting.DictionaryMark.Paths" />
+  </ItemGroup>
+
   <!-- Runtime Dependencies -->
   <ItemGroup>
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
