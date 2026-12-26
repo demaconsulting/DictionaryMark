@@ -42,6 +42,14 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///         (a null argument) throws.
 ///     </para>
 ///     <para>
+///         <b>Reduced guarantees.</b> A contained mode refuses a file system that is not known to be local (a
+///         container's overlay file system, a WSL <c>/mnt</c> drive, a network share). A caller that accepts weaker
+///         protection there sets <see cref="ScopeOptions.AcceptReducedGuarantees"/>; the jobs then run, and each
+///         job whose file access used such a file system reports <see cref="JobResult.ReducedGuarantees"/>
+///         (<see cref="GenerationResult.ReducedGuarantees"/> for the whole run), so the caller can warn that a link
+///         changed there by another computer or program may go unnoticed.
+///     </para>
+///     <para>
 ///         <b>Side effects.</b> Reads the input files, lists the folders of glob patterns, reads environment variables
 ///         referenced by <c>${NAME}</c> in job paths, creates missing parent folders of output files and writes the
 ///         output files atomically (a temporary file next to the output is renamed over it, so a link or hard link at
@@ -137,10 +145,13 @@ public static class DictionaryGenerator
     ///         followed and no roots apply; in <see cref="LinkMode.Within"/> every judged path must lie under a root
     ///         and a link may only lead to a root; in <see cref="LinkMode.Block"/> no link is followed below a root.
     ///         The contained modes also refuse a file with more than one hard link (unless
-    ///         <see cref="ScopeOptions.AllowHardLinks"/>), a file system that is not known to be local (unless
-    ///         <see cref="ScopeOptions.AcceptReducedGuarantees"/>) and another mounted file system inside a root.
-    ///         Paths the job does not judge go through a trusted scope (follow mode, no roots);
-    ///         <see cref="ScopeOptions.ReadOnly"/> and <see cref="ScopeOptions.Durability"/> apply to both.
+    ///         <see cref="ScopeOptions.AllowHardLinks"/>) and a file system that is not known to be local; with
+    ///         <see cref="ScopeOptions.AcceptReducedGuarantees"/> such a file system is accepted and reported in
+    ///         <see cref="JobResult.ReducedGuarantees"/>. Another mounted file system inside a root is refused even
+    ///         then, so add the mounted folder itself to <see cref="ScopeOptions.Roots"/>. Paths the job does not
+    ///         judge go through a trusted scope (FileScope's <see cref="Scope.Trusted(string)"/> semantics: follow
+    ///         mode, no roots, no locality checks); <see cref="ScopeOptions.ReadOnly"/> and
+    ///         <see cref="ScopeOptions.Durability"/> apply to both.
     ///     </para>
     ///     <para>
     ///         <b>Judged paths.</b> Before any folder is listed, each judged pattern is checked against the never list
@@ -167,7 +178,7 @@ public static class DictionaryGenerator
         // Run the job, collecting its errors; a failed job keeps no Markdown
         var run = new JobRun(job);
         var markdown = RunJob(run, fileAccess, out var written);
-        return new JobResult(job, run.Errors.Count == 0 ? markdown : null, written, run.Errors);
+        return new JobResult(job, run.Errors.Count == 0 ? markdown : null, written, run.Errors, run.ReducedGuarantees);
     }
 
     /// <summary>
@@ -193,10 +204,33 @@ public static class DictionaryGenerator
             return null;
         }
 
-        // Open the job's scopes, then resolve its inputs (every wildcard pattern must match)
+        // Open the job's scopes, then run its steps; the job then reports whether its file access ran with reduced
+        // guarantees, which a failed job reports too
         using var files = JobFileAccess.Open(job, fileAccess, run.Report);
-        var inputs = files?.ResolveInputs();
-        if (files == null || inputs == null)
+        if (files == null)
+        {
+            return null;
+        }
+
+        var markdown = RunSteps(run, files, out written);
+        run.ReducedGuarantees = files.ReducedGuarantees;
+        return markdown;
+    }
+
+    /// <summary>
+    ///     Runs the steps of one job after its file access is open: resolve the inputs (every wildcard pattern must
+    ///     match), load them, check them for conflicts, format the Markdown and write it.
+    /// </summary>
+    /// <param name="run">The job and its error list.</param>
+    /// <param name="files">The job's open file access.</param>
+    /// <param name="written">Set to true when the output file was written.</param>
+    /// <returns>The Markdown, or null after reporting an error.</returns>
+    private static string? RunSteps(JobRun run, JobFileAccess files, out bool written)
+    {
+        written = false;
+        var job = run.Job;
+        var inputs = files.ResolveInputs();
+        if (inputs == null)
         {
             return null;
         }
@@ -349,6 +383,9 @@ public static class DictionaryGenerator
 
         /// <summary>Gets the errors reported so far, in order.</summary>
         public IReadOnlyList<GenerationError> Errors => _errors;
+
+        /// <summary>Gets or sets a value indicating whether the job's file access ran with reduced guarantees.</summary>
+        public bool ReducedGuarantees { get; set; }
 
         /// <summary>
         ///     Reports one error of the job, labeled with the job's label.

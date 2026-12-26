@@ -168,6 +168,43 @@ public class DictionaryMarkCoreTests
     }
 
     /// <summary>
+    ///     Test that a caller accepting reduced guarantees runs a configuration table on a file system that is not known
+    ///     to be local (Linux's <c>/proc</c>) and learns which job ran with reduced guarantees: the judged table job
+    ///     reports them, the caller's own trusted job does not, the run reports them, and every job succeeds. Linux only.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_RootNotLocalWithAcceptReducedGuarantees_RunsAndReportsEachJob()
+    {
+        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc/self"))
+        {
+            Assert.Skip("This scenario needs Linux and its /proc file system.");
+        }
+
+        // Arrange: a configuration table reads /proc/meminfo; the caller's own job reads a local dictionary
+        using var tmpDir = new TestDirectory();
+        var repo = Path.GetFullPath(tmpDir.DirectoryPath);
+        var terms = tmpDir.GetFilePath("terms.yaml");
+        File.WriteAllText(terms, "API: Application programming interface\n");
+        var path = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(path, "tables:\n  - input: /proc/meminfo\n    output: memory.md\n");
+        var fileAccess = TestScopes.Within("/proc", repo) with { AcceptReducedGuarantees = true };
+
+        // Act
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(path, allowEnvironmentVariables: false))
+            .Append(TableJob.ForInputs([terms], repo))
+            .ToList();
+        var result = DictionaryGenerator.Generate(jobs, fileAccess);
+
+        // Assert: both jobs succeeded; only the judged table job reports reduced guarantees, and so does the run
+        Assert.True(result.Succeeded, string.Join(Environment.NewLine, result.AllErrors));
+        Assert.Contains("MemTotal", File.ReadAllText(Path.Combine(repo, "memory.md")));
+        Assert.Contains("API", result.Jobs[1].Markdown);
+        Assert.True(result.Jobs[0].ReducedGuarantees);
+        Assert.False(result.Jobs[1].ReducedGuarantees);
+        Assert.True(result.ReducedGuarantees);
+    }
+
+    /// <summary>
     ///     Test that the formatting settings of a configuration-file job come from the caller's overrides first, then the
     ///     table, then the file's defaults, and finally the built-in defaults.
     /// </summary>

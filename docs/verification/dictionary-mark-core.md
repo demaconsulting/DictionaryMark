@@ -75,6 +75,10 @@ compiled tool and are described in *DictionaryMark Verification Design*.
     CI machine can (a junction on Windows needs no privilege; symbolic links on Linux and macOS; hard links on every CI
     file system), so the tests run in CI; ReqStream counts a skipped test as not executed, so a skip would leave its
     requirement unsatisfied rather than falsely passed.
+  - `DictionaryMarkCore_Generate_RootNotLocalWithAcceptReducedGuarantees_RunsAndReportsEachJob` skips on Windows and
+    macOS, because it uses Linux's `/proc`, a real file system that FileScope does not treat as local and that exists
+    on every Linux machine. Its requirement links it with the `ubuntu@` source filter, so the Linux CI result is the
+    evidence.
   - Platform branches inside a test (for example `NUL` on Windows and `/dev/null` elsewhere in
     `DictionaryMarkCore_Generate_DeviceInput_Refused`) are not skips: the test asserts the platform's own behavior.
 - The system tests use only the public API of the library and the FileScope types it takes.
@@ -227,6 +231,12 @@ This scenario is tested by `DictionaryMarkCore_Generate_BlockMode_LiteralAndGlob
 **FileAccessHardLinks**: A configuration input with a second hard link is denied in the within mode (`more than one
 hard link`) and read in the follow mode, so a hard link cannot give a file outside the allowed folder a second name
 inside it. This scenario is tested by `DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied`.
+
+**FileAccessReducedGuarantees**: On Linux, a configuration table reads `/proc/meminfo` and the caller's own trusted job
+reads a local glossary, under a `Within` scope over `/proc` and the local folder with `AcceptReducedGuarantees`. Both
+jobs must succeed (the table's output contains `MemTotal`); the table job must report `ReducedGuarantees`, the trusted
+job must not, and the run must report it. This scenario is tested by
+`DictionaryMarkCore_Generate_RootNotLocalWithAcceptReducedGuarantees_RunsAndReportsEachJob`.
 
 **AtomicOutput**: A configuration table whose output path is a second hard link of another file (`out.md` and
 `keep.md`) writes the Markdown to the output path, while the other name keeps its text (`kept`), in the follow mode

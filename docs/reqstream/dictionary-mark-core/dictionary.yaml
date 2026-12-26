@@ -280,6 +280,22 @@ sections:
             tests:
               - DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged
 
+          - id: DictionaryMarkCore-Dictionary-FileAccessReducedGuarantees
+            title: >-
+              The Dictionary subsystem shall, when the caller's file-access options accept reduced guarantees, run a
+              configuration-file table job whose allowed folders or judged files are on a file system that is not
+              known to be local, and report in the job's result and the run's result that it ran with reduced
+              guarantees.
+            justification: |
+              The dictionary pipeline applies the file-access options to every judged path, so it is where a reduced
+              guarantee of the file system is met and where it must be recorded for the caller.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-ReducedGuarantees
+              - DictionaryMarkCore-JobFileAccess-ReducedGuarantees
+            tests:
+              - ubuntu@DictionarySubsystem_FileAccess_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees
+
           - id: DictionaryMarkCore-Dictionary-FileAccessConfigRoot
             title: >-
               The Dictionary subsystem shall read and write the relative input patterns and output path of a

@@ -89,7 +89,8 @@ type and HelpCards' `HelpSource`, `HelpCatalog` and `HelpCatalogBuilder` in the 
     `BaseDirectoryText`, `RelativePathsJudged`, `HasJudgedPaths`, `IsJudged`).
   - `DemaConsulting.DictionaryMark.Dictionary`: `DictionaryGenerator` (`Generate(IReadOnlyList<TableJob>,
     ScopeOptions)`, `GenerateJob(TableJob, ScopeOptions)`); `GenerationResult` (`Jobs`, `Errors`,
-    `AllErrors`, `Succeeded`); `JobResult` (`Job`, `Markdown`, `OutputWritten`, `Errors`, `Succeeded`);
+    `AllErrors`, `Succeeded`, `ReducedGuarantees`); `JobResult` (`Job`, `Markdown`, `OutputWritten`, `Errors`,
+    `Succeeded`, `ReducedGuarantees`);
     `GenerationError` (`Kind`, `Message`, `JobLabel`, `ToString()`); `GenerationErrorKind`;
     `DictionaryFormatException` (`FilePath`); `YamlDictionaryLoader` (`Load`, `LoadDeprecated`, path and bytes
     overloads); `ConflictDetector` (`Detect`); `MarkdownFormatter` (`Format`, `FormatDeprecated`);
@@ -204,7 +205,8 @@ source:
   through, and a reader never sees a partial file.
 - **Fail-closed options**: the library never enables `AllowHardLinks` or `AcceptReducedGuarantees` itself, and options
   that cannot be applied (a missing or non-local root, a platform without race-safe operations) fail the job with a
-  `FileAccessDenied` error that names no folder.
+  `FileAccessDenied` error that names no folder. When the caller accepts reduced guarantees, each job that ran with
+  them reports it (`JobResult.ReducedGuarantees`, `GenerationResult.ReducedGuarantees`), so the caller can warn.
 - **`${VAR}` refusal decided by the caller**: `ConfigFile.Load(path, allowEnvironmentVariables: false)` refuses a
   `${VAR}` reference in the file's `root`, table `input` or table `output` before anything is expanded, read or created,
   with a message that names the file and the key `root` for the top-level root (which belongs to no table), or the file,

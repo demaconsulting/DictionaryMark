@@ -184,6 +184,7 @@ Dictionary subsystem. The four result types are immutable, their constructors ar
 - `AllErrors`: `IReadOnlyList<GenerationError>` — the errors of each job in job order, then the run-level errors;
   computed once in the constructor.
 - `Succeeded`: `bool` — `true` when there is no run-level error and every job succeeded.
+- `ReducedGuarantees`: `bool` — `true` when any job's `ReducedGuarantees` is `true`.
 - Invariants: the lists are copies and never null.
 
 **JobResult** (sealed class): the outcome of one job.
@@ -196,6 +197,9 @@ Dictionary subsystem. The four result types are immutable, their constructors ar
 - `Errors`: `IReadOnlyList<GenerationError>` — the errors that stopped the job, in the order found; usually one, but a
   `Conflict` failure reports every conflict.
 - `Succeeded`: `bool` — `Errors.Count == 0`.
+- `ReducedGuarantees`: `bool` — `true` when the job's file access ran with reduced guarantees: the judged scope had no
+  race safety, or a judged read, listing or write met a file system that is not known to be local. Only possible when
+  the caller's options accept reduced guarantees in a contained mode; also set on a failed job.
 - Invariants: `Job` and `Errors` are never null; a failed job has no Markdown and wrote no output.
 
 **GenerationError** (sealed class): one problem of a job or of the run.

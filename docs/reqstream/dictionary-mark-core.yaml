@@ -527,6 +527,21 @@ sections:
         tests:
           - DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied
 
+      - id: DictionaryMarkCore-System-FileAccessReducedGuarantees
+        title: >-
+          The library shall, when the caller accepts reduced guarantees in the within or block link mode, run the jobs
+          whose allowed folders or judged files are on a file system that is not known to be local, and report for
+          each job and for the run whether its file access ran with reduced guarantees.
+        justification: |
+          Containers and WSL drives use file systems on which the contained modes cannot detect every change made by
+          another computer or program. A caller that accepts this must still be able to run its jobs there and must
+          learn which jobs ran with weaker protection, so it can warn its users.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccessReducedGuarantees
+        tests:
+          - ubuntu@DictionaryMarkCore_Generate_RootNotLocalWithAcceptReducedGuarantees_RunsAndReportsEachJob
+
       - id: DictionaryMarkCore-System-FileAccessRelocatedPaths
         title: >-
           The library shall judge, by the caller's file-access options, the relative paths of a caller's job whose

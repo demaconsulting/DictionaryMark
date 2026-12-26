@@ -39,8 +39,10 @@ public sealed class JobResult
     /// <param name="markdown">The generated Markdown, or null when the job failed.</param>
     /// <param name="outputWritten">True when the Markdown was written to the job's output file.</param>
     /// <param name="errors">The errors of the job; empty when it succeeded. Must not be null.</param>
+    /// <param name="reducedGuarantees">True when the job's file access ran with reduced guarantees.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="job"/> or <paramref name="errors"/> is null.</exception>
-    internal JobResult(TableJob job, string? markdown, bool outputWritten, IReadOnlyList<GenerationError> errors)
+    internal JobResult(
+        TableJob job, string? markdown, bool outputWritten, IReadOnlyList<GenerationError> errors, bool reducedGuarantees)
     {
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(errors);
@@ -48,6 +50,7 @@ public sealed class JobResult
         Markdown = markdown;
         OutputWritten = outputWritten;
         Errors = [.. errors];
+        ReducedGuarantees = reducedGuarantees;
     }
 
     /// <summary>Gets the job that ran.</summary>
@@ -74,4 +77,30 @@ public sealed class JobResult
 
     /// <summary>Gets a value indicating whether the job succeeded (it has no errors).</summary>
     public bool Succeeded => Errors.Count == 0;
+
+    /// <summary>
+    ///     Gets a value indicating whether the job's file access ran with reduced guarantees.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         True when the scope that judged the job's paths had no race safety (FileScope's
+    ///         <see cref="DemaConsulting.FileScope.Scope.HasRaceSafety"/>), or when a judged read, folder listing or
+    ///         write met a file system that is not known to be local (a container's overlay file system, a WSL
+    ///         <c>/mnt</c> drive, a network or virtual file system) and FileScope marked it
+    ///         <see cref="DemaConsulting.FileScope.PathDecision.ReducedGuarantees"/>. This is only possible when the
+    ///         caller passed <see cref="DemaConsulting.FileScope.ScopeOptions.AcceptReducedGuarantees"/> with
+    ///         <see cref="DemaConsulting.FileScope.LinkMode.Within"/> or
+    ///         <see cref="DemaConsulting.FileScope.LinkMode.Block"/>; without that opt-in such a file system is refused
+    ///         instead. It is always false in the <see cref="DemaConsulting.FileScope.LinkMode.Follow"/> mode and for
+    ///         paths the job does not judge, and it is also set on a failed job.
+    ///     </para>
+    ///     <para>
+    ///         Reduced guarantees mean that a link or hard link changed there by another computer or program while the
+    ///         job ran may go unnoticed. A caller that accepts them shows a warning when this is true (the
+    ///         <c>dictionarymark</c> tool prints one per job). Another mounted file system inside an allowed folder is
+    ///         refused even with the opt-in; add the mounted folder itself to
+    ///         <see cref="DemaConsulting.FileScope.ScopeOptions.Roots"/>.
+    ///     </para>
+    /// </remarks>
+    public bool ReducedGuarantees { get; }
 }

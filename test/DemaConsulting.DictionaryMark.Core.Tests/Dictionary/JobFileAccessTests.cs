@@ -355,6 +355,39 @@ public class JobFileAccessTests
     }
 
     /// <summary>
+    ///     Test that a judged scope over a root on a file system that is not known to be local (Linux's <c>/proc</c>)
+    ///     opens when the caller accepts reduced guarantees and reports them, while a local root reports none. Linux
+    ///     only.
+    /// </summary>
+    [Fact]
+    public void JobFileAccess_Open_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees()
+    {
+        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc/self"))
+        {
+            Assert.Skip("This scenario needs Linux and its /proc file system.");
+        }
+
+        // Arrange: the same judged job under a /proc root and under a local root, both accepting reduced guarantees
+        using var tmpDir = new TestDirectory();
+        var local = Path.GetFullPath(tmpDir.DirectoryPath);
+        var job = TableJob.Create(1, ["terms.yaml"], "out.md", local, []);
+        var errors = new List<(GenerationErrorKind Kind, string Text)>();
+
+        // Act
+        using var reduced = JobFileAccess.Open(
+            job, TestScopes.Within("/proc") with { AcceptReducedGuarantees = true }, (kind, text) => errors.Add((kind, text)));
+        using var full = JobFileAccess.Open(
+            job, TestScopes.Within(local) with { AcceptReducedGuarantees = true }, (kind, text) => errors.Add((kind, text)));
+
+        // Assert
+        Assert.Empty(errors);
+        Assert.NotNull(reduced);
+        Assert.True(reduced.ReducedGuarantees);
+        Assert.NotNull(full);
+        Assert.False(full.ReducedGuarantees);
+    }
+
+    /// <summary>
     ///     Test that the output is written with its missing folders created.
     /// </summary>
     [Fact]

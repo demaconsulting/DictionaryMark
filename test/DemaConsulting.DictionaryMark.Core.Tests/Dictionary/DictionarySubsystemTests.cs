@@ -202,6 +202,36 @@ public class DictionarySubsystemTests
     }
 
     /// <summary>
+    ///     Test that a configuration-table job whose allowed folder is on a file system that is not known to be local
+    ///     (Linux's <c>/proc</c>) runs when the caller accepts reduced guarantees and reports them. Linux only.
+    /// </summary>
+    [Fact]
+    public void DictionarySubsystem_FileAccess_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees()
+    {
+        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc/self"))
+        {
+            Assert.Skip("This scenario needs Linux and its /proc file system.");
+        }
+
+        // Arrange: a configuration file with one table that reads /proc/meminfo and writes in the config folder
+        using var tmpDir = new TestDirectory();
+        var config = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(config, "tables:\n  - input: /proc/meminfo\n    output: memory.md\n");
+        var root = Path.GetDirectoryName(Path.GetFullPath(config))!;
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
+        var fileAccess = TestScopes.Within("/proc", root) with { AcceptReducedGuarantees = true };
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, fileAccess);
+
+        // Assert: the table ran, its output was written, and the reduced guarantees are reported
+        Assert.True(result.Succeeded, string.Join(Environment.NewLine, result.AllErrors));
+        Assert.True(result.Jobs[0].ReducedGuarantees);
+        Assert.True(result.ReducedGuarantees);
+        Assert.Contains("MemTotal", File.ReadAllText(Path.Combine(root, "memory.md")));
+    }
+
+    /// <summary>
     ///     Test that a configuration table whose input pattern names a network share is refused before anything is
     ///     listed, and the other table still runs.
     /// </summary>

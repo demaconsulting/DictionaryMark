@@ -44,6 +44,9 @@ plus one byte. No environment variable, network access or current-directory chan
   every platform (`//host`, `//./`, a colon, a control character). Only
   `JobFileAccess_CheckPatterns_ReservedDeviceNameOnWindows_Refused` is limited to Windows, where reserved device names
   exist; it is skipped elsewhere with the reason and runs on the Windows CI machine.
+- `JobFileAccess_Open_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees` needs Linux's `/proc`, a real
+  file system that FileScope does not treat as local and that exists on every Linux machine; it is skipped elsewhere
+  with the reason, runs on the Linux CI machine, and is linked to its requirement with the `ubuntu@` source filter.
 
 #### Test Scenarios
 
@@ -146,3 +149,8 @@ and that the folder stays empty. This scenario is tested by `JobFileAccess_Write
 `../out/terms.md` outside the root of a `Within` scope fails with a `FileAccessDenied` error naming the output as
 written and that the `out` folder is not created. This scenario is tested by
 `JobFileAccess_Write_OutsideRoots_ReportsFileAccessDeniedAndCreatesNothing`.
+
+**JobFileAccess_Open_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees**: Verifies, on Linux, that a
+judged job opened with a `Within` scope over the root `/proc` and `AcceptReducedGuarantees` opens without an error and
+reports `ReducedGuarantees`, while the same job over a local temporary root reports none. This scenario is tested by
+`JobFileAccess_Open_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees`.

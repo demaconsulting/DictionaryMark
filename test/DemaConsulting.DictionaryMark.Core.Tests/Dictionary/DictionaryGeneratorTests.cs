@@ -203,6 +203,61 @@ public class DictionaryGeneratorTests
     }
 
     /// <summary>
+    ///     Test that a judged job in a contained scope over a local folder reports no reduced guarantees, on the job and
+    ///     on the run.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_GenerateJob_ContainedScopeOnLocalFolder_ReportsNoReducedGuarantees()
+    {
+        // Arrange: a configuration-table job whose input lies under the only allowed (local) folder
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "Alpha: First\n");
+        var root = Path.GetFullPath(tmpDir.DirectoryPath);
+        var job = TableJob.Create(1, ["terms.yaml"], null, root, []);
+        var fileAccess = TestScopes.Block(root) with { AcceptReducedGuarantees = true };
+
+        // Act
+        var single = DictionaryGenerator.GenerateJob(job, fileAccess);
+        var run = DictionaryGenerator.Generate([job], fileAccess);
+
+        // Assert: the job ran with full guarantees even though the caller accepted reduced ones
+        Assert.True(single.Succeeded);
+        Assert.False(single.ReducedGuarantees);
+        Assert.True(run.Succeeded);
+        Assert.False(run.ReducedGuarantees);
+    }
+
+    /// <summary>
+    ///     Test that a judged job whose allowed folder is on a file system that is not known to be local (Linux's
+    ///     <c>/proc</c>) runs when the caller accepts reduced guarantees, and reports them on the job and on the run.
+    ///     Linux only.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_GenerateJob_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees()
+    {
+        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc/self"))
+        {
+            Assert.Skip("This scenario needs Linux and its /proc file system.");
+        }
+
+        // Arrange: a configuration-table job reading /proc/meminfo (a "Key: value" mapping) under the root /proc
+        using var tmpDir = new TestDirectory();
+        var job = TableJob.Create(1, ["/proc/meminfo"], null, tmpDir.DirectoryPath, []);
+        var fileAccess = TestScopes.Within("/proc") with { AcceptReducedGuarantees = true };
+
+        // Act
+        var single = DictionaryGenerator.GenerateJob(job, fileAccess);
+        var run = DictionaryGenerator.Generate([job], fileAccess);
+
+        // Assert: the file was read (not denied) and the reduced guarantees are reported
+        Assert.True(single.Succeeded, string.Join(Environment.NewLine, single.Errors));
+        Assert.Contains("MemTotal", single.Markdown);
+        Assert.True(single.ReducedGuarantees);
+        Assert.True(run.Succeeded);
+        Assert.True(run.ReducedGuarantees);
+    }
+
+    /// <summary>
     ///     Renders a generation result the way a command-line front end shows it: the Markdown of every successful job
     ///     without an output file, every error line (<see cref="GenerationError.ToString"/>) in job order followed by the
     ///     run-level errors, and an exit code of 1 when anything failed.

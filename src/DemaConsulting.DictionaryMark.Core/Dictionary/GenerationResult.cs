@@ -27,8 +27,9 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 /// <remarks>
 ///     <para>
 ///         To report a run the way the <c>dictionarymark</c> tool does, go through <see cref="Jobs"/> in order, show
-///         each job's errors (or use its Markdown), then show <see cref="Errors"/>. <see cref="AllErrors"/> gives every
-///         error in that same order.
+///         a warning for each job whose <see cref="JobResult.ReducedGuarantees"/> is true, show each job's errors
+///         (or use its Markdown), then show <see cref="Errors"/>. <see cref="AllErrors"/> gives every error in that
+///         same order, and <see cref="ReducedGuarantees"/> tells whether any job needs the warning.
 ///     </para>
 ///     <para>Instances are immutable and safe to share between threads.</para>
 /// </remarks>
@@ -66,4 +67,11 @@ public sealed class GenerationResult
     ///     run succeeded.
     /// </summary>
     public IReadOnlyList<GenerationError> AllErrors { get; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the file access of any job ran with reduced guarantees: true when at least
+    ///     one <see cref="JobResult.ReducedGuarantees"/> is true. See that property for when it happens and what it
+    ///     means.
+    /// </summary>
+    public bool ReducedGuarantees => Jobs.Any(job => job.ReducedGuarantees);
 }

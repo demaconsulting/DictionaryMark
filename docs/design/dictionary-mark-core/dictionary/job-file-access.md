@@ -30,19 +30,31 @@ Its guarantees are:
   (`TableJob.HasJudgedPaths` is false).
 - `_shown` (`Dictionary<string, string>`, by `PathIdentity.Comparer`): the map from the full path of each judged input
   and output file to the text shown for it; exposed read-only as `Shown`, which `DictionaryGenerator.Redact` uses.
+- `_reducedGuarantees` (`bool`): true once the judged scope or a judged operation reported reduced guarantees; exposed
+  read-only as `ReducedGuarantees`, which `DictionaryGenerator` copies into the job's result. It starts as true when the
+  judged scope has no race safety (`Scope.HasRaceSafety` is false) and only ever changes from false to true.
 - `Input` (internal nested sealed record): one resolved input file with `FullPath` (the source of its entries),
   `Shown` (the text shown in messages), `Judged` and `OpenPath` (the path handed to the scope).
 
 Invariants: both scopes have `_baseDirectory` as base folder; the scopes are owned by the instance and released by
 `Dispose`; one instance serves one job and is not thread-safe.
 
-**Two scopes per job.** The trusted scope is created with `LinkMode.Follow`, no roots, and the caller's `ReadOnly` and
-`Durability`. The judged scope is the caller's options with `BaseDirectory` replaced by the job's base folder and each
-root first resolved against the caller's base folder with `FsPath.Resolve`, so a relative root such as `docs` means
-the same folder for every job. The link mode, the roots, `AllowHardLinks` and `AcceptReducedGuarantees` therefore apply
-to the judged paths only. Every path is handed to a scope as written, after `${NAME}` expansion, so FileScope judges
-the written text and the opened handle; this also keeps the Windows 8.3 short-name rule of the contained modes on the
-written path only, not on a short-named base or root folder.
+**Two scopes per job.** The trusted scope is FileScope's trusted mode, what `Scope.Trusted(baseDirectory)` creates
+(`LinkMode.Follow`, no roots), with the caller's `ReadOnly` and `Durability` copied in. It makes no locality,
+race-safety or root checks, so the paths a job does not judge are read on any file system, including a container's
+overlay file system and a WSL `/mnt` drive. The judged scope is the caller's options with `BaseDirectory` replaced by
+the job's base folder and each root first resolved against the caller's base folder with `FsPath.Resolve`, so a relative
+root such as `docs` means the same folder for every job. The link mode, the roots, `AllowHardLinks` and
+`AcceptReducedGuarantees` therefore apply to the judged paths only. Every path is handed to a scope as written, after
+`${NAME}` expansion, so FileScope judges the written text and the opened handle; this also keeps the Windows 8.3
+short-name rule of the contained modes on the written path only, not on a short-named base or root folder.
+
+**Reduced guarantees.** Every judged operation uses a FileScope `Try` form or a result-object form
+(`Scope.TryOpenRead`, `Scope.Glob`, `Scope.TryWriteAllText`), so a contained scope created with
+`AcceptReducedGuarantees` runs on a file system that is not known to be local instead of refusing it. Each report is
+recorded in `_reducedGuarantees`: `PathDecision.ReducedGuarantees` and `ScopedFile.ReducedGuarantees` of a read,
+`GlobResult.ReducedGuarantees` of a listing, and `PathDecision.ReducedGuarantees` of a write, whether or not the
+operation was allowed. Another mounted file system inside a root (`MountCrossing`) is refused by FileScope even then.
 
 #### Key Methods
 
@@ -53,7 +65,8 @@ written path only, not on a short-named base or root folder.
 - *Returns*: `JobFileAccess?` — the instance, which the caller disposes, or `null` after reporting an error.
 - *Algorithm*: Takes the full path of the job's base directory (an invalid base is an `InvalidPattern` error), creates
   the trusted scope, then the judged scope when the job has judged paths. A contained scope opens and holds its roots
-  here. When a scope cannot be created, the scope already opened is released and one `FileAccessDenied` error is
+  here; `_reducedGuarantees` starts as true when the judged scope has no race safety. When a scope cannot be created,
+  the scope already opened is released and one `FileAccessDenied` error is
   reported that names no folder: `file-access-denied: The file-access settings cannot be applied: {reason}. Allow the
   file in the file-access settings, or reference a file they allow.`, with the reason from the FileScope fault:
   `an allowed folder does not exist or is not a folder` (`NotFound`), `an allowed folder is not on a file system known

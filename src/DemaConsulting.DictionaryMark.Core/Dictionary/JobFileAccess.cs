@@ -36,14 +36,17 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///         host path. This unit keeps those rules in one place, so the generator only orchestrates.
 ///     </para>
 ///     <para>
-///         <b>Two scopes per job.</b> A trusted scope (<see cref="LinkMode.Follow"/>, no roots) serves the paths the
-///         job does not judge (see <see cref="TableJob.IsJudged"/>). A scope built from the caller's options serves
-///         the judged paths. Both have the job's <see cref="TableJob.BaseDirectory"/> as their base folder, and every
-///         path is handed to them as written (after <c>${NAME}</c> expansion), so FileScope judges the written text
-///         and the opened handle. The caller's roots are first resolved against the caller's base folder. The
-///         caller's <see cref="ScopeOptions.ReadOnly"/> and <see cref="ScopeOptions.Durability"/> apply to both
-///         scopes; the link mode, the roots, <see cref="ScopeOptions.AllowHardLinks"/> and
-///         <see cref="ScopeOptions.AcceptReducedGuarantees"/> apply to the judged paths only.
+///         <b>Two scopes per job.</b> A trusted scope serves the paths the job does not judge (see
+///         <see cref="TableJob.IsJudged"/>): it is FileScope's trusted mode (what
+///         <see cref="Scope.Trusted(string)"/> creates: <see cref="LinkMode.Follow"/>, no roots) with the caller's
+///         <see cref="ScopeOptions.ReadOnly"/> and <see cref="ScopeOptions.Durability"/> copied in. It makes no
+///         locality, race-safety or root checks, so it reads on any file system, including a container's overlay
+///         file system and a WSL <c>/mnt</c> drive. A scope built from the caller's options serves the judged paths.
+///         Both have the job's <see cref="TableJob.BaseDirectory"/> as their base folder, and every path is handed to
+///         them as written (after <c>${NAME}</c> expansion), so FileScope judges the written text and the opened
+///         handle. The caller's roots are first resolved against the caller's base folder. The link mode, the roots,
+///         <see cref="ScopeOptions.AllowHardLinks"/> and <see cref="ScopeOptions.AcceptReducedGuarantees"/> apply to
+///         the judged paths only.
 ///     </para>
 ///     <para>
 ///         <b>The never list.</b> In every link mode, each judged pattern and output is first checked as text (rooted
@@ -53,6 +56,14 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///         device is contacted. FileScope's trusted mode allows network paths, so this rule stays DictionaryMark's.
 ///         In the follow mode a judged file whose opened path, or a judged output whose existing folder, lies on a
 ///         network share (a local link to a share) is refused too; the contained modes refuse it themselves.
+///     </para>
+///     <para>
+///         <b>Reduced guarantees.</b> Every judged operation uses a FileScope <c>Try</c> form or a result-object form
+///         (<see cref="Scope.TryOpenRead"/>, <see cref="Scope.Glob"/>, <see cref="Scope.TryWriteAllText"/>), so a
+///         contained scope created with <see cref="ScopeOptions.AcceptReducedGuarantees"/> runs on a file system
+///         that is not known to be local instead of refusing it. Each report of reduced guarantees (a judged scope
+///         without race safety, or an operation whose decision or result is marked) is recorded in
+///         <see cref="ReducedGuarantees"/>, so the caller can warn about it.
 ///     </para>
 ///     <para>
 ///         <b>Limits.</b> A judged input larger than <see cref="MaxInputBytes"/> is refused. A refusal of a judged
@@ -106,6 +117,9 @@ internal sealed class JobFileAccess : IDisposable
     /// <summary>The map from the full path of each judged file to the text shown for it.</summary>
     private readonly Dictionary<string, string> _shown = new(PathIdentity.Comparer);
 
+    /// <summary>True once the judged scope or a judged operation reported reduced guarantees.</summary>
+    private bool _reducedGuarantees;
+
     /// <summary>
     ///     Initializes a new instance of the <see cref="JobFileAccess"/> class.
     /// </summary>
@@ -122,6 +136,9 @@ internal sealed class JobFileAccess : IDisposable
         _baseDirectory = baseDirectory;
         _trusted = trusted;
         _judged = judged;
+
+        // A judged scope without race safety reports reduced guarantees for every operation it serves
+        _reducedGuarantees = judged is { HasRaceSafety: false };
     }
 
     /// <summary>
@@ -131,13 +148,23 @@ internal sealed class JobFileAccess : IDisposable
     public IReadOnlyDictionary<string, string> Shown => _shown;
 
     /// <summary>
+    ///     Gets a value indicating whether the job's file access ran with reduced guarantees: true when the judged
+    ///     scope has no race safety (<see cref="Scope.HasRaceSafety"/>), or when a judged read, glob or write reported
+    ///     <see cref="PathDecision.ReducedGuarantees"/>. Only possible when the caller set
+    ///     <see cref="ScopeOptions.AcceptReducedGuarantees"/> in a contained mode; the trusted scope never reports it.
+    /// </summary>
+    public bool ReducedGuarantees => _reducedGuarantees;
+
+    /// <summary>
     ///     Opens the file access of one job: its trusted scope and, when the job judges paths, the scope from the
     ///     caller's options.
     /// </summary>
     /// <remarks>
     ///     A contained scope opens and holds its roots here. Options that cannot be applied (a root that does not
-    ///     exist or is not on a known local file system, a platform without race-safe operations, roots in the follow
-    ///     mode) fail the job with a <see cref="GenerationErrorKind.FileAccessDenied"/> error that names no root.
+    ///     exist, or, without <see cref="ScopeOptions.AcceptReducedGuarantees"/>, a root not on a known local file
+    ///     system or a platform without race-safe operations, roots in the follow mode) fail the job with a
+    ///     <see cref="GenerationErrorKind.FileAccessDenied"/> error that names no root. With the opt-in, a judged
+    ///     scope without race safety starts <see cref="ReducedGuarantees"/> as true.
     /// </remarks>
     /// <param name="job">The job. Must not be null.</param>
     /// <param name="fileAccess">The caller's scope options. Must not be null.</param>
@@ -255,8 +282,10 @@ internal sealed class JobFileAccess : IDisposable
         var prefix = $"Failed to read file '{input.Shown}'";
         try
         {
+            // A read that ran with reduced guarantees is recorded, whether or not the scope allowed it
             if (!ScopeFor(input.Judged).TryOpenRead(input.OpenPath, out var file, out var decision))
             {
+                _reducedGuarantees |= decision.ReducedGuarantees;
                 if (decision.Fault == PathFault.NotFound)
                 {
                     _report(GenerationErrorKind.InputNotFound, $"Input file '{input.Shown}' was not found.");
@@ -269,6 +298,7 @@ internal sealed class JobFileAccess : IDisposable
                 return null;
             }
 
+            _reducedGuarantees |= decision.ReducedGuarantees || file.ReducedGuarantees;
             using (file)
             {
                 return ReadContent(file, input, prefix);
@@ -336,7 +366,10 @@ internal sealed class JobFileAccess : IDisposable
                 return false;
             }
 
-            if (scope.TryWriteAllText(expanded, markdown, out var decision))
+            // A write that ran with reduced guarantees is recorded, whether or not the scope allowed it
+            var allowed = scope.TryWriteAllText(expanded, markdown, out var decision);
+            _reducedGuarantees |= decision.ReducedGuarantees;
+            if (allowed)
             {
                 return true;
             }
@@ -808,6 +841,9 @@ internal sealed class JobFileAccess : IDisposable
             _report(GenerationErrorKind.ReadFailed, $"Failed to resolve input pattern '{Printable(pattern)}': {(judged ? "a folder cannot be read" : ex.Message)}.");
             return false;
         }
+
+        // Record a listing that ran with reduced guarantees, whether or not it succeeds
+        _reducedGuarantees |= result.ReducedGuarantees;
 
         // A refused match or an unreadable folder fails the job, so no file is skipped silently
         var problem = result.Diagnostics.FirstOrDefault(d => d.Kind is PathDiagnosticKind.Refused or PathDiagnosticKind.Unreadable);

@@ -301,3 +301,15 @@ sections:
                   - JobFileAccess_Read_InputOneByteOverMaxSize_ReportsReadFailed
                   - JobFileAccess_ResolveInputs_QuestionMarkAndCharacterClass_AreWildcards
                   - DictionaryGenerator_Generate_ConfigGlobOutsideRoots_DeniedNamingFolderRelativeToBase
+
+              - id: DictionaryMarkCore-JobFileAccess-ReducedGuarantees
+                title: >-
+                  JobFileAccess shall, when the caller's options accept reduced guarantees, open a contained scope whose
+                  allowed folder is on a file system that is not known to be local, and report that the job's file
+                  access ran with reduced guarantees.
+                justification: |
+                  FileScope can apply the contained modes there only with weaker protection; the unit that applies the
+                  options must accept the caller's opt-in and must record its consequence for the job.
+                tags: [security]
+                tests:
+                  - ubuntu@JobFileAccess_Open_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees

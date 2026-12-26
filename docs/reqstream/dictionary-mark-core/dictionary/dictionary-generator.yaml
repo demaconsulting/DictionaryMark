@@ -511,3 +511,16 @@ sections:
                   A run with nothing to do is an outcome the caller reports like any other failure.
                 tests:
                   - DictionaryGenerator_Generate_NoInputPatterns_ReportsError
+
+              - id: DictionaryMarkCore-DictionaryGenerator-ReducedGuarantees
+                title: >-
+                  The DictionaryGenerator shall report, on each job result and on the run result, whether the job's
+                  file access ran with reduced guarantees, reporting none for a job whose allowed folders and judged
+                  files are on a local file system.
+                justification: |
+                  A caller that accepts reduced guarantees must learn which jobs actually ran with them, so it warns
+                  only when protection was weakened and not merely because it allowed it.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_GenerateJob_ContainedScopeOnLocalFolder_ReportsNoReducedGuarantees
+                  - ubuntu@DictionaryGenerator_GenerateJob_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees

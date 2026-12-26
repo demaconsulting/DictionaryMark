@@ -29,13 +29,18 @@ generator creates them. How the generator fills them:
   holds the run-level errors (`NoJobs`, or the `JobsFailed` summary).
 - `JobResult.Markdown` is set whether or not the job has an output file, and is `null` when the job failed;
   `JobResult.OutputWritten` is `true` only when the Markdown was written to `Job.OutputFile`; `JobResult.Errors` holds
-  the errors that stopped the job (usually one, but a `Conflict` failure reports every conflict).
+  the errors that stopped the job (usually one, but a `Conflict` failure reports every conflict);
+  `JobResult.ReducedGuarantees` is the job's `JobFileAccess.ReducedGuarantees` after its last step, so it is also set
+  on a failed job and is always false when the job's file access could not be opened.
+- `GenerationResult.ReducedGuarantees` is true when any `JobResult.ReducedGuarantees` is true, so a caller can tell at
+  once whether a run needs a warning.
 - `GenerationError.JobLabel` is the job's `TableJob.Label`, or `null` for a job without a label and for a run-level
   error.
 
 **JobRun** *(private nested class)*: The job being run and the list of its errors; `Report(kind, text)` adds a
 `GenerationError` labeled with the job's label, so every step (and `JobFileAccess`, which receives `Report` as its
-reporting callback) reports its errors the same way.
+reporting callback) reports its errors the same way. Its `ReducedGuarantees` is set from the job's file access after
+the job's steps, and `GenerateJob` passes it to the `JobResult`.
 
 #### Key Methods
 
@@ -67,12 +72,15 @@ replaced by the job's base directory (the roots are first resolved against the b
 disposes it when the job ends; it decides every judged path, which is handed to it as written. In `LinkMode.Follow`
 links are followed and no roots apply; in `LinkMode.Within` every judged path must lie under a root and a link may
 only lead to a root; in `LinkMode.Block` no link is followed below a root. The contained modes also refuse a file with
-more than one hard link (unless `AllowHardLinks`), a file system that is not known to be local (unless
-`AcceptReducedGuarantees`), another mounted file system inside a root and a Windows 8.3 short name in the written path.
-Paths the job does not judge go through a trusted scope (follow mode, no roots); `ReadOnly` and `Durability` apply to
-both scopes (see *JobFileAccess Design*).
+more than one hard link (unless `AllowHardLinks`), a file system that is not known to be local, another mounted file
+system inside a root and a Windows 8.3 short name in the written path. With `AcceptReducedGuarantees` a file system
+that is not known to be local is accepted and reported in `JobResult.ReducedGuarantees`; another mounted file system is
+refused even then, so the caller adds the mounted folder itself to `Roots`. Paths the job does not judge go through a
+trusted scope (FileScope's `Scope.Trusted` semantics: follow mode, no roots, no locality checks); `ReadOnly` and
+`Durability` apply to both scopes (see *JobFileAccess Design*).
 
-Processing steps (private `RunJob`, which stops at the first problem):
+Processing steps (private `RunJob`, and `RunSteps` once the file access is open; each stops at the first problem and
+`RunJob` then copies `JobFileAccess.ReducedGuarantees` into the `JobRun`):
 
 1. For a job with judged paths (`job.HasJudgedPaths`), check each judged input pattern against the never list before
    any scope is opened or any folder is listed (`JobFileAccess.CheckPatterns`).

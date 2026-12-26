@@ -58,6 +58,10 @@ marked `[Collection("Sequential")]` because some scenarios set environment varia
     `DictionaryGenerator_Generate_CaseDistinctJudgedInputsConflict_NamesEachFileAsWritten` skip on Windows
     and macOS, whose host rule treats the two names as one file by design, and where the temporary folder is
     case-insensitive; linked with `ubuntu@`, so the Linux CI result is the evidence.
+  - Linux only (`Assert.Skip` elsewhere):
+    `DictionaryGenerator_GenerateJob_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees` needs Linux's
+    `/proc`, a real file system that FileScope does not treat as local and that exists on every Linux machine; linked
+    with `ubuntu@`, so the Linux CI result is the evidence.
 
 #### Test Scenarios
 
@@ -392,3 +396,15 @@ other table still runs. This scenario is tested by
 pattern is refused by the colon rule before any folder is listed, with the ordinary error rather than
 `file-access-denied`, and the other table still runs. This scenario is tested by
 `DictionaryGenerator_Generate_ConfigUrlPattern_RefusedBeforeListing`.
+
+**DictionaryGenerator_GenerateJob_ContainedScopeOnLocalFolder_ReportsNoReducedGuarantees**: Verifies that a
+configuration-table job in the `Block` mode over a local temporary root, with `AcceptReducedGuarantees` set, succeeds
+and reports no reduced guarantees, both from `GenerateJob` and from `Generate`, so accepting reduced guarantees alone
+never reports them. This scenario is tested by
+`DictionaryGenerator_GenerateJob_ContainedScopeOnLocalFolder_ReportsNoReducedGuarantees`.
+
+**DictionaryGenerator_GenerateJob_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees**: Verifies, on
+Linux, that a configuration-table job reading `/proc/meminfo` under a `Within` scope over `/proc` with
+`AcceptReducedGuarantees` reads the file (its Markdown contains `MemTotal`), succeeds, and reports
+`ReducedGuarantees` on the job result and on the run result. This scenario is tested by
+`DictionaryGenerator_GenerateJob_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees`.

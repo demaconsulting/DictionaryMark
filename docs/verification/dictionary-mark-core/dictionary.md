@@ -34,13 +34,16 @@ whose permissions are enforced for the test process (not a process running as ro
 - All integration tests in `DictionarySubsystemTests.cs` and all tests in `DictionaryEntryTests.cs` pass with zero
   failures.
 - All subsystem requirements have at least one passing test scenario.
-- No test is marked as an expected failure. Two bounded skips exist:
+- No test is marked as an expected failure. Three bounded skips exist:
   - `DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath` skips on Windows (where removing a
     file's read permission would mean changing access-control lists) and where file permissions are not enforced for
     the test process; it runs on the Linux and macOS CI machines, and its requirement links it only with the
     `ubuntu@` and `macos@` source filters, so a skip on Windows leaves nothing unverified.
   - `DictionarySubsystem_Output_ExistingFileAndHardLink_ReplacedAtomically` skips only when the machine cannot create
     a hard link; every CI file system can, so it runs in CI.
+  - `DictionarySubsystem_FileAccess_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees` needs Linux's
+    `/proc`, a real file system that FileScope does not treat as local; it skips elsewhere and its requirement links it
+    with the `ubuntu@` source filter, so the Linux CI result is the evidence.
 
 ### Test Scenarios
 
@@ -166,6 +169,12 @@ that is an existing folder (`Failed to write output file '{full path}': `). This
 caller's job built with `TableJob.ForInputs`, and a job relocated by the configuration file's `root` key whose input
 and output are absolute, must both read a dictionary outside the allowed folder and write their outputs outside it;
 the run must succeed. This scenario is tested by `DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged`.
+
+**DictionarySubsystem_FileAccess_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees**: On Linux, a
+configuration file whose table reads `/proc/meminfo` and writes `memory.md` in the configuration folder runs under a
+`Within` scope over `/proc` and the configuration folder with `AcceptReducedGuarantees`. The run must succeed, write
+`memory.md` containing `MemTotal`, and report `ReducedGuarantees` on the job result and on the run result. This
+scenario is tested by `DictionarySubsystem_FileAccess_RootNotLocalWithAcceptReducedGuarantees_ReportsReducedGuarantees`.
 
 **DictionarySubsystem_Output_ExistingFileAndHardLink_ReplacedAtomically**: A job whose output already exists, and a job
 whose output path is a second hard link of `keep.md`, must both write the new Markdown to their output paths, while
