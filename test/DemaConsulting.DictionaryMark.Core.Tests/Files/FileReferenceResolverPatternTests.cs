@@ -78,7 +78,7 @@ public class FileReferenceResolverPatternTests
         // A backslash is an ordinary file-name character on Linux and macOS
         if (!OperatingSystem.IsWindows())
         {
-            return;
+            Assert.Skip(FileTestSupport.WindowsOnly);
         }
 
         // Act

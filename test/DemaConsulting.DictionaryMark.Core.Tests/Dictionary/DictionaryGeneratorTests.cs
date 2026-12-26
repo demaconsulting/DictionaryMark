@@ -562,7 +562,7 @@ public class DictionaryGeneratorTests
         // A wildcard is a valid file-name character on Linux and macOS, so only Windows rejects it on write
         if (!OperatingSystem.IsWindows())
         {
-            return;
+            Assert.Skip(FileTestSupport.WindowsOnly);
         }
 
         // Arrange: the first job's output name contains a wildcard; the second is valid
@@ -1520,7 +1520,7 @@ public class DictionaryGeneratorTests
         // A backslash is an ordinary file-name character on Linux and macOS, so only Windows reads this as a share
         if (!OperatingSystem.IsWindows())
         {
-            return;
+            Assert.Skip(FileTestSupport.WindowsOnly);
         }
 
         // Arrange

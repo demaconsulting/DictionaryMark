@@ -30,8 +30,8 @@ could do reliably.
 Tests write temporary YAML and configuration files using `TestDirectory` for automatic cleanup after each test.
 Policies naming allowed folders are built with `FileAccessPolicy.UnderRoots`, `NoSymlinks` and `Combine`. Scenarios
 that need a directory link create one with the test support (a junction on Windows) and skip with the reason where
-the host cannot create one. Scenarios for Windows-only behavior either skip with `Assert.Skip` or return early on other
-systems (listed under *Acceptance Criteria*). The case-distinct scenario writes two files whose names differ only in
+the host cannot create one. Scenarios for Windows-only behavior skip with `Assert.Skip` on other systems (listed under
+*Acceptance Criteria*). The case-distinct scenario writes two files whose names differ only in
 letter case with `TestDirectory.WriteCaseDistinctFilesOrSkip`. The test class is
 marked `[Collection("Sequential")]` because some scenarios set environment variables or use the current directory.
 
@@ -39,9 +39,8 @@ marked `[Collection("Sequential")]` because some scenarios set environment varia
 
 - All unit tests in `DictionaryGeneratorTests.cs` pass with zero failures.
 - All requirements linked to the `DictionaryGenerator` unit have at least one passing test scenario.
-- No test is marked as an expected failure. A test may be skipped, or may return early without asserting, only in
-  these bounded cases; each is linked from its requirement with a source filter, so the CI run of the named platform is
-  the evidence (ReqStream counts a skipped test as not executed, and a filtered link ignores the other platforms):
+- No test is marked as an expected failure. A test may be skipped only in these bounded cases; each is linked from its
+  requirement with a source filter, so the CI run of the named platform is the evidence (ReqStream counts a skipped test as not executed, and a filtered link ignores the other platforms):
   - Link capability: `DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkUnderNoSymlinks_FileAccessDenied` and
     `DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkUnderNoSymlinks_FileAccessDenied` skip when the
     host cannot create a directory link. Every CI machine can (a junction needs no privilege on Windows), so they run
@@ -49,7 +48,7 @@ marked `[Collection("Sequential")]` because some scenarios set environment varia
   - Windows only (`Assert.Skip` elsewhere):
     `DictionaryGenerator_Generate_ConfigDeviceNamePatternOnWindows_RefusedBeforeListing`, because reserved device names
     exist only on Windows; linked with `windows@`.
-  - Windows only (early return elsewhere, where the tested input is an ordinary file name):
+  - Windows only (`Assert.Skip` elsewhere, where the tested input is an ordinary file name):
     `DictionaryGenerator_Generate_WildcardOutputFileNameOnWindows_ContinuesWithLaterJob` and
     `DictionaryGenerator_Generate_ConfigNetworkPatternBackslashesOnWindows_RefusedBeforeListing`; linked with
     `windows@`, so only the Windows result is evidence.
@@ -146,7 +145,7 @@ run fails, and the second table still writes its output. This scenario is tested
 `DictionaryGenerator_Generate_OutputParentIsFile_ContinuesWithLaterJob`.
 
 **DictionaryGenerator_Generate_WildcardOutputFileNameOnWindows_ContinuesWithLaterJob**: Verifies on Windows (the test
-returns early on other platforms, where `*` is a valid file-name character) that an output path such as `out/*.md`,
+skips on other platforms, where `*` is a valid file-name character) that an output path such as `out/*.md`,
 which normalizes cleanly but is rejected on write, fails only its own job and the second table still writes its
 output. This scenario is tested by
 `DictionaryGenerator_Generate_WildcardOutputFileNameOnWindows_ContinuesWithLaterJob`.
