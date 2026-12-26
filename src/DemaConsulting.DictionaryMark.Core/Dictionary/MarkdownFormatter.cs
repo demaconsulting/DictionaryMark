@@ -18,17 +18,30 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
+
 namespace DemaConsulting.DictionaryMark.Dictionary;
 
 /// <summary>
 ///     Formats dictionary entries as Markdown: a bullet list or a table, with an optional section heading.
 /// </summary>
 /// <remarks>
-///     The formatter takes already loaded and checked entries (see <see cref="YamlDictionaryLoader"/> and
-///     <see cref="ConflictDetector"/>) and returns the Markdown text; it never writes a file. The layout is chosen by
-///     <see cref="MarkdownOptions"/>. All members are static, stateless and thread-safe.
+///     <para>
+///         The formatter takes already loaded and checked entries (see <see cref="YamlDictionaryLoader"/> and
+///         <see cref="ConflictDetector"/>) and returns the Markdown text; it never writes a file. The layout is chosen
+///         by <see cref="MarkdownOptions"/>. All members are static, stateless and thread-safe.
+///     </para>
+///     <para>
+///         <b>Every value stays on one line.</b> A term, definition, <c>use</c>, <c>where</c>, header or heading may
+///         hold line breaks (for example from a YAML literal block <c>|</c>); each run of white space that contains a
+///         line break (<c>\r\n</c>, <c>\r</c>, <c>\n</c>, U+0085, U+2028 or U+2029) is replaced by one space, or removed
+///         at the start or end of the value, so every entry stays one bullet or one table row and the heading one line.
+///         <b>Table cells</b> escape each pipe as
+///         <c>\|</c>; a run of backslashes right before a pipe is doubled first (<c>a\|b</c> becomes <c>a\\\|b</c>), so
+///         the pipe stays escaped under Markdown's backslash rules. Other backslashes are written as is.
+///     </para>
 /// </remarks>
-public static class MarkdownFormatter
+public static partial class MarkdownFormatter
 {
     /// <summary>
     ///     Approximate total number of separator dashes when column widths are given; chosen so a
@@ -58,7 +71,9 @@ public static class MarkdownFormatter
     ///     Entries with <see cref="DictionaryEntry.Visible"/> false are omitted. Duplicates are removed first (the
     ///     first occurrence of each term wins, compared case-insensitively), then the entries are sorted when
     ///     <see cref="MarkdownOptions.SortOrder"/> is <see cref="SortOrder.Alphabetical"/>. Heading depths outside 1-6
-    ///     are clamped. Pipe characters in table cells are escaped as <c>\|</c>; bullet text is written as is. When
+    ///     are clamped. Line breaks in every value become one space (see <see cref="MarkdownFormatter"/>). Pipe
+    ///     characters in table cells are escaped as <c>\|</c>, with a backslash run before a pipe doubled; bullet text
+    ///     is otherwise written as is. When
     ///     <see cref="MarkdownOptions.ColumnWidths"/> is set, the table separator row uses dash counts proportional to
     ///     the weights; bullet output ignores the widths. Pure and thread-safe.
     /// </remarks>
@@ -110,8 +125,9 @@ public static class MarkdownFormatter
     ///     the <see cref="MarkdownOptions.WhereHeader"/> column only when any entry has a where value.
     /// </returns>
     /// <remarks>
-    ///     Duplicates are removed (first occurrence wins, case-insensitive), the entries are optionally sorted, and
-    ///     pipe characters are escaped in table cells, as for <see cref="Format"/>. The term header is taken from
+    ///     Duplicates are removed (first occurrence wins, case-insensitive), the entries are optionally sorted, line
+    ///     breaks become one space, and pipe characters are escaped in table cells, as for <see cref="Format"/>. The
+    ///     term header is taken from
     ///     <see cref="MarkdownOptions.TermHeader"/> as given; <see cref="Configuration.TableJob"/> sets it to
     ///     <c>Not used</c> for deprecated tables when no header was chosen. With
     ///     <see cref="MarkdownOptions.ColumnWidths"/> set (3 values), the separator uses all 3 weights when the where
@@ -146,12 +162,12 @@ public static class MarkdownFormatter
             var widths = DeprecatedColumnWidths(options.ColumnWidths, showWhere);
             if (showWhere)
             {
-                sb.AppendLine($"| {EscapePipe(options.TermHeader)} | {EscapePipe(options.UseHeader)} | {EscapePipe(options.WhereHeader)} |");
+                sb.AppendLine($"| {Cell(options.TermHeader)} | {Cell(options.UseHeader)} | {Cell(options.WhereHeader)} |");
                 sb.AppendLine(BuildSeparator(widths, 3));
             }
             else
             {
-                sb.AppendLine($"| {EscapePipe(options.TermHeader)} | {EscapePipe(options.UseHeader)} |");
+                sb.AppendLine($"| {Cell(options.TermHeader)} | {Cell(options.UseHeader)} |");
                 sb.AppendLine(BuildSeparator(widths, 2));
             }
 
@@ -163,16 +179,16 @@ public static class MarkdownFormatter
             foreach (var entry in list)
             {
                 sb.AppendLine(showWhere
-                    ? $"| {EscapePipe(entry.Term)} | {EscapePipe(entry.Use)} | {EscapePipe(entry.Where ?? string.Empty)} |"
-                    : $"| {EscapePipe(entry.Term)} | {EscapePipe(entry.Use)} |");
+                    ? $"| {Cell(entry.Term)} | {Cell(entry.Use)} | {Cell(entry.Where ?? string.Empty)} |"
+                    : $"| {Cell(entry.Term)} | {Cell(entry.Use)} |");
             }
         }
         else
         {
             foreach (var entry in list)
             {
-                var suffix = string.IsNullOrEmpty(entry.Where) ? string.Empty : $" (where: {entry.Where})";
-                sb.AppendLine($"- **{entry.Term}**: {entry.Use}{suffix}");
+                var suffix = string.IsNullOrEmpty(entry.Where) ? string.Empty : $" (where: {OneLine(entry.Where)})";
+                sb.AppendLine($"- **{OneLine(entry.Term)}**: {OneLine(entry.Use)}{suffix}");
             }
         }
 
@@ -187,7 +203,7 @@ public static class MarkdownFormatter
         if (!string.IsNullOrEmpty(options.SectionHeading))
         {
             var depth = Math.Clamp(options.HeadingDepth, 1, 6);
-            sb.AppendLine($"{new string('#', depth)} {options.SectionHeading}");
+            sb.AppendLine($"{new string('#', depth)} {OneLine(options.SectionHeading)}");
             sb.AppendLine();
         }
     }
@@ -198,14 +214,14 @@ public static class MarkdownFormatter
     /// <param name="sb">The output string builder to append to.</param>
     /// <param name="entries">The deduplicated and sorted entries to format.</param>
     /// <remarks>
-    ///     Each entry is emitted as a single line: <c>- **{Term}**: {Definition}</c>.
-    ///     No escaping is applied in bullet format.
+    ///     Each entry is emitted as a single line: <c>- **{Term}**: {Definition}</c>, with line breaks in the values
+    ///     replaced by one space (<see cref="OneLine"/>). No other escaping is applied in bullet format.
     /// </remarks>
     private static void FormatBullets(System.Text.StringBuilder sb, IEnumerable<DictionaryEntry> entries)
     {
         foreach (var entry in entries)
         {
-            sb.AppendLine($"- **{entry.Term}**: {entry.Definition}");
+            sb.AppendLine($"- **{OneLine(entry.Term)}**: {OneLine(entry.Definition)}");
         }
     }
 
@@ -220,11 +236,11 @@ public static class MarkdownFormatter
     ///     when <see cref="MarkdownOptions.ColumnWidths"/> is set), and one data row per entry.
     ///     When the entry list is empty, a single <c>| N/A | N/A |</c> row is emitted in place of
     ///     data rows to produce a valid non-empty table.
-    ///     Pipe characters in term and definition values are escaped via <see cref="EscapePipe"/>.
+    ///     Every header and value is written through <see cref="Cell"/>, so it stays on one row with its pipes escaped.
     /// </remarks>
     private static void FormatTable(System.Text.StringBuilder sb, IEnumerable<DictionaryEntry> entries, MarkdownOptions options)
     {
-        sb.AppendLine($"| {EscapePipe(options.TermHeader)} | {EscapePipe(options.DefinitionHeader)} |");
+        sb.AppendLine($"| {Cell(options.TermHeader)} | {Cell(options.DefinitionHeader)} |");
         sb.AppendLine(BuildSeparator(options.ColumnWidths, 2));
         var entryList = entries.ToList();
         if (entryList.Count == 0)
@@ -235,7 +251,7 @@ public static class MarkdownFormatter
         {
             foreach (var entry in entryList)
             {
-                sb.AppendLine($"| {EscapePipe(entry.Term)} | {EscapePipe(entry.Definition)} |");
+                sb.AppendLine($"| {Cell(entry.Term)} | {Cell(entry.Definition)} |");
             }
         }
     }
@@ -332,13 +348,39 @@ public static class MarkdownFormatter
     }
 
     /// <summary>
-    ///     Escapes pipe characters in Markdown table cells.
+    ///     Prepares a value for a Markdown table cell: on one line, with every pipe escaped.
     /// </summary>
-    /// <param name="value">The string in which to escape pipe characters.</param>
-    /// <returns>The string with all pipe characters replaced by <c>\|</c>.</returns>
+    /// <param name="value">The value.</param>
+    /// <returns>The cell text.</returns>
     /// <remarks>
-    ///     Replaces each literal <c>|</c> with <c>\|</c> so that pipe characters in term or
-    ///     definition values do not break the Markdown table structure.
+    ///     Line breaks are replaced first (<see cref="OneLine"/>), so a cell never ends its row. Each pipe then becomes
+    ///     <c>\|</c>, and a run of backslashes right before it is doubled, because Markdown reads <c>\\</c> as one
+    ///     literal backslash: <c>a|b</c> becomes <c>a\|b</c> and <c>a\|b</c> becomes <c>a\\\|b</c>, so the pipe is
+    ///     escaped in both and cannot split the cell. Backslashes elsewhere are kept, so existing output does not change.
     /// </remarks>
-    private static string EscapePipe(string value) => value.Replace("|", @"\|");
+    private static string Cell(string value) =>
+        PipeRegex().Replace(OneLine(value), match => new string('\\', match.Groups[1].Length * 2) + @"\|");
+
+    /// <summary>
+    ///     Replaces each run of white space that contains a line break by one space.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The value on one line; the value itself when it holds no line break.</returns>
+    /// <remarks>
+    ///     A bullet or a table row is one line of Markdown, so a value with a line break (for example from a YAML
+    ///     literal block) would end it early. Joining the lines with one space keeps the words and the entry intact.
+    ///     The line breaks are <c>\r\n</c>, <c>\r</c>, <c>\n</c>, U+0085, U+2028 and U+2029. A run at the very start or
+    ///     end of the value (such as the final line break a YAML literal block keeps) is removed instead, so no stray
+    ///     space is written.
+    /// </remarks>
+    private static string OneLine(string value) =>
+        LineBreakRegex().Replace(value, match => match.Index == 0 || match.Index + match.Length == value.Length ? string.Empty : " ");
+
+    /// <summary>Matches a run of white space that contains at least one line break.</summary>
+    [GeneratedRegex(@"\s*[\r\n\u0085\u2028\u2029]\s*")]
+    private static partial Regex LineBreakRegex();
+
+    /// <summary>Matches a pipe and the run of backslashes right before it (group 1).</summary>
+    [GeneratedRegex(@"(\\*)\|")]
+    private static partial Regex PipeRegex();
 }

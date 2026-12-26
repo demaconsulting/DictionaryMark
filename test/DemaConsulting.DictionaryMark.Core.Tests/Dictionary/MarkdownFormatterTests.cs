@@ -575,4 +575,96 @@ public class MarkdownFormatterTests
         Assert.Equal(MarkdownFormatter.Format(TwoEntries, new MarkdownOptions()), approved);
         Assert.Equal(MarkdownFormatter.FormatDeprecated(DeprecatedEntries, new MarkdownOptions()), deprecated);
     }
+
+    /// <summary>
+    ///     Test that line breaks in an approved term and definition (including the white space around them) become one
+    ///     space in bullet output, so each entry stays one bullet line.
+    /// </summary>
+    [Fact]
+    public void MarkdownFormatter_Format_MultilineValuesInBullets_StayOnOneLine()
+    {
+        // Arrange: a term with a CR LF and a definition with LF, CR, U+2028 and indentation after a break
+        var entries = new[] { new DictionaryEntry("Two\r\nWords", "First line\n    second line\rthird\u2028fourth") };
+        var options = new MarkdownOptions { Format = OutputFormat.Bullets };
+
+        // Act
+        var result = MarkdownFormatter.Format(entries, options);
+
+        // Assert: one bullet line with every break replaced by one space
+        Assert.Equal($"- **Two Words**: First line second line third fourth{Environment.NewLine}", result);
+    }
+
+    /// <summary>
+    ///     Test that line breaks in an approved term and definition become one space in table output, so each entry
+    ///     stays one table row.
+    /// </summary>
+    [Fact]
+    public void MarkdownFormatter_Format_MultilineValuesInTable_StayOnOneRow()
+    {
+        // Arrange: a definition from a YAML literal block, ending with a line break
+        var entries = new[] { new DictionaryEntry("API", "Application\nProgramming\nInterface\n") };
+        var options = new MarkdownOptions { Format = OutputFormat.Table };
+
+        // Act
+        var result = MarkdownFormatter.Format(entries, options);
+
+        // Assert: the row is one line without a stray space from the final break; header, separator and one row only
+        var lines = result.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(3, lines.Length);
+        Assert.Equal("| API | Application Programming Interface |", lines[2]);
+    }
+
+    /// <summary>
+    ///     Test that line breaks in a deprecated term, use and where become one space in bullet output.
+    /// </summary>
+    [Fact]
+    public void MarkdownFormatter_FormatDeprecated_MultilineValuesInBullets_StayOnOneLine()
+    {
+        // Arrange
+        var entries = new[] { new DeprecatedEntry("bench\nmode", "Test\r\nMode", "Product A\nand B") };
+        var options = new MarkdownOptions { Format = OutputFormat.Bullets };
+
+        // Act
+        var result = MarkdownFormatter.FormatDeprecated(entries, options);
+
+        // Assert
+        Assert.Equal($"- **bench mode**: Test Mode (where: Product A and B){Environment.NewLine}", result);
+    }
+
+    /// <summary>
+    ///     Test that line breaks in a deprecated term, use and where become one space in table output.
+    /// </summary>
+    [Fact]
+    public void MarkdownFormatter_FormatDeprecated_MultilineValuesInTable_StayOnOneRow()
+    {
+        // Arrange
+        var entries = new[] { new DeprecatedEntry("bench\nmode", "Test\u0085Mode", "Product A\u2029and B") };
+        var options = new MarkdownOptions { Format = OutputFormat.Table, TermHeader = "Not used" };
+
+        // Act
+        var result = MarkdownFormatter.FormatDeprecated(entries, options);
+
+        // Assert
+        var lines = result.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(3, lines.Length);
+        Assert.Equal("| bench mode | Test Mode | Product A and B |", lines[2]);
+    }
+
+    /// <summary>
+    ///     Test that a backslash run right before a pipe in a table cell is doubled before the pipe is escaped, so the
+    ///     pipe stays escaped and cannot split the cell, while other backslashes are kept as written.
+    /// </summary>
+    [Fact]
+    public void MarkdownFormatter_Format_BackslashBeforePipeInTable_PipeStaysEscaped()
+    {
+        // Arrange: one backslash before a pipe, two backslashes before a pipe, a plain pipe and a lone backslash
+        var entries = new[] { new DictionaryEntry(@"a\|b", @"c\\|d e|f g\h") };
+        var options = new MarkdownOptions { Format = OutputFormat.Table };
+
+        // Act
+        var result = MarkdownFormatter.Format(entries, options);
+
+        // Assert: n backslashes and a pipe become 2n backslashes, a backslash and the pipe
+        Assert.Contains(@"| a\\\|b | c\\\\\|d e\|f g\h |", result);
+    }
 }
