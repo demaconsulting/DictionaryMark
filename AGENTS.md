@@ -7,7 +7,8 @@
   bullet lists or tables
 - **languages**: C#
 - **technologies**: .NET 10/11, YamlDotNet, Microsoft.Extensions.FileSystemGlobbing, DemaConsulting.TestResults
-- **packages**: `DemaConsulting.DictionaryMark` → `dictionarymark`
+- **packages**: `DemaConsulting.DictionaryMark` → `dictionarymark` (tool); `DemaConsulting.DictionaryMark.Core`
+  (library the tool is built on)
 - **dotnet**: `net10.0;net11.0`, .NET 10 or later (`RollForward` `LatestMajor`)
 - **tests**: `xUnit v3`, `Microsoft.Testing.Platform`, `{Subsystem}/{Unit}Tests.cs`,
   `{Subsystem}/{Subsystem}SubsystemTests.cs`, `ProgramTests.cs`, `IntegrationTests.cs`
@@ -29,8 +30,10 @@
 │   ├── user_guide/
 │   └── verification/
 ├── src/
-│   └── DemaConsulting.DictionaryMark/
+│   ├── DemaConsulting.DictionaryMark/
+│   └── DemaConsulting.DictionaryMark.Core/
 └── test/
+    ├── DemaConsulting.DictionaryMark.Core.Tests/
     └── DemaConsulting.DictionaryMark.Tests/
 ```
 
@@ -161,13 +164,14 @@ Full `build.ps1 -All` and `lint.ps1 -All` runs can take many minutes: run them o
 
 # Scoped Validation (ALL Agents Must Follow)
 
-DictionaryMark has one library (`DemaConsulting.DictionaryMark`) and one test project
-(`DemaConsulting.DictionaryMark.Tests`). `build.ps1 -Changed` selects the test project a change affects through the
-project reference graph, and `build.ps1 -Project DictionaryMark` (or `-Project Tests`) does the same for a named
-project. A build-wide file (solution, project, props/targets, `global.json`, `.editorconfig`, `nuget.config`, tool
-manifest, `build.ps1`, `scripts/ProjectScripts.psm1`) runs the full build and tests; documentation-only changes
-build nothing. The tests read no repository files at run time, so `$RuntimeReads` in `build.ps1` is empty; keep it
-in step if a test starts reading one.
+DictionaryMark has two source projects, the tool (`DemaConsulting.DictionaryMark`) and the library it is built on
+(`DemaConsulting.DictionaryMark.Core`), each with its test project (`DemaConsulting.DictionaryMark.Tests` and
+`DemaConsulting.DictionaryMark.Core.Tests`). `build.ps1 -Changed` selects the test projects a change affects through the
+project reference graph, and `build.ps1 -Project Core` (or `-Project Tool`, `Core.Tests`, `ToolTests`) does the same
+for a named project. A build-wide file (solution, project, props/targets, `global.json`, `.editorconfig`,
+`nuget.config`, tool manifest, `build.ps1`, `scripts/ProjectScripts.psm1`) runs the full build and tests;
+documentation-only changes build nothing. The tests read no repository files at run time, so `$RuntimeReads` in
+`build.ps1` is empty; keep it in step if a test starts reading one.
 
 # Scope Discipline (ALL Agents Must Follow)
 

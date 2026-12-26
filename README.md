@@ -89,6 +89,34 @@ The table command writes `docs/glossary.md`:
 The exit code is non-zero when an input is missing, entries conflict, or a table job fails, so the tool works as a CI
 step.
 
+## Library
+
+To generate glossaries from your own .NET program instead of running the tool, add the
+[DemaConsulting.DictionaryMark.Core][link-nuget-core] package:
+
+```bash
+dotnet add package DemaConsulting.DictionaryMark.Core
+```
+
+```csharp
+using DemaConsulting.DictionaryMark;
+using DemaConsulting.DictionaryMark.Dictionary;
+using DemaConsulting.DictionaryMark.Files;
+
+// Load and merge dictionary files, check them for conflicts, and format a table
+var entries = YamlDictionaryLoader.Load("a.yaml").Concat(YamlDictionaryLoader.Load("b.yaml")).ToList();
+var conflicts = ConflictDetector.Detect(entries);
+var table = MarkdownFormatter.Format(entries, new MarkdownOptions { Format = OutputFormat.Table });
+
+// Run the table jobs of a configuration file, confined to the repository folder
+var config = ConfigFile.Load("docs/dictionarymark.yaml", allowEnvironmentVariables: false);
+var result = DictionaryGenerator.Generate(
+    TableJob.FromConfigFile(config), FileAccessOptions.Roots(["."]), config.FilePath);
+```
+
+Errors of the table jobs are returned in `result` (`result.Succeeded`, `result.Jobs[i].Errors`, `result.Errors`)
+instead of being printed. The package includes its API reference in its `api` folder.
+
 ## Learn More
 
 Run `dictionarymark help <topic>` for the built-in help: `getting-started`, `dictionary-files`, `output-formats`,
@@ -151,6 +179,7 @@ By contributing to this project, you agree that your contributions will be licen
 [link-discussions]: https://github.com/demaconsulting/DictionaryMark/discussions
 [link-releases]: https://github.com/demaconsulting/DictionaryMark/releases
 [link-continuous-compliance]: https://github.com/demaconsulting/ContinuousCompliance
+[link-nuget-core]: https://www.nuget.org/packages/DemaConsulting.DictionaryMark.Core
 [link-guide]: https://github.com/demaconsulting/DictionaryMark/blob/main/docs/user_guide/introduction.md
 [link-guide-options]: https://github.com/demaconsulting/DictionaryMark/blob/main/docs/user_guide/usage.md#command-line-options
 [link-guide-examples]: https://github.com/demaconsulting/DictionaryMark/blob/main/docs/user_guide/usage.md#examples
