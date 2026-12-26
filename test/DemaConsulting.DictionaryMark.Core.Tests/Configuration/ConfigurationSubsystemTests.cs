@@ -183,6 +183,56 @@ public class ConfigurationSubsystemTests
         }
     }
 
+    /// <summary>
+    ///     Test that a refused environment-variable reference in the top-level root key is reported with the file and
+    ///     the key only: a top-level root belongs to no table job, so no job is named.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_EnvironmentReferences_RootRefusalNamesFileAndKey()
+    {
+        // Arrange: a top-level root written through a variable
+        using var tmpDir = new TestDirectory();
+        var path = WriteConfig(tmpDir, "root: ${DICTIONARYMARK_CONFIGURATION_ROOT}/docs\ntables:\n  - input: a.yaml\n    output: a.md\n");
+
+        // Act
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path, allowEnvironmentVariables: false));
+
+        // Assert: the file and the key, no job, no variable
+        Assert.StartsWith($"Config file '{Path.GetFullPath(path)}': key 'root' must not contain environment variable references", ex.Message);
+        Assert.DoesNotContain("table job", ex.Message);
+        Assert.DoesNotContain("DICTIONARYMARK_CONFIGURATION_ROOT", ex.Message);
+    }
+
+    /// <summary>
+    ///     Test that a refused environment-variable reference in a table's input or output is reported with the file,
+    ///     the table job and the key.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_EnvironmentReferences_TableRefusalNamesFileTableAndKey()
+    {
+        // Arrange: one file whose second table names an input through a variable, one whose first table names its
+        // output through a variable
+        using var inputDir = new TestDirectory();
+        using var outputDir = new TestDirectory();
+        var inputConfig = WriteConfig(inputDir,
+            "tables:\n  - input: a.yaml\n    output: a.md\n  - input: [b.yaml, \"${DICTIONARYMARK_CONFIGURATION_IN}/c.yaml\"]\n    output: b.md\n");
+        var outputConfig = WriteConfig(outputDir, "tables:\n  - input: a.yaml\n    output: ${DICTIONARYMARK_CONFIGURATION_OUT}/a.md\n");
+
+        // Act
+        var input = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(inputConfig, allowEnvironmentVariables: false));
+        var output = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(outputConfig, allowEnvironmentVariables: false));
+
+        // Assert: the file, the table job and the key, never the variable
+        Assert.StartsWith(
+            $"Config file '{Path.GetFullPath(inputConfig)}': table job 2: key 'input' must not contain environment variable references",
+            input.Message);
+        Assert.StartsWith(
+            $"Config file '{Path.GetFullPath(outputConfig)}': table job 1: key 'output' must not contain environment variable references",
+            output.Message);
+        Assert.DoesNotContain("DICTIONARYMARK_CONFIGURATION_IN", input.Message);
+        Assert.DoesNotContain("DICTIONARYMARK_CONFIGURATION_OUT", output.Message);
+    }
+
     /// <summary>Writes a configuration file into a "config" folder of the test folder and returns its path.</summary>
     /// <param name="tmpDir">The test folder.</param>
     /// <param name="content">The YAML content.</param>

@@ -325,6 +325,174 @@ public class DictionarySubsystemTests
     }
 
     /// <summary>
+    ///     Test that a deprecated-terms table uses all three column widths when any entry has a where value, and rescales
+    ///     the first two over their own total when the Where column is dropped.
+    /// </summary>
+    [Fact]
+    public void DictionarySubsystem_DeprecatedTable_ColumnWidths_RescaledWithoutWhereAndAllThreeWithWhere()
+    {
+        // Arrange: one deprecated file with a where value and one without; widths 20:30:50
+        using var tmpDir = new TestDirectory();
+        var withWhere = tmpDir.GetFilePath("with-where.yaml");
+        var withoutWhere = tmpDir.GetFilePath("without-where.yaml");
+        File.WriteAllText(withWhere, "bench mode: { use: Test Mode, where: Product A }\n");
+        File.WriteAllText(withoutWhere, "bench mode: { use: Test Mode }\n");
+        var settings = new FormattingSettings { Kind = InputKind.Deprecated, Format = OutputFormat.Table, ColumnWidths = [20, 30, 50] };
+
+        // Act
+        var three = DictionaryGenerator.GenerateJob(TableJob.ForInputs([withWhere], tmpDir.DirectoryPath, settings), FileAccessPolicy.AllowAll);
+        var two = DictionaryGenerator.GenerateJob(TableJob.ForInputs([withoutWhere], tmpDir.DirectoryPath, settings), FileAccessPolicy.AllowAll);
+
+        // Assert: 20/30/50 dashes with the Where column; 20:30 rescaled to 40/60 dashes without it
+        Assert.True(three.Succeeded);
+        Assert.Contains($"| :{new string('-', 20)} | :{new string('-', 30)} | :{new string('-', 50)} |", three.Markdown);
+        Assert.Contains("| bench mode | Test Mode | Product A |", three.Markdown);
+        Assert.True(two.Succeeded);
+        Assert.Contains($"| :{new string('-', 40)} | :{new string('-', 60)} |{Environment.NewLine}", two.Markdown);
+        Assert.Contains("| bench mode | Test Mode |", two.Markdown);
+        Assert.DoesNotContain("Where", two.Markdown);
+    }
+
+    /// <summary>
+    ///     Test that invalid YAML in a judged input (a configuration table's glob match) is reported with the match as
+    ///     written relative to the base folder, never with the host path the YAML loader quotes.
+    /// </summary>
+    [Fact]
+    public void DictionarySubsystem_FileAccess_InvalidYamlInJudgedInput_MessageShowsWrittenPath()
+    {
+        // Arrange: a table whose glob matches a malformed glossary
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "glossary", "bad.yaml")), "Alpha: [unclosed\n");
+        var config = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
+        File.WriteAllText(config, "tables:\n  - input: glossary/*.yaml\n    output: out.md\n");
+        var root = Path.GetDirectoryName(config)!;
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(root));
+
+        // Assert
+        var error = Assert.Single(result.Jobs[0].Errors);
+        Assert.Equal(GenerationErrorKind.InvalidDictionary, error.Kind);
+        Assert.StartsWith("Invalid YAML in file 'glossary/bad.yaml': ", error.Message);
+        Assert.DoesNotContain(tmpDir.DirectoryPath, error.Message);
+    }
+
+    /// <summary>
+    ///     Test that a conflict between two judged inputs matched by a glob names both files as written relative to the
+    ///     base folder, never by their host paths.
+    /// </summary>
+    [Fact]
+    public void DictionarySubsystem_FileAccess_ConflictBetweenJudgedInputs_MessageShowsWrittenPaths()
+    {
+        // Arrange: a table whose glob matches two glossaries defining one term differently
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "glossary", "a.yaml")), "API: One\n");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "glossary", "b.yaml")), "API: Two\n");
+        var config = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
+        File.WriteAllText(config, "tables:\n  - input: glossary/*.yaml\n    output: out.md\n");
+        var root = Path.GetDirectoryName(config)!;
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(root));
+
+        // Assert
+        var error = Assert.Single(result.Jobs[0].Errors);
+        Assert.Equal(GenerationErrorKind.Conflict, error.Kind);
+        Assert.Equal("Conflict: term 'API' differs in definition between glossary/a.yaml and glossary/b.yaml.", error.Message);
+        Assert.False(File.Exists(Path.Combine(root, "out.md")));
+    }
+
+    /// <summary>
+    ///     Test that a judged input that exists but cannot be opened is a read failure naming the input as written, not
+    ///     a missing input and not its host path.
+    /// </summary>
+    [Fact]
+    public void DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath()
+    {
+        // Arrange: a table input whose open fails as a locked file would
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "terms.yaml")), "API: Application Programming Interface\n");
+        var root = Path.GetFullPath(tmpDir.GetFilePath("config"));
+        var job = TableJob.Create(1, ["terms.yaml"], "out.md", root, []);
+        var hooks = new FileOpenHooks { Open = _ => throw new IOException("The process cannot access the file because it is in use.") };
+
+        // Act
+        var result = DictionaryGenerator.GenerateJob(job, FileAccessPolicy.UnderRoots(root), hooks);
+
+        // Assert
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(GenerationErrorKind.ReadFailed, error.Kind);
+        Assert.Equal("Failed to read file 'terms.yaml': The file 'terms.yaml' cannot be read.", error.Message);
+        Assert.False(File.Exists(Path.Combine(root, "out.md")));
+    }
+
+    /// <summary>
+    ///     Test that a judged output the operating system refuses to write is reported with the output as written, not
+    ///     with the host path the operating system quotes.
+    /// </summary>
+    [Fact]
+    public void DictionarySubsystem_FileAccess_FailedJudgedOutput_MessageShowsWrittenPath()
+    {
+        // Arrange: the output names an existing folder, so the write fails
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "terms.yaml")), "API: Application Programming Interface\n");
+        Directory.CreateDirectory(tmpDir.GetFilePath(Path.Combine("config", "out", "terms.md")));
+        var config = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
+        File.WriteAllText(config, "tables:\n  - input: terms.yaml\n    output: out/terms.md\n");
+        var root = Path.GetDirectoryName(config)!;
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(root));
+
+        // Assert
+        var error = Assert.Single(result.Jobs[0].Errors);
+        Assert.Equal(GenerationErrorKind.OutputFailed, error.Kind);
+        Assert.StartsWith("Failed to write output file 'out/terms.md': ", error.Message);
+        Assert.DoesNotContain(tmpDir.DirectoryPath, error.Message);
+    }
+
+    /// <summary>
+    ///     Test that a fully trusted job (paths from the caller, never judged) names its files by their full paths in
+    ///     every message: a missing input, invalid YAML, a conflict and a failed output.
+    /// </summary>
+    [Fact]
+    public void DictionarySubsystem_FileAccess_TrustedJobPaths_MessagesShowFullPath()
+    {
+        // Arrange: trusted jobs given absolute paths, one per kind of failure
+        using var tmpDir = new TestDirectory();
+        var missing = Path.GetFullPath(tmpDir.GetFilePath("missing.yaml"));
+        var bad = Path.GetFullPath(tmpDir.GetFilePath("bad.yaml"));
+        var a = Path.GetFullPath(tmpDir.GetFilePath("a.yaml"));
+        var b = Path.GetFullPath(tmpDir.GetFilePath("b.yaml"));
+        var good = Path.GetFullPath(tmpDir.GetFilePath("good.yaml"));
+        var folderOutput = Path.GetFullPath(tmpDir.GetFilePath("out.md"));
+        File.WriteAllText(bad, "Alpha: [unclosed\n");
+        File.WriteAllText(a, "API: One\n");
+        File.WriteAllText(b, "API: Two\n");
+        File.WriteAllText(good, "API: One\n");
+        Directory.CreateDirectory(folderOutput);
+
+        // Act
+        var result = DictionaryGenerator.Generate(
+            [
+                TableJob.ForInputs([missing], tmpDir.DirectoryPath),
+                TableJob.ForInputs([bad], tmpDir.DirectoryPath),
+                TableJob.ForInputs([a, b], tmpDir.DirectoryPath),
+                TableJob.ForInputs([good], tmpDir.DirectoryPath, outputFile: folderOutput),
+            ],
+            FileAccessPolicy.AllowAll);
+
+        // Assert: each message names the full path
+        Assert.Equal($"Input file '{missing}' was not found.", Assert.Single(result.Jobs[0].Errors).Message);
+        Assert.StartsWith($"Invalid YAML in file '{bad}': ", Assert.Single(result.Jobs[1].Errors).Message);
+        Assert.Equal($"Conflict: term 'API' differs in definition between {a} and {b}.", Assert.Single(result.Jobs[2].Errors).Message);
+        Assert.StartsWith($"Failed to write output file '{folderOutput}': ", Assert.Single(result.Jobs[3].Errors).Message);
+    }
+
+    /// <summary>
     ///     Gets every error line of a run, as <see cref="GenerationError.ToString"/> writes them, one per line.
     /// </summary>
     /// <param name="result">The generation result.</param>
