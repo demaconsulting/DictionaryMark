@@ -41,17 +41,26 @@ sections:
           - id: DictionaryMarkCore-Files-CacheOnce
             title: >-
               The Files subsystem shall treat spellings of a reference that resolve to the same full path (relative or
-              absolute, with . or .. segments, with either separator) as one file read at most once per resolver, and
-              shall treat spellings that differ only in letter case as separate references on every platform.
+              absolute, with . or .. segments, with either separator) as one file read at most once per resolver.
             justification: |
               Reading one file once per operation bounds the cost of a hostile input and stops a file changing between
-              two reads of one run. Whether a folder is case-sensitive cannot be told reliably, so two spellings that
-              differ only in letter case may be two files and must not share an entry.
+              two reads of one run.
             children:
               - DictionaryMarkCore-FileReferenceResolver-Cache
               - DictionaryMarkCore-FileReferenceResolver-CacheSameFullPath
-              - DictionaryMarkCore-FileReferenceResolver-CacheCaseDistinct
               - DictionaryMarkCore-FileReferenceResolver-CacheNoReread
+            tests:
+              - FilesSubsystem_ReferenceResolution_EquivalentSpellings_ReadOncePerResolver
+
+          - id: DictionaryMarkCore-Files-CacheCaseDistinct
+            title: >-
+              The Files subsystem shall look up spellings of a reference that differ only in letter case as separate
+              references, each opened on its own, on every platform.
+            justification: |
+              Whether a folder is case-sensitive cannot be told reliably, so two spellings that differ only in letter
+              case may be two files; sharing one entry would hand one file's bytes to a reference that names another.
+            children:
+              - DictionaryMarkCore-FileReferenceResolver-CacheCaseDistinct
             tests:
               - FilesSubsystem_ReferenceResolution_EquivalentSpellings_ReadOncePerResolver
 

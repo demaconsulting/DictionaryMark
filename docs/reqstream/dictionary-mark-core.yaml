@@ -422,6 +422,7 @@ sections:
           - DictionaryMarkCore-Dictionary-FileAccess
           - DictionaryMarkCore-Files-RaceFreeBytes
           - DictionaryMarkCore-Files-CacheOnce
+          - DictionaryMarkCore-Files-CacheCaseDistinct
         tests:
           - DictionaryMarkCore_Generate_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes
 

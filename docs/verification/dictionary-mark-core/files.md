@@ -57,8 +57,9 @@ no-symlinks combined read a plain file inside the root and deny an escape with d
 inside the root. This scenario is tested by
 `FilesSubsystem_AccessPolicy_RootsAndNoSymlinksCombined_ReadsInsideAndDeniesEscapeAndLink`.
 
-**FilesSubsystem_ReferenceResolution_EquivalentSpellings_ReadOncePerResolver**: Validates the cache rule with an open
-hook that records every open. Five spellings that normalize to the same full path (`a.txt`, `./a.txt`, `sub/../a.txt`,
+**FilesSubsystem_ReferenceResolution_EquivalentSpellings_ReadOncePerResolver**: Validates both cache rules (one read
+for equivalent spellings, and separate lookups for spellings that differ only in letter case) with an open hook that
+records every open. Five spellings that normalize to the same full path (`a.txt`, `./a.txt`, `sub/../a.txt`,
 `sub\..\a.txt` and the absolute path) must all return the file's content with exactly one open; the spelling `A.TXT`,
 which differs only in letter case, must be a separate entry (a second open, on every platform); and a new resolver
 must open the file again (a third open). This scenario is tested by
