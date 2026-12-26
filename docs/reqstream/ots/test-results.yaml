@@ -49,11 +49,20 @@ sections:
 
           - id: DictionaryMark-OTS-TestResults-JUnitFailure
             title: >-
-              DemaConsulting.TestResults shall mark each failed test in JUnit XML with a failure that holds its error
-              message, and count the tests and failures of the suite.
+              DemaConsulting.TestResults shall mark each failed test, and only a failed test, in JUnit XML with a
+              failure that holds its error message.
             justification: |
-              JUnit readers find failures by the failure element and the suite counts, so a failed self-test must
-              be marked there.
+              JUnit readers find failures by the failure element, so a failed self-test must be marked there with the
+              reason it failed.
+            tags: [ots]
+            tests:
+              - DictionaryMark_ResultsFormats
+
+          - id: DictionaryMark-OTS-TestResults-JUnitCounts
+            title: >-
+              DemaConsulting.TestResults shall count the tests and the failures of the suite in JUnit XML.
+            justification: |
+              JUnit readers summarize a run from the suite counts, so the counts must match the test cases written.
             tags: [ots]
             tests:
               - DictionaryMark_ResultsFormats

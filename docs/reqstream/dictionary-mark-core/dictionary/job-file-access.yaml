@@ -144,7 +144,7 @@ sections:
                   the author must be told why.
                 tags: [security]
                 children:
-                  - DictionaryMark-OTS-FileScope-HardLinks
+                  - DictionaryMark-OTS-FileScope-HardLinkRefused
                 tests:
                   - JobFileAccess_Read_HardLinkedInContainedMode_ReportsFileAccessDenied
 
@@ -155,7 +155,7 @@ sections:
                 justification: |
                   A folder, a pipe or a device is not a dictionary; reading it could fail confusingly or hang.
                 children:
-                  - DictionaryMark-OTS-FileScope-OpenFaults
+                  - DictionaryMark-OTS-FileScope-NotRegularFile
                 tests:
                   - JobFileAccess_Read_Folder_ReportsNotRegularFile
 
@@ -167,7 +167,8 @@ sections:
                   A missing input must never silently produce an empty or partial glossary, and the author must see
                   which entry to fix.
                 children:
-                  - DictionaryMark-OTS-FileScope-OpenFaults
+                  - DictionaryMark-OTS-FileScope-NotFound
+                  - DictionaryMark-OTS-FileScope-GlobLiteralPath
                 tests:
                   - JobFileAccess_Read_MissingLiteral_ReportsInputNotFound
 
@@ -178,7 +179,7 @@ sections:
                 justification: |
                   A malformed pattern is a mistake of the author, distinct from a pattern that matched nothing.
                 children:
-                  - DictionaryMark-OTS-FileScope-GlobPatternParse
+                  - DictionaryMark-OTS-FileScope-GlobInvalidPattern
                 tests:
                   - JobFileAccess_ResolveInputs_InvalidGlob_ReportsInvalidPattern
 
@@ -213,7 +214,7 @@ sections:
                   author.
                 tags: [security]
                 children:
-                  - DictionaryMark-OTS-FileScope-GlobFollowLinks
+                  - DictionaryMark-OTS-FileScope-GlobReportsRefused
                 tests:
                   - DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped
                   - DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkInBlockMode_FileAccessDenied

@@ -183,6 +183,8 @@ sections:
                 children:
                   - DictionaryMark-OTS-FileScope-TrustedFollowsLinks
                   - DictionaryMark-OTS-FileScope-WithinFollowsInside
+                  - DictionaryMark-OTS-FileScope-GlobEntersLinks
+                  - DictionaryMark-OTS-FileScope-GlobVisitsOnce
                 tests:
                   - DictionaryGenerator_Generate_ConfigInputOutsideRoots_FileAccessDenied
                   - DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped

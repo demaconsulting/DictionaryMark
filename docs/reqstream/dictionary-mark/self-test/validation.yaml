@@ -81,10 +81,12 @@ sections:
 
               - id: DictionaryMark-Validation-HiddenEntry
                 title: >-
-                  The Validation unit shall confirm that an entry with visible set to false is omitted from the
-                  generated Markdown in the deployment environment.
+                  The Validation unit shall record the self-test DictionaryMark_HiddenEntry as passed only when the
+                  tool, run on a YAML dictionary holding a visible entry and an entry with visible set to false, exits
+                  with code 0 and writes an output file that contains the visible term and not the hidden one.
                 justification: |
-                  Confirms that machine-only entries are kept out of the human-readable glossary.
+                  Confirms in the deployment environment that machine-only entries are kept out of the human-readable
+                  glossary.
                 tests:
                   - Validation_Run_WithSilentContext_HiddenEntryTestPasses
 
@@ -121,6 +123,7 @@ sections:
                 children:
                   - DictionaryMark-OTS-TestResults-JUnit
                   - DictionaryMark-OTS-TestResults-JUnitFailure
+                  - DictionaryMark-OTS-TestResults-JUnitCounts
                 tests:
                   - Validation_Run_WithXmlResultsFile_WritesXmlFile
 
@@ -155,9 +158,10 @@ sections:
 
               - id: DictionaryMark-Validation-FileAccessRoots
                 title: >-
-                  The Validation unit shall confirm that the allow-root option confines configuration-file table
-                  outputs in the deployment environment: a table writing outside the allowed folder is denied with
-                  file-access-denied and writes nothing, while a table writing inside it is generated.
+                  The Validation unit shall record the self-test DictionaryMark_FileAccessRoots as passed only when the
+                  tool, run with the allow-root option on a configuration file with two table jobs, exits with code 1,
+                  generates the table that writes inside the allowed folder, writes nothing for the table that writes
+                  outside it, and logs that table as file-access-denied.
                 justification: |
                   Real paths and links differ between operating systems (for example the macOS temporary folder),
                   so file-access confinement must be confirmed on each deployment platform.

@@ -396,6 +396,7 @@ sections:
                   still apply in every mode.
                 children:
                   - DictionaryMark-OTS-FileScope-TrustedFollowsLinks
+                  - DictionaryMark-OTS-FileScope-HardLinkTrusted
                 tests:
                   - Context_ReadFileAccess_WithoutOptions_IsFollowModeWithoutRoots
                   - Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode
@@ -411,7 +412,7 @@ sections:
                 children:
                   - DictionaryMark-OTS-FileScope-WithinFollowsInside
                   - DictionaryMark-OTS-FileScope-WithinRefusesLeaving
-                  - DictionaryMark-OTS-FileScope-HardLinks
+                  - DictionaryMark-OTS-FileScope-HardLinkRefused
                 tests:
                   - Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode
 
@@ -425,7 +426,7 @@ sections:
                 tags: [security]
                 children:
                   - DictionaryMark-OTS-FileScope-BlockRefusesLinks
-                  - DictionaryMark-OTS-FileScope-HardLinks
+                  - DictionaryMark-OTS-FileScope-HardLinkRefused
                 tests:
                   - Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode
                   - Context_ReadFileAccess_NoSymlinksWithoutAllowRoot_ConfinesToTheDefaultRoots

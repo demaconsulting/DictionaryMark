@@ -73,24 +73,41 @@ sections:
             tests:
               - DictionaryMark_FileAccessLinks
 
-          - id: DictionaryMark-OTS-FileScope-HardLinks
+          - id: DictionaryMark-OTS-FileScope-HardLinkRefused
             title: >-
-              FileScope shall refuse to open a file with more than one hard link in a contained link mode, and shall
-              open it in a trusted scope.
+              FileScope shall refuse to open a file with more than one hard link in a contained link mode.
             justification: |
               A hard link inside an allowed folder can name a file outside it, so the contained file-access modes
-              refuse hard-linked files, while trusted paths stay unrestricted.
+              refuse hard-linked files.
             tags: [ots]
             tests:
               - DictionaryMark_FileAccessHardLinks
 
-          - id: DictionaryMark-OTS-FileScope-OpenFaults
+          - id: DictionaryMark-OTS-FileScope-HardLinkTrusted
             title: >-
-              FileScope shall refuse to open a folder as not a regular file, and shall report a file that does not
-              exist as not found.
+              FileScope shall open a file with more than one hard link in a trusted scope.
             justification: |
-              The library reports a folder named as an input as not a regular file and a missing input as not found,
-              so the two faults must be told apart.
+              The paths a caller chose, and every path in the any file-access mode, stay unrestricted, so a file that
+              has a second hard link must still be read there.
+            tags: [ots]
+            tests:
+              - DictionaryMark_FileAccessHardLinks
+
+          - id: DictionaryMark-OTS-FileScope-NotRegularFile
+            title: >-
+              FileScope shall refuse to open a folder as not a regular file.
+            justification: |
+              The library reports a folder named as an input as not a regular file, a fault distinct from a missing
+              input.
+            tags: [ots]
+            tests:
+              - DictionaryMark_FileAccessRefusals
+
+          - id: DictionaryMark-OTS-FileScope-NotFound
+            title: >-
+              FileScope shall report a file that does not exist as not found.
+            justification: |
+              The library reports a missing input as not found, a fault distinct from a folder named as an input.
             tags: [ots]
             tests:
               - DictionaryMark_FileAccessRefusals
@@ -115,28 +132,58 @@ sections:
             tests:
               - DictionaryMark_FileAccessGlob
 
-          - id: DictionaryMark-OTS-FileScope-GlobFollowLinks
+          - id: DictionaryMark-OTS-FileScope-GlobEntersLinks
             title: >-
-              FileScope shall enter a folder link met during a glob walk that follows links, entering each folder
-              once, and shall report a link the link mode refuses as a refused diagnostic.
+              FileScope shall enter a folder link that the link mode allows when it meets the link during a glob walk
+              that follows links.
             justification: |
-              A pattern with ** reaches files through folder links as the link mode allows, must not loop on a link
-              cycle, and must not skip a refused link silently.
+              A pattern with ** reaches files through folder links as the link mode allows, so a repository that links
+              one of its folders to another keeps working.
             tags: [ots]
             tests:
               - DictionaryMark_FileAccessLinks
 
-          - id: DictionaryMark-OTS-FileScope-GlobPatternParse
+          - id: DictionaryMark-OTS-FileScope-GlobVisitsOnce
             title: >-
-              FileScope shall tell a pattern with a wildcard from a literal path, and shall refuse a ** that is not a
-              whole segment as an invalid pattern.
+              FileScope shall enter each folder once during a glob walk that follows links, so that a link loop does
+              not repeat a folder.
             justification: |
-              The library opens a literal input directly and lists a wildcard pattern, and reports a malformed pattern
-              as an invalid input pattern.
+              A pattern with ** must not loop on a link cycle or yield the same file more than once.
+            tags: [ots]
+            tests:
+              - DictionaryMark_FileAccessLinks
+
+          - id: DictionaryMark-OTS-FileScope-GlobReportsRefused
+            title: >-
+              FileScope shall report a folder link that the link mode refuses, met during a glob walk, as a refused
+              diagnostic.
+            justification: |
+              A pattern with ** must not skip a refused link silently, so the library can fail the job instead of
+              writing a partial glossary.
+            tags: [ots]
+            tests:
+              - DictionaryMark_FileAccessLinks
+
+          - id: DictionaryMark-OTS-FileScope-GlobLiteralPath
+            title: >-
+              FileScope shall tell a pattern with a wildcard from a literal path.
+            justification: |
+              The library opens a literal input directly, reporting a missing one as not found, and lists a wildcard
+              pattern, reporting one that matches nothing by its match count.
             tags: [ots]
             tests:
               - DictionaryMark_FileAccessGlob
               - DictionaryMark_FileAccessRefusals
+
+          - id: DictionaryMark-OTS-FileScope-GlobInvalidPattern
+            title: >-
+              FileScope shall refuse a glob pattern with a ** that is not a whole segment as an invalid pattern.
+            justification: |
+              The library reports a malformed pattern as an invalid input pattern, a mistake distinct from a pattern
+              that matched nothing.
+            tags: [ots]
+            tests:
+              - DictionaryMark_FileAccessGlob
 
           - id: DictionaryMark-OTS-FileScope-AtomicWrite
             title: >-

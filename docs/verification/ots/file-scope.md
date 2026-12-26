@@ -75,11 +75,18 @@ tested by `DictionaryMark_FileAccessLinks`.
 reason `it is reached through a symbolic link or junction`, although the link leads inside the allowed folder. This
 scenario is tested by `DictionaryMark_FileAccessLinks`.
 
-**Hard-linked file**: in the `roots` mode, an input with a second hard link is denied with the reason `it has more than
-one hard link`, while the default mode reads it. This scenario is tested by `DictionaryMark_FileAccessHardLinks`.
+**Hard-linked file refused in a contained mode**: in the `roots` mode, an input with a second hard link is denied with
+the reason `it has more than one hard link` and its table writes nothing. This scenario is tested by
+`DictionaryMark_FileAccessHardLinks`.
 
-**Folder and missing file**: a folder named as an input is refused as `not a regular file`, and a missing input is
-reported as `was not found`. This scenario is tested by `DictionaryMark_FileAccessRefusals`.
+**Hard-linked file read in a trusted scope**: in the default `any` mode, the same input with a second hard link is read
+and its table is generated. This scenario is tested by `DictionaryMark_FileAccessHardLinks`.
+
+**Folder is not a regular file**: a folder named as an input is refused as `not a regular file`. This scenario is
+tested by `DictionaryMark_FileAccessRefusals`.
+
+**Missing file is not found**: a missing input is reported as `was not found`. This scenario is tested by
+`DictionaryMark_FileAccessRefusals`.
 
 **Glob wildcards, letter case and order**: `terms/**/*-[12].YAML` and `terms/Z?TA.yaml` select exactly
 `a/alpha-1.yaml`, `b/beta-2.yaml`, `b/deep/gamma-1.yaml` and `zeta.yaml` (not `delta-9.yaml` or `epsilon-1.txt`)
@@ -89,14 +96,24 @@ relative paths. This scenario is tested by `DictionaryMark_FileAccessGlob`.
 **Glob without a match**: `terms/*.none` fails its table with `matched no files`. This scenario is tested by
 `DictionaryMark_FileAccessGlob`.
 
-**Glob through a folder link**: in the `roots` mode, `walk/**/*.yaml` enters the folder link `walk/in` and yields the
-file once, although a link loop below it leads back to the same folder, and `walk-out/**/*.yaml` reports the link
-`walk-out/out`, which leaves the allowed folder, as denied instead of skipping it silently. This scenario is tested by
+**Glob enters a folder link**: in the `roots` mode, `walk/**/*.yaml` enters the folder link `walk/in`, whose target
+lies inside the allowed folder, and generates its table from the file found there. This scenario is tested by
 `DictionaryMark_FileAccessLinks`.
 
-**Pattern parsing**: literal inputs (`terms.yaml`, `folder`, `missing.yaml`) are opened as one file each, wildcard
-patterns are listed, and `terms/a**/x.yaml` (a `**` that is not a whole segment) fails its table as an invalid input
-pattern. This scenario is tested by `DictionaryMark_FileAccessGlob` and `DictionaryMark_FileAccessRefusals`.
+**Glob enters each folder once**: the same walk yields the file once, although the folder link `loop` inside the linked
+folder leads back to that folder. This scenario is tested by `DictionaryMark_FileAccessLinks`.
+
+**Glob reports a refused link**: in the `roots` mode, `walk-out/**/*.yaml` reports the link `walk-out/out`, which
+leaves the allowed folder, as denied instead of skipping it silently, and its table writes nothing. This scenario is
+tested by `DictionaryMark_FileAccessLinks`.
+
+**Literal path or wildcard pattern**: literal inputs (`terms.yaml`, `folder`, `missing.yaml`) are opened as one file
+each, so a missing one is reported as `was not found`, while wildcard patterns are listed, so one that selects nothing
+is reported as `matched no files`. This scenario is tested by `DictionaryMark_FileAccessGlob` and
+`DictionaryMark_FileAccessRefusals`.
+
+**Invalid pattern**: `terms/a**/x.yaml` (a `**` that is not a whole segment) fails its table as an invalid input
+pattern and writes nothing. This scenario is tested by `DictionaryMark_FileAccessGlob`.
 
 **Atomic write**: a contained table output is written into missing folders, replaced with the new content on a second
 run, and no temporary file is left beside it; a configuration file's outputs are also written into a missing folder in

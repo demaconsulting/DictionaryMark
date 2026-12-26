@@ -42,8 +42,11 @@ tested by `DictionaryMark_ResultsFormats`.
 This scenario is tested by `DictionaryMark_ResultsFormats` and
 `DictionaryMark_ValidateWithXmlResults_Requested_GeneratesJUnitFile`.
 
-**JUnit failure and counts**: only the failed test case has a `failure` element, which holds its error message, and
-the test suite counts two tests and one failure. This scenario is tested by `DictionaryMark_ResultsFormats`.
+**JUnit failure**: only the failed test case has a `failure` element, and it holds the error message of the test.
+This scenario is tested by `DictionaryMark_ResultsFormats`.
+
+**JUnit suite counts**: the test suite counts two tests and one failure. This scenario is tested by
+`DictionaryMark_ResultsFormats`.
 
 ### Supplemental Evidence
 
