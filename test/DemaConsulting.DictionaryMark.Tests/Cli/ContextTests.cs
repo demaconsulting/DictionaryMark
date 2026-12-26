@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.DictionaryMark.Cli;
+using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.Files;
 using DemaConsulting.DictionaryMark.Utilities;
@@ -1498,43 +1499,41 @@ public class ContextTests
         Context.ReadFileAccess(mode, allowRoots, [input], workingDirectory);
 
     /// <summary>
-    ///     Determines whether a policy allows a file, read by its own path (no link of its own).
+    ///     Determines whether a policy allows a file, observed through the library's public generation API: a
+    ///     configuration-table job (one with an index, so its input is judged) reads the file under the policy.
     /// </summary>
+    /// <remarks>
+    ///     A one-term dictionary is written at the path when no file is there, so a denial is the only possible
+    ///     failure; the file is deleted again afterwards only when this helper created it. The library resolves the
+    ///     real path of the file itself (including the macOS <c>/var</c> link of the temporary folder).
+    /// </remarks>
     /// <param name="policy">The policy.</param>
-    /// <param name="baseDirectory">The folder the lookup started from.</param>
-    /// <param name="path">The full path of the file.</param>
+    /// <param name="baseDirectory">The trusted folder the lookup starts from.</param>
+    /// <param name="path">The full path of the file; its folder must exist.</param>
     /// <returns><see langword="true"/> when the policy allows it.</returns>
     private static bool Allows(FileAccessPolicy policy, string baseDirectory, string path)
     {
-        return policy.Check(new FileAccessRequest
+        // Give the job a valid dictionary to read when the file does not exist yet
+        var created = !File.Exists(path);
+        if (created)
         {
-            BaseDirectory = baseDirectory,
-            RequestedPath = path,
-            RealPath = RealPathOf(path)
-        }).IsAllowed;
-    }
-
-    /// <summary>
-    ///     Gets the path a file would be opened at, with every link among its existing folders followed: the temporary
-    ///     folder is behind a link on macOS (/var is /private/var), and a policy compares the real path with the real
-    ///     location of its roots.
-    /// </summary>
-    /// <param name="path">The full path.</param>
-    /// <returns>The path with the links of its existing folders resolved.</returns>
-    private static string RealPathOf(string path)
-    {
-        var full = Path.GetFullPath(path);
-        var current = Path.GetPathRoot(full)!;
-        foreach (var part in full[current.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
-        {
-            current = Path.Combine(current, part);
-            if (Directory.Exists(current) && new DirectoryInfo(current).ResolveLinkTarget(returnFinalTarget: true) is { } target)
-            {
-                current = target.FullName;
-            }
+            File.WriteAllText(path, "Term: Definition\n");
         }
 
-        return current;
+        try
+        {
+            // An indexed job is judged by the policy; only a denial counts as "not allowed"
+            var job = TableJob.Create(1, [path], null, baseDirectory, [], configDirectory: baseDirectory);
+            var result = DictionaryGenerator.GenerateJob(job, policy);
+            return !result.Errors.Any(error => error.Kind == GenerationErrorKind.FileAccessDenied);
+        }
+        finally
+        {
+            if (created)
+            {
+                File.Delete(path);
+            }
+        }
     }
 
     /// <summary>
@@ -1805,7 +1804,7 @@ public class ContextTests
         // Assert
         Assert.Equal("roots", context.FileAccess.Name);
         Assert.True(Allows(context.FileAccess, configFolder, Path.Combine(configFolder, "a.yaml")));
-        Assert.True(Allows(context.FileAccess, configFolder, Path.Combine(Environment.CurrentDirectory, "b.yaml")));
+        Assert.True(Allows(context.FileAccess, configFolder, Path.Combine(Environment.CurrentDirectory, $"b-{Guid.NewGuid():N}.yaml")));
         Assert.False(Allows(context.FileAccess, configFolder, Path.Combine(other, "c.yaml")));
     }
 

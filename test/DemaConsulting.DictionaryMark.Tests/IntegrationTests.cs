@@ -1362,7 +1362,7 @@ public class IntegrationTests
             tmpDir,
             "config/dictionarymark.yaml",
             "tables:\n  - input: real/terms.yaml\n    output: real.md\n  - input: alias/terms.yaml\n    output: alias.md\n");
-        Files.FileTestSupport.CreateDirectoryLinkOrSkip(PathIn(tmpDir, "config/alias"), PathIn(tmpDir, "config/real"));
+        LinkSupport.CreateDirectoryLinkOrSkip(PathIn(tmpDir, "config/alias"), PathIn(tmpDir, "config/real"));
 
         // Act
         var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config, "--file-access", "no-symlinks");

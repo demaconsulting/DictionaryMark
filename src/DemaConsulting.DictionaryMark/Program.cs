@@ -20,8 +20,8 @@
 
 using System.Reflection;
 using DemaConsulting.DictionaryMark.Cli;
+using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.SelfTest;
-using YamlDotNet.Core;
 
 namespace DemaConsulting.DictionaryMark;
 
@@ -115,14 +115,15 @@ internal static class Program
     /// <returns>
     ///     <see langword="true"/> for argument and operation errors, file-system errors
     ///     (<see cref="IOException"/> and its subclasses, <see cref="UnauthorizedAccessException"/>),
-    ///     bad-data errors (<see cref="FormatException"/>, <see cref="InvalidDataException"/>), and YAML
-    ///     parser errors (<see cref="YamlException"/>); otherwise <see langword="false"/>.
+    ///     and bad-data errors (<see cref="FormatException"/>, <see cref="InvalidDataException"/>);
+    ///     otherwise <see langword="false"/>.
     /// </returns>
     /// <remarks>
     ///     These failures come from what the user supplied (arguments, files, YAML data), so a one-line
     ///     <c>Error:</c> message and exit code 1 serve the user better than a stack trace and a runtime
-    ///     crash code. DictionaryMark parses YAML with YamlDotNet and uses no network, so
-    ///     <see cref="YamlException"/> is its only parser exception and no HTTP exception applies.
+    ///     crash code. No YAML parser exception reaches the tool: the DictionaryMark Core library reports a
+    ///     malformed configuration file as an <see cref="InvalidOperationException"/> and a malformed dictionary
+    ///     file as a generation error. The tool uses no network, so no HTTP exception applies.
     ///     Stateless and thread-safe.
     /// </remarks>
     internal static bool IsExpectedError(Exception ex) =>
@@ -131,8 +132,7 @@ internal static class Program
             or IOException
             or UnauthorizedAccessException
             or FormatException
-            or InvalidDataException
-            or YamlException;
+            or InvalidDataException;
 
     /// <summary>
     ///     Runs the program logic based on the provided context.
@@ -233,9 +233,9 @@ internal static class Program
     }
 
     /// <summary>
-    ///     Implements the default dispatch path: delegates to <see cref="Dictionary.DictionaryGenerator"/>
-    ///     when there are generation jobs (from input patterns or config-file tables), or writes a usage
-    ///     hint when there are none.
+    ///     Implements the default dispatch path: runs the generation jobs through the library's
+    ///     <see cref="DictionaryGenerator"/> and reports the result when there are jobs (from input patterns or
+    ///     config-file tables), or writes a usage hint when there are none.
     /// </summary>
     /// <remarks>
     ///     Separates the two-branch default logic from <see cref="Run"/> so that each branch
@@ -244,15 +244,50 @@ internal static class Program
     /// <param name="context">The context containing command line arguments and program state.</param>
     private static void RunToolLogic(Context context)
     {
-        // If there are generation jobs, run dictionary generation
+        // If there are generation jobs, run dictionary generation and report the result
         if (context.Jobs.Count > 0)
         {
-            Dictionary.DictionaryGenerator.Generate(context);
+            ReportGeneration(context, DictionaryGenerator.Generate(context.Jobs, context.FileAccess));
             return;
         }
 
         // No action specified - show help hint
         context.WriteLine("No input files specified. Use --input (-i) to specify input YAML files.");
         context.WriteLine("Run with --help for usage information.");
+    }
+
+    /// <summary>
+    ///     Writes the outcome of a generation run to the context output.
+    /// </summary>
+    /// <remarks>
+    ///     The library returns errors as data and never writes to the console, so the tool decides how a run is shown:
+    ///     for each job in order, its errors go to the error output (which sets the exit code to 1) and, for a job
+    ///     without an output file, its Markdown goes to the standard output; the run-level errors (the summary of failed
+    ///     table jobs) follow. Each error is written as <c>Error: {label}: {message}</c>, or <c>Error: {message}</c> for
+    ///     a job without a label.
+    /// </remarks>
+    /// <param name="context">The context for output.</param>
+    /// <param name="result">The outcome of the generation run.</param>
+    private static void ReportGeneration(Context context, GenerationResult result)
+    {
+        // Each job's errors, or its Markdown when it is not written to a file
+        foreach (var job in result.Jobs)
+        {
+            foreach (var error in job.Errors)
+            {
+                context.WriteError(error.ToString());
+            }
+
+            if (job.Succeeded && job.Job.OutputFile == null)
+            {
+                context.WriteLine(job.Markdown!);
+            }
+        }
+
+        // The run-level errors follow the job errors
+        foreach (var error in result.Errors)
+        {
+            context.WriteError(error.ToString());
+        }
     }
 }

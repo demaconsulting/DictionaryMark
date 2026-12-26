@@ -55,8 +55,14 @@
   <ItemGroup>
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
     <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
-    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.14" />
+  </ItemGroup>
+
+  <!-- The library the tool is a thin command-line front end for. The tool uses only its public API (no
+       InternalsVisibleTo). YamlDotNet and Microsoft.Extensions.FileSystemGlobbing come through it, are still shipped
+       with the tool, and so keep their license conclusions below. The library is not published as its own package
+       yet, so the tool package bundles its assembly. -->
+  <ItemGroup>
+    <ProjectReference Include="..\DemaConsulting.DictionaryMark.Core\DemaConsulting.DictionaryMark.Core.csproj" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->

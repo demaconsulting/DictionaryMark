@@ -452,8 +452,8 @@ public class ProgramTests
     }
 
     /// <summary>
-    ///     Test that the classification used by Main's expected-error catch includes every argument, file, data,
-    ///     and YAML parser failure type.
+    ///     Test that the classification used by Main's expected-error catch includes every argument, file, and
+    ///     data failure type (no YAML parser exception reaches the tool; the Core library reports those).
     /// </summary>
     /// <remarks>
     ///     Only the classification is verified here. Main's catch, stderr format, and exit code are verified
@@ -472,8 +472,7 @@ public class ProgramTests
             new DirectoryNotFoundException("message"),
             new UnauthorizedAccessException("message"),
             new FormatException("message"),
-            new InvalidDataException("message"),
-            new YamlDotNet.Core.YamlException("message")
+            new InvalidDataException("message")
         ];
 
         // Act & Assert: each is classed as an expected error

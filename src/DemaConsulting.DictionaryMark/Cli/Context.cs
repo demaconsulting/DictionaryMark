@@ -19,8 +19,10 @@
 // SOFTWARE.
 
 using System.Globalization;
+using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.Files;
+using DemaConsulting.DictionaryMark.Paths;
 using DemaConsulting.DictionaryMark.Utilities;
 
 namespace DemaConsulting.DictionaryMark.Cli;
@@ -230,7 +232,7 @@ internal sealed partial class Context : IDisposable
         // Build the generation jobs; a command-line path that the config root key relocates is untrusted content
         // (no --root option, the config file has a root key), so the command-line job is told its base is that key
         var rootFromConfig = commandLineRoot == null && config?.RootDirectory != null;
-        var jobs = BuildJobs(parser, config, rootDirectory, rootText, rootFromConfig);
+        var jobs = BuildJobs(parser, config, commandLineRoot, rootDirectory, rootText, rootFromConfig);
 
         var result = new Context
         {
@@ -275,17 +277,18 @@ internal sealed partial class Context : IDisposable
     ///     Builds the generation jobs from the config file tables or the command-line inputs.
     /// </summary>
     /// <remarks>
-    ///     When the config file defines tables, each table becomes a job whose formatting layers are, in
-    ///     precedence order, the command line, the job, and the config defaults, and whose base directory is
-    ///     the root or else the config file's directory. Otherwise, when --input was given, a single
-    ///     command-line job is created with the command line and config defaults as layers and the root or
-    ///     else the working directory as base directory. A config table job also receives the root's text before
-    ///     normalization, so the file-access resolver's text rules see its paths as written; the command-line job
-    ///     receives it too, and is told when its base directory is the config file's <c>root</c> key (no --root
-    ///     option), which makes the relative paths that key moves judged by the file-access policy.
+    ///     When the config file defines tables, the library's <see cref="TableJob.FromConfigFile"/> makes one job per
+    ///     table, with the command line as the highest formatting layer and --root (when given) replacing the config
+    ///     file's root and folder as the base directory. Otherwise, when --input was given, a single command-line job is
+    ///     created with the command line and config defaults as layers and the root or else the working directory as
+    ///     base directory. The command-line job receives the root's text before normalization, so the file-access
+    ///     resolver's text rules see its paths as written, and is told when its base directory is the config file's
+    ///     <c>root</c> key (no --root option), which makes the relative paths that key moves judged by the file-access
+    ///     policy; its trusted folder for the file-access checks is the config file's folder.
     /// </remarks>
     /// <param name="parser">The parsed arguments.</param>
     /// <param name="config">The loaded config file, or null.</param>
+    /// <param name="commandLineRoot">The resolved --root directory, or null.</param>
     /// <param name="rootDirectory">The effective root directory, or null.</param>
     /// <param name="rootText">The effective root directory as text before normalization, or null.</param>
     /// <param name="rootFromConfig">True when the effective root is the config file's <c>root</c> key.</param>
@@ -294,9 +297,10 @@ internal sealed partial class Context : IDisposable
     ///     Thrown when --input or --output is combined with config tables, or a job's column-width count does
     ///     not match its table shape.
     /// </exception>
-    private static List<TableJob> BuildJobs(
+    private static IReadOnlyList<TableJob> BuildJobs(
         ArgumentParser parser,
         ConfigFile? config,
+        string? commandLineRoot,
         string? rootDirectory,
         string? rootText,
         bool rootFromConfig)
@@ -318,28 +322,7 @@ internal sealed partial class Context : IDisposable
                     $"--output cannot be used with config file '{config.FilePath}' because it defines table jobs");
             }
 
-            var baseDirectory = SelectBaseDirectory(rootDirectory, config.BaseDirectory);
-            var baseDirectoryText = SelectBaseDirectory(rootText, config.BaseDirectory);
-            var jobs = new List<TableJob>();
-            foreach (var table in config.Tables)
-            {
-                try
-                {
-                    jobs.Add(TableJob.Create(
-                        table.Index,
-                        table.Inputs,
-                        table.Output,
-                        baseDirectory,
-                        [commandLine, table.Settings, config.Defaults],
-                        baseDirectoryText));
-                }
-                catch (ArgumentException ex)
-                {
-                    throw new ArgumentException($"Config file '{config.FilePath}': {ex.Message}", ex);
-                }
-            }
-
-            return jobs;
+            return TableJob.FromConfigFile(config, commandLine, commandLineRoot);
         }
 
         // Command-line job: inputs and output come from --input and --output
@@ -356,7 +339,8 @@ internal sealed partial class Context : IDisposable
                     baseDirectory,
                     [commandLine, config?.Defaults],
                     baseDirectoryText,
-                    rootFromConfig)
+                    rootFromConfig,
+                    config?.BaseDirectory)
             ];
         }
 
