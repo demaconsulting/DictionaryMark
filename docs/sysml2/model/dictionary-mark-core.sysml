@@ -23,7 +23,9 @@ package DictionaryMarkCore {
             testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/DictionaryMarkCoreTests.cs");
             designFiles = ("docs/design/dictionary-mark-core.md");
             verificationFiles = ("docs/verification/dictionary-mark-core.md");
-            requirementFiles = ("docs/reqstream/dictionary-mark-core.yaml");
+            requirementFiles = (
+                "docs/reqstream/dictionary-mark-core.yaml",
+                "docs/reqstream/dictionary-mark-core/platform-requirements.yaml");
         }
 
         part dictionary : DictionarySubsystem;

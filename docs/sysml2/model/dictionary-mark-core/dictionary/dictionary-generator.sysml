@@ -13,12 +13,7 @@ package DictionaryMarkCore_DictionaryGenerator {
         doc /* Runs table jobs under a file-access policy and returns per-job results and errors as data (public API). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = (
-                "src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryGenerator.cs",
-                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationResult.cs",
-                "src/DemaConsulting.DictionaryMark.Core/Dictionary/JobResult.cs",
-                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationError.cs",
-                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationErrorKind.cs");
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryGenerator.cs");
             testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionaryGeneratorTests.cs");
             designFiles = ("docs/design/dictionary-mark-core/dictionary/dictionary-generator.md");
             verificationFiles = ("docs/verification/dictionary-mark-core/dictionary/dictionary-generator.md");
@@ -39,4 +34,10 @@ package DictionaryMarkCore_DictionaryGenerator {
     // DictionaryGenerator reads and checks the judged paths of a job through a resolver bound to the caller's policy
     dependency DictionaryGenerator to FileAccessPolicy;
     dependency DictionaryGenerator to FileReferenceResolver;
+
+    // DictionaryGenerator returns each run and job as result data and reports failures as typed errors, never on the console
+    dependency DictionaryGenerator to DictionaryMarkCore_DictionarySubsystem::GenerationResult;
+    dependency DictionaryGenerator to DictionaryMarkCore_DictionarySubsystem::JobResult;
+    dependency DictionaryGenerator to DictionaryMarkCore_DictionarySubsystem::GenerationError;
+    dependency DictionaryGenerator to DictionaryMarkCore_DictionarySubsystem::GenerationErrorKind;
 }

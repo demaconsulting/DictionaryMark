@@ -25,6 +25,11 @@ package DictionaryMarkCore_DictionarySubsystem {
         part markdownOptions : MarkdownOptions;
         part outputFormat : OutputFormat;
         part sortOrder : SortOrder;
+        part generationResult : GenerationResult;
+        part jobResult : JobResult;
+        part generationError : GenerationError;
+        part generationErrorKind : GenerationErrorKind;
+        part dictionaryFormatException : DictionaryFormatException;
     }
 
     part def DictionaryEntry {
@@ -88,6 +93,61 @@ package DictionaryMarkCore_DictionarySubsystem {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/SortOrder.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
+        }
+    }
+
+    part def GenerationResult {
+        doc /* Data model: the result of a generation run - per-job results and run-level errors (documented as a supporting value type in the subsystem doc). */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationResult.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
+        }
+    }
+
+    part def JobResult {
+        doc /* Data model: the result of one job - its Markdown, whether the output was written, and its errors (documented as a supporting value type in the subsystem doc). */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/JobResult.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
+        }
+    }
+
+    part def GenerationError {
+        doc /* Data model: one generation error - its kind, message and optional job label (documented as a supporting value type in the subsystem doc). */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationError.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
+        }
+    }
+
+    part def GenerationErrorKind {
+        doc /* Data model: generation error kind enum (documented as a supporting value type in the subsystem doc). */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationErrorKind.cs");
+            designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
+            verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
+            requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
+        }
+    }
+
+    part def DictionaryFormatException {
+        doc /* Data model: the exception for invalid dictionary content, naming the file when known (documented as a supporting value type in the subsystem doc). */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryFormatException.cs");
             designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
             verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
             requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");
