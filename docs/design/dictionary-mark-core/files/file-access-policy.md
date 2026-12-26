@@ -81,16 +81,17 @@ other code, with no open in progress) is evaluated by resolving now.
 
 - `UnderRoots(...)` - validates the roots (null list or entry: `ArgumentNullException`; no root, an empty, white-space
   or invalid root, or on Windows a root in a device namespace other than an ordinary extended-length drive or volume
-  path: `ArgumentException`) and captures their real locations. `PreCheck` denies a written path outside every root,
-  in the root's given or captured real spelling (`the path as written is outside the allowed roots`); a written path
-  with `~` is also compared in its long spelling (Windows). `Check` repeats the written-path test (with the long
-  spelling from the snapshot) and then requires the real path, brought to stored case with
-  `RealPath.GetExactPathName`, inside the captured real location of a root (`its real path is outside the allowed
-  roots`). The written-path tests use `RealPath.IsUnder` (platform case rule: case-insensitive on Windows and macOS);
-  they are only a pre-filter that keeps a file clearly outside every root from being opened. The real-path test, which
-  decides, uses `RealPath.IsUnderExactly` (ordinal on every platform, the separator as the boundary), so on a
-  case-sensitive folder `C:\work\ALLOWED\x` is outside the root `C:\work\allowed`, while a root given in another
-  letter case on a case-insensitive folder still contains its files.
+  path: `ArgumentException`) and captures their real locations. A root that does not exist when the policy is created is
+  not an argument error: the policy is created, and that root allows no file (see *UnderRootsPolicy* below). `PreCheck`
+  denies a written path outside every root, in the root's given or captured real spelling
+  (`the path as written is outside the allowed roots`); a written path with `~` is also compared in its long spelling
+  (Windows). `Check` repeats the written-path test (with the long spelling from the snapshot) and then requires the real
+  path, brought to stored case with `RealPath.GetExactPathName`, inside the captured real location of a root
+  (`its real path is outside the allowed roots`). The written-path tests use `RealPath.IsUnder` (platform case rule:
+  case-insensitive on Windows and macOS); they are only a pre-filter that keeps a file clearly outside every root from
+  being opened. The real-path test, which decides, uses `RealPath.IsUnderExactly` (ordinal on every platform, the
+  separator as the boundary), so on a case-sensitive folder `C:\work\ALLOWED\x` is outside the root `C:\work\allowed`,
+  while a root given in another letter case on a case-insensitive folder still contains its files.
 - `NoSymlinks.Check` - the anchor is `RealPath.CommonAncestor(RequestedPath, BaseDirectory)` (the drive root when they
   share none), whose components are compared exactly, so a folder that differs from the base directory only in letter
   case is never trusted, while a drive letter is compared in either case (`c:` is `C:`); the anchor and everything

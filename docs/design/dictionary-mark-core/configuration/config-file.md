@@ -32,6 +32,14 @@ The schema is:
 | `input` | job only (required) | non-empty string or non-empty sequence of non-empty strings |
 | `output` | job only (required) | non-empty string |
 
+A key whose value is text (`root`, `input`, `output`, `section`, `term-header`, `def-header`,
+`definition-header`, `use-header` and `where-header`) accepts any YAML scalar and reads it as its
+text exactly as written: a number or boolean such as `2024` or `true` is the text `2024` or `true`,
+not an error. This lets a configuration name a file such as `2024.md` or a section such as `2024`
+without quoting. Only a blank scalar (where a non-empty value is required), a mapping or a sequence
+is an error. The choice keys (`format`, `sort`, `kind`) and the integer keys (`depth`,
+`column-widths`) are parsed from that text.
+
 The keys `input` and `output` are rejected at the top level, and the command-line-only keys `log`,
 `results`, `validate`, `silent`, `version` and `help` are rejected anywhere. Any other unknown key
 is rejected at the top level and in a job. `root` inside a job is rejected with its own message.
@@ -58,14 +66,25 @@ job paths built on this text.
 `tables` key.
 
 **ConfigTable**: a public sealed record of the Configuration namespace, in its own source file
-(`ConfigTable.cs`), documented here because only `ConfigFile` creates it:
+(`ConfigTable.cs`), documented here because `ConfigFile` is the library code that creates it:
 `ConfigTable(int Index, IReadOnlyList<string> Inputs, string Output, FormattingSettings Settings)`.
-`Index` is the 1-based position in `tables`; `Inputs` (a read-only copy of the list given, compared by content in
-record equality; null is rejected with `ArgumentNullException`) has at least one non-empty entry, kept as
-written (not expanded, not rooted, not checked for existence); `Output` is non-empty and kept as
-written; `Settings` holds the table's formatting keys, with the members that were not given set to
-`null`. The inputs and output may contain `${NAME}` references unless the file was loaded with
-environment variables disallowed. Instances are immutable.
+
+- `Index`: `int` — the 1-based position in `tables`.
+- `Inputs`: `IReadOnlyList<string>` — the input paths or patterns, kept as written (not expanded,
+  not rooted, not checked for existence); a read-only copy of the list given, compared by content
+  in record equality.
+- `Output`: `string` — the output path, kept as written.
+- `Settings`: `FormattingSettings` — the table's formatting keys, with the members that were not
+  given set to `null` (`FormattingSettings.Empty` for none).
+
+Invariants, enforced by validated `init` accessors, so they hold for the positional constructor and
+for every `with` expression: `Index` is 1 or greater (`ArgumentOutOfRangeException`); `Inputs` is
+not null (`ArgumentNullException`), not empty, and holds no null or blank entry
+(`ArgumentException`); `Output` is not null (`ArgumentNullException`) and not blank
+(`ArgumentException`); `Settings` is not null (`ArgumentNullException`). The inputs and output may
+contain `${NAME}` references unless the file was loaded with environment variables disallowed.
+Instances are immutable; record equality compares `Inputs` by content. `ConfigFile` always passes
+valid values, so these checks matter only to a library caller that builds a table itself.
 
 #### Key Methods
 
@@ -86,12 +105,12 @@ Algorithm:
 1. Read the file with `File.ReadAllText` and parse it with `YamlStream`.
 2. Take the first document. It must not be empty and its root must be a `YamlMappingNode`.
 3. For each top-level key: `tables` is read by `ReadTables`; `root` is read as a non-empty
-   string; `input` and `output` throw; command-line-only keys throw; formatting keys are applied
+   scalar (its text as written); `input` and `output` throw; command-line-only keys throw; formatting keys are applied
    to the defaults layer by `ApplyFormattingKey` (a `switch` over the key name that returns
    `null` for an unknown key, which then throws).
 4. `ReadTables` requires a non-empty `YamlSequenceNode`; `ReadTable` requires each item to be a
-   mapping, reads `input` (string or sequence), `output` and formatting keys, rejects `root` and
-   unknown keys, and requires `input` and `output`.
+   mapping, reads `input` (a scalar or a sequence of scalars, each read as its text), `output` (a
+   scalar) and formatting keys, rejects `root` and unknown keys, and requires `input` and `output`.
 5. When `allowEnvironmentVariables` is `false`, refuse `${VAR}` references before anything is expanded:
    `RejectEnvironmentReferences` checks, in file order, the `root` key, then for each table its inputs (in order)
    and its output, with `PathResolver.ContainsEnvironmentReference`, and throws at the first hit. The check
@@ -134,16 +153,19 @@ the key. Examples:
 - `key 'depth' must be an integer between 1 and 6`,
   `key 'column-widths' must be a sequence of 2 or 3 positive integers (e.g. [25, 75])`,
   `key 'root' must be a non-empty string`.
-- Root resolution errors from `PathResolver` are re-thrown with the file prefix and the original
-  as the inner exception, for example
+- Root errors name the file and the key `root`; a `root` key inside a table names the file and the
+  table (`table job {n}: key 'root' is only allowed at the top level`). Root resolution errors from
+  `PathResolver` are re-thrown with the file prefix and the original as the inner exception, for example
   `Config file '...': Root key 'docs/*' must not contain wildcard characters.` This includes a
   malformed or overlong root (for example a null character), which `PathResolver` reports as
   `Config file '...': Invalid root key '{root}': {reason}`. A root that does not exist is not an
   error of the file.
-- A `${VAR}` reference in a path key while environment references are not allowed:
-  `key 'root' must not contain environment variable references such as '${NAME}' while environment-variable
-  expansion is disabled for this configuration file; write the path literally`, and the same text after
-  `table job {n}: ` for `key 'input'` and `key 'output'`. The message names no option of any caller, because the
+- A `${VAR}` reference in a path key while environment references are not allowed. The top-level
+  `root` is not part of any table, so its message names the file and the key only:
+  `Config file '{path}': key 'root' must not contain environment variable references such as '${NAME}' while
+  environment-variable expansion is disabled for this configuration file; write the path literally`. A table path
+  names the file, the table and the key: the same text after `table job {n}: ` for `key 'input'` and
+  `key 'output'`. The message names no option of any caller, because the
   caller decides why expansion is disabled. It never contains a variable name or value and does not echo the
   offending text, so it is identical whether the variable is defined or not.
 - A configuration file path that `Path.GetFullPath` rejects is reported as

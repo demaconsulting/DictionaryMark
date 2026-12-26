@@ -14,6 +14,8 @@ instances that the Dictionary subsystem runs. It contains two units and two supp
   file-access policy judges), and the effective Markdown options after the formatting precedence is applied; see
   *TableJob Design*.
 - `ConfigTable` is a supporting record: one table of a configuration file as written (documented with `ConfigFile`).
+  Its constructor and every `with` expression validate its members, so no caller can hold a table with an index below
+  1, no inputs, a blank input or output, or no settings.
 - `FormattingSettings` is a supporting record: one precedence layer of formatting settings in which every member is
   optional (documented below).
 
@@ -30,9 +32,14 @@ lines: a caller such as the DictionaryMark tool maps its options to `FormattingS
 - *Contract*: `ConfigFile.Load(string path, bool allowEnvironmentVariables = true)` returns an immutable `ConfigFile`
   with `FilePath`, `BaseDirectory`, `RootDirectory`, `RootText`, `Defaults` and `Tables`. With
   `allowEnvironmentVariables: false`, a `${VAR}` reference in `root`, a table `input` or a table `output` is refused
-  before anything is expanded.
+  before anything is expanded. A key whose value is text (`root`, `input`, `output`, `section` and the header keys)
+  accepts any YAML scalar and reads it as its text exactly as written, so `2024` or `true` is the text `2024` or
+  `true`.
 - *Constraints*: Fail-fast: the first problem throws `InvalidOperationException` with a message that starts with
-  `Config file '{full path}': `; `ArgumentNullException` for a null path. Reads the file; writes nothing.
+  `Config file '{full path}': `; a problem inside a table adds `table job {n}: `, and the message names the key. A
+  refused `${VAR}` reference in the top-level `root` names the file and the key `root` (there is no table); one in a
+  table `input` or `output` names the file, the table and the key. `ArgumentNullException` for a null path. Reads the
+  file; writes nothing.
 
 **TableJob.ForInputs**, **TableJob.FromConfigFile** and **TableJob.Create**: Build jobs.
 
@@ -45,7 +52,8 @@ lines: a caller such as the DictionaryMark tool maps its options to `FormattingS
   `Label`, `Options`, `RelativePathsJudged`, `HasJudgedPaths` and `IsJudged(expandedPath)`.
 - *Constraints*: Pure; touches no file. Throws `ArgumentNullException` for a null argument,
   `ArgumentOutOfRangeException` for an index below 1, and `ArgumentException` for an empty input list, a null input
-  pattern or a column-width count that does not match the table shape.
+  pattern, or, for table output, a column-width count that does not match the table shape or a width of zero or less.
+  `InputPatterns` is exposed read-only: writing through the list throws `NotSupportedException`.
 
 **FormattingSettings**: One precedence layer of formatting settings.
 
@@ -55,7 +63,7 @@ lines: a caller such as the DictionaryMark tool maps its options to `FormattingS
 - *Contract*: Nullable init-only members `Format`, `SectionHeading`, `HeadingDepth`, `SortBy`, `TermHeader`,
   `DefinitionHeader`, `Kind`, `UseHeader`, `WhereHeader` and `ColumnWidths`; `Empty`; `Over(lower)`.
 - *Constraints*: Immutable (`ColumnWidths` is copied); equality compares `ColumnWidths` by content; values are not
-  validated by the record.
+  validated by the record (`TableJob.Create` validates the effective widths).
 
 **OutputFormat**, **SortOrder**, **InputKind** and **MarkdownOptions**: Types from the Dictionary subsystem.
 
@@ -110,9 +118,9 @@ caller learns about an invalid file before any job runs.
 
 **FormattingSettings** (supporting value type): an immutable public sealed record with the nullable init-only members
 `Format`, `SectionHeading`, `HeadingDepth`, `SortBy`, `TermHeader`, `DefinitionHeader`, `Kind`, `UseHeader`,
-`WhereHeader` and `ColumnWidths`. A `null` member means "not specified at this layer". `Over(lower)` returns a new
-layer in which this layer's non-null members win and the lower layer fills the rest; it throws
-`ArgumentNullException` for a null `lower`. `Empty` is the layer that specifies nothing. Values are not validated
-here: `TableJob.Create` checks the column-width count against the effective table shape, and `MarkdownFormatter`
-clamps the heading depth to 1-6. `ColumnWidths` keeps a read-only copy of the list it is given, so a caller
-changing its list afterwards does not change the layer, and record equality compares `ColumnWidths` by content.
+`WhereHeader` and `ColumnWidths`. A `null` member means "not specified at this layer". `Over(lower)` returns a new layer
+in which this layer's non-null members win and the lower layer fills the rest; it throws `ArgumentNullException` for a
+null `lower`. `Empty` is the layer that specifies nothing. Values are not validated here: `TableJob.Create` checks the
+column-width count against the effective table shape and requires every width to be positive (for table output), and
+`MarkdownFormatter` clamps the heading depth to 1-6. `ColumnWidths` keeps a read-only copy of the list it is given, so a
+caller changing its list afterwards does not change the layer, and record equality compares `ColumnWidths` by content.

@@ -17,8 +17,9 @@ DictionaryMarkCore is organized into four subsystems, each in its own namespace 
 **Dictionary Subsystem** (`.Dictionary`) contains `YamlDictionaryLoader`, `ConflictDetector`, `MarkdownFormatter`
 and `DictionaryGenerator`, the data types `DictionaryEntry`, `DeprecatedEntry`, `MarkdownOptions`, `OutputFormat`,
 `InputKind` and `SortOrder`, the result types `GenerationResult`, `JobResult`, `GenerationError` and
-`GenerationErrorKind`, and `DictionaryFormatException`. `DictionaryGenerator` is the main entry point: it runs jobs
-and combines the other three units for each job.
+`GenerationErrorKind`, and `DictionaryFormatException`. The data, result and error types are modeled as supporting
+data types of the subsystem and described in *Dictionary Design*. `DictionaryGenerator` is the main entry point: it
+runs jobs and combines the other three units for each job.
 
 **Configuration Subsystem** (`.Configuration`) contains `ConfigFile`, which loads and validates a YAML configuration
 file, and `TableJob`, one resolved generation job with its effective formatting and trust model, with the supporting
@@ -34,12 +35,27 @@ and `GlobMatcher`, which resolves glob patterns to files.
 Collaboration: a caller builds `TableJob` instances (with `TableJob.ForInputs`, or with `ConfigFile.Load` followed by
 `TableJob.FromConfigFile`) and chooses a `FileAccessPolicy`; `DictionaryGenerator.Generate` then runs each job,
 resolving its patterns through the Paths subsystem, reading its judged files through the Files subsystem, loading,
-checking and formatting the entries with the other Dictionary units, and returning a `GenerationResult`. The
-subsystems depend on each other in one direction only: Dictionary uses Configuration, Files and Paths; Configuration
-uses Paths and the Dictionary formatting types; Files and Paths use no other subsystem.
+checking and formatting the entries with the other Dictionary units, and returning a `GenerationResult`.
+
+Dependencies between the subsystems, as recorded unit by unit in the SysML2 model:
+
+- **Dictionary and Configuration use each other, through different units.** In Dictionary, `DictionaryGenerator`
+  uses Configuration's `TableJob` (the job it runs). In Configuration, `TableJob` uses Dictionary's `MarkdownOptions`
+  (the effective options it builds), and `ConfigFile` and `TableJob` use the Dictionary enums `OutputFormat`,
+  `SortOrder` and `InputKind` (the values of the formatting keys; the supporting record `FormattingSettings` holds
+  them). No unit-level dependency cycle exists: the Dictionary formatting types use no Configuration unit, and
+  `DictionaryGenerator` is used by no Configuration unit. Subsystems are containers without code, so the two-way use is
+  a grouping of units, not a cycle.
+- **Dictionary uses Files and Paths**: `DictionaryGenerator` uses `FileAccessPolicy` and `FileReferenceResolver`
+  (Files) and `PathResolver` and `GlobMatcher` (Paths).
+- **Configuration uses Paths**: `ConfigFile` uses `PathResolver`.
+- **Files and Paths use no other subsystem.** Paths is used by Configuration and Dictionary, and Files by Dictionary.
+  Inside Paths, `GlobMatcher` uses `PathResolver`.
 
 Public versus internal: the public surface is the set of types listed under *External Interfaces*. Everything else is
-internal: `GlobMatcher`, the internal members `PathResolver.Combine` and `PathResolver.IsInvalidPathException`,
+internal: `GlobMatcher`, the internal members `PathResolver.Combine`, `PathResolver.IsInvalidPathException`,
+`PathResolver.PathComparer` and `PathResolver.SortPaths`, the test-seam overload
+`DictionaryGenerator.GenerateJob(job, fileAccess, hooks)`,
 `FileReferenceResolver` with its options, result and exception (`FileReferenceException`,
 `FileReferenceFailureKind`), `FileAccessRequest`, `FileAccessDecision`, `RealPath`, `NativeMethods`, `FileOpenHooks`,
 and the internal members of `FileAccessPolicy` (including `Check`). The result-type constructors are internal, so only
@@ -75,8 +91,10 @@ dictionary files, the configuration file, and the file system and process enviro
   - `DemaConsulting.DictionaryMark.Paths`: `PathResolver` (`ResolvePath`, `ResolveDirectory`,
     `ResolveExistingDirectory`, `ExpandEnvironmentVariables`, `ContainsEnvironmentReference`).
 - *Constraints*: Every public member carries XML documentation (summary, remarks, parameters, return value,
-  exceptions, thread safety and side effects); ApiMark fails the build when a public member lacks it. See the
-  *Error model* below for what throws and what is returned.
+  exceptions, thread safety and side effects); the build fails when a public member lacks it, because the project sets
+  `GenerateDocumentationFile` and `TreatWarningsAsErrors`, so the missing-documentation warning CS1591 is an error
+  (ApiMark's `ApiMarkEnforceDocs` is configured as well). See the *Error model* below for what throws and what is
+  returned.
 
 **API reference**: The generated, gradually disclosed Markdown reference of the public API.
 
@@ -92,10 +110,11 @@ dictionary files, the configuration file, and the file system and process enviro
 
 **Error model** (part of the public API contract):
 
-- *Throws* (a call that cannot start, or a problem the caller must fix before any job runs): `ArgumentNullException`
-  and `ArgumentException` for invalid arguments or settings (for example a column-width count that does not match the
-  table shape, or a null job); `InvalidOperationException` from `ConfigFile.Load` (every problem of the configuration
-  file, including YAML syntax errors, with a message that starts with `Config file '{path}': `) and from
+- *Throws* (a call that cannot start, or a problem the caller must fix before any job runs): `ArgumentNullException` and
+  `ArgumentException` for invalid arguments or settings (for example a column-width count that does not match the table
+  shape, a column width of zero or less, a null job, or a `ConfigTable` built with an index below 1, no inputs, a blank
+  input or output, or no settings); `InvalidOperationException` from `ConfigFile.Load` (every problem of the
+  configuration file, including YAML syntax errors, with a message that starts with `Config file '{path}': `) and from
   `PathResolver` (every problem of a path the user wrote); `DictionaryFormatException` (a `FormatException`) from
   `YamlDictionaryLoader` for any content problem of a dictionary file, with the parser's exception as the inner
   exception for a YAML syntax error; and `IOException` or `UnauthorizedAccessException` when a file that the caller
@@ -111,16 +130,19 @@ dictionary files, the configuration file, and the file system and process enviro
 
 - *Type*: File input (YAML, UTF-8 unless a byte order mark names another encoding)
 - *Role*: Consumer
-- *Contract*: A mapping of term to a definition string or an object with `definition`, `pos`, `variants` and
-  `visible` (approved terms), or of term to an object with `use` and optional `where` (deprecated terms); see
-  *YamlDictionaryLoader Design*.
-- *Constraints*: A judged input file is read up to 16 MiB.
+- *Contract*: A mapping of term to a definition string or an object with `definition`, `pos`, `variants` (one string or
+  a list of strings) and `visible` (approved terms), or of term to an object with `use` and optional `where` (deprecated
+  terms); see *YamlDictionaryLoader Design*.
+- *Constraints*: A judged input file is accepted up to 16 MiB; at most one byte more is read to prove that a longer
+  file is too large.
 
 **Configuration file**: A YAML file of formatting defaults, an optional `root` key and optional table jobs.
 
 - *Type*: File input (YAML, UTF-8)
 - *Role*: Consumer
-- *Contract*: see *ConfigFile Design* for the full schema.
+- *Contract*: see *ConfigFile Design* for the full schema. A key whose value is text (`root`, `input`, `output`,
+  `section` and the header keys) accepts any YAML scalar and reads it as its text exactly as written, so `2024` and
+  `true` are the texts `2024` and `true`.
 - *Constraints*: Unknown or misplaced keys are errors. Its content is treated as untrusted.
 
 **File system and environment**: The library reads input files, lists glob folders, creates output folders and
@@ -160,10 +182,11 @@ source:
   only use and combine the reviewed built-in policies; it cannot inject a policy that weakens the never list or the
   fail-closed handling.
 - **`${VAR}` refusal decided by the caller**: `ConfigFile.Load(path, allowEnvironmentVariables: false)` refuses a
-  `${VAR}` reference in the file's `root`, table `input` or table `output` before anything is expanded, read or
-  created, with a message that names the file, the job and the key but neither the name nor the value of the variable
-  nor whether it is defined. The library cannot know how far the caller trusts the file, so the caller decides (the
-  DictionaryMark tool refuses whenever its policy is not `AllowAll`); the message names no option of any caller.
+  `${VAR}` reference in the file's `root`, table `input` or table `output` before anything is expanded, read or created,
+  with a message that names the file and the key `root` for the top-level root (which belongs to no table), or the file,
+  the table and the key for a table `input` or `output`, but neither the name nor the value of the variable nor whether
+  it is defined. The library cannot know how far the caller trusts the file, so the caller decides (the DictionaryMark
+  tool refuses whenever its policy is not `AllowAll`); the message names no option of any caller.
   `PathResolver.ContainsEnvironmentReference` lets a caller apply the same rule to its own untrusted text.
 - **Written-path messages**: a message about a judged path shows the path as written (a glob match relative to the
   job's base directory), never the absolute host path, so a message shown to the author of the file does not reveal
@@ -193,8 +216,9 @@ exist when the policy is created allows nothing.
    the job and is recorded as a `GenerationError`.
 6. `MarkdownFormatter` renders the entries with the job's options. The Markdown is returned in the `JobResult`; when
    the job has an output file, a judged output is checked first, missing folders are created and the file is written.
-7. After the last job, a run-level `JobsFailed` summary is added when any configuration-table job failed. The caller
-   receives the `GenerationResult` and decides how to show it.
+7. After the last job, a run-level `JobsFailed` summary is added when any configuration-table job failed; it counts
+   configuration-table jobs only (`{failed table jobs} of {table jobs} table jobs failed.`), never a caller-built job.
+   The caller receives the `GenerationResult` and decides how to show it.
 
 Base directory for relative input patterns and output paths of a job built by `FromConfigFile`: the `rootDirectory`
 argument, else the configuration `root` key, else the configuration file's folder. For a job built by `ForInputs` or
@@ -205,7 +229,11 @@ argument, else the configuration `root` key, else the configuration file's folde
 - **Target frameworks**: `net10.0` and `net11.0`; the public surface is identical on both. The library is
   package-ready (`DemaConsulting.DictionaryMark.Core`) and is currently shipped inside the DictionaryMark tool package
   only.
-- **Platform**: runs on Windows, Linux and macOS; the operating-system calls are isolated in the `RealPath` unit.
+- **Platform**: runs on Windows, Linux and macOS, each a platform requirement of the library
+  (`DictionaryMarkCore-Platform-Windows`, `-Ubuntu` and `-MacOS`) verified by the test results of the CI build on that
+  operating system, on .NET 10 and .NET 11 (`-DotNet10`, `-DotNet11`); the operating-system calls are isolated in the
+  `RealPath` unit. Paths are compared by the host rule: ignoring letter case on Windows and macOS and exactly elsewhere,
+  so two input files that differ only in letter case are both read on Linux.
 - **Thread safety**: all entry points are static and stateless; `ConfigFile`, `ConfigTable`, `FormattingSettings`,
   `TableJob`, `MarkdownOptions`, `FileAccessPolicy`, the entry types and the result types are immutable, so
   everything may be used from several threads. Concurrent jobs that write the same output file conflict; avoiding that
@@ -217,8 +245,10 @@ argument, else the configuration `root` key, else the configuration file's folde
   variables only to expand `${NAME}` references.
 - **PathResolver exceptions**: every problem with a path a user wrote is one exception type,
   `InvalidOperationException`, with stable message formats, so a caller handles all of them the same way.
-- **Input size**: no enforced limit on the number of files or entries; a judged input file is read up to 16 MiB.
+- **Input size**: no enforced limit on the number of files or entries; a judged input file is accepted up to 16 MiB
+  (at most one extra byte is read to detect a longer file).
 - **Output**: formatted Markdown is buffered in memory and written with `File.WriteAllText` (UTF-8 without byte order
   mark); missing parent folders of an output file are created by the generator.
-- **API documentation**: every public member must be documented (ApiMark `EnforceDocs=Public` with error severity),
-  and the snippets in `api-overview.md` must keep compiling when the API changes.
+- **API documentation**: every public member must be documented (CS1591 is an error under `GenerateDocumentationFile`
+  and `TreatWarningsAsErrors`; ApiMark `EnforceDocs=Public` with error severity is configured as well), and the
+  snippets in `api-overview.md` must keep compiling when the API changes.

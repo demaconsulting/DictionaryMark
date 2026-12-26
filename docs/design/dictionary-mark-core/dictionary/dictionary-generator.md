@@ -20,40 +20,18 @@ the result is shown.
 
 #### Data Model
 
-N/A - static class with no instance state. The unit returns these public, immutable result types (all
-constructors are internal, so only the generator creates them):
+N/A - static class with no instance state. The unit returns the public, immutable result types
+`GenerationResult`, `JobResult`, `GenerationError` and `GenerationErrorKind`, which are documented as supporting types
+of the Dictionary subsystem (see *Dictionary Design*, *Supporting types*). Their constructors are internal, so only the
+generator creates them. How the generator fills them:
 
-**GenerationResult**: The outcome of `Generate`.
-
-- `Jobs`: `IReadOnlyList<JobResult>` — one result per job, in the order the jobs were given; every job ran.
-- `Errors`: `IReadOnlyList<GenerationError>` — the run-level errors (`NoJobs`, or the `JobsFailed` summary).
-- `AllErrors`: `IReadOnlyList<GenerationError>` — the errors of each job in job order, then the run-level errors;
-  computed once in the constructor.
-- `Succeeded`: `bool` — `true` when there is no run-level error and every job succeeded.
-
-**JobResult**: The outcome of one job.
-
-- `Job`: `TableJob` — the job that ran.
-- `Markdown`: `string?` — the generated Markdown, set whether or not the job has an output file; `null` when the
-  job failed.
-- `OutputWritten`: `bool` — `true` when the Markdown was written to `Job.OutputFile`; `false` for a job without
-  an output file and for a failed job.
-- `Errors`: `IReadOnlyList<GenerationError>` — the errors that stopped the job, in the order found; usually one,
-  but a `Conflict` failure reports every conflict.
-- `Succeeded`: `bool` — `Errors.Count == 0`.
-
-**GenerationError**: One problem of a job or of the run.
-
-- `Kind`: `GenerationErrorKind` — what went wrong; callers branch on it, never on the message text.
-- `Message`: `string` — a complete English sentence without any `Error:` or job prefix.
-- `JobLabel`: `string?` — the job's `TableJob.Label` (`table job {n} ('{output}')`), or `null` for a job without
-  a label and for a run-level error.
-- `ToString()` — `Error: {JobLabel}: {Message}`, or `Error: {Message}` without a label; exactly the line the
-  `dictionarymark` tool prints.
-
-**GenerationErrorKind**: `NoJobs` and `JobsFailed` (run-level), and `NoInputs`, `InvalidPattern`,
-`InputNotFound`, `FileAccessDenied`, `ReadFailed`, `InvalidDictionary`, `Conflict` and `OutputFailed` (job-level).
-New values may be added later, so callers treat an unknown value as a generic failure.
+- `GenerationResult.Jobs` holds one `JobResult` per job, in the order the jobs were given; `GenerationResult.Errors`
+  holds the run-level errors (`NoJobs`, or the `JobsFailed` summary).
+- `JobResult.Markdown` is set whether or not the job has an output file, and is `null` when the job failed;
+  `JobResult.OutputWritten` is `true` only when the Markdown was written to `Job.OutputFile`; `JobResult.Errors` holds
+  the errors that stopped the job (usually one, but a `Conflict` failure reports every conflict).
+- `GenerationError.JobLabel` is the job's `TableJob.Label`, or `null` for a job without a label and for a run-level
+  error.
 
 **JobRun** *(private nested class)*: The job being run and the list of its errors; `Report(kind, text)` adds a
 `GenerationError` labeled with the job's label, so every step reports its errors the same way.
@@ -72,9 +50,11 @@ missing input. It never leaves the generator.
 - *Returns*: `GenerationResult`.
 - *Preconditions*: `jobs` and `fileAccess` are not null; `jobs` contains no null element.
 - *Postconditions*: Every job has run, in order, even after an earlier job failed. An empty job list gives the
-  run-level error `NoJobs` (`No input files found matching the specified patterns.`). When at least one job failed
-  and any job has an `Index` (it came from a configuration table), the run-level error `JobsFailed`
-  (`{failed} of {total} table jobs failed.`) follows the job errors.
+  run-level error `NoJobs` (`No input files found matching the specified patterns.`). When at least one
+  configuration-table job (a job with an `Index`) failed, the run-level error `JobsFailed`
+  (`{failed table jobs} of {table jobs} table jobs failed.`) follows the job errors. Both numbers count table jobs
+  only: a caller-built job without an index (a trusted job) is never counted, and its failure alone adds no summary.
+  The DictionaryMark tool never mixes the two kinds in one run, so its output is the same either way.
 
 **GenerateJob**: Runs one job.
 
@@ -83,6 +63,18 @@ missing input. It never leaves the generator.
 - *Preconditions*: Arguments are not null.
 - *Postconditions*: Either the job succeeded (`Markdown` set; the output file written when the job has one), or it
   failed at its first problem with at least one error and no output file was created or changed.
+
+**GenerateJob(job, fileAccess, hooks)** *(internal)*: The test seam behind the public `GenerateJob`, which calls it
+with `null` hooks; production code never supplies hooks.
+
+- *Parameters*: `TableJob job`; `FileAccessPolicy fileAccess`; `FileOpenHooks? hooks` — the internal seams around
+  each judged open of the Files subsystem (see *FileReferenceResolver Design*).
+- *Returns*: `JobResult`, exactly as the public overload.
+- *Postconditions*: The hooks are passed to the job's `FileReferenceResolver` (`new FileReferenceResolver(options,
+  hooks)`), so they act only on judged inputs; a fully trusted job has no resolver and ignores them. This lets the
+  test projects prove deterministically, without timing, that the bytes the policy approved on the open handle are
+  the bytes that are parsed, even when the file is changed by name after the open. It is reachable only through
+  `InternalsVisibleTo` of the library's own test project.
 
 Processing steps (private `RunJob`, which stops at the first problem):
 
@@ -115,22 +107,26 @@ normalized path with `Directory.CreateDirectory` and writes the file with `File.
 may be a root folder, the configuration file's folder, or a folder the caller chose; the generator does not
 distinguish them.
 
-**ResolveInputs** *(private)*: Resolves a job's input patterns to the sorted (ordinal, case-insensitive),
-deduplicated list of full file paths to read, and the map (case-insensitive) from each file that a judged pattern
-named to the text to show for it. Each pattern is first expanded with
+**ResolveInputs** *(private)*: Resolves a job's input patterns to the sorted (`PathResolver.SortPaths`: case-insensitive
+ordinal order, exact ordinal order breaking ties), deduplicated list of full file paths to read, and the map from each
+file that a judged pattern named to the text to show for it. The file set and the map compare paths by the host
+letter-case rule (`PathResolver.PathComparer`): two files that differ only in letter case are one file on Windows and
+macOS and two files elsewhere, so on Linux both are loaded and neither is silently dropped. The same comparer selects
+each file's entries for formatting (by `Source`). Each pattern is first expanded with
 `PathResolver.ExpandEnvironmentVariables(pattern, "glossary path")` (an undefined variable becomes
 `InvalidPatternException`); it is judged when `job.IsJudged(expanded)` is true. A trusted pattern goes to
-`GlobMatcher.Resolve`, which requires each literal file to exist. A judged pattern is untrusted content: it is
-rooted with `PathResolver.Combine(pattern, job.BaseDirectory, "glossary path")`; one without `*` or `?` is a
-literal input, which is only normalized with `Path.GetFullPath` (text arithmetic) and never looked up, because the
-resolver applies the policy before it looks for the file and reports a missing file as not found; its text is the
-pattern as written (`FileReferenceException.Printable`). The others are real wildcard patterns, which have already
-passed `CheckPatterns` and are each resolved on their own with `GlobMatcher.Resolve([pattern], base)` (one call
-per pattern, so the matches can be attributed to it); the text of a match is `ShownMatch`: the match relative to
-the job's base directory with `/` separators, or the full match path when the expanded pattern is itself rooted
-(the author already wrote that prefix). When two judged patterns reach the same file the first one's text is kept.
-Listing the folders of a judged wildcard pattern is the one access made for untrusted content outside the
-resolver. A file reached by both a trusted and a judged pattern is judged.
+`GlobMatcher.Resolve`, which requires each literal file to exist. A judged pattern is untrusted content: it is rooted
+with `PathResolver.Combine(pattern, job.BaseDirectory, "glossary path")`; one without `*` and without `?` is a literal
+input, which is only normalized with `Path.GetFullPath` (text arithmetic) and never looked up, because the resolver
+applies the policy before it looks for the file and reports a missing file as not found; its text is the pattern as
+written (`FileReferenceException.Printable`). The others (any pattern that contains `*` or `?`) are handled as wildcard
+patterns, which have already passed `CheckPatterns` and are each resolved on their own with
+`GlobMatcher.Resolve([pattern], base)`; the matcher treats only `*` and `**` as wildcards and compares `?` as a literal
+character (see *GlobMatcher Design*) (one call per pattern, so the matches can be attributed to it); the text of a match
+is `ShownMatch`: the match relative to the job's base directory with `/` separators, or the full match path when the
+expanded pattern is itself rooted (the author already wrote that prefix). When two judged patterns reach the same file
+the first one's text is kept. Listing the folders of a judged wildcard pattern is the one access made for untrusted
+content outside the resolver. A file reached by both a trusted and a judged pattern is judged.
 
 **CheckPatterns** *(private)*: For a job with judged paths, roots each judged input pattern with
 `PathResolver.Combine(pattern, job.BaseDirectoryText, "glossary path")` (rooted at the base directory's text
@@ -186,7 +182,7 @@ Mapping of failures to error kinds (messages shown without the label):
 | Undefined variable, malformed or overlong output path | `OutputFailed` | the `PathResolver` message |
 | Other refusal of a judged output | `OutputFailed` | `Failed to write output file '{file}': {message}` |
 | Folder creation or write fails | `OutputFailed` | `Failed to write output file '{file}': {message}` |
-| A job failed and any job has an index (run-level) | `JobsFailed` | `{failed} of {total} table jobs failed.` |
+| A table job failed; counts table jobs only (run-level) | `JobsFailed` | `{failed} of {total} table jobs failed.` |
 
 "Other refusal" means a `FileReferenceException` whose failure kind is not a policy denial: a never-list path, a file
 that is not a regular file, a file larger than 16 MiB, or a file that cannot be opened. A path-validation exception is
@@ -204,13 +200,17 @@ trusted paths keep their full paths, exactly as before the library existed. For 
 #### Dependencies
 
 - **TableJob** — Configuration subsystem; one job's inputs, output, base directory, trust model, label and options.
+- **GenerationResult**, **JobResult**, **GenerationError**, **GenerationErrorKind** — Dictionary subsystem supporting
+  types; the results and errors the generator returns.
+- **FileOpenHooks** — Files subsystem (internal); the test seams of the internal `GenerateJob` overload.
 - **FileAccessPolicy** — Files subsystem; the policy given by the caller, passed to the resolver.
 - **FileReferenceResolver**, **FileReferenceOptions**, **FileReference**, **FileReferenceException** — Files
   subsystem (internal); read and judge the judged input files and check the judged output path.
 - **GlobMatcher** — Paths subsystem (internal); resolves the trusted patterns and the judged wildcard patterns to
   file paths.
-- **PathResolver** — Paths subsystem; expands and roots the patterns and the output path, and classifies
-  path-validation exceptions (`Combine` and `IsInvalidPathException` are internal members).
+- **PathResolver** — Paths subsystem; expands and roots the patterns and the output path, classifies
+  path-validation exceptions, and provides the host letter-case comparer and sort order of the input files
+  (`Combine`, `IsInvalidPathException`, `PathComparer` and `SortPaths` are internal members).
 - **YamlDictionaryLoader** — Dictionary subsystem unit; loads the entries of each file.
 - **ConflictDetector** — Dictionary subsystem unit; detects term conflicts across the loaded entries.
 - **MarkdownFormatter** — Dictionary subsystem unit; formats the entries as a Markdown string.

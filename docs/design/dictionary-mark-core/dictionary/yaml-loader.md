@@ -31,8 +31,9 @@ N/A - static class with no instance state.
 `definition` is required for every approved term, regardless of `visible`: a plain-string value must
 be non-empty, and an object value must have a non-empty `definition`. Null values and missing or
 empty definitions are errors naming the term and file. `pos` is one string or a list drawn from
-`noun`, `verb`, `adjective`, `adverb` and `proper-noun` (case-insensitive); `variants` is a list of
-strings (whitespace-normalized, de-duplicated case-insensitively); `visible` is a boolean or the
+`noun`, `verb`, `adjective`, `adverb` and `proper-noun` (case-insensitive); `variants` is one string
+(a single variant) or a list of strings (whitespace-normalized, de-duplicated case-insensitively), and
+any other value is an error whose message says it must be `a string or a list of strings`; `visible` is a boolean or the
 strings `true`/`false`. Unknown keys are errors.
 
 **LoadDeprecated**: Same structure for deprecated terms: each value must be an object with a

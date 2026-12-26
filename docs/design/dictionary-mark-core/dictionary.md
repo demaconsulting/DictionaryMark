@@ -15,9 +15,12 @@ It also defines these public supporting types:
   source), `DeprecatedEntry` (deprecated term with replacement), `MarkdownOptions` (formatter options with
   init-only properties), and the enums `OutputFormat`, `InputKind` and `SortOrder`.
 - Results: `GenerationResult`, `JobResult`, `GenerationError` and the enum `GenerationErrorKind`, the outcome of
-  generation returned as data (see *DictionaryGenerator Design*).
-- Errors: `DictionaryFormatException`, the single exception for an invalid dictionary file (see
-  *YamlDictionaryLoader Design*).
+  generation returned as data (see *Supporting types* below).
+- Errors: `DictionaryFormatException`, the single exception for an invalid dictionary file (see *Supporting types*
+  below).
+
+These public types are modeled as supporting data types of the subsystem; they have no design document of their own
+and are described in *Supporting types*.
 
 The boundary spans everything from resolving the input paths of a job through writing or returning the final
 Markdown. The subsystem never writes to the console: it returns the Markdown and the errors to its caller.
@@ -31,7 +34,8 @@ Markdown. The subsystem never writes to the console: it returns the Markdown and
 - *Contract*: `Generate(IReadOnlyList<TableJob> jobs, FileAccessPolicy fileAccess)` runs every job in order and
   returns a `GenerationResult`; `GenerateJob(TableJob job, FileAccessPolicy fileAccess)` runs one job and returns
   a `JobResult`. Each job returns its Markdown (and writes it to its output file when it has one, creating missing
-  parent folders), or stops at its first problem and returns its errors; the remaining jobs still run.
+  parent folders), or stops at its first problem and returns its errors; the remaining jobs still run. When any
+  configuration-table job failed, a run-level `JobsFailed` error follows, counting table jobs only.
 - *Constraints*: Throws only `ArgumentNullException` (null argument) and `ArgumentException` (a null job). A job
   that fails writes no output file. Concurrent jobs that write the same output file race; avoiding that is the
   caller's responsibility.
@@ -56,7 +60,8 @@ with entries directly.
   `Alphabetical`; `InputKind` is `Terms` (default) or `Deprecated`; `MarkdownOptions` holds the effective
   formatting of one job, including `ColumnWidths`.
 - *Constraints*: Immutable after initialization; `MarkdownOptions.ColumnWidths` keeps a read-only copy of the list it
-  is given.
+  is given; each width must be positive when the table format is used (`MarkdownFormatter` throws
+  `ArgumentException` otherwise).
 
 **TableJob**: One generation job from the Configuration subsystem.
 
@@ -84,7 +89,8 @@ with entries directly.
   trusted patterns and the judged wildcard patterns to files
 - *Contract*: see *PathResolver Design* and *GlobMatcher Design*
 - *Constraints*: `GlobMatcher.Resolve` throws `InvalidOperationException` when a pattern matches nothing, a literal
-  path does not exist, or a variable is undefined.
+  path does not exist, or a variable is undefined. The wildcards are `*` and `**`; `?` is matched as a literal
+  character. Resolved files are compared by the host letter-case rule (`PathResolver.PathComparer`).
 
 **YamlDotNet**: OTS YAML parsing library.
 
@@ -116,9 +122,21 @@ each job (`GenerateJob`) in five steps:
 Each failure becomes a `GenerationError` with a `GenerationErrorKind` and the job's label; the internal
 `FileReferenceException` failure kinds of the Files subsystem are mapped to `FileAccessDenied`, `InvalidPattern`,
 `ReadFailed` or `OutputFailed` in one place (`DescribeRefusal`). A judged path is named in its messages as written,
-never by its absolute host path. When any job failed and the jobs came from configuration tables, a run-level
-`JobsFailed` summary `{failed} of {total} table jobs failed.` follows the job errors (see *DictionaryGenerator
-Design* for the full mapping).
+never by its absolute host path. When any configuration-table job (a job with an index) failed, a run-level
+`JobsFailed` summary `{failed table jobs} of {table jobs} table jobs failed.` follows the job errors; a caller-built
+job without an index is not counted in either number (see *DictionaryGenerator Design* for the full mapping).
+
+Messages about paths fall into two classes:
+
+- **Judged paths** (every path of a configuration-table job, and a relative path that a configuration `root` key
+  moves) are named as written, never by their absolute host path. This holds for every message class: a denied or
+  never-list input or output, an input that is not found, invalid YAML in an input, a conflict between two inputs, an
+  input that cannot be read, and an output that cannot be written. A literal input is shown as the pattern was
+  written, a glob match relative to the job's base directory (in full when the pattern itself is absolute), and an
+  output as written. The generator rebuilds the refusal text and replaces each judged full path in loader, conflict
+  and I/O messages by its shown text.
+- **Trusted paths** (the paths of a job a caller built for its own paths) keep their full paths in every message,
+  because the caller already knows them.
 
 ```mermaid
 flowchart LR
@@ -134,10 +152,65 @@ flowchart LR
 `MarkdownOptions.ColumnWidths` holds one positive weight per table column, or `null`. Without widths the separator
 is the fixed `| :--- | :--- |` row, so default output is unchanged. With widths, each column gets
 `max(3, round_half_up(weight * 100 / total))` dashes after the `:` alignment marker (see *MarkdownFormatter
-Design*).
+Design*). A deprecated table always takes 3 weights (term, use, where). When at least one entry has a `where` value,
+all three columns are shown and all three weights are used; otherwise the Where column is dropped and the first two
+weights are rescaled over their own total (for example `20,30,50` gives 20, 30 and 50 dashes with the Where column and
+40 and 60 without it). Zero or negative widths are rejected with `ArgumentException` (by `TableJob.Create` for a job,
+and by `MarkdownFormatter` for a direct caller); bullet output ignores the widths.
 
 #### Rich entries and deprecated terms
 
 An approved-term entry is a definition string or an object with `definition` (required, non-empty, regardless of
-`visible`), `pos`, `variants` and `visible`. A deprecated-term entry is an object with a required `use` and an
-optional `where`. `DeprecatedEntry` and `InputKind` model the deprecated kind and its selection.
+`visible`), `pos`, `variants` (one string or a list of strings) and `visible`. A deprecated-term entry is an object with
+a required `use` and an optional `where`. `DeprecatedEntry` and `InputKind` model the deprecated kind and its selection.
+
+#### Supporting types
+
+These public types have no design document of their own; they are modeled as supporting data types of the
+Dictionary subsystem. The four result types are immutable, their constructors are internal (only
+`DictionaryGenerator` creates them), and they are safe to share between threads.
+
+**GenerationResult** (sealed class): the outcome of `DictionaryGenerator.Generate`.
+
+- `Jobs`: `IReadOnlyList<JobResult>` — one result per job, in the order the jobs were given; every job ran.
+- `Errors`: `IReadOnlyList<GenerationError>` — the run-level errors (`NoJobs`, or the `JobsFailed` summary).
+- `AllErrors`: `IReadOnlyList<GenerationError>` — the errors of each job in job order, then the run-level errors;
+  computed once in the constructor.
+- `Succeeded`: `bool` — `true` when there is no run-level error and every job succeeded.
+- Invariants: the lists are copies and never null.
+
+**JobResult** (sealed class): the outcome of one job.
+
+- `Job`: `TableJob` — the job that ran.
+- `Markdown`: `string?` — the generated Markdown, set whether or not the job has an output file; `null` when the job
+  failed.
+- `OutputWritten`: `bool` — `true` when the Markdown was written to `Job.OutputFile`; `false` for a job without an
+  output file and for a failed job.
+- `Errors`: `IReadOnlyList<GenerationError>` — the errors that stopped the job, in the order found; usually one, but a
+  `Conflict` failure reports every conflict.
+- `Succeeded`: `bool` — `Errors.Count == 0`.
+- Invariants: `Job` and `Errors` are never null; a failed job has no Markdown and wrote no output.
+
+**GenerationError** (sealed class): one problem of a job or of the run.
+
+- `Kind`: `GenerationErrorKind` — what went wrong; callers branch on it, never on the message text.
+- `Message`: `string` — a complete English sentence without any `Error:` or job prefix; never null.
+- `JobLabel`: `string?` — the job's `TableJob.Label` (`table job {n} ('{output}')`), or `null` for a job without a
+  label and for a run-level error.
+- `ToString()` — `Error: {JobLabel}: {Message}`, or `Error: {Message}` without a label; exactly the line the
+  `dictionarymark` tool prints.
+
+**GenerationErrorKind** (enum): `NoJobs` and `JobsFailed` (run-level), and `NoInputs`, `InvalidPattern`,
+`InputNotFound`, `FileAccessDenied`, `ReadFailed`, `InvalidDictionary`, `Conflict` and `OutputFailed` (job-level).
+New values may be added later, so callers treat an unknown value as a generic failure. *DictionaryGenerator Design*
+gives the mapping from each failure to its kind.
+
+**DictionaryFormatException** (sealed class, derives from `FormatException`): the single exception for every content
+problem of a dictionary file, thrown by `YamlDictionaryLoader`, so a caller tells "the file is wrong" apart from "the
+file cannot be read" with one `catch`.
+
+- `FilePath`: `string?` — the full path of the file, when known.
+- Constructors: the three standard exception constructors, and `DictionaryFormatException(string? message,
+  string? filePath, Exception? innerException = null)`, which the loader uses. For a YAML syntax error the inner
+  exception is the parser's exception, so no YamlDotNet type crosses the public API.
+- Invariants: immutable after construction.

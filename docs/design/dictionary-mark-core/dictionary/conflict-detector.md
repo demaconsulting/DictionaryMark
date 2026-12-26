@@ -4,18 +4,22 @@
 
 #### Purpose
 
-`ConflictDetector.Detect` groups approved entries by term (case-insensitive, after whitespace
-normalization) and orders each group by source path (ordinal) so the result does not depend on input
-order. It compares the first entry of each group with the others: any difference in `definition`
-(ordinal), `pos` (set), `variants` (case-insensitive set) or `visible` is a conflict. Identical
-duplicates collapse. Deprecated entries are grouped the same way and compared on `use` and `where`.
-Approved-versus-deprecated conflicts are not checked here (Ste100Mark enforces them). There is no
-override precedence. `ConflictDetector` is a public static class of the library; it is pure and
-thread-safe.
+`ConflictDetector.Detect` groups approved entries by a normalized term key and orders each group by source path
+(ordinal) so the result does not depend on input order. The key is the term with leading and trailing whitespace trimmed
+and every run of internal whitespace collapsed to one space, compared case-insensitively
+(`StringComparer.OrdinalIgnoreCase`), so `API  Key`, ` api key` and `API Key` are one term. This is the normalization
+`YamlDictionaryLoader` applies to the terms it loads, so entries that a library caller builds directly are compared
+exactly like loaded ones. It compares the first entry of each group with the others: any difference in `definition`
+(ordinal), `pos` (set), `variants` (case-insensitive set) or `visible` is a conflict. Identical duplicates collapse. A
+message names the term as written in the first entry of its group (after the ordering by source). Deprecated entries are
+grouped by the same normalized key, separately from the approved entries, and compared on `use` and `where`.
+Approved-versus-deprecated conflicts are not checked here (Ste100Mark enforces them). There is no override precedence.
+`ConflictDetector` is a public static class of the library; it is pure and thread-safe.
 
 #### Data Model
 
-N/A - static class with no instance state.
+N/A - static class with no instance state. The private `NormalizeTerm` (trim, then collapse each
+whitespace run to one space with a source-generated regular expression) produces the grouping key.
 
 #### Key Methods
 

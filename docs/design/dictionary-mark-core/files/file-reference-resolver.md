@@ -32,8 +32,10 @@ open.
 
 The unit's behavior is specified by the `DictionaryMarkCore-FileReferenceResolver-*` requirements (`Candidates`,
 `PathText`, `MissingFiles`, `PolicyEvaluation`, `NetworkTarget`, `RaceFree`, `RealPathUnavailable`, `RegularFile`,
-`Reading`, `Limits`, `Cache`, `Failures`, and `OutputPath`) in
-`docs/reqstream/dictionary-mark-core/files/file-reference-resolver.yaml`.
+`Reading`, `Limits`, the cache requirements `Cache`, `CacheSameFullPath`, `CacheCaseDistinct` and `CacheNoReread`,
+`Failures`, the output requirements `OutputPath`, `OutputArguments`, `OutputPathText`, `OutputPolicyFirst`,
+`OutputExistingEntry`, `OutputMissingRealPath`, `OutputNetworkTarget`, `OutputRealPathUnavailable` and
+`OutputRealPathPolicy`, and `PatternText`) in `docs/reqstream/dictionary-mark-core/files/file-reference-resolver.yaml`.
 
 The whole unit is internal to the library: a caller of the public API reaches it only through
 `DictionaryGenerator`, which creates the resolver, and sees its refusals only as `GenerationError` values.
@@ -65,17 +67,22 @@ boundary.
 **`FileReferenceResolver`** is created for one operation (one job) with the options and (internally) the
 `FileOpenHooks` test seams. It holds the outcome of every key that was looked up (a file, a remembered failure, or a
 miss) and the real location of every trusted folder a policy compares against, captured on first use. Both caches,
-and the anchor locations of each pre-open snapshot, are keyed by the path as written compared exactly
-(`RealPath.KeyComparer`, ordinal on every platform), because whether a folder is case-sensitive cannot be told: on a
-case-sensitive folder `.../Allowed/a.txt` and `.../allowed/a.txt` are two files and never share an entry, and on a
-case-insensitive folder another spelling of the same file is only an extra entry, opened and judged on its own.
+and the anchor locations of each pre-open snapshot, are keyed by the key (the full path as written, with separators
+unified and `.` and `..` collapsed, links not resolved) compared exactly (`RealPath.KeyComparer`, ordinal on every
+platform). The equivalence rule of the cache is therefore: spellings that normalize to the same full path (a relative
+and an absolute spelling, `.` and `..` segments, repeated or mixed separators) are one entry and are opened at most
+once per resolver; spellings that differ in letter case are separate entries on every platform, because whether a
+folder is case-sensitive cannot be told: on a case-sensitive folder `.../Allowed/a.txt` and `.../allowed/a.txt` are
+two files and never share an entry, and on a case-insensitive folder another spelling of the same file is only an extra
+entry, opened and judged on its own. A new resolver starts with empty caches.
 **It is not thread-safe**: one instance per operation. A candidate (private record `Candidate`) carries its `Key` and
 its `Origin` (the base directory).
 
 **Invariants**: no byte of a file is read before the policy (when it needs the real path) allowed the open handle; the
 bytes come from the handle the policy was asked about; a key is opened at most once per instance except after a
-policy denial (a denial is not cached, so the policy is asked again); no more than `MaxFileBytes` bytes are read of any
-file; `CheckOutputPath` creates, writes and reads nothing and caches nothing.
+policy denial (a denial is not cached, so the policy is asked again); at most `MaxFileBytes + 1` bytes are read of any
+file and no more than `MaxFileBytes` bytes are ever returned (the one extra byte only proves that the file is longer
+than the limit); `CheckOutputPath` creates, writes and reads nothing and caches nothing.
 
 #### Key Methods
 
@@ -104,8 +111,12 @@ file; `CheckOutputPath` creates, writes and reads nothing and caches nothing.
   pre-open snapshot) and asks the policy. An exception other than `OperationCanceledException`, or a `null` decision,
   is a denial with the reason `the file-access policy failed`; a denial throws `AccessDenied` with the policy's name,
   reason and hint and both paths.
-- `ReadBounded` (internal static) - checks a reported length first, then reads in 8 KiB chunks and stops as soon as
-  the running length exceeds the limit.
+- `ReadBounded` (internal static) - checks a reported length first (a file whose reported length exceeds the limit is
+  `TooLarge` without reading), then reads with an 8 KiB buffer, asking each read for at most
+  `min(8 KiB, MaxFileBytes + 1 - bytes read so far)` bytes, so it reads at most `MaxFileBytes + 1` bytes in total. When
+  the total exceeds `MaxFileBytes` it stops and reports `TooLarge`: the extra byte proves that the file is longer than
+  the limit, which a stream that does not report its length (or that keeps growing) requires. A stream that never ends
+  is therefore stopped after `MaxFileBytes + 1` bytes.
 - `CheckOutputPath(path)` (DictionaryMark addition) - applies the read checks in the read order without reading:
   (1) the text rules; (2) the candidate (full path and Windows device names); (3) `policy.PreCheck`; (4) the pre-open
   snapshot; (5) the open: "not found" means the output does not exist yet **only when no directory entry exists at

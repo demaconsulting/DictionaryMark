@@ -37,7 +37,12 @@ cannot be raced by another process that changes the directory tree. Whatever the
 network paths (UNC and `//host`), device paths (on Windows also a path with a reserved device name such as `NUL`,
 `CON`, `COM1` or `NUL.txt` in any component), alternate data streams and any other colon outside a Windows drive,
 control characters, and anything that is not a regular file (a directory, a device, a named pipe, opened without
-blocking on Linux and macOS), and it reads at most `MaxFileBytes` (16 MiB by default) of a file.
+blocking on Linux and macOS), and it accepts at most `MaxFileBytes` (16 MiB by default) of a file, reading at most
+`MaxFileBytes + 1` bytes (the extra byte proves that a longer file is too large). A file that cannot be opened or read
+is reported as unreadable (`CannotRead`), never as missing: only a path at which no file exists is a miss. No regular
+file is endless, and devices and named pipes are refused as not regular files before any byte is read, so a stream that
+never ends cannot reach a judged read through the subsystem; the bound on such a stream is a property of the
+resolver's bounded read (see *FileReferenceResolver Design*).
 
 On Windows, `FileReferenceResolver` also refuses, under every policy, a file whose path as written is local but whose
 opened file lies on a network share (a symbolic link to a UNC target); a path the host itself placed on a mapped
@@ -53,6 +58,12 @@ letter case is outside that root on a case-sensitive folder, and a root named in
 case-insensitive folder still contains its files. Every cache keyed by a path (the resolver's outcomes and captured
 folder locations) compares exactly on every platform, so two paths that differ only in letter case never share an
 entry. No case sensitivity is detected.
+
+Cache rule (one resolver, so one job): every spelling of a reference that normalizes to the same full path (relative
+or absolute, with `.` or `..` segments, with repeated or mixed separators) is one cache entry, so the file is opened
+and read at most once per resolver; a path at which no file exists and a remembered failure are cached the same way.
+Spellings that differ only in letter case are separate entries on every platform, each opened and judged on its own.
+A new resolver (the next job) reads the file again.
 
 ### Interfaces
 
@@ -75,8 +86,10 @@ entry. No case sensitivity is detected.
 - *Contract*: `FileAccessPolicy.AllowAll`, `FileAccessPolicy.NoSymlinks`, `FileAccessPolicy.UnderRoots(folders)`
   (`params string[]` and `IEnumerable<string>` overloads), `FileAccessPolicy.Combine(policies)`; `Name` (and
   `ToString()`) gives `any`, `roots`, `no-symlinks` or `roots+no-symlinks`.
-- *Constraints*: immutable and thread-safe; `UnderRoots` captures the real location of each folder when it is
-  created, so the folders must exist before the jobs run; the decision method `Check` is internal.
+- *Constraints*: immutable and thread-safe; `UnderRoots` rejects a null, empty or invalid folder when it is created,
+  and captures the real location of each folder then, so the folders must exist before the jobs run: a folder that
+  does not exist yet is accepted but allows no file (fail closed), even if it is created later; the decision method
+  `Check` is internal.
 
 **Operating system**: consumed by the `RealPath` unit only - `kernel32.dll` on Windows, the C library and
 `/proc/self/fd` on Linux, and the C library (`proc_pidfdinfo` and `realpath`) on macOS.

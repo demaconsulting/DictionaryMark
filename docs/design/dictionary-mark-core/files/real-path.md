@@ -57,7 +57,11 @@ folder, a macOS volume and a Linux folder can each be either). The unit is state
   namespace (`\\.\`, `\\?\`) is a UNC path, and so is `\\?\UNC\`; an ordinary extended-length drive path (`\\?\Z:\`)
   is classified by its drive; a path on a drive whose `DriveInfo.DriveType` is `Network` (a mapped
   network drive) is a network location too, so a host working on `Z:\` keeps working; a drive that cannot be asked is
-  treated as local. A mapped drive cannot be created on CI, so that branch is covered by review only.
+  treated as local. The classification is in an internal overload
+  `IsNetworkLocation(string fullPath, Func<string, DriveType> driveTypeOf)`, which asks the given probe for the drive
+  type of the path's root; the production method delegates to it with `root => new DriveInfo(root).DriveType`. A
+  mapped drive cannot be created on CI, so the mapped-drive branch is tested through the overload with a probe that
+  stands in for `DriveInfo` (it reports `Network` or `Fixed` for the drive).
 - `IsWindowsDeviceNamespace` - pure text: the path starts with `\\.\`, `\\?\` or `\??\` (either slash).
 - `IsOrdinaryExtendedPath` - pure text: `\\?\` followed by a drive (`\\?\C:` or `\\?\C:\...`) or a volume GUID
   (`\\?\Volume{GUID}` or `\\?\Volume{GUID}\...`, the GUID in the 36-character form); the one rule the resolver uses to

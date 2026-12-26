@@ -15,13 +15,14 @@ instead.
 so that a caller resolves its own paths with the same rules as the jobs: for example a trusted root folder
 (`ResolveExistingDirectory`), a configuration file path (`ResolvePath`), or a root taken from untrusted text without
 probing it (`ResolveDirectory`), and so that it can refuse `${VAR}` in untrusted text without reading the environment
-(`ContainsEnvironmentReference`). Five members are public; `Combine` and `IsInvalidPathException` are internal helpers
-used only inside the library.
+(`ContainsEnvironmentReference`). Five members are public; `Combine`, `IsInvalidPathException`, `PathComparer` and
+`SortPaths` are internal helpers used only inside the library.
 
 #### Data Model
 
-N/A - static class with no instance state. The only static data is the source-generated regular expression
-`\$\{([A-Za-z_][A-Za-z0-9_]*)\}` shared by expansion and detection.
+N/A - static class with no instance state. The static data is the source-generated regular expression
+`\$\{([A-Za-z_][A-Za-z0-9_]*)\}` shared by expansion and detection, and the immutable comparer `PathComparer`, chosen
+once for the host operating system.
 
 #### Key Methods
 
@@ -31,9 +32,11 @@ N/A - static class with no instance state. The only static data is the source-ge
   for example `glossary path`, `output path`, `config file path`, `--root option` or `root key`.
 - *Returns*: `string` — the expanded path.
 - *Preconditions*: Arguments are not null.
-- *Postconditions*: No `${NAME}` reference remains. NAME must match `[A-Za-z_][A-Za-z0-9_]*`; other `$` text is
-  unchanged. Expansion happens once; a value containing `${...}` is not expanded again. The process environment is
-  read at call time. This is not `Environment.ExpandEnvironmentVariables`, which expands `%NAME%`.
+- *Postconditions*: Every `${NAME}` reference that was in the input text is replaced by the value of that variable.
+  Values are inserted literally and are not expanded again (expansion is a single pass), so the result may still
+  contain `${...}` text when a variable's value itself contains it. NAME must match `[A-Za-z_][A-Za-z0-9_]*`; other `$`
+  text is unchanged. The process environment is read at call time. This is not `Environment.ExpandEnvironmentVariables`,
+  which expands `%NAME%`.
 
 **ContainsEnvironmentReference** *(public)*: Reports whether a path contains a `${NAME}` reference.
 
@@ -60,8 +63,10 @@ configuration file's `root` key.
 - *Postconditions*: No file-system access was made.
 
 Algorithm: compute `Combine`; reject the result if it contains `*` or `?`, because a root becomes the literal prefix of
-every rooted glob and a wildcard would corrupt the split between the literal base directory and the wildcard
-remainder; normalize. The folder is never probed; the file-access checks judge the paths the jobs reach through it.
+every rooted glob and `GlobMatcher` splits a pattern at the first `*` or `?`, so either character would corrupt the
+split between the literal base directory and the pattern remainder (the matcher itself treats only `*` and `**` as
+wildcards and compares `?` literally, but the split is made on both); normalize. The folder is never probed; the
+file-access checks judge the paths the jobs reach through it.
 
 **ResolveExistingDirectory** *(public)*: Resolves a trusted directory that must exist (for the DictionaryMark tool,
 `--root`).
@@ -81,6 +86,16 @@ is the only member that touches the file system.
 - *Postconditions*: Only `path` is expanded; `baseDirectory` is used literally, so an already resolved root is never
   expanded a second time. Segments are not normalized, because normalizing a glob would change its meaning (for
   example collapsing `**/..`) and normalization can hide a never-list path.
+
+**PathComparer** *(internal)*: The `StringComparer` that decides whether two full paths name the same file on this
+host: `StringComparer.OrdinalIgnoreCase` on Windows and macOS, whose default file systems ignore letter case, and
+`StringComparer.Ordinal` elsewhere. `GlobMatcher` and `DictionaryGenerator` use it for every set of resolved files, so
+two files on Linux whose names differ only in letter case are never merged. It is the same host rule that `RealPath`
+uses to compare paths.
+
+**SortPaths** *(internal)*: Sorts full paths with `StringComparer.OrdinalIgnoreCase` and then `StringComparer.Ordinal`
+as the tie-break, so every file list has the same order on every platform and two case-distinct files have a
+deterministic order. Pure.
 
 **IsInvalidPathException** *(internal)*: Returns `true` for `ArgumentException` (other than `ArgumentNullException`),
 `NotSupportedException` and `PathTooLongException`. This is the single definition of a path-validation exception.
@@ -116,10 +131,11 @@ N/A - uses only .NET base class library path, regular-expression and environment
 
 #### Callers
 
-- **GlobMatcher.Resolve** — `Combine` for every input pattern (description `glossary path`).
+- **GlobMatcher.Resolve** — `Combine` for every input pattern (description `glossary path`); `GlobMatcher` also uses
+  `PathComparer` and `SortPaths` for its results.
 - **DictionaryGenerator.GenerateJob** — `ExpandEnvironmentVariables` and `Combine` for the input patterns,
-  `Combine`, `ResolvePath` and `ExpandEnvironmentVariables` for the output file (description `output path`), and
-  `IsInvalidPathException` in its exception filters.
+  `Combine`, `ResolvePath` and `ExpandEnvironmentVariables` for the output file (description `output path`),
+  `IsInvalidPathException` in its exception filters, and `PathComparer` and `SortPaths` for a job's input files.
 - **ConfigFile.Load** — `ResolveDirectory` and `Combine` for the `root` key, `ContainsEnvironmentReference` for the
   root, input and output text when environment references are not allowed, and `IsInvalidPathException` for the
   configuration file path.

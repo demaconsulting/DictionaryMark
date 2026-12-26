@@ -9,8 +9,9 @@
 directory relative paths resolve against, which paths the file-access policy judges, and how to format the output.
 A caller builds a trusted job from its own paths with `ForInputs`, one job per table of a configuration file with
 `FromConfigFile`, or any job with `Create`. `TableJob` is the single place where the formatting precedence (the
-layers given, highest first, then the built-in defaults) is applied and where the column-width count is checked
-against the effective table shape, so every job is validated the same way regardless of where it came from.
+layers given, highest first, then the built-in defaults) is applied and where the column widths are checked against
+the effective table shape (their count, and that every width is positive), so every job is validated the same way
+regardless of where it came from.
 Instances are immutable and therefore thread-safe; paths are kept as written and `${VAR}` references in them are
 expanded only when the job runs.
 
@@ -20,7 +21,8 @@ expanded only when the job runs.
 not come from a configuration table. A non-null index makes every path of the job judged.
 
 **InputPatterns**: `IReadOnlyList<string>` — Input paths and glob patterns exactly as written; at least one. The list
-given to `Create` is copied.
+given to `Create` is copied and the copy is exposed read-only (`Array.AsReadOnly`), so neither the caller's list nor a
+cast of the exposed list can change the job: writing through `IList<string>` throws `NotSupportedException`.
 
 **OutputFile**: `string?` — Output path as written; `null` when the Markdown is only returned in `JobResult.Markdown`.
 
@@ -53,8 +55,9 @@ only for a job without an index.
 the job, so the generator creates a resolver for it.
 
 Invariants: `InputPatterns` is never empty and holds no null pattern; `Index` is `null` or at least 1;
-`Options.ColumnWidths` is either `null` or has exactly the number of table columns (2 for terms, 3 for deprecated);
-`Label` is non-null exactly when `Index` is non-null.
+`Options.ColumnWidths` is either `null` or has exactly the number of table columns (2 for terms, 3 for deprecated),
+each of them 1 or greater; `InputPatterns` cannot be changed after creation; `Label` is non-null exactly when `Index` is
+non-null.
 
 `BaseDirectoryText`, `RelativePathsJudged`, `HasJudgedPaths` and `IsJudged` are public so that a caller can see which
 paths the policy judges; they are read-only and pure.
@@ -63,10 +66,11 @@ paths the policy judges; they are read-only and pure.
 
 **ForInputs**: Creates a trusted job from paths the caller chose.
 
-- *Parameters*: `IReadOnlyList<string> inputPatterns` — paths or glob patterns (`*`, `?`, `**`), absolute or relative
-  to the base directory, optionally with `${NAME}` references; `string baseDirectory`; `FormattingSettings? settings`
-  — optional, `null` for the built-in defaults (a bullet list); `string? outputFile` — optional, `null` to only return
-  the Markdown.
+- *Parameters*: `IReadOnlyList<string> inputPatterns` — paths or glob patterns (wildcards `*` and `**`; a pattern that
+  contains `?` is handled as a pattern, but `?` matches only a literal `?`, see *GlobMatcher Design*), absolute or
+  relative to the base directory, optionally with `${NAME}` references; `string baseDirectory`;
+  `FormattingSettings? settings` — optional, `null` for the built-in defaults (a bullet list); `string? outputFile` —
+  optional, `null` to only return the Markdown.
 - *Returns*: `TableJob` — equivalent to `Create(null, inputPatterns, outputFile, baseDirectory, [settings])`: no
   index, no label, and no path judged by the file-access policy.
 - *Preconditions*: `inputPatterns` and `baseDirectory` are not null; `inputPatterns` is not empty and holds no
@@ -99,7 +103,7 @@ paths the policy judges; they are read-only and pure.
 - *Preconditions*: `inputPatterns`, `baseDirectory` and `layers` are not null; `inputPatterns` is not empty and
   holds no null pattern; `index` is `null` or at least 1.
 - *Postconditions*: `Options` holds a value for every setting; `Options.ColumnWidths` is either `null` or has exactly
-  the number of table columns. Touches no file.
+  the number of table columns, each positive; `InputPatterns` is a read-only copy. Touches no file.
 
 Algorithm:
 
@@ -109,8 +113,9 @@ Algorithm:
    term header `Term` (or `Not used` when the effective kind is `Deprecated` and no layer gave a term header),
    `Definition`, `Use instead`, `Where it was used`, and no column widths.
 3. When the effective format is `Table` and widths were given, require exactly 2 widths for `Terms` and exactly 3 for
-   `Deprecated`. When the effective format is `Bullets`, the widths are dropped (set to `null`) without checking their
-   count.
+   `Deprecated`, then require every width to be 1 or greater (a width is a relative weight; zero or negative weights
+   have no meaningful share, and weights that total zero would divide by zero when the separator is built). When the
+   effective format is `Bullets`, the widths are dropped (set to `null`) without checking their count or values.
 4. Build the `MarkdownOptions`, the label, and the job.
 
 **IsJudged**: Tells whether the file-access policy judges a path the job names.
@@ -128,9 +133,10 @@ Algorithm:
   `IsJudged` with a null path).
 - `ArgumentOutOfRangeException` — `index` is less than 1 (`A table job index must be 1 or greater.`).
 - `ArgumentException` — `inputPatterns` is empty (`A table job requires at least one input pattern.`), contains
-  null (`A table job input pattern must not be null.`), or the column-width count does not match:
-  `{label}: Column widths for terms tables require exactly 2 values, but 3 were given.` (the label prefix is omitted
-  for a job without an index). `FromConfigFile` catches it and re-throws it with the prefix
+  null (`A table job input pattern must not be null.`), the column-width count does not match
+  (`{label}: Column widths for terms tables require exactly 2 values, but 3 were given.`), or a width is zero or less
+  (`{label}: Column widths must be positive integers, but 0 was given.`); the label prefix is omitted for a job without
+  an index. `FromConfigFile` catches it and re-throws it with the prefix
   `Config file '{path}': ` and the original as the inner exception, so the message names the file and the table.
 
 Nothing else is thrown: building a job touches no file, so path problems are reported by `DictionaryGenerator` when
