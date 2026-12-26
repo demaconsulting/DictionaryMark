@@ -334,4 +334,30 @@ public class ConflictDetectorTests
         // Assert
         Assert.Equal(["Conflict: deprecated term 'bench mode' differs in use between a.yaml and b.yaml."], result);
     }
+
+    /// <summary>
+    ///     Test that conflicting entries that share a source (here none) give the same messages whatever the order of
+    ///     the input, because each group is put in a total order before comparison.
+    /// </summary>
+    [Fact]
+    public void ConflictDetector_Detect_TiedSourcesInEitherOrder_GiveIdenticalMessages()
+    {
+        // Arrange: three approved and two deprecated entries of one term, all without a source
+        DictionaryEntry[] approved =
+        [
+            new("API", "Second definition"),
+            new("api", "First definition"),
+            new("API", "Third definition")
+        ];
+        DeprecatedEntry[] deprecated = [new("bench mode", "Test Mode"), new("Bench mode", "Trial Mode")];
+
+        // Act
+        var forward = ConflictDetector.Detect(approved, deprecated);
+        var reversed = ConflictDetector.Detect(approved.Reverse(), deprecated.Reverse());
+
+        // Assert: identical results, naming the first entry of the total order (term 'API' sorts before 'api' in ordinal order)
+        Assert.Equal(forward, reversed);
+        Assert.Contains("Conflict: term 'API' differs in definition between <unknown> and <unknown>.", forward);
+        Assert.Contains("Conflict: deprecated term 'Bench mode' differs in use between <unknown> and <unknown>.", forward);
+    }
 }

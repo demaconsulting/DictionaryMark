@@ -44,8 +44,11 @@ public static partial class ConflictDetector
     ///     when the entries are identical; it is a conflict when any of definition, pos, variants or
     ///     visible differs (definition by ordinal comparison; pos and variants as case-insensitive sets).
     ///     Deprecated entries conflict when use or where differ. A term that is both approved and deprecated is not
-    ///     checked here. Entries are ordered by source before comparison so the result does not depend on input
-    ///     order, and the returned messages are sorted by ordinal comparison. Each message is a complete sentence
+    ///     checked here. Each group is put in a total order before comparison, so the first entry and every message are
+    ///     the same whatever the input order, even when several entries share a source (or have none): approved entries
+    ///     by source, then term, definition, pos, variants and visible; deprecated entries by source, then term, use and
+    ///     where (all text by ordinal comparison; pos and variants as their values joined in the order given, false
+    ///     before true). The returned messages are sorted by ordinal comparison. Each message is a complete sentence
     ///     that names the term, the fields that differ and both source files, for example
     ///     <c>Conflict: term 'API' differs in definition between /repo/a.yaml and /repo/b.yaml.</c>
     ///     Pure and thread-safe; all state is method-local.
@@ -63,13 +66,10 @@ public static partial class ConflictDetector
 
         var messages = new HashSet<string>(StringComparer.Ordinal);
 
-        // Group approved entries by their normalized term, each group ordered by source so the result is stable
+        // Group approved entries by their normalized term, each group in a total order so the result is stable
         var approvedGroups = entries
             .GroupBy(e => NormalizeTerm(e.Term), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                g => g.Key,
-                g => g.OrderBy(e => e.Source, StringComparer.Ordinal).ToList(),
-                StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(g => g.Key, g => OrderApproved(g), StringComparer.OrdinalIgnoreCase);
 
         foreach (var group in approvedGroups.Values)
         {
@@ -79,10 +79,7 @@ public static partial class ConflictDetector
         // Group deprecated entries the same way, separately from the approved ones
         var deprecatedGroups = (deprecated ?? [])
             .GroupBy(e => NormalizeTerm(e.Term), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                g => g.Key,
-                g => g.OrderBy(e => e.Source, StringComparer.Ordinal).ToList(),
-                StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(g => g.Key, g => OrderDeprecated(g), StringComparer.OrdinalIgnoreCase);
 
         foreach (var group in deprecatedGroups.Values)
         {
@@ -91,6 +88,42 @@ public static partial class ConflictDetector
 
         return [.. messages.Order(StringComparer.Ordinal)];
     }
+
+    /// <summary>
+    ///     Puts the approved entries of a same-term group in a total order: source, then term, definition, pos,
+    ///     variants and visible.
+    /// </summary>
+    /// <remarks>
+    ///     Ordering by source alone would leave entries with the same source (or none) in input order, so the entry
+    ///     compared against, and the message, would depend on the order the caller passed; the tie-breakers make every
+    ///     field part of the key.
+    /// </remarks>
+    /// <param name="group">The entries of one term.</param>
+    /// <returns>The entries in their total order.</returns>
+    private static List<DictionaryEntry> OrderApproved(IEnumerable<DictionaryEntry> group) =>
+    [
+        .. group
+            .OrderBy(e => e.Source, StringComparer.Ordinal)
+            .ThenBy(e => e.Term, StringComparer.Ordinal)
+            .ThenBy(e => e.Definition, StringComparer.Ordinal)
+            .ThenBy(e => string.Join('\n', e.Pos), StringComparer.Ordinal)
+            .ThenBy(e => string.Join('\n', e.Variants), StringComparer.Ordinal)
+            .ThenBy(e => e.Visible)
+    ];
+
+    /// <summary>
+    ///     Puts the deprecated entries of a same-term group in a total order: source, then term, use and where.
+    /// </summary>
+    /// <param name="group">The entries of one term.</param>
+    /// <returns>The entries in their total order.</returns>
+    private static List<DeprecatedEntry> OrderDeprecated(IEnumerable<DeprecatedEntry> group) =>
+    [
+        .. group
+            .OrderBy(e => e.Source, StringComparer.Ordinal)
+            .ThenBy(e => e.Term, StringComparer.Ordinal)
+            .ThenBy(e => e.Use, StringComparer.Ordinal)
+            .ThenBy(e => e.Where ?? string.Empty, StringComparer.Ordinal)
+    ];
 
     /// <summary>
     ///     Compares every entry of a same-term group with the first one.
