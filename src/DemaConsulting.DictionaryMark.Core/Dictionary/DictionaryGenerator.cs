@@ -18,7 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Files;
 using DemaConsulting.DictionaryMark.Utilities;
 using YamlDotNet.Core;
@@ -28,51 +27,79 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 /// <summary>
 ///     Generates Markdown dictionary output from YAML input files.
 /// </summary>
-internal static class DictionaryGenerator
+/// <remarks>
+///     Runs <see cref="TableJob"/> instances: each job reads its input files, checks them for conflicts, formats them,
+///     and writes the Markdown to its output file. Nothing is written to the console; the outcome of every job is
+///     returned. Stateless and thread-safe; the jobs read and write files.
+/// </remarks>
+public static class DictionaryGenerator
 {
     /// <summary>The hint added to every <c>file-access-denied</c> error.</summary>
     private const string FileAccessDeniedHint = "Allow the file in the file-access policy, or reference a file it allows.";
 
     /// <summary>
-    ///     Generates Markdown output for every job in the context.
+    ///     Generates the Markdown output of every job.
     /// </summary>
-    /// <param name="context">The context containing the jobs and output channels. Must not be null.</param>
+    /// <param name="jobs">The jobs to run, in order. Must not be null.</param>
+    /// <param name="fileAccess">The file access that judges the judged paths of the jobs. Must not be null.</param>
+    /// <param name="configFilePath">
+    ///     The full path of the configuration file the jobs came from (<see cref="ConfigFile.FilePath"/>), whose folder
+    ///     is the trusted base directory of the judged paths, or null when no job has judged paths
+    ///     (<see cref="TableJob.HasJudgedPaths"/>).
+    /// </param>
+    /// <param name="jobCompleted">
+    ///     Called with the result of each job as it finishes, in job order and before the next job starts, or null.
+    /// </param>
+    /// <returns>The result of every job and the errors of the run.</returns>
     /// <remarks>
-    ///     Every job runs, even after an earlier job fails, so a single run reports every problem.
-    ///     Each failure is written to <c>context.WriteError</c> (which sets the exit code to 1);
-    ///     messages for config-file jobs start with the job label, which names the job index and
-    ///     output. When the jobs come from config-file tables and any job failed, a summary line
-    ///     reports how many failed. When there are no jobs, an error is reported.
+    ///     Every job runs, even after an earlier job fails, so a single run reports every problem. A job either
+    ///     produces its Markdown or reports errors, never both: a job with an <see cref="TableJob.OutputFile"/> writes
+    ///     the file (creating missing parent folders), and a job without one only returns the Markdown. The messages of
+    ///     configuration-file jobs start with the job label, which names the job index and output. When any job has
+    ///     an <see cref="TableJob.Index"/> (the jobs come from configuration-file tables) and any job failed, the run
+    ///     reports how many failed. When there are no jobs, the run reports an error. Expected failures (missing or
+    ///     unreadable files, invalid YAML, conflicts, refused files) are reported in the result, not thrown.
     /// </remarks>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/> is null.</exception>
-    public static void Generate(Context context)
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="jobs"/> or <paramref name="fileAccess"/> is null.</exception>
+    public static GenerationResult Generate(
+        IReadOnlyList<TableJob> jobs,
+        FileAccessOptions fileAccess,
+        string? configFilePath = null,
+        Action<JobResult>? jobCompleted = null)
     {
         // Validate input
-        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(jobs);
+        ArgumentNullException.ThrowIfNull(fileAccess);
 
         // Nothing to generate is an error
-        if (context.Jobs.Count == 0)
+        if (jobs.Count == 0)
         {
-            context.WriteError("Error: No input files found matching the specified patterns.");
-            return;
+            return new GenerationResult([], ["No input files found matching the specified patterns."]);
         }
 
-        // Run every job (Select is fully enumerated by Count), counting failures rather than stopping at the first one
-        var failed = context.Jobs.Select(job => GenerateJob(context, job)).Count(succeeded => !succeeded);
+        // Run every job, rather than stopping at the first failure, reporting each one as it finishes
+        var results = new List<JobResult>();
+        foreach (var job in jobs)
+        {
+            var result = GenerateJob(job, fileAccess.Policy, configFilePath);
+            results.Add(result);
+            jobCompleted?.Invoke(result);
+        }
 
         // Summarize failures of config-file table jobs
-        if (context.UsesConfigTables && failed > 0)
-        {
-            context.WriteError($"Error: {failed} of {context.Jobs.Count} table jobs failed.");
-        }
+        var failed = results.Count(result => !result.Succeeded);
+        return jobs.Any(job => job.Index != null) && failed > 0
+            ? new GenerationResult(results, [$"{failed} of {jobs.Count} table jobs failed."])
+            : new GenerationResult(results, []);
     }
 
     /// <summary>
     ///     Generates the Markdown output of one job.
     /// </summary>
-    /// <param name="context">The context providing the output channels. Must not be null.</param>
     /// <param name="job">The job to run. Must not be null.</param>
-    /// <returns>True when the job produced its output; false after reporting an error.</returns>
+    /// <param name="fileAccess">The policy that judges the judged paths of the job. Must not be null.</param>
+    /// <param name="configFilePath">The full path of the configuration file, or null.</param>
+    /// <returns>The result: the Markdown when the job produced its output; the errors otherwise.</returns>
     /// <remarks>
     ///     Applies an early-return-on-error strategy within the job: each error condition is
     ///     reported (prefixed with the job label when the job has one) and the job stops with no
@@ -83,7 +110,7 @@ internal static class DictionaryGenerator
     ///     so that a failing job never stops the jobs that follow it. Relative inputs and the
     ///     relative output resolve against <see cref="TableJob.BaseDirectory"/>. Missing parent
     ///     directories of the output file are created. A config-file table job (one with an
-    ///     <see cref="TableJob.Index"/>) is judged by the file-access policy of the context, and so is every relative
+    ///     <see cref="TableJob.Index"/>) is judged by the file-access policy, and so is every relative
     ///     path of a command-line job that the config file's <c>root</c> key relocates (see
     ///     <see cref="TableJob.IsJudged"/>): every
     ///     judged input file is read through one <see cref="FileReferenceResolver"/> per job, whose base
@@ -99,17 +126,33 @@ internal static class DictionaryGenerator
     ///     The other paths of a command-line job (absolute paths, and every path when no config root key relocates
     ///     them) are never judged.
     /// </remarks>
-    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
-    internal static bool GenerateJob(Context context, TableJob job)
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="job"/> or <paramref name="fileAccess"/> is null.</exception>
+    internal static JobResult GenerateJob(TableJob job, FileAccessPolicy fileAccess, string? configFilePath)
     {
         // Validate input
-        ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(fileAccess);
 
+        // Run the job, collecting its errors
+        var errors = new List<string>();
+        var markdown = RunJob(errors, job, fileAccess, configFilePath);
+        return new JobResult(job, markdown, errors);
+    }
+
+    /// <summary>
+    ///     Runs one job (see <see cref="GenerateJob"/>).
+    /// </summary>
+    /// <param name="errors">The error list of the job.</param>
+    /// <param name="job">The job to run.</param>
+    /// <param name="fileAccess">The policy that judges the judged paths of the job.</param>
+    /// <param name="configFilePath">The full path of the configuration file, or null.</param>
+    /// <returns>The Markdown when the job produced its output; null after reporting an error.</returns>
+    private static string? RunJob(List<string> errors, TableJob job, FileAccessPolicy fileAccess, string? configFilePath)
+    {
         // The judged patterns of the job are checked against the never list before any folder is listed
-        if (job.HasJudgedPaths && !CheckPatterns(context, job))
+        if (job.HasJudgedPaths && !CheckPatterns(errors, job))
         {
-            return false;
+            return null;
         }
 
         // Resolve input files (strict: every pattern must match)
@@ -123,25 +166,25 @@ internal static class DictionaryGenerator
         {
             // Literal patterns are normalized, which rejects malformed (for example a null character)
             // or overlong paths; the globbing library rejects unsupported glob syntax
-            Report(context, job, $"Invalid input pattern: {ex.Message}");
-            return false;
+            Report(errors, job, $"Invalid input pattern: {ex.Message}");
+            return null;
         }
         catch (InvalidOperationException ex)
         {
-            Report(context, job, ex.Message);
-            return false;
+            Report(errors, job, ex.Message);
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Glob matching enumerates directories, which can fail on unreadable or vanished directories
-            Report(context, job, $"Failed to resolve input patterns: {ex.Message}");
-            return false;
+            Report(errors, job, $"Failed to resolve input patterns: {ex.Message}");
+            return null;
         }
 
         if (files.Count == 0)
         {
-            Report(context, job, "No input files found matching the specified patterns.");
-            return false;
+            Report(errors, job, "No input files found matching the specified patterns.");
+            return null;
         }
 
         var options = job.Options;
@@ -156,15 +199,15 @@ internal static class DictionaryGenerator
         var resolver = job.HasJudgedPaths
             ? new FileReferenceResolver(new FileReferenceOptions
             {
-                BaseDirectory = Path.GetDirectoryName(context.ConfigFilePath)!,
-                FileAccess = context.FileAccess
+                BaseDirectory = Path.GetDirectoryName(configFilePath)!,
+                FileAccess = fileAccess
             })
             : null;
 
         // Load the input files as the selected kind
-        if (!LoadFiles(context, job, resolver, judged, files, deprecatedKind, approved, deprecated))
+        if (!LoadFiles(errors, job, resolver, judged, files, deprecatedKind, approved, deprecated))
         {
-            return false;
+            return null;
         }
 
         // Check for conflicts between this job's files
@@ -174,10 +217,10 @@ internal static class DictionaryGenerator
             foreach (var conflict in conflicts)
             {
                 // A conflict names the two files by full path; a judged file is named as it was written
-                Report(context, job, Redact(conflict, judged));
+                Report(errors, job, Redact(conflict, judged));
             }
 
-            return false;
+            return null;
         }
 
         // Format output
@@ -188,11 +231,10 @@ internal static class DictionaryGenerator
         // Write output
         if (job.OutputFile == null)
         {
-            context.WriteLine(output);
-            return true;
+            return output;
         }
 
-        return WriteOutputFile(context, job, resolver, output);
+        return WriteOutputFile(errors, job, resolver, output) ? output : null;
     }
 
     /// <summary>
@@ -203,12 +245,12 @@ internal static class DictionaryGenerator
     ///     is checked by the resolver on that text, before normalization, and the normalized path is used only for the
     ///     write.
     /// </remarks>
-    /// <param name="context">The context for error reporting.</param>
+    /// <param name="errors">The error list of the job.</param>
     /// <param name="job">The job whose output file is written.</param>
     /// <param name="resolver">The resolver that judges the judged paths of the job, or null for a trusted job.</param>
     /// <param name="output">The formatted Markdown.</param>
     /// <returns>True when the file was written; false after reporting an error.</returns>
-    private static bool WriteOutputFile(Context context, TableJob job, FileReferenceResolver? resolver, string output)
+    private static bool WriteOutputFile(List<string> errors, TableJob job, FileReferenceResolver? resolver, string output)
     {
         var outputFile = job.OutputFile!;
 
@@ -228,7 +270,7 @@ internal static class DictionaryGenerator
         }
         catch (InvalidOperationException ex)
         {
-            Report(context, job, ex.Message);
+            Report(errors, job, ex.Message);
             return false;
         }
 
@@ -244,7 +286,7 @@ internal static class DictionaryGenerator
             catch (FileReferenceException ex)
             {
                 // The refusal is shown with the output as written, never the absolute path it was checked as
-                Report(context, job, DescribeRefusal(ex, outputFile, $"Failed to write output file '{outputFile}'"));
+                Report(errors, job, DescribeRefusal(ex, outputFile, $"Failed to write output file '{outputFile}'"));
                 return false;
             }
         }
@@ -253,7 +295,12 @@ internal static class DictionaryGenerator
         // UnauthorizedAccessException, or a malformed path's ArgumentException or NotSupportedException) fails the job
         try
         {
-            PathHelpers.CreateParentDirectory(fullPath);
+            var directory = Path.GetDirectoryName(Path.GetFullPath(fullPath));
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
             File.WriteAllText(fullPath, output);
             return true;
         }
@@ -265,7 +312,7 @@ internal static class DictionaryGenerator
             var text = judged
                 ? Redact(ex.Message, new Dictionary<string, string> { [fullPath] = FileReferenceException.Printable(outputFile) })
                 : ex.Message;
-            Report(context, job, $"Failed to write output file '{outputFile}': {text}");
+            Report(errors, job, $"Failed to write output file '{outputFile}': {text}");
             return false;
         }
     }
@@ -273,11 +320,11 @@ internal static class DictionaryGenerator
     /// <summary>
     ///     Reports a job error, prefixed with the job label when the job has one.
     /// </summary>
-    /// <param name="context">The context for error reporting.</param>
+    /// <param name="errors">The error list of the job.</param>
     /// <param name="job">The job that failed.</param>
     /// <param name="text">The error text without the <c>Error:</c> prefix.</param>
-    private static void Report(Context context, TableJob job, string text) =>
-        context.WriteError(job.Label == null ? $"Error: {text}" : $"Error: {job.Label}: {text}");
+    private static void Report(List<string> errors, TableJob job, string text) =>
+        errors.Add(job.Label == null ? text : $"{job.Label}: {text}");
 
     /// <summary>
     ///     Resolves the input patterns of a job to the files to read.
@@ -420,10 +467,10 @@ internal static class DictionaryGenerator
     ///     Problems other than a never-list rule (an undefined variable, a malformed path) are left to the pattern
     ///     resolution that follows, which reports them as before. A trusted pattern is not checked.
     /// </remarks>
-    /// <param name="context">The context used for error reporting.</param>
+    /// <param name="errors">The error list of the job.</param>
     /// <param name="job">The job with judged paths.</param>
     /// <returns><see langword="true"/> when every judged pattern passes; <see langword="false"/> when one is refused.</returns>
-    private static bool CheckPatterns(Context context, TableJob job)
+    private static bool CheckPatterns(List<string> errors, TableJob job)
     {
         foreach (var pattern in job.InputPatterns)
         {
@@ -445,7 +492,7 @@ internal static class DictionaryGenerator
             {
                 // The refusal is shown with the pattern as written, not the expanded, rooted text it was checked as
                 var shown = FileReferenceException.Printable(pattern);
-                Report(context, job, DescribeRefusal(ex, shown, $"Failed to resolve input pattern '{shown}'"));
+                Report(errors, job, DescribeRefusal(ex, shown, $"Failed to resolve input pattern '{shown}'"));
                 return false;
             }
             catch (Exception ex) when (ex is InvalidOperationException || PathResolver.IsInvalidPathException(ex))
@@ -492,7 +539,7 @@ internal static class DictionaryGenerator
     /// </remarks>
     /// <returns>True when every file loaded; false after writing an error.</returns>
     private static bool LoadFiles(
-        Context context,
+        List<string> errors,
         TableJob job,
         FileReferenceResolver? resolver,
         IReadOnlyDictionary<string, string> judged,
@@ -515,7 +562,7 @@ internal static class DictionaryGenerator
                     var read = resolver!.Resolve(file);
                     if (read == null)
                     {
-                        Report(context, job, $"Input file '{shown}' was not found.");
+                        Report(errors, job, $"Input file '{shown}' was not found.");
                         return false;
                     }
 
@@ -539,23 +586,23 @@ internal static class DictionaryGenerator
             }
             catch (FileReferenceException ex)
             {
-                Report(context, job, DescribeRefusal(ex, shown, $"Failed to read file '{shown}'"));
+                Report(errors, job, DescribeRefusal(ex, shown, $"Failed to read file '{shown}'"));
                 return false;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException || PathResolver.IsInvalidPathException(ex))
             {
-                Report(context, job, $"Failed to read file '{shown}': {Redact(ex.Message, judged)}");
+                Report(errors, job, $"Failed to read file '{shown}': {Redact(ex.Message, judged)}");
                 return false;
             }
             catch (YamlException ex)
             {
                 // Syntactically malformed YAML is rejected by the parser before structural checks run
-                Report(context, job, $"Invalid YAML in file '{shown}': {Redact(ex.Message, judged)}");
+                Report(errors, job, $"Invalid YAML in file '{shown}': {Redact(ex.Message, judged)}");
                 return false;
             }
             catch (InvalidOperationException ex)
             {
-                Report(context, job, $"Invalid YAML in file '{shown}': {Redact(ex.Message, judged)}");
+                Report(errors, job, $"Invalid YAML in file '{shown}': {Redact(ex.Message, judged)}");
                 return false;
             }
         }

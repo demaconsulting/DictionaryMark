@@ -97,6 +97,11 @@
     </PackageReference>
   </ItemGroup>
 
+  <!-- The library: the tool uses its public API only, and the tool package bundles its assembly -->
+  <ItemGroup>
+    <ProjectReference Include="..\DemaConsulting.DictionaryMark.Core\DemaConsulting.DictionaryMark.Core.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.DictionaryMark.Tests" />
   </ItemGroup>

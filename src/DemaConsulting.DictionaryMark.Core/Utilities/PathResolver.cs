@@ -29,11 +29,11 @@ namespace DemaConsulting.DictionaryMark.Utilities;
 ///     This unit is the single place where the tool turns a path written by a user (on the command
 ///     line or in a configuration file) into a path the file system can use. It deliberately
 ///     allows <c>..</c> segments, because users reference shared files outside the directory that
-///     holds their configuration. It is therefore kept separate from <see cref="PathHelpers"/>,
+///     holds their configuration. It is therefore kept separate from the tool's <c>PathHelpers</c>,
 ///     which is a path-traversal security boundary that rejects <c>..</c>. All members are static,
 ///     stateless and thread-safe; they read environment variables but never modify them.
 /// </remarks>
-internal static partial class PathResolver
+public static partial class PathResolver
 {
     /// <summary>
     ///     Expands <c>${VAR}</c> environment-variable references in a path.
@@ -55,7 +55,7 @@ internal static partial class PathResolver
     ///     Thrown when a referenced variable is undefined or empty; the message names the variable,
     ///     the description and the original path.
     /// </exception>
-    public static string ExpandEnvironmentVariables(string path, string description)
+    internal static string ExpandEnvironmentVariables(string path, string description)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(path);
@@ -90,7 +90,7 @@ internal static partial class PathResolver
     /// <param name="path">The path text to inspect. Must not be null.</param>
     /// <returns>True when the text contains at least one <c>${NAME}</c> reference; otherwise false.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
-    public static bool ContainsEnvironmentReference(string path)
+    internal static bool ContainsEnvironmentReference(string path)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(path);
@@ -115,7 +115,7 @@ internal static partial class PathResolver
     /// <returns>The expanded path, rooted at <paramref name="baseDirectory"/> when it was relative.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     /// <exception cref="InvalidOperationException">Thrown when a referenced variable is undefined or empty.</exception>
-    public static string Combine(string path, string baseDirectory, string description)
+    internal static string Combine(string path, string baseDirectory, string description)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(path);
@@ -163,7 +163,7 @@ internal static partial class PathResolver
     ///     True for <see cref="ArgumentException"/> (other than <see cref="ArgumentNullException"/>),
     ///     <see cref="NotSupportedException"/> and <see cref="PathTooLongException"/>; otherwise false.
     /// </returns>
-    public static bool IsInvalidPathException(Exception exception) =>
+    internal static bool IsInvalidPathException(Exception exception) =>
         exception is (ArgumentException and not ArgumentNullException) or NotSupportedException or PathTooLongException;
 
     /// <summary>
@@ -189,7 +189,7 @@ internal static partial class PathResolver
     ///     Thrown when a referenced variable is undefined, the expanded path contains <c>*</c> or <c>?</c>,
     ///     or the path is malformed or too long; the message names the description and path.
     /// </exception>
-    public static string ResolveDirectory(string path, string baseDirectory, string description)
+    internal static string ResolveDirectory(string path, string baseDirectory, string description)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(path);

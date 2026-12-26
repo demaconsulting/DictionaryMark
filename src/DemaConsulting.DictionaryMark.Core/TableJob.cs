@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Dictionary;
 
-namespace DemaConsulting.DictionaryMark.Cli;
+namespace DemaConsulting.DictionaryMark;
 
 /// <summary>
 ///     One fully resolved unit of generation work: which inputs to read, where to write, and how
@@ -34,9 +34,10 @@ namespace DemaConsulting.DictionaryMark.Cli;
 ///     formatting precedence (command line, then job, then configuration defaults, then built-in
 ///     defaults) is applied and where the column-width count is checked against the effective
 ///     table shape, so every job is validated the same way regardless of where it came from.
-///     Instances are immutable and therefore thread-safe.
+///     Instances are immutable and therefore thread-safe. Run jobs with
+///     <see cref="Dictionary.DictionaryGenerator.Generate"/>.
 /// </remarks>
-internal sealed class TableJob
+public sealed class TableJob
 {
     /// <summary>Term column header used for deprecated tables when no layer gives one.</summary>
     private const string DeprecatedTermHeader = "Not used";
@@ -243,6 +244,61 @@ internal sealed class TableJob
         };
 
         return new TableJob(index, [.. inputPatterns], outputFile, baseDirectory, baseDirectoryText ?? baseDirectory, label, options, baseIsConfigRoot);
+    }
+
+    /// <summary>
+    ///     Creates one job per table of a configuration file.
+    /// </summary>
+    /// <remarks>
+    ///     Each table becomes a job whose formatting layers are, in precedence order, <paramref name="overrides"/>, the
+    ///     table, and the configuration defaults, and whose base directory is <paramref name="rootDirectory"/>, else the
+    ///     file's <c>root</c> key, else the file's directory. The jobs also receive the root's text before
+    ///     normalization (<see cref="ConfigFile.RootText"/>), so the file-access rules see their paths as written.
+    ///     Pure and thread-safe.
+    /// </remarks>
+    /// <param name="config">The loaded configuration file. Must not be null.</param>
+    /// <param name="overrides">The highest-precedence formatting layer (the command line of the tool), or null.</param>
+    /// <param name="rootDirectory">
+    ///     The full path of a root directory that replaces the file's <c>root</c> key (the <c>--root</c> option of the
+    ///     tool), or null.
+    /// </param>
+    /// <returns>The jobs in table order; empty when the file has no tables.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="config"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when a table's column-width count does not match its table shape; the message starts with
+    ///     <c>Config file '{path}': </c> and names the job.
+    /// </exception>
+    public static IReadOnlyList<TableJob> FromConfigFile(
+        ConfigFile config,
+        FormattingSettings? overrides = null,
+        string? rootDirectory = null)
+    {
+        // Validate input
+        ArgumentNullException.ThrowIfNull(config);
+
+        // A root directory wins over the config root key, which wins over the config file's directory
+        var baseDirectory = rootDirectory ?? config.RootDirectory ?? config.BaseDirectory;
+        var baseDirectoryText = rootDirectory ?? config.RootText ?? config.BaseDirectory;
+        var jobs = new List<TableJob>();
+        foreach (var table in config.Tables)
+        {
+            try
+            {
+                jobs.Add(Create(
+                    table.Index,
+                    table.Inputs,
+                    table.Output,
+                    baseDirectory,
+                    [overrides, table.Settings, config.Defaults],
+                    baseDirectoryText));
+            }
+            catch (ArgumentException ex)
+            {
+                throw new ArgumentException($"Config file '{config.FilePath}': {ex.Message}", ex);
+            }
+        }
+
+        return jobs;
     }
 
     /// <summary>

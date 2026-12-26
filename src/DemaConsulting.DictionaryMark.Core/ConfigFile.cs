@@ -24,7 +24,7 @@ using DemaConsulting.DictionaryMark.Utilities;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
-namespace DemaConsulting.DictionaryMark.Cli;
+namespace DemaConsulting.DictionaryMark;
 
 /// <summary>
 ///     A validated YAML configuration file: formatting defaults, an optional root directory, and
@@ -36,9 +36,11 @@ namespace DemaConsulting.DictionaryMark.Cli;
 ///     starts with <c>Config file '{full path}': </c> and, for problems inside a job,
 ///     <c>table job {n}: </c>, and names the offending key. Input and output strings are kept as
 ///     written, because they are resolved when the job runs so that a failure in one job does not
-///     stop the others. Instances are immutable and therefore thread-safe.
+///     stop the others. Instances are immutable and therefore thread-safe. Turn the tables into jobs with
+///     <see cref="TableJob.FromConfigFile"/>. Messages name the <c>dictionarymark</c> command-line options where
+///     they apply.
 /// </remarks>
-internal sealed class ConfigFile
+public sealed class ConfigFile
 {
     /// <summary>Description of the root key used in path-resolution error messages.</summary>
     private const string RootKeyDescription = "root key";
@@ -135,7 +137,7 @@ internal sealed class ConfigFile
     /// <param name="path">Path of the configuration file; normally already a full path. Must not be null.</param>
     /// <param name="allowEnvironmentVariables">
     ///     True (the default) when <c>${VAR}</c> references in the file's paths may be expanded; false to refuse
-    ///     them. The only production caller always passes the value explicitly.
+    ///     them. The <c>dictionarymark</c> tool passes false unless its file access is <see cref="Files.FileAccessOptions.Any"/>.
     /// </param>
     /// <returns>The validated configuration.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>

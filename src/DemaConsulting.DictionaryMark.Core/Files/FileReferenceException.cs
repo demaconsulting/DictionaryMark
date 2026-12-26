@@ -40,7 +40,11 @@ namespace DemaConsulting.DictionaryMark.Files;
 ///     </para>
 ///     <para>Instances are immutable and safe to use from any thread.</para>
 /// </remarks>
-public sealed class FileReferenceException : Exception
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Major Code Smell",
+    "S3871:Exception types should be \"public\"",
+    Justification = "Thrown and caught inside this library only; DictionaryGenerator reports every refusal in its results.")]
+internal sealed class FileReferenceException : Exception
 {
     /// <summary>
     ///     Initializes a new instance of the <see cref="FileReferenceException"/> class.

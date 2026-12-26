@@ -22,7 +22,7 @@ using System.Text;
 using DemaConsulting.DictionaryMark.Files;
 using Microsoft.Win32.SafeHandles;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Unit tests for <see cref="FileReferenceResolver"/>: the lookup, the text rules that hold under every policy,

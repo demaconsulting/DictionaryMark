@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Files;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Unit tests for <see cref="FileReferenceException"/>: it keeps its facts and its message never names a host

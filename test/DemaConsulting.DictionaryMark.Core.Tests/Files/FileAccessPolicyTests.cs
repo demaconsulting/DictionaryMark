@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Files;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Unit tests for <see cref="FileAccessPolicy"/> and <see cref="FileAccessDecision"/>: the built-in policies, their

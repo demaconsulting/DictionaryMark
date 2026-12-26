@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Files;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Unit tests for the pattern check of <see cref="FileReferenceResolver"/>: an input pattern gets the resolver's text

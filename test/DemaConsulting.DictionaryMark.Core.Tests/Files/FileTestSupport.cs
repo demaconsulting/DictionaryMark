@@ -22,7 +22,7 @@ using System.Diagnostics;
 using DemaConsulting.DictionaryMark.Files;
 using Microsoft.Win32.SafeHandles;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Helpers for the tests of <see cref="FileReferenceResolver"/>, <see cref="FileAccessPolicy"/> and the real-path

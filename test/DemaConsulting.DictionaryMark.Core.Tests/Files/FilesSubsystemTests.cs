@@ -21,7 +21,7 @@
 using System.Text;
 using DemaConsulting.DictionaryMark.Files;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Subsystem tests for the <c>Files</c> subsystem: referenced files are read anywhere under the default policy and

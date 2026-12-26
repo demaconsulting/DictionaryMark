@@ -18,10 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Dictionary;
 
-namespace DemaConsulting.DictionaryMark.Tests.Cli;
+namespace DemaConsulting.DictionaryMark.Core.Tests;
 
 /// <summary>
 ///     Unit tests for the TableJob class and its FormattingSettings layers.

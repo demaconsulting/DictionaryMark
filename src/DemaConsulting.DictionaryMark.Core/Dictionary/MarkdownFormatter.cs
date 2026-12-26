@@ -23,7 +23,7 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 /// <summary>
 ///     Formats dictionary entries as Markdown.
 /// </summary>
-internal static class MarkdownFormatter
+public static class MarkdownFormatter
 {
     /// <summary>
     ///     Approximate total number of separator dashes when column widths are given; chosen so a

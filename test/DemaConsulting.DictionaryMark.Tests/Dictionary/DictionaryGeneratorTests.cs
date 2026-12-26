@@ -46,7 +46,7 @@ public class DictionaryGeneratorTests
             using var context = Context.Create([]);
 
             // Act
-            DictionaryGenerator.Generate(context);
+            Program.Generate(context);
 
             // Assert
             Assert.Equal(1, context.ExitCode);
@@ -77,7 +77,7 @@ public class DictionaryGeneratorTests
             using var context = Context.Create(["--input", tmpFile]);
 
             // Act
-            DictionaryGenerator.Generate(context);
+            Program.Generate(context);
 
             // Assert
             var output = outWriter.ToString();
@@ -111,7 +111,7 @@ public class DictionaryGeneratorTests
             using var context = Context.Create(["--input", tmpFile1, "--input", tmpFile2]);
 
             // Act
-            DictionaryGenerator.Generate(context);
+            Program.Generate(context);
 
             // Assert
             Assert.Equal(1, context.ExitCode);
@@ -139,7 +139,7 @@ public class DictionaryGeneratorTests
         using var context = Context.Create(["--input", tmpInputFile, "--output", tmpOutputFile]);
 
         // Act: generate with an output file configured
-        DictionaryGenerator.Generate(context);
+        Program.Generate(context);
 
         // Assert: output file exists and contains the expected content; exit code is 0
         Assert.True(File.Exists(tmpOutputFile), "Output file should be created by Generate");
@@ -160,7 +160,7 @@ public class DictionaryGeneratorTests
             Console.SetOut(outWriter);
             Console.SetError(errWriter);
             using var context = Context.Create(args);
-            DictionaryGenerator.Generate(context);
+            Program.Generate(context);
             return (outWriter.ToString(), errWriter.ToString(), context.ExitCode);
         }
         finally

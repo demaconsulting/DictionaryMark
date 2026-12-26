@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Dictionary;
 
-namespace DemaConsulting.DictionaryMark.Tests.Dictionary;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Dictionary;
 
 /// <summary>
 ///     Unit tests for the MarkdownFormatter class.

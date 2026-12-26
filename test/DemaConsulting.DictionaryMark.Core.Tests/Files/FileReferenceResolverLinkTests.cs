@@ -21,7 +21,7 @@
 using System.Text;
 using DemaConsulting.DictionaryMark.Files;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Unit tests for <see cref="FileReferenceResolver"/> with real links: a directory link is followed by the default

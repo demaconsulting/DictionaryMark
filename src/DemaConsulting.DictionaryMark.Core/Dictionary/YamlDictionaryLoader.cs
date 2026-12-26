@@ -35,7 +35,7 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///     (a term maps to an object with <c>use</c> and optional <c>where</c>). Validation happens at
 ///     load time so downstream consumers always receive validated, unambiguous data.
 /// </remarks>
-internal static partial class YamlDictionaryLoader
+public static partial class YamlDictionaryLoader
 {
     /// <summary>Parts of speech accepted in the <c>pos</c> field.</summary>
     private static readonly string[] AllowedPos = ["noun", "verb", "adjective", "adverb", "proper-noun"];
@@ -96,7 +96,7 @@ internal static partial class YamlDictionaryLoader
     /// <exception cref="InvalidOperationException">
     ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
     /// </exception>
-    public static IReadOnlyList<DictionaryEntry> Load(string filePath, ReadOnlyMemory<byte> content)
+    internal static IReadOnlyList<DictionaryEntry> Load(string filePath, ReadOnlyMemory<byte> content)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(filePath);
@@ -176,7 +176,7 @@ internal static partial class YamlDictionaryLoader
     /// <exception cref="InvalidOperationException">
     ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
     /// </exception>
-    public static IReadOnlyList<DeprecatedEntry> LoadDeprecated(string filePath, ReadOnlyMemory<byte> content)
+    internal static IReadOnlyList<DeprecatedEntry> LoadDeprecated(string filePath, ReadOnlyMemory<byte> content)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(filePath);

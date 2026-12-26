@@ -18,11 +18,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.Utilities;
 
-namespace DemaConsulting.DictionaryMark.Tests.Cli;
+namespace DemaConsulting.DictionaryMark.Core.Tests;
 
 /// <summary>
 ///     Unit tests for the ConfigFile class.

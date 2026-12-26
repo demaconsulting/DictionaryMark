@@ -23,7 +23,7 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 /// <summary>
 ///     Detects conflicts among approved or deprecated dictionary entries.
 /// </summary>
-internal static class ConflictDetector
+public static class ConflictDetector
 {
     /// <summary>
     ///     Detects conflicts among dictionary entries and, optionally, deprecated entries.

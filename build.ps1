@@ -10,9 +10,10 @@
 #   pwsh ./build.ps1 -All                      Full local build and all tests
 #   pwsh ./build.ps1 -Changed [-Base <ref>]    Only the test projects affected by the changes since <ref>
 #                                              (default origin/main, else main) plus uncommitted changes
-#   pwsh ./build.ps1 -Project DictionaryMark   Only the test projects affected by the named projects (full or short
-#                                              names: DictionaryMark is DemaConsulting.DictionaryMark and Tests is
-#                                              DemaConsulting.DictionaryMark.Tests; -Help lists this repository's names)
+#   pwsh ./build.ps1 -Project Core             Only the test projects affected by the named projects (full or short
+#                                              names: Core is DemaConsulting.DictionaryMark.Core, Tool is
+#                                              DemaConsulting.DictionaryMark, Core.Tests and ToolTests are their test
+#                                              projects; -Help lists this repository's names)
 #   pwsh ./build.ps1 -Changed -Property Version=0.0.0-run.123
 #                                              Forward MSBuild properties (-p:Name=Value) to every dotnet build and
 #                                              dotnet test, with any scope; several as -Property A=1,B=2
@@ -55,7 +56,7 @@ param(
     # Git reference to compare against for -Changed (default: origin/main, else main).
     [string]$Base,
 
-    # Build and test only the projects affected by these projects (full or short names, e.g. DictionaryMark, Tests).
+    # Build and test only the projects affected by these projects (full or short names, e.g. Core, Tool).
     [string[]]$Project,
 
     # MSBuild properties (Name=Value) forwarded to every dotnet build and dotnet test, e.g. Version=1.2.3.
@@ -72,13 +73,13 @@ Import-Module (Join-Path $PSScriptRoot 'scripts/ProjectScripts.psm1') -Force
 
 # [PROJECT-SPECIFIC] Repository files that tests read at run time (through the repository root, not through a
 # project item), mapped to the test project that reads them. Keep in step with the tests. DictionaryMark's tests read
-# none (they work in temporary directories).
+# none (they work in temporary directories; the Core tests compile two tool files through Compile links).
 $RuntimeReads = [ordered]@{}
 
 # [PROJECT-SPECIFIC] Short -Project names that no resolution rule can derive (exact name, unique dot-segment suffix,
 # Core), as data: alias = project name. Empty by default. Example:
 #   $ProjectAliases = @{ Ots = 'OtsSoftwareTests'; App = 'DemaConsulting.Foo' }
-$ProjectAliases = @{}
+$ProjectAliases = @{ Tool = 'DemaConsulting.DictionaryMark'; ToolTests = 'DemaConsulting.DictionaryMark.Tests' }
 
 # [PROJECT-SPECIFIC] Folders scanned for projects. List every root once here when projects live outside src/, test/,
 # and tools/ (for example demo, samples, benchmarks); leave out folders of fixture projects that are test inputs.
@@ -117,14 +118,14 @@ function Show-Usage {
             '-All'                   = 'Full local build and all tests; cannot be combined with another scope.'
             '-Changed'               = 'Only the test projects affected by files changed since the base, plus uncommitted files.'
             '-Base <ref>'            = 'Base reference for -Changed (default origin/main, else main).'
-            '-Project <names>'       = 'Only the test projects affected by these projects (full or short names, e.g. Tests).'
+            '-Project <names>'       = 'Only the test projects affected by these projects (full or short names, e.g. Core, Tool).'
             '-Property <Name=Value>' = 'MSBuild property for every dotnet build and test; several as A=1,B=2.'
             '-DryRun'                = 'Print what would be built, tested, and skipped, then exit 0 without running anything.'
             '-Help'                  = 'Print this text and exit 0.'
         }) `
-        -ChecksLabel 'Projects and aliases (-Project names; short names such as DictionaryMark or Tests also work)' `
+        -ChecksLabel 'Projects and aliases (-Project names; short names such as Core or Tool also work)' `
         -Checks @(try { Get-ProjectNameList (Get-ProjectGraph -Root $ProjectRoots) $ProjectAliases } catch { }) `
-        -Examples @('-Changed', '-Project DictionaryMark', '-Changed -DryRun', '-Changed -Property Version=0.0.0-run.123', '-All')
+        -Examples @('-Changed', '-Project Core', '-Changed -DryRun', '-Changed -Property Version=0.0.0-run.123', '-All')
 }
 
 if ($Help) { Show-Usage; exit 0 }

@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Utilities;
 
-namespace DemaConsulting.DictionaryMark.Tests.Utilities;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Utilities;
 
 /// <summary>
 ///     Unit tests for the PathResolver class.

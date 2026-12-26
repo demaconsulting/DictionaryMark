@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Dictionary;
 
-namespace DemaConsulting.DictionaryMark.Cli;
+namespace DemaConsulting.DictionaryMark;
 
 /// <summary>
 ///     One precedence layer of formatting settings, in which every member is optional.
@@ -33,7 +33,7 @@ namespace DemaConsulting.DictionaryMark.Cli;
 ///     so that the higher-precedence layer wins wherever it specifies a value. Instances are
 ///     immutable and therefore thread-safe.
 /// </remarks>
-internal sealed record FormattingSettings
+public sealed record FormattingSettings
 {
     /// <summary>Gets an empty layer that specifies no settings.</summary>
     public static FormattingSettings Empty { get; } = new();

@@ -20,7 +20,7 @@
 
 using System.Text;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     A readable stream of spaces that never ends and counts the bytes read from it.
