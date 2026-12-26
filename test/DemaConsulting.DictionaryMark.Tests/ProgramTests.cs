@@ -428,7 +428,8 @@ public class ProgramTests
     public void Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne()
     {
         // Arrange: a file that stands where the folder of the log file must be; capture stderr
-        var blockingFile = Path.Combine(Path.GetTempPath(), $"program_test_{Guid.NewGuid()}.txt");
+        using var tmpDir = new TemporaryDirectory();
+        var blockingFile = tmpDir.GetFilePath("blocker.txt");
         File.WriteAllText(blockingFile, "not a folder");
         var originalError = Console.Error;
         try
@@ -448,7 +449,6 @@ public class ProgramTests
         finally
         {
             Console.SetError(originalError);
-            File.Delete(blockingFile);
         }
     }
 

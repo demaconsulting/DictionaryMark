@@ -15,9 +15,9 @@ code when the run failed.
 ### Test Environment
 
 No setup is needed beyond the standard test runner. Tests that write temporary YAML input or configuration files
-use `TemporaryDirectory` for automatic cleanup. `Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne` needs a
-file, not a folder, so it creates one uniquely named file under `Path.GetTempPath()` and deletes it in a `finally`
-block. Tests that capture standard output or standard error restore the original streams in a `finally` block.
+use `TemporaryDirectory` for automatic cleanup; `Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne` also
+writes the file that blocks the log folder inside a `TemporaryDirectory`. Tests that capture standard output or
+standard error restore the original streams in a `finally` block.
 
 ### Acceptance Criteria
 

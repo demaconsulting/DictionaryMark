@@ -140,25 +140,17 @@ public class UtilitiesSubsystemTests
     [Fact]
     public void UtilitiesSubsystem_OutputFileWorkflow_MissingFolder_CreatesFolderForFile()
     {
-        // Arrange: a safe output path below a folder that does not exist
-        var rootDir = PathHelpers.SafePathCombine(Path.GetTempPath(), $"output_{Guid.NewGuid()}");
-        var outputFile = PathHelpers.SafePathCombine(rootDir, "reports/result.txt");
-        try
-        {
-            // Act: create the folder of the output file, then write the file
-            PathHelpers.CreateParentDirectory(outputFile);
-            File.WriteAllText(outputFile, "result");
+        // Arrange: a safe output path below a folder that does not exist inside a temporary directory
+        using var tmpDir = new TemporaryDirectory();
+        var outputFile = PathHelpers.SafePathCombine(tmpDir.DirectoryPath, "reports/result.txt");
 
-            // Assert: the file was written into the new folder
-            Assert.Equal("result", File.ReadAllText(outputFile));
-        }
-        finally
-        {
-            if (Directory.Exists(rootDir))
-            {
-                Directory.Delete(rootDir, true);
-            }
-        }
+        // Act: create the folder of the output file, then write the file
+        PathHelpers.CreateParentDirectory(outputFile);
+        File.WriteAllText(outputFile, "result");
+
+        // Assert: the folder was created and the file was written into it
+        Assert.True(Directory.Exists(Path.Combine(tmpDir.DirectoryPath, "reports")));
+        Assert.Equal("result", File.ReadAllText(outputFile));
     }
 
     /// <summary>

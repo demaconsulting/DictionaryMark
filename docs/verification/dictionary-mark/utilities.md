@@ -15,8 +15,8 @@ against a base directory are library behavior, verified by the Paths subsystem o
 No setup is needed beyond the standard test runner and a writable system temporary folder. Tests use
 `TemporaryDirectory` to create real file-system fixtures for path combination, directory creation and disposal
 scenarios; all fixtures are cleaned up automatically after each test. The output-file workflow scenario prepares an
-output path under `Path.GetTempPath()` with `PathHelpers.SafePathCombine`, because `CreateParentDirectory` must create
-its folder, and deletes that folder in a `finally` block.
+output path below a folder that does not exist yet inside a `TemporaryDirectory` with `PathHelpers.SafePathCombine`
+(not `GetFilePath`, which would create the folder), because `CreateParentDirectory` must create that folder.
 
 ### Acceptance Criteria
 
@@ -57,8 +57,8 @@ This scenario is tested by
 `UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories`.
 
 **UtilitiesSubsystem_OutputFileWorkflow_MissingFolder_CreatesFolderForFile**: Verifies that a safe
-output path below a folder that does not exist can be prepared with `CreateParentDirectory` and then
-written. This scenario is tested by
+output path below a folder that does not exist can be prepared with `CreateParentDirectory`, which creates the
+folder, and then written. This scenario is tested by
 `UtilitiesSubsystem_OutputFileWorkflow_MissingFolder_CreatesFolderForFile`.
 
 **UtilitiesSubsystem_TemporaryDirectory_GetFilePath_ResolvesInsideAndCreatesFolders**: A `TemporaryDirectory` resolves
