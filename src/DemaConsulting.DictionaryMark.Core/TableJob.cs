@@ -147,7 +147,7 @@ public sealed class TableJob
     /// </param>
     /// <returns>True when the path is judged by the file-access policy; false when it is trusted.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="expandedPath"/> is null.</exception>
-    internal bool IsJudged(string expandedPath)
+    public bool IsJudged(string expandedPath)
     {
         ArgumentNullException.ThrowIfNull(expandedPath);
         return Index != null || (RelativePathsJudged && !Path.IsPathRooted(expandedPath));

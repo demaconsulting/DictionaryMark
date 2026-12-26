@@ -15,7 +15,7 @@ it names. It is adapted from CanvasNet's `FileReferenceResolver` and comprises s
 - `FileReferenceOptions.cs` - `FileReferenceOptions` (internal sealed record): base directory, file-access policy and
   byte limit
 - `FileReference.cs` - `FileReference` (internal sealed class): the result
-- `FileReferenceException.cs` - `FileReferenceException` (public sealed class): the failure
+- `FileReferenceException.cs` - `FileReferenceException` (internal sealed class): the failure
 - `FileReferenceFailureKind.cs` - `FileReferenceFailureKind` (internal enum): the reasons for a failure
 
 #### Purpose
