@@ -64,7 +64,8 @@ public static class MarkdownFormatter
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="entries"/> or <paramref name="options"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when the table format is used with <see cref="MarkdownOptions.ColumnWidths"/> whose count is not 2.
+    ///     Thrown when the table format is used with <see cref="MarkdownOptions.ColumnWidths"/> whose count is not 2, or
+    ///     that holds a width of zero or less (bullet output ignores the widths, so it never throws for them).
     /// </exception>
     public static string Format(IReadOnlyList<DictionaryEntry> entries, MarkdownOptions options)
     {
@@ -86,6 +87,7 @@ public static class MarkdownFormatter
 
         if (options.Format == OutputFormat.Table)
         {
+            ValidatePositiveWidths(options);
             FormatTable(sb, ordered, options);
         }
         else
@@ -117,7 +119,8 @@ public static class MarkdownFormatter
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="entries"/> or <paramref name="options"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when the table format is used with <see cref="MarkdownOptions.ColumnWidths"/> whose count is not 3.
+    ///     Thrown when the table format is used with <see cref="MarkdownOptions.ColumnWidths"/> whose count is not 3, or
+    ///     that holds a width of zero or less (bullet output ignores the widths, so it never throws for them).
     /// </exception>
     public static string FormatDeprecated(IReadOnlyList<DeprecatedEntry> entries, MarkdownOptions options)
     {
@@ -138,6 +141,7 @@ public static class MarkdownFormatter
 
         if (options.Format == OutputFormat.Table)
         {
+            ValidatePositiveWidths(options);
             var showWhere = list.Any(e => !string.IsNullOrEmpty(e.Where));
             var widths = DeprecatedColumnWidths(options.ColumnWidths, showWhere);
             if (showWhere)
@@ -233,6 +237,27 @@ public static class MarkdownFormatter
             {
                 sb.AppendLine($"| {EscapePipe(entry.Term)} | {EscapePipe(entry.Definition)} |");
             }
+        }
+    }
+
+    /// <summary>
+    ///     Rejects column widths of zero or less before a table separator is built from them.
+    /// </summary>
+    /// <remarks>
+    ///     The widths are relative weights, so every one must be positive: a zero or negative weight has no meaningful
+    ///     share of the table, and weights that total zero would divide by zero when the dash counts are scaled. The
+    ///     check runs only for table output, because bullet output ignores the widths.
+    /// </remarks>
+    /// <param name="options">The formatting options whose <see cref="MarkdownOptions.ColumnWidths"/> are checked.</param>
+    /// <exception cref="ArgumentException">Thrown when any configured width is zero or less.</exception>
+    private static void ValidatePositiveWidths(MarkdownOptions options)
+    {
+        var widths = options.ColumnWidths;
+        if (widths != null && widths.Any(w => w <= 0))
+        {
+            var width = widths.First(w => w <= 0);
+            throw new ArgumentException(
+                $"Column widths must be positive integers, but {width} was given.", nameof(options));
         }
     }
 

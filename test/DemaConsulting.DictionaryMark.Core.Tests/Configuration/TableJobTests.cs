@@ -243,6 +243,55 @@ public class TableJobTests
         Assert.Equal([25, 75], result.Options.ColumnWidths!);
     }
 
+    /// <summary>Test that a table whose widths hold zero or a negative value is rejected, naming the job.</summary>
+    /// <param name="kind">The input kind of the table.</param>
+    /// <param name="widths">The column widths, holding one non-positive value.</param>
+    /// <param name="shown">The non-positive value the message names.</param>
+    [Theory]
+    [InlineData(InputKind.Terms, new[] { 0, 100 }, 0)]
+    [InlineData(InputKind.Terms, new[] { 0, 0 }, 0)]
+    [InlineData(InputKind.Terms, new[] { 25, -1 }, -1)]
+    [InlineData(InputKind.Deprecated, new[] { 1, 0, 1 }, 0)]
+    public void TableJob_Create_NonPositiveColumnWidth_ThrowsNamingJob(InputKind kind, int[] widths, int shown)
+    {
+        // Arrange: a table layer with a non-positive width and the right count
+        var layer = new FormattingSettings { Format = OutputFormat.Table, Kind = kind, ColumnWidths = widths };
+
+        // Act
+        var ex = Assert.Throws<ArgumentException>(() => TableJob.Create(2, ["a.yaml"], "out.md", BaseDirectory, [layer]));
+
+        // Assert: the message names the job and the offending width
+        Assert.Equal($"table job 2 ('out.md'): Column widths must be positive integers, but {shown} was given.", ex.Message);
+    }
+
+    /// <summary>Test that the smallest positive width (1) is accepted at the boundary.</summary>
+    [Fact]
+    public void TableJob_Create_ColumnWidthOfOne_IsAccepted()
+    {
+        // Arrange: a terms table whose widths are both the smallest positive value
+        var layer = new FormattingSettings { Format = OutputFormat.Table, ColumnWidths = [1, 1] };
+
+        // Act
+        var job = TableJob.Create(1, ["a.yaml"], "out.md", BaseDirectory, [layer]);
+
+        // Assert
+        Assert.Equal([1, 1], job.Options.ColumnWidths!);
+    }
+
+    /// <summary>Test that the input patterns a job exposes cannot be changed through the exposed list.</summary>
+    [Fact]
+    public void TableJob_InputPatterns_CannotBeChangedThroughTheExposedList()
+    {
+        // Arrange
+        var job = TableJob.Create(1, ["a.yaml"], "out.md", BaseDirectory, []);
+
+        // Act / Assert: writing through a cast to a mutable list throws, and the job keeps its patterns
+        var list = Assert.IsAssignableFrom<IList<string>>(job.InputPatterns);
+        Assert.Throws<NotSupportedException>(() => list[0] = "other.yaml");
+        Assert.Throws<NotSupportedException>(() => list.Add("b.yaml"));
+        Assert.Equal(["a.yaml"], job.InputPatterns);
+    }
+
     /// <summary>Test that a config job is labeled with its index and output, and a command-line job is not.</summary>
     [Fact]
     public void TableJob_Create_Label_NamesIndexAndOutput()

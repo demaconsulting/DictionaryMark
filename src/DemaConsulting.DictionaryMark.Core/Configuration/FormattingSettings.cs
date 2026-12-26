@@ -37,8 +37,9 @@ namespace DemaConsulting.DictionaryMark.Configuration;
 ///         <see cref="Over"/> merges two layers so that the higher-precedence layer wins wherever it specifies a
 ///         value. Build a layer with an object initializer, for example
 ///         <c>new FormattingSettings { Format = OutputFormat.Table, SortBy = SortOrder.Alphabetical }</c>.
-///         Values are not validated here: <see cref="TableJob.Create"/> checks the column-width count against the
-///         effective table shape, and <see cref="MarkdownFormatter"/> clamps the heading depth to 1-6.
+///         Values are not validated here: <see cref="TableJob.Create"/> checks the column widths against the
+///         effective table shape (the count) and requires every width to be positive, and
+///         <see cref="MarkdownFormatter"/> clamps the heading depth to 1-6.
 ///     </para>
 ///     <para>
 ///         Instances are immutable and therefore thread-safe: <see cref="ColumnWidths"/> keeps its own copy of the list
@@ -105,8 +106,9 @@ public sealed record FormattingSettings
     /// </summary>
     /// <remarks>
     ///     Positive weights, one per table column: 2 for an approved-terms table, 3 for a deprecated-terms table. They
-    ///     set the proportions of the dashes in the table's separator row. Bullet lists ignore them. The list given is
-    ///     copied, so changing it afterwards does not change this layer.
+    ///     set the proportions of the dashes in the table's separator row. Bullet lists ignore them. This layer accepts
+    ///     any values; <see cref="TableJob.Create"/> checks the count and rejects a width of zero or less for a table.
+    ///     The list given is copied, so changing it afterwards does not change this layer.
     /// </remarks>
     public IReadOnlyList<int>? ColumnWidths
     {

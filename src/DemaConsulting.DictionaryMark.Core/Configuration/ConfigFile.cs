@@ -57,6 +57,13 @@ namespace DemaConsulting.DictionaryMark.Configuration;
 ///         not stop the others; <see cref="TableJob.FromConfigFile"/> turns the tables into runnable jobs.
 ///     </para>
 ///     <para>
+///         <b>Scalar text.</b> A key whose value is text (<c>root</c>, <c>input</c>, <c>output</c>, <c>section</c>
+///         and the header keys) accepts any YAML scalar and reads it as its text exactly as written, so a number or a
+///         boolean is not rejected: <c>section: 2024</c> gives the heading <c>2024</c>, <c>output: 2024.md</c> the
+///         path <c>2024.md</c>, and <c>term-header: true</c> the header <c>true</c>. Quote a value only when YAML
+///         syntax requires it.
+///     </para>
+///     <para>
 ///         The content of a configuration file is treated as untrusted: the <c>root</c> key is resolved as text and
 ///         never probed, and the files the tables read and write are judged by the
 ///         <see cref="Files.FileAccessPolicy"/> passed to <see cref="DictionaryGenerator.Generate"/>.
@@ -413,6 +420,11 @@ public sealed class ConfigFile
     /// <summary>
     ///     Reads the <c>input</c> value: a non-empty string or a non-empty sequence of non-empty strings.
     /// </summary>
+    /// <remarks>
+    ///     Any scalar counts as a string and is read as its text exactly as written, so a number or boolean pattern
+    ///     (for example <c>2024</c>) is accepted; only a blank scalar, a non-scalar item or an empty sequence is
+    ///     rejected.
+    /// </remarks>
     /// <param name="value">The value node.</param>
     /// <param name="prefix">The error-message prefix naming the file and job.</param>
     /// <returns>The input patterns.</returns>
@@ -562,6 +574,11 @@ public sealed class ConfigFile
     /// <summary>
     ///     Reads a scalar value that must be present (an explicitly quoted empty string is allowed).
     /// </summary>
+    /// <remarks>
+    ///     Any YAML scalar is accepted and read as its text exactly as written: a number or boolean such as
+    ///     <c>2024</c> or <c>true</c> is not rejected. Only a missing value (a plain empty, <c>~</c> or <c>null</c>
+    ///     scalar) or a mapping or sequence is an error.
+    /// </remarks>
     /// <param name="value">The value node.</param>
     /// <param name="key">The key name.</param>
     /// <param name="prefix">The error-message prefix.</param>
@@ -580,6 +597,10 @@ public sealed class ConfigFile
     /// <summary>
     ///     Reads a scalar value that must be a non-empty, non-whitespace string.
     /// </summary>
+    /// <remarks>
+    ///     Any YAML scalar is accepted and read as its text exactly as written: a number or boolean such as
+    ///     <c>2024</c> or <c>true</c> is not rejected. Only a blank scalar or a mapping or sequence is an error.
+    /// </remarks>
     /// <param name="value">The value node.</param>
     /// <param name="key">The key name.</param>
     /// <param name="prefix">The error-message prefix.</param>

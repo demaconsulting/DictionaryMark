@@ -706,4 +706,96 @@ public class ConfigFileTests
         Assert.Equal(same.GetHashCode(), table.GetHashCode());
         Assert.NotEqual(same, table with { Index = 2 });
     }
+
+    /// <summary>Test that the public constructor rejects each value a configuration file can never produce.</summary>
+    /// <param name="index">The index to construct with.</param>
+    /// <param name="inputsCase">Which input list to use: <c>valid</c>, <c>empty</c>, <c>null-entry</c> or <c>blank-entry</c>.</param>
+    /// <param name="output">The output to construct with.</param>
+    /// <param name="nullSettings">True to construct with null settings.</param>
+    /// <param name="expected">The expected exception type.</param>
+    /// <param name="paramName">The expected parameter name.</param>
+    [Theory]
+    [InlineData(0, "valid", "a.md", false, typeof(ArgumentOutOfRangeException), "Index")]
+    [InlineData(-1, "valid", "a.md", false, typeof(ArgumentOutOfRangeException), "Index")]
+    [InlineData(1, "empty", "a.md", false, typeof(ArgumentException), "Inputs")]
+    [InlineData(1, "null-entry", "a.md", false, typeof(ArgumentException), "Inputs")]
+    [InlineData(1, "blank-entry", "a.md", false, typeof(ArgumentException), "Inputs")]
+    [InlineData(1, "valid", null, false, typeof(ArgumentNullException), "Output")]
+    [InlineData(1, "valid", "", false, typeof(ArgumentException), "Output")]
+    [InlineData(1, "valid", "  ", false, typeof(ArgumentException), "Output")]
+    [InlineData(1, "valid", "a.md", true, typeof(ArgumentNullException), "Settings")]
+    public void ConfigTable_Constructor_InvalidValues_Throw(
+        int index, string inputsCase, string? output, bool nullSettings, Type expected, string paramName)
+    {
+        // Arrange: the input list for the case
+        IReadOnlyList<string> inputs = inputsCase switch
+        {
+            "empty" => [],
+            "null-entry" => ["a.yaml", null!],
+            "blank-entry" => ["a.yaml", " "],
+            _ => ["a.yaml"]
+        };
+
+        // Act
+        var ex = Record.Exception(() => new ConfigTable(index, inputs, output!, nullSettings ? null! : FormattingSettings.Empty));
+
+        // Assert: the exact exception type, naming the invalid member
+        Assert.NotNull(ex);
+        Assert.IsType(expected, ex);
+        Assert.Equal(paramName, ((ArgumentException)ex).ParamName);
+    }
+
+    /// <summary>Test that the public constructor rejects a null input list.</summary>
+    [Fact]
+    public void ConfigTable_Constructor_NullInputs_ThrowsArgumentNullException()
+    {
+        // Act / Assert
+        var ex = Assert.Throws<ArgumentNullException>(() => new ConfigTable(1, null!, "a.md", FormattingSettings.Empty));
+        Assert.Equal("Inputs", ex.ParamName);
+    }
+
+    /// <summary>Test that a <c>with</c> expression enforces the same invariants as the constructor.</summary>
+    [Fact]
+    public void ConfigTable_With_InvalidValue_Throws()
+    {
+        // Arrange: a valid table
+        var table = new ConfigTable(1, ["a.yaml"], "a.md", FormattingSettings.Empty);
+
+        // Act / Assert: every invalid member is rejected, and a valid change still works
+        Assert.Throws<ArgumentOutOfRangeException>(() => table with { Index = 0 });
+        Assert.Throws<ArgumentException>(() => table with { Inputs = [] });
+        Assert.Throws<ArgumentException>(() => table with { Inputs = [""] });
+        Assert.Throws<ArgumentNullException>(() => table with { Inputs = null! });
+        Assert.Throws<ArgumentException>(() => table with { Output = " " });
+        Assert.Throws<ArgumentNullException>(() => table with { Output = null! });
+        Assert.Throws<ArgumentNullException>(() => table with { Settings = null! });
+        Assert.Equal("b.md", (table with { Output = "b.md" }).Output);
+    }
+
+    /// <summary>
+    ///     Test that number and boolean scalars in text-valued keys are read as their text exactly as written, not
+    ///     rejected.
+    /// </summary>
+    [Fact]
+    public void ConfigFile_Load_NumberAndBooleanScalars_ReadAsWrittenText()
+    {
+        // Arrange: a root, a section, a header, an input and an output written as plain numbers and booleans
+        using var tmpDir = new TestDirectory();
+        var path = WriteConfig(tmpDir,
+            "root: 2024\nsection: 2024\nterm-header: true\n" +
+            "tables:\n  - input: 2024\n    output: 2024.md\n    section: true\n  - input: [1.5, false]\n    output: 10\n");
+
+        // Act
+        var config = ConfigFile.Load(path);
+
+        // Assert: every value is the scalar's text
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(path)!, "2024"), config.RootDirectory);
+        Assert.Equal("2024", config.Defaults.SectionHeading);
+        Assert.Equal("true", config.Defaults.TermHeader);
+        Assert.Equal(["2024"], config.Tables[0].Inputs);
+        Assert.Equal("2024.md", config.Tables[0].Output);
+        Assert.Equal("true", config.Tables[0].Settings.SectionHeading);
+        Assert.Equal(["1.5", "false"], config.Tables[1].Inputs);
+        Assert.Equal("10", config.Tables[1].Output);
+    }
 }

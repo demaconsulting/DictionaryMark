@@ -32,7 +32,7 @@ namespace DemaConsulting.DictionaryMark.Configuration;
 ///         job built from your own paths), with <see cref="FromConfigFile"/> (one job per table of a
 ///         <see cref="ConfigFile"/>), or with <see cref="Create"/> for full control. This class is the single place
 ///         where the formatting precedence is applied (the layers given, highest first, then the built-in defaults)
-///         and where the column-width count is checked against the effective table shape, so every job is validated
+///         and where the column widths are checked against the effective table shape, so every job is validated
 ///         the same way regardless of where it came from.
 ///     </para>
 ///     <para>
@@ -64,6 +64,11 @@ public sealed class TableJob
     ///     Gets the input file paths and glob patterns (for example <c>glossary/*.yaml</c>), exactly as written; never
     ///     empty.
     /// </summary>
+    /// <remarks>
+    ///     The list is the job's own read-only copy: it cannot be changed through this property (writing through a
+    ///     cast to <see cref="IList{T}"/> throws <see cref="NotSupportedException"/>), and changing the list given
+    ///     to <see cref="Create"/> afterwards does not change the job.
+    /// </remarks>
     public IReadOnlyList<string> InputPatterns { get; }
 
     /// <summary>
@@ -216,8 +221,9 @@ public sealed class TableJob
     ///     Thrown when <paramref name="inputPatterns"/> or <paramref name="baseDirectory"/> is null.
     /// </exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="inputPatterns"/> is empty or contains null, or the table column-width count does
-    ///     not match the effective table shape (2 for approved terms, 3 for deprecated terms).
+    ///     Thrown when <paramref name="inputPatterns"/> is empty or contains null, or the table column widths do not
+    ///     match the effective table shape (2 for approved terms, 3 for deprecated terms) or hold a value of zero or
+    ///     less.
     /// </exception>
     public static TableJob ForInputs(
         IReadOnlyList<string> inputPatterns,
@@ -253,8 +259,8 @@ public sealed class TableJob
     /// <returns>The jobs in table order; empty when the file defines no tables.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="config"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when a table's column-width count does not match its effective table shape; the message starts with
-    ///     <c>Config file '{path}': table job {n} ('{output}'): </c>.
+    ///     Thrown when a table's column widths do not match its effective table shape or hold a value of zero or less;
+    ///     the message starts with <c>Config file '{path}': table job {n} ('{output}'): </c>.
     /// </exception>
     public static IReadOnlyList<TableJob> FromConfigFile(
         ConfigFile config,
@@ -302,7 +308,8 @@ public sealed class TableJob
     ///     file order, terms, <c>Term</c> (or <c>Not used</c> when the effective kind is deprecated),
     ///     <c>Definition</c>, <c>Use instead</c>, <c>Where it was used</c> and no column widths. When
     ///     the effective format is table, the column-width count must match the table shape (2 for
-    ///     terms, 3 for deprecated). When the effective format is bullets, the widths are ignored.
+    ///     terms, 3 for deprecated) and every width must be positive. When the effective format is
+    ///     bullets, the widths are ignored.
     ///     Pure; touches no file.
     /// </remarks>
     /// <param name="index">
@@ -340,8 +347,9 @@ public sealed class TableJob
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is less than 1.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="inputPatterns"/> is empty or contains null, or the column-width count does not
-    ///     match the effective table shape; the message names the job when it has a label.
+    ///     Thrown when <paramref name="inputPatterns"/> is empty or contains null, or the table column widths do not
+    ///     match the effective table shape or hold a value of zero or less; the message names the job when it has a
+    ///     label.
     /// </exception>
     public static TableJob Create(
         int? index,
@@ -389,9 +397,9 @@ public sealed class TableJob
         var kind = merged.Kind ?? InputKind.Terms;
         var termHeader = merged.TermHeader ?? (kind == InputKind.Deprecated ? DeprecatedTermHeader : "Term");
 
-        // Check the column-width count against the table shape; bullets ignore the widths
+        // Check the column widths against the table shape (count and positive values); bullets ignore the widths
         var widths = format == OutputFormat.Table ? merged.ColumnWidths : null;
-        ValidateColumnWidthCount(widths, kind, label);
+        ValidateColumnWidths(widths, kind, label);
 
         var options = new MarkdownOptions
         {
@@ -409,7 +417,7 @@ public sealed class TableJob
 
         return new TableJob(
             index,
-            [.. inputPatterns],
+            Array.AsReadOnly(inputPatterns.ToArray()),
             outputFile,
             baseDirectory,
             baseDirectoryText ?? baseDirectory,
@@ -420,13 +428,21 @@ public sealed class TableJob
     }
 
     /// <summary>
-    ///     Requires the column-width count to equal the number of table columns for the kind.
+    ///     Requires the column widths to have one positive weight per table column for the kind.
     /// </summary>
+    /// <remarks>
+    ///     Checked when the job is created so that a job never carries widths the formatter would reject: the count must
+    ///     equal the number of table columns, and every weight must be greater than zero, because the widths are
+    ///     relative shares of the table and weights that total zero cannot be scaled.
+    /// </remarks>
     /// <param name="widths">The widths to check, or null when none apply.</param>
     /// <param name="kind">The effective input kind.</param>
     /// <param name="label">The job label for the error message, or null.</param>
-    /// <exception cref="ArgumentException">Thrown when the count does not match.</exception>
-    private static void ValidateColumnWidthCount(IReadOnlyList<int>? widths, InputKind kind, string? label)
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the count does not match or a width is zero or less; the message starts with the label when the
+    ///     job has one.
+    /// </exception>
+    private static void ValidateColumnWidths(IReadOnlyList<int>? widths, InputKind kind, string? label)
     {
         if (widths == null)
         {
@@ -434,13 +450,20 @@ public sealed class TableJob
         }
 
         // Terms tables have 2 columns; deprecated tables have 3 (the Where column may be dropped later)
+        var prefix = label != null ? $"{label}: " : string.Empty;
         var expected = kind == InputKind.Deprecated ? 3 : 2;
         if (widths.Count != expected)
         {
             var kindName = kind == InputKind.Deprecated ? "deprecated" : "terms";
-            var prefix = label != null ? $"{label}: " : string.Empty;
             throw new ArgumentException(
                 $"{prefix}Column widths for {kindName} tables require exactly {expected} values, but {widths.Count} were given.");
+        }
+
+        // Every width is a relative weight and must be positive
+        if (widths.Any(w => w <= 0))
+        {
+            var width = widths.First(w => w <= 0);
+            throw new ArgumentException($"{prefix}Column widths must be positive integers, but {width} was given.");
         }
     }
 }

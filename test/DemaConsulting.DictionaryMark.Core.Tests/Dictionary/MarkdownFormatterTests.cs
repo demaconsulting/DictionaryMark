@@ -521,4 +521,58 @@ public class MarkdownFormatterTests
         Assert.Throws<ArgumentException>(
             () => MarkdownFormatter.FormatDeprecated(DeprecatedEntries, new MarkdownOptions { Format = OutputFormat.Table, ColumnWidths = [1, 2] }));
     }
+
+    /// <summary>Test that a terms table with a width of zero or less is rejected instead of dividing by zero.</summary>
+    /// <param name="first">The first width.</param>
+    /// <param name="second">The second width.</param>
+    /// <param name="shown">The non-positive width the message names.</param>
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(-1, 2, -1)]
+    [InlineData(0, 100, 0)]
+    public void MarkdownFormatter_Format_NonPositiveColumnWidths_ThrowsArgumentException(int first, int second, int shown)
+    {
+        // Arrange
+        var options = new MarkdownOptions { Format = OutputFormat.Table, ColumnWidths = [first, second] };
+
+        // Act
+        var ex = Assert.Throws<ArgumentException>(() => MarkdownFormatter.Format(TwoEntries, options));
+
+        // Assert: the message names the offending width and the options
+        Assert.StartsWith($"Column widths must be positive integers, but {shown} was given.", ex.Message);
+        Assert.Equal("options", ex.ParamName);
+    }
+
+    /// <summary>
+    ///     Test that a deprecated table with a width of zero or less is rejected, also when that width belongs to the
+    ///     dropped Where column.
+    /// </summary>
+    [Fact]
+    public void MarkdownFormatter_FormatDeprecated_NonPositiveColumnWidths_ThrowsArgumentException()
+    {
+        // Arrange: weights that total zero, and a zero Where weight for a table without a Where column
+        var allZero = new MarkdownOptions { Format = OutputFormat.Table, ColumnWidths = [0, 0, 0] };
+        var zeroWhere = new MarkdownOptions { Format = OutputFormat.Table, ColumnWidths = [20, 50, 0] };
+
+        // Act
+        var allZeroEx = Assert.Throws<ArgumentException>(() => MarkdownFormatter.FormatDeprecated(DeprecatedEntries, allZero));
+        var zeroWhereEx = Assert.Throws<ArgumentException>(() => MarkdownFormatter.FormatDeprecated([DeprecatedEntries[1]], zeroWhere));
+
+        // Assert
+        Assert.StartsWith("Column widths must be positive integers, but 0 was given.", allZeroEx.Message);
+        Assert.StartsWith("Column widths must be positive integers, but 0 was given.", zeroWhereEx.Message);
+    }
+
+    /// <summary>Test that bullet output ignores non-positive widths, as it ignores every width.</summary>
+    [Fact]
+    public void MarkdownFormatter_Format_BulletsWithNonPositiveWidths_IgnoresWidths()
+    {
+        // Act: format bullets with zero and negative widths, and without widths
+        var approved = MarkdownFormatter.Format(TwoEntries, new MarkdownOptions { ColumnWidths = [0, -1] });
+        var deprecated = MarkdownFormatter.FormatDeprecated(DeprecatedEntries, new MarkdownOptions { ColumnWidths = [0, 0, 0] });
+
+        // Assert: the outputs equal those without widths
+        Assert.Equal(MarkdownFormatter.Format(TwoEntries, new MarkdownOptions()), approved);
+        Assert.Equal(MarkdownFormatter.FormatDeprecated(DeprecatedEntries, new MarkdownOptions()), deprecated);
+    }
 }

@@ -68,9 +68,10 @@ public sealed class MarkdownOptions
     /// </summary>
     /// <remarks>
     ///     When null (the default), tables use the fixed <c>| :--- | :--- |</c> separator so output
-    ///     is unchanged. When set, it holds one positive weight per table column (2 for terms
-    ///     tables, 3 for deprecated tables); bullet output ignores it. The list given is copied, so changing it
-    ///     afterwards does not change these options.
+    ///     is unchanged. When set, it holds one positive weight (greater than zero) per table column (2 for terms
+    ///     tables, 3 for deprecated tables); <see cref="MarkdownFormatter"/> rejects a table whose widths have the wrong
+    ///     count or hold a value of zero or less with an <see cref="ArgumentException"/>, and bullet output ignores the
+    ///     widths. The list given is copied, so changing it afterwards does not change these options.
     /// </remarks>
     public IReadOnlyList<int>? ColumnWidths
     {

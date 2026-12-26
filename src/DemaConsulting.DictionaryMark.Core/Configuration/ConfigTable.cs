@@ -31,31 +31,89 @@ namespace DemaConsulting.DictionaryMark.Configuration;
 ///         <see cref="TableJob.FromConfigFile"/> turns every table into a runnable <see cref="TableJob"/>.
 ///     </para>
 ///     <para>
+///         Every table satisfies the invariants a configuration file guarantees, however it was built: the
+///         constructor and every <c>with</c> expression validate each member, so a caller can never hold a table
+///         with an index below 1, no inputs, a blank input or output, or no settings.
+///     </para>
+///     <para>
 ///         Instances are immutable and therefore thread-safe: <see cref="Inputs"/> keeps its own copy of the list it
 ///         is given. Record equality compares <see cref="Inputs"/> by content, not by reference.
 ///     </para>
 /// </remarks>
-/// <param name="Index">The 1-based position of the table in the <c>tables</c> sequence.</param>
+/// <param name="Index">The 1-based position of the table in the <c>tables</c> sequence; 1 or greater.</param>
 /// <param name="Inputs">
-///     The input file paths or glob patterns as written; at least one, each non-empty. They may contain <c>${NAME}</c>
-///     environment-variable references unless the file was loaded with environment variables disallowed. Must not be
-///     null; the list is copied.
+///     The input file paths or glob patterns as written; at least one, each non-null and not blank. They may contain
+///     <c>${NAME}</c> environment-variable references unless the file was loaded with environment variables
+///     disallowed. Must not be null; the list is copied.
 /// </param>
-/// <param name="Output">The output file path as written; non-empty.</param>
-/// <param name="Settings">The formatting keys given in the table; members that were not given are null.</param>
-/// <exception cref="ArgumentNullException">Thrown when <paramref name="Inputs"/> is null.</exception>
+/// <param name="Output">The output file path as written; must not be null or blank.</param>
+/// <param name="Settings">
+///     The formatting keys given in the table; members that were not given are null. Must not be null (use
+///     <see cref="FormattingSettings.Empty"/> for none).
+/// </param>
+/// <exception cref="ArgumentNullException">
+///     Thrown when <paramref name="Inputs"/>, <paramref name="Output"/> or <paramref name="Settings"/> is null.
+/// </exception>
+/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="Index"/> is less than 1.</exception>
+/// <exception cref="ArgumentException">
+///     Thrown when <paramref name="Inputs"/> is empty or holds a null or blank entry, or <paramref name="Output"/> is
+///     blank.
+/// </exception>
 public sealed record ConfigTable(int Index, IReadOnlyList<string> Inputs, string Output, FormattingSettings Settings)
 {
+    /// <summary>The validated 1-based index.</summary>
+    private readonly int _index = ValidateIndex(Index);
+
     /// <summary>The table's own copy of the input patterns.</summary>
     private readonly IReadOnlyList<string> _inputs = CopyInputs(Inputs);
 
+    /// <summary>The validated output path.</summary>
+    private readonly string _output = ValidateOutput(Output);
+
+    /// <summary>The validated formatting settings.</summary>
+    private readonly FormattingSettings _settings = ValidateSettings(Settings);
+
     /// <summary>
-    ///     Gets the input file paths or glob patterns as written; a read-only copy of the list given.
+    ///     Gets the 1-based position of the table in the <c>tables</c> sequence; always 1 or greater.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown on initialization with a value less than 1.</exception>
+    public int Index
+    {
+        get => _index;
+        init => _index = ValidateIndex(value);
+    }
+
+    /// <summary>
+    ///     Gets the input file paths or glob patterns as written; a read-only copy of the list given, never empty, with
+    ///     no null or blank entry.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown on initialization with null.</exception>
+    /// <exception cref="ArgumentException">Thrown on initialization with an empty list or a null or blank entry.</exception>
     public IReadOnlyList<string> Inputs
     {
         get => _inputs;
         init => _inputs = CopyInputs(value);
+    }
+
+    /// <summary>
+    ///     Gets the output file path as written; never null or blank.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown on initialization with null.</exception>
+    /// <exception cref="ArgumentException">Thrown on initialization with a blank value.</exception>
+    public string Output
+    {
+        get => _output;
+        init => _output = ValidateOutput(value);
+    }
+
+    /// <summary>
+    ///     Gets the formatting keys given in the table; members that were not given are null. Never null.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown on initialization with null.</exception>
+    public FormattingSettings Settings
+    {
+        get => _settings;
+        init => _settings = ValidateSettings(value);
     }
 
     /// <summary>
@@ -101,14 +159,72 @@ public sealed record ConfigTable(int Index, IReadOnlyList<string> Inputs, string
     }
 
     /// <summary>
-    ///     Copies an input list into a read-only array the caller cannot change.
+    ///     Requires a table index to be 1 or greater.
+    /// </summary>
+    /// <param name="index">The index given.</param>
+    /// <returns>The index.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is less than 1.</exception>
+    private static int ValidateIndex(int index) =>
+        index >= 1
+            ? index
+            : throw new ArgumentOutOfRangeException(nameof(Index), index, "A configuration table index must be 1 or greater.");
+
+    /// <summary>
+    ///     Validates an input list and copies it into a read-only array the caller cannot change.
     /// </summary>
     /// <param name="inputs">The input patterns given.</param>
     /// <returns>A read-only copy of <paramref name="inputs"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="inputs"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the list is empty or holds a null or blank entry.</exception>
     private static IReadOnlyList<string> CopyInputs(IReadOnlyList<string> inputs)
     {
-        ArgumentNullException.ThrowIfNull(inputs);
-        return Array.AsReadOnly(inputs.ToArray());
+        if (inputs is null)
+        {
+            throw new ArgumentNullException(nameof(Inputs));
+        }
+
+        // Copy first, so the checks and the stored list see the same entries
+        var copy = inputs.ToArray();
+        if (copy.Length == 0)
+        {
+            throw new ArgumentException("A configuration table requires at least one input.", nameof(Inputs));
+        }
+
+        if (copy.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new ArgumentException("A configuration table input must not be null or blank.", nameof(Inputs));
+        }
+
+        return Array.AsReadOnly(copy);
+    }
+
+    /// <summary>
+    ///     Requires an output path that is not null or blank.
+    /// </summary>
+    /// <param name="output">The output path given.</param>
+    /// <returns>The output path.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="output"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="output"/> is blank.</exception>
+    private static string ValidateOutput(string output)
+    {
+        if (output is null)
+        {
+            throw new ArgumentNullException(nameof(Output));
+        }
+
+        return string.IsNullOrWhiteSpace(output)
+            ? throw new ArgumentException("A configuration table output must not be blank.", nameof(Output))
+            : output;
+    }
+
+    /// <summary>
+    ///     Requires formatting settings that are not null.
+    /// </summary>
+    /// <param name="settings">The settings given.</param>
+    /// <returns>The settings.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="settings"/> is null.</exception>
+    private static FormattingSettings ValidateSettings(FormattingSettings settings)
+    {
+        return settings ?? throw new ArgumentNullException(nameof(Settings));
     }
 }
