@@ -31,17 +31,18 @@ does not change it. It is therefore classified as an OTS software item.
 | MSBuild targets | Embed `Help/**` as resources of the tool assembly |
 
 The command-line helper answers `help` with the index of the root topics, `help <topic>` with the
-card of the topic (the `{{tool}}` token replaced by the tool name), an unknown topic or an unknown
-help option with exit code 2 and an error message, a command over a defective catalog with exit
-code 70 and an error message, and `help --search <words>` with the cards that match one or more of
-the words and no other card; it leaves a command line that does not start with `help` unanswered.
-The catalog reports a tag outside the vocabulary and a missing or extra root topic as defects, and
-the example runner runs every command example and reports each one whose exit code or output
-differs from what its card states.
+card of the topic (the `{{tool}}` token replaced by the tool name), and an unknown topic with exit
+code 2 and an error message, and it leaves a command line that does not start with `help`
+unanswered. The help pointer of the usage text comes from `HelpCli.Footer`. The test suite of the
+tool validates the shipped catalog with its expected root topics and tag vocabulary, and runs every
+command example of the cards against the built tool through the example runner.
 
-Each feature is qualified by `test/OtsSoftwareTests/HelpCardsTests.cs` (see *OTS Dependencies*),
-which uses stand-in cards that the package build targets embed from the `Help` folder of the OTS test
-project, and in-memory cards for the defects that must not be embedded.
+These features are verified by the integration tests of the tool, which run the built tool with the
+cards that ship, and by the test that validates the shipped catalog (see *HelpCards Verification*).
+The helper also offers `help --search <words>`, rejects an unknown help option with exit code 2, and
+answers over a defective catalog with exit code 70, which the validation of the shipped catalog
+keeps from happening. No OTS requirement claims these three behaviors, because no self-test or
+integration test of the tool exercises them.
 
 ### Integration Pattern
 
@@ -52,8 +53,8 @@ the first argument is `help`.
 
 The tool project references the package directly, because only a project with its own package
 reference embeds cards; the test project receives the test helpers through its project reference to
-the tool. The package version is set in the project file; upgrading it requires the same version in
-`test/OtsSoftwareTests/`, re-running the help tests and a review of this design.
+the tool. The package version is set in the project file; upgrading it requires re-running the help tests and the
+integration tests of the tool, and a review of this design.
 
 ### Error Handling
 

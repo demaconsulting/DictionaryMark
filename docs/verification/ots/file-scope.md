@@ -16,17 +16,22 @@ Every read, glob listing and write of those jobs goes through FileScope (`Scope.
 so each self-test proves the FileScope guarantees its checks depend on, in the deployment environment and with the
 FileScope version that ships. No OTS test project is used for FileScope and nothing is mocked.
 
-Three guarantees cannot be set up by self-validation, and are verified by the DictionaryMarkCore tests that depend on
-them, which run FileScope through the production path: an allowed folder that disappears during a run
-(`JobFileAccess_Open_MissingRoot_ReportsFileAccessDenied`), the refusal of a drive-relative path on Windows
-(`PathsSubsystem_PathResolution_DriveAndRootRelativeOnWindows_Refused`, from the Windows CI runs), and exact path
-comparison on a case-sensitive file system (`DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded` and
-`DictionaryGenerator_Generate_CaseDistinctJudgedInputsConflict_NamesEachFileAsWritten`, from the Linux CI runs). The
-classification of the real path of a link that leads to a network share as a network path cannot be produced on a test
-machine without a network share; it is defense in depth behind DictionaryMark's own never list, which refuses a
+Exact path comparison on a case-sensitive file system is not set up by self-validation: a self-test is never skipped,
+and the temporary folder ignores letter case on Windows and macOS. It is verified by the integration test
+`DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside`, which runs the built tool as a process
+and is recorded from the Linux CI runs. On a file system that ignores letter case, the test skips. Two guarantees have
+no evidence in self-validation or the integration tests, so their claims were removed from the OTS requirements:
+
+- The refusal of a contained scope over an allowed folder that disappears during a run. The tool checks that every
+  `--allow-root` folder exists before it builds the scope, and the library maps a refused scope to `file-access-denied`
+  in its own `JobFileAccess` requirement.
+- The refusal of a drive-relative path on Windows. The Paths requirement that states this refusal is verified by its own
+  test.
+
+The classification of the real path of a link that leads to a network share as a network path cannot be produced on a
+test machine without a network share. It is defense in depth behind DictionaryMark's own never list, which refuses a
 network path written in a configuration file from its text, so the requirement claims only that local paths are not
 classified as network paths.
-
 The never list, the 16 MiB limit, the mapping of faults to generation errors and the written-path messages are
 DictionaryMarkCore's own rules, so they are not claimed as OTS behavior; they are verified with the `JobFileAccess`
 unit (see *JobFileAccess Verification*). When this OTS dependency is updated, the version in the DictionaryMarkCore
@@ -46,9 +51,8 @@ from its text before any host could be contacted.
 ### Acceptance Criteria
 
 The OTS item is accepted when the self-tests named above are recorded as passed in the `validation-{os}-dotnet{N}.trx`
-results of every CI integration job, and the three DictionaryMarkCore tests named above pass on the platform their
-requirement filters select. A self-test is never skipped: a link that cannot be created fails the self-test with its
-reason.
+results of every CI integration job, and the integration test named above passes in the Linux CI runs. A self-test is
+never skipped: a link that cannot be created fails the self-test with its reason.
 
 ### Test Scenarios
 
@@ -76,10 +80,6 @@ one hard link`, while the default mode reads it. This scenario is tested by `Dic
 
 **Folder and missing file**: a folder named as an input is refused as `not a regular file`, and a missing input is
 reported as `was not found`. This scenario is tested by `DictionaryMark_FileAccessRefusals`.
-
-**Missing root**: an allowed folder that no longer exists when a job opens its scope fails the job with
-`file-access-denied` (FileScope's `NotFound` from `Scope.Create`). This scenario is tested by
-`JobFileAccess_Open_MissingRoot_ReportsFileAccessDenied`.
 
 **Glob wildcards, letter case and order**: `terms/**/*-[12].YAML` and `terms/Z?TA.yaml` select exactly
 `a/alpha-1.yaml`, `b/beta-2.yaml`, `b/deep/gamma-1.yaml` and `zeta.yaml` (not `delta-9.yaml` or `epsilon-1.txt`)
@@ -110,13 +110,13 @@ real path, and the `--allow-root` folder is classified before use; the reads of 
 the allowed folder of the roots self-test succeed, so local paths are not classified as network paths. This scenario is
 tested by `DictionaryMark_FileAccessLinks`, `DictionaryMark_FileAccessHardLinks` and `DictionaryMark_FileAccessRoots`.
 
-**Lexical resolution**: the configuration-file paths `../shared/*.yaml` and `../out/table.md` resolve against the
-configuration folder with `..` collapsed, and on Windows a drive-relative path is refused. This scenario is tested by
-`DictionaryMark_ConfigTables` and `PathsSubsystem_PathResolution_DriveAndRootRelativeOnWindows_Refused`.
+**Relative paths above the base folder**: the configuration-file paths `../shared/*.yaml` and `../out/table.md`, whose
+`..` segments lead above the configuration folder, are accepted and resolved against it. This scenario is tested by
+`DictionaryMark_ConfigTables`.
 
-**Exact letter case on Linux**: two input files whose names differ only in letter case are loaded as two files and named
-by their own text. This scenario is tested by `DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded` and
-`DictionaryGenerator_Generate_CaseDistinctJudgedInputsConflict_NamesEachFileAsWritten`.
+**Exact letter case on Linux**: with `--allow-root Site`, a table whose input or output lies in the sibling folder
+`site` is denied with `file-access-denied`, while a table inside `Site` is generated. This scenario is tested by
+`DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside`.
 
 ### Supplemental Evidence
 
@@ -127,6 +127,10 @@ These tests also run FileScope through the production path and are verified with
 `JobFileAccess_Write_SymbolicLinkAtOutput_ReplacedNotWrittenThrough`), the library system tests
 `DictionaryMarkCore_Generate_BlockMode_LiteralAndGlobLinksDenied`,
 `DictionaryMarkCore_Generate_WithinMode_LinkInsideFollowedLinkLeavingDenied` and
-`DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied`, and the tool tests
+`DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied`, the DictionaryMarkCore tests that depend on the
+guarantees removed from the OTS requirements (`JobFileAccess_Open_MissingRoot_ReportsFileAccessDenied`,
+`PathsSubsystem_PathResolution_DriveAndRootRelativeOnWindows_Refused`,
+`DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded` and
+`DictionaryGenerator_Generate_CaseDistinctJudgedInputsConflict_NamesEachFileAsWritten`), and the tool tests
 `Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode` and
 `DictionaryMark_Output_HardLinkAtOutputAsProcess_ReplacedNotWrittenThrough`.

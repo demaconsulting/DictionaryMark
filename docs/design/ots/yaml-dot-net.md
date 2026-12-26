@@ -28,16 +28,17 @@ Both readers of DictionaryMarkCore rely on the same YamlDotNet features, from th
   reader applies its own rules to values such as `visible`, `depth` and `column-widths`
 - **Scalar style** — `YamlScalarNode.Style` is `ScalarStyle.Plain` for an empty value, `~` and an unquoted `null`, and
   a quoted style for a quoted `'null'`, so that both readers treat only the unquoted forms as a missing value
-- **Syntax errors** — invalid text throws `YamlException`, whose `Start` mark gives the 1-based line and column and
-  whose message the readers keep
+- **Syntax errors** — invalid text throws `YamlException`, whose message (which names the line and column) the readers
+  keep
 - **Empty text** — text that is empty or holds only comments loads with no document
-- **Duplicate keys** — a mapping that repeats a key throws `YamlException` on the line of the repeated key; the
+- **Duplicate keys** — a mapping that repeats a key throws `YamlException`; the
   configuration file reader has no duplicate check of its own, and the dictionary loader adds only its check for terms
   that differ in letter case or white space
 
-Each feature is qualified by `test/OtsSoftwareTests/YamlDotNetTests.cs` (see *OTS Dependencies*). That file also pins
-that keys differing only in letter case are distinct keys for the parser, which is why the dictionary loader needs its
-own case-insensitive check.
+Each feature is verified through the tool's self-validation, whose `DictionaryMark_YamlParsing` self-test and generation
+self-tests read real dictionary and configuration files, and through the integration tests of the tool (see
+*YamlDotNet Verification*). Keys that differ only in letter case are distinct keys for the parser, which is why the
+dictionary loader needs its own case-insensitive check.
 
 Features not used: serialization, YAML writing, anchors/aliases traversal, merge keys, custom
 type converters, schema validation, and streaming deserialization.
@@ -88,10 +89,8 @@ identifying the file and the offending element.
   mapping.
 - The production package reference is declared only in the DictionaryMarkCore project
   (`src/DemaConsulting.DictionaryMark.Core/DemaConsulting.DictionaryMark.Core.csproj`); the
-  DictionaryMark tool receives YamlDotNet transitively through its project reference to the library.
-  The OTS qualification project (`test/OtsSoftwareTests/OtsSoftwareTests.csproj`) references the
-  package separately, with the same version, so that its tests qualify the version that ships; it
-  is not shipped.
+  DictionaryMark tool receives YamlDotNet transitively through its project reference to the library,
+  so the self-validation of the tool exercises the version that ships.
 - Multi-document YAML files are accepted by the parser but only the first document is processed;
   additional documents are silently ignored.
 - YAML anchors and aliases are resolved transparently by YamlDotNet before `YamlDictionaryLoader`

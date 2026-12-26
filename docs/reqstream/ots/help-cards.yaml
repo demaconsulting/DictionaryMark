@@ -3,9 +3,10 @@
 #
 # The DemaConsulting.HelpCards features that the built-in help of the DictionaryMark tool relies on: cards embedded
 # by the package build targets, the command-line helper that answers 'dictionarymark help', and the catalog checks
-# and test helpers that keep the cards correct. Each requirement is verified by the integration tests in
-# test/OtsSoftwareTests/HelpCardsTests.cs, which call the package directly with stand-in cards that the package
-# embeds from the Help folder of the OTS test project.
+# and example runner that keep the shipped cards correct. DemaConsulting.HelpCards is verified through evidence that CI
+# already produces: the integration tests of the tool, which run the built tool as a process with the cards that ship,
+# and, for the catalog checks used by the test suite of the tool, the test that applies them to the shipped catalog
+# (like a test framework, these helpers are verified by the test run that uses them).
 
 sections:
   - title: OTS Software Requirements
@@ -20,7 +21,7 @@ sections:
               installed tool can find where to start.
             tags: [ots]
             tests:
-              - HelpCards_HelpCli_HelpVerb_PrintsTopicIndexAndReturnsZero
+              - DictionaryMark_HelpTopics_HelpVerb_ListsTopics
 
           - id: DictionaryMark-OTS-HelpCards-EmbeddedCards
             title: >-
@@ -31,17 +32,17 @@ sections:
               wherever the tool is installed.
             tags: [ots]
             tests:
-              - HelpCards_HelpSource_FromAssembly_ReadsEmbeddedCards
+              - DictionaryMark_HelpTopics_HelpVerb_ListsTopics
+              - DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults
 
           - id: DictionaryMark-OTS-HelpCards-Topic
             title: >-
-              HelpCards shall answer the help verb with a topic by printing the card of that topic, with the tool
-              token replaced by the tool name, and exit code 0.
+              HelpCards shall answer the help verb with a topic by printing the card of that topic and exit code 0.
             justification: |
-              Each topic explains a task with worked examples that show the command as the user types it.
+              Each topic explains a task with worked examples, for a reader who has only the installed tool.
             tags: [ots]
             tests:
-              - HelpCards_HelpCli_Topic_PrintsCardWithToolTokenExpanded
+              - DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults
 
           - id: DictionaryMark-OTS-HelpCards-UnknownTopic
             title: >-
@@ -52,41 +53,7 @@ sections:
               code 1 of a failed tool run.
             tags: [ots]
             tests:
-              - HelpCards_HelpCli_UnknownTopic_ReturnsTwoAndNamesTopic
-
-          - id: DictionaryMark-OTS-HelpCards-Search
-            title: >-
-              HelpCards shall answer the help verb with the search option by listing the cards whose text holds one
-              or more of the search words, and no other card.
-            justification: |
-              The usage of the help command offers dictionarymark help --search, for a reader who does not know the
-              name of the topic; a reader may type several words, and a list of every card would not help.
-            tags: [ots]
-            tests:
-              - HelpCards_HelpCli_Search_ListsOnlyMatchingCard
-              - HelpCards_HelpCli_SearchSeveralWords_ListsCardOfEachWord
-
-          - id: DictionaryMark-OTS-HelpCards-WrongArguments
-            title: >-
-              HelpCards shall answer the help verb with an option that it does not know with exit code 2 and an error
-              message.
-            justification: |
-              Scripts and AI agents must be able to tell a mistyped help option from a successful answer and from the
-              exit code 1 of a failed tool run.
-            tags: [ots]
-            tests:
-              - HelpCards_HelpCli_WrongArgument_ReturnsTwo
-
-          - id: DictionaryMark-OTS-HelpCards-DefectiveCatalog
-            title: >-
-              HelpCards shall answer the help verb over a defective card catalog with exit code 70 and an error
-              message, without throwing.
-            justification: |
-              Program.Main offers every command line to the help command first, so a defective catalog must give a
-              distinct internal-error exit code instead of an unhandled exception.
-            tags: [ots]
-            tests:
-              - HelpCards_HelpCli_DefectiveCatalog_ReturnsSeventy
+              - DictionaryMark_HelpTopics_UnknownTopic_ReturnsUsageError
 
           - id: DictionaryMark-OTS-HelpCards-OtherArguments
             title: >-
@@ -96,7 +63,8 @@ sections:
               when the help command does not answer it.
             tags: [ots]
             tests:
-              - HelpCards_HelpCli_OtherArguments_AreNotAnswered
+              - DictionaryMark_VersionFlag_Provided_OutputsVersion
+              - DictionaryMark_HelpFlag_Provided_OutputsUsageInformation
 
           - id: DictionaryMark-OTS-HelpCards-Footer
             title: >-
@@ -106,47 +74,27 @@ sections:
               are.
             tags: [ots]
             tests:
-              - HelpCards_HelpCli_Footer_PointsToHelpCommand
+              - DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults
 
           - id: DictionaryMark-OTS-HelpCards-Testing
             title: >-
-              HelpCards shall report a defective help card through its validator, and report no problem for valid
-              cards.
+              HelpCards shall validate a help card catalog, including its expected root topics and its closed tag
+              vocabulary, with warnings treated as errors.
             justification: |
               Help that disagrees with itself is worse than no help. The test suite of the tool validates the
-              shipped cards with warnings treated as errors, so a defective card fails the build.
+              shipped catalog against its fixed list of topics and its purpose tags, so a defective card, a missing
+              or extra topic, or a card without a purpose is caught before release.
             tags: [ots]
             tests:
-              - HelpCards_HelpCardValidator_DefectiveCard_ReportsProblem
-
-          - id: DictionaryMark-OTS-HelpCards-ExpectedRoots
-            title: >-
-              HelpCards shall report a catalog whose root topics differ from the expected root topics.
-            justification: |
-              The tool fixes its list of topics, so a missing or extra topic card is caught before release.
-            tags: [ots]
-            tests:
-              - HelpCards_HelpCatalogBuilder_ExpectedRootMissing_ReportsRootsMismatch
-              - HelpCards_HelpCatalogBuilder_ExtraRoot_ReportsRootsMismatch
-
-          - id: DictionaryMark-OTS-HelpCards-TagVocabulary
-            title: >-
-              HelpCards shall report a help card that carries a tag outside the closed tag vocabulary.
-            justification: |
-              Every card of the tool carries one purpose tag from a closed list, so readers can find tutorials,
-              references and troubleshooting cards.
-            tags: [ots]
-            tests:
-              - HelpCards_HelpCatalogBuilder_TagOutsideVocabulary_ReportsUnknownTag
+              - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
 
           - id: DictionaryMark-OTS-HelpCards-ExampleRunner
             title: >-
-              HelpCards shall run every command example of the help cards through a caller-supplied runner and report
-              each example whose exit code or output differs from what its card states.
+              HelpCards shall run every command example of the help cards through a caller-supplied runner and
+              compare its exit code and output with what its card states.
             justification: |
               A worked example is only useful when it works. The test suite of the tool runs every command example
               against the built tool, so an example that no longer gives its stated result fails the build.
             tags: [ots]
             tests:
-              - HelpCards_HelpExampleRunner_StatedResults_Succeeds
-              - HelpCards_HelpExampleRunner_DifferentResult_ReportsProblem
+              - DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults

@@ -38,8 +38,6 @@ sections:
             justification: |
               The meaning of such a path depends on the current folder of a drive or on the current drive, which the
               author cannot see; refusing it keeps every resolved path predictable.
-            children:
-              - DictionaryMark-OTS-FileScope-ResolvePath
             tests:
               - "windows@PathsSubsystem_PathResolution_DriveAndRootRelativeOnWindows_Refused"
 

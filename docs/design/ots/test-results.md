@@ -33,8 +33,8 @@ DictionaryMark uses the following APIs from the `DemaConsulting.TestResults` and
 Features not used: result filtering, merging multiple result sets, custom serialization formats,
 and parallel test scheduling primitives.
 
-The features relied on are qualified by `test/OtsSoftwareTests/TestResultsTests.cs` (see
-*OTS Dependencies*): a TRX document with one result per accumulated test, in the order added, with
+The features relied on are verified by the `DictionaryMark_ResultsFormats` self-test and the integration tests of the
+tool (see *TestResults Verification*): a TRX document with one result per accumulated test, in the order added, with
 its name and outcome and the error message of a failed test; and a JUnit XML document with one test
 case per test, in the order added, a failure element holding the error message of a failed test, and
 the test and failure counts of the suite.
@@ -62,15 +62,19 @@ test.Duration = DateTime.UtcNow - startTime;
 testResults.Results.Add(test);
 ```
 
-After all tests complete, `WriteResultsFile` determines the appropriate serializer by inspecting
-the lowercased file extension of `context.ResultsFile`. Each serializer returns a formatted string
-that is then written to disk via `File.WriteAllText`:
+After all tests complete, `WriteResultsFile` passes the lowercased file extension of `context.ResultsFile`
+to `SerializeResults`, which chooses the serializer and returns the formatted string, or `null` for an
+unsupported extension; the string is then written to disk via `File.WriteAllText`. The
+`DictionaryMark_ResultsFormats` self-test calls `SerializeResults` as well, so it checks the serialization that
+writes the results file:
 
 ```csharp
-var extension = Path.GetExtension(context.ResultsFile).ToLowerInvariant();
-if (extension == ".trx")        content = TrxSerializer.Serialize(testResults);
-else if (extension == ".xml")   content = JUnitSerializer.Serialize(testResults);
-File.WriteAllText(context.ResultsFile, content);
+private static string? SerializeResults(string extension, TestResults testResults) => extension switch
+{
+    ".trx" => TrxSerializer.Serialize(testResults),
+    ".xml" => JUnitSerializer.Serialize(testResults),
+    _ => null
+};
 ```
 
 ### Error Handling
@@ -80,7 +84,7 @@ block. Serialization failures from `TrxSerializer` or `JUnitSerializer` and file
 from `File.WriteAllText` are both caught within `WriteResultsFile`; the exception message is
 forwarded to `context.WriteError`, which sets the exit code to 1, and no exception propagates to
 `Validation.Run`. An unsupported file extension causes `WriteResultsFile` to call
-`context.WriteError` with an appropriate message without entering the try/catch path.
+`context.WriteError` with an appropriate message.
 
 ### Design Constraints
 

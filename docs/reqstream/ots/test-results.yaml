@@ -2,8 +2,11 @@
 # DemaConsulting.TestResults OTS requirements
 #
 # The DemaConsulting.TestResults features that the self-validation of the DictionaryMark tool relies on to write its
-# results file. Each requirement is verified by the integration tests in test/OtsSoftwareTests/TestResultsTests.cs,
-# which call the package directly.
+# results file. DemaConsulting.TestResults is verified through evidence that CI already produces: the tool's
+# self-validation (dictionarymark --validate --results), whose DictionaryMark_ResultsFormats self-test serializes a
+# passed and a failed result through the same code that writes the results file and checks both documents, on every
+# platform and .NET version, and the integration tests of the tool, which write each results format from the built
+# tool. The choice of format by file extension is Validation behavior and is verified by the Validation requirements.
 
 sections:
   - title: OTS Software Requirements
@@ -20,7 +23,8 @@ sections:
               read the evidence.
             tags: [ots]
             tests:
-              - TestResults_TrxSerializer_PassedAndFailedResults_WritesNamesAndOutcomesInOrder
+              - DictionaryMark_ResultsFormats
+              - DictionaryMark_ValidateWithTrxResults_Requested_GeneratesTrxFile
 
           - id: DictionaryMark-OTS-TestResults-TrxErrorMessage
             title: >-
@@ -29,7 +33,7 @@ sections:
               A reader of a failed self-validation must see why the test failed, not only that it failed.
             tags: [ots]
             tests:
-              - TestResults_TrxSerializer_FailedResult_WritesErrorMessage
+              - DictionaryMark_ResultsFormats
 
           - id: DictionaryMark-OTS-TestResults-JUnit
             title: >-
@@ -40,7 +44,8 @@ sections:
               read JUnit rather than TRX.
             tags: [ots]
             tests:
-              - TestResults_JUnitSerializer_PassedAndFailedResults_WritesTestCasesInOrder
+              - DictionaryMark_ResultsFormats
+              - DictionaryMark_ValidateWithXmlResults_Requested_GeneratesJUnitFile
 
           - id: DictionaryMark-OTS-TestResults-JUnitFailure
             title: >-
@@ -51,4 +56,4 @@ sections:
               be marked there.
             tags: [ots]
             tests:
-              - TestResults_JUnitSerializer_FailedResult_WritesFailureAndCounts
+              - DictionaryMark_ResultsFormats

@@ -190,8 +190,6 @@ sections:
                   Options that cannot be enforced must fail closed, and the message may be shown to the untrusted
                   author of a configuration file, so it must not reveal the folders of the machine.
                 tags: [security]
-                children:
-                  - DictionaryMark-OTS-FileScope-MissingRoot
                 tests:
                   - JobFileAccess_Open_MissingRoot_ReportsFileAccessDenied
 

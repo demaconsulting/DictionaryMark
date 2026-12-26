@@ -1,7 +1,7 @@
 package OtsDependencies {
     private import SoftwareItemMetadata::*;
 
-    doc /* Off-the-shelf (OTS) runtime dependencies used by the DictionaryMarkCore library and the DictionaryMark tool. */
+    doc /* Off-the-shelf (OTS) runtime dependencies used by the DictionaryMarkCore library and the DictionaryMark tool. They are verified by the self-validation of the tool (SelfTest/Validation.cs) and by its integration tests, which the testFiles list. */
 
     part def YamlDotNet {
         doc /* OTS: YAML parsing library used to load dictionary files. */
@@ -10,7 +10,7 @@ package OtsDependencies {
             designFiles = ("docs/design/ots/yaml-dot-net.md");
             verificationFiles = ("docs/verification/ots/yaml-dot-net.md");
             requirementFiles = ("docs/reqstream/ots/yaml-dot-net.yaml");
-            testFiles = ("test/OtsSoftwareTests/YamlDotNetTests.cs");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs");
         }
     }
 
@@ -21,6 +21,7 @@ package OtsDependencies {
             designFiles = ("docs/design/ots/file-scope.md");
             verificationFiles = ("docs/verification/ots/file-scope.md");
             requirementFiles = ("docs/reqstream/ots/file-scope.yaml");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs");
         }
     }
 
@@ -31,7 +32,7 @@ package OtsDependencies {
             designFiles = ("docs/design/ots/test-results.md");
             verificationFiles = ("docs/verification/ots/test-results.md");
             requirementFiles = ("docs/reqstream/ots/test-results.yaml");
-            testFiles = ("test/OtsSoftwareTests/TestResultsTests.cs");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs");
         }
     }
 
@@ -42,7 +43,7 @@ package OtsDependencies {
             designFiles = ("docs/design/ots/help-cards.md");
             verificationFiles = ("docs/verification/ots/help-cards.md");
             requirementFiles = ("docs/reqstream/ots/help-cards.yaml");
-            testFiles = ("test/OtsSoftwareTests/HelpCardsTests.cs");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs", "test/DemaConsulting.DictionaryMark.Tests/Cli/HelpCommandTests.cs");
         }
     }
 }

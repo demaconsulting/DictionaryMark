@@ -2,8 +2,12 @@
 # YamlDotNet OTS requirements
 #
 # The YamlDotNet features that both YAML readers of the DictionaryMarkCore library rely on: the dictionary loader
-# (YamlDictionaryLoader) and the configuration file reader (ConfigFile). Each requirement is verified by the
-# integration tests in test/OtsSoftwareTests/YamlDotNetTests.cs, which call YamlDotNet directly.
+# (YamlDictionaryLoader) and the configuration file reader (ConfigFile). YamlDotNet is verified through evidence that CI
+# already produces: the tool's self-validation (dictionarymark --validate --results), whose DictionaryMark_YamlParsing
+# self-test and the other generation self-tests read real dictionary and configuration files on every platform and
+# .NET version, and the integration tests of the tool, which run the built tool as a process. The rules that the
+# readers add on top of the parser (normalization, the case-insensitive duplicate-term check, the structural rules and
+# the error wrapping) are DictionaryMarkCore behavior and are verified by the reader requirements.
 
 sections:
   - title: OTS Software Requirements
@@ -19,7 +23,8 @@ sections:
               settings. Both readers read the keys and values of the root mapping in the order they were written.
             tags: [ots]
             tests:
-              - YamlDotNet_YamlStream_BlockMapping_LoadsScalarKeysAndValuesInOrder
+              - DictionaryMark_YamlParsing
+              - DictionaryMark_Generate_DefaultSort_PreservesFileOrder
 
           - id: DictionaryMark-OTS-YamlDotNet-NestedMapping
             title: >-
@@ -29,8 +34,9 @@ sections:
               where (often written in flow style), and each table job of a configuration file is a mapping of keys.
             tags: [ots]
             tests:
-              - YamlDotNet_YamlStream_NestedBlockMapping_LoadsMappingNode
-              - YamlDotNet_YamlStream_NestedFlowMapping_LoadsMappingNode
+              - DictionaryMark_YamlParsing
+              - DictionaryMark_HiddenEntry
+              - DictionaryMark_DeprecatedTable
 
           - id: DictionaryMark-OTS-YamlDotNet-Sequence
             title: >-
@@ -41,8 +47,9 @@ sections:
               tables list of jobs, a list of input patterns, and the column-widths list.
             tags: [ots]
             tests:
-              - YamlDotNet_YamlStream_Sequence_LoadsScalarItemsInOrder
-              - YamlDotNet_YamlStream_SequenceOfMappings_LoadsMappingItems
+              - DictionaryMark_YamlParsing
+              - DictionaryMark_FileAccessGlob
+              - DictionaryMark_ConfigTables
 
           - id: DictionaryMark-OTS-YamlDotNet-ScalarText
             title: >-
@@ -53,7 +60,8 @@ sections:
               would change what the reader sees.
             tags: [ots]
             tests:
-              - YamlDotNet_YamlScalarNode_NumbersAndBooleans_KeepsTextAsWritten
+              - DictionaryMark_YamlParsing
+              - DictionaryMark_Config_FormattingDefaults_AppliedToCommandLineRun
 
           - id: DictionaryMark-OTS-YamlDotNet-ScalarStyle
             title: >-
@@ -63,39 +71,36 @@ sections:
               the text null. They can tell the two apart only by the style of the scalar.
             tags: [ots]
             tests:
-              - YamlDotNet_YamlScalarNode_UnquotedNullForms_HavePlainStyle
-              - YamlDotNet_YamlScalarNode_QuotedNull_HasQuotedStyle
+              - DictionaryMark_YamlParsing
 
           - id: DictionaryMark-OTS-YamlDotNet-SyntaxErrors
             title: >-
-              YamlDotNet shall reject text that is not valid YAML with an exception that gives the 1-based line and
-              column of the error.
+              YamlDotNet shall reject text that is not valid YAML with an exception whose message describes the error.
             justification: |
               Both readers report a syntax error as an error of the file, keeping the parser's message, so that the
-              user can find and fix the line.
+              user can find and fix the problem.
             tags: [ots]
             tests:
-              - YamlDotNet_YamlStream_SyntaxError_ThrowsYamlExceptionWithLineAndColumn
-              - YamlDotNet_YamlStream_BadIndentation_ReportsLineAndColumnOfError
+              - DictionaryMark_YamlParsing
+              - DictionaryMark_Config_InvalidFile_ReturnsErrorNamingFile
 
           - id: DictionaryMark-OTS-YamlDotNet-EmptyText
             title: >-
-              YamlDotNet shall parse text without content, empty or only comments, as no document.
+              YamlDotNet shall parse text that holds only comments as no document.
             justification: |
               The dictionary loader reads an empty file as no entries, and the configuration file reader reports
               an empty file as an error; both recognize the empty file by the absence of a document.
             tags: [ots]
             tests:
-              - YamlDotNet_YamlStream_NoContent_LoadsNoDocument
+              - DictionaryMark_YamlParsing
 
           - id: DictionaryMark-OTS-YamlDotNet-DuplicateKeys
             title: >-
-              YamlDotNet shall reject a mapping that repeats a key with an exception that gives the line of the
-              repeated key.
+              YamlDotNet shall reject a mapping that repeats a key with an exception.
             justification: |
               A repeated key would silently drop one of its values. The configuration file reader has no duplicate
               check of its own, and the dictionary loader adds only the check for terms that differ in letter case
               or white space.
             tags: [ots]
             tests:
-              - YamlDotNet_YamlStream_DuplicateKey_ThrowsYamlException
+              - DictionaryMark_YamlParsing

@@ -459,8 +459,6 @@ sections:
                   --allow-root folder that does not exist.
                 justification: |
                   A mistake in the choice of mode must never silently weaken the protection asked for.
-                children:
-                  - DictionaryMark-OTS-FileScope-MissingRoot
                 tests:
                   - Context_ReadFileAccess_InvalidMode_IsUsageErrorListingTheModes
                   - Context_ReadFileAccess_AllowRootWithAny_IsUsageErrorNamingTheConflict

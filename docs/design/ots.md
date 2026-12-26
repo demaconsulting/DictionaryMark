@@ -47,22 +47,29 @@ examples.
 
 ## Qualification Strategy
 
-Runtime OTS items are qualified by the integration tests of the repository-level project
-`test/OtsSoftwareTests/`, which has one test file per item: `YamlDotNetTests.cs`, `TestResultsTests.cs` and
-`HelpCardsTests.cs`. Each test calls the OTS API directly and proves one feature listed under *Features Used* in the
-integration design of the item. The project references no local project, so its evidence does not depend on the
-behavior of the consuming units, and it references the same package versions as the `src` projects, so it qualifies
-the versions that ship; an upgrade of a runtime OTS package changes both. The OTS requirements of these items link
-only these tests. DemaConsulting.FileScope is the exception: it is verified through the tool's self-validation, whose
-file-access self-tests run real table jobs through FileScope, with the version that ships, on every CI platform, and
-its OTS requirements link those self-tests (and, for the three guarantees self-validation cannot set up, the
-DictionaryMarkCore tests that depend on them; see *FileScope Verification*). DictionaryMarkCore keeps its own never list
-for network paths because FileScope does not classify a `//host` path as a network path on Linux and macOS.
+Runtime OTS items are verified through evidence that CI already produces for the tool that ships them, with the
+package versions that ship, rather than by a separate test project:
 
-The unit and integration tests of the consuming units, in `test/DemaConsulting.DictionaryMark.Core.Tests/` and
+- **Self-validation** (`dictionarymark --validate --results`), which every CI integration job runs with the packaged
+  tool on every operating system and .NET version. `DictionaryMark_YamlParsing` and the generation self-tests read real
+  dictionary and configuration files through YamlDotNet; `DictionaryMark_ResultsFormats` serializes a passed and a
+  failed result through DemaConsulting.TestResults with the code that writes the results file; and the file-access
+  self-tests run real table jobs through DemaConsulting.FileScope.
+- **Integration tests of the tool**, which run the built tool as a process: the help tests and the help-example run
+  for DemaConsulting.HelpCards, the results-file tests for DemaConsulting.TestResults, the YAML error and ordering
+  tests for YamlDotNet, and the letter-case containment test, recorded from the Linux CI runs, for FileScope.
+- **The test that uses the HelpCards catalog checks**, which validates the shipped catalog; like a test framework, these
+  helpers are verified by the test run that uses them.
+
+The OTS requirements of each item link these self-tests and tests. A self-test or integration test passes only when
+the tool works, so a broken OTS feature fails it even though the test also runs the rules that DictionaryMark adds.
+A guarantee that no self-test or integration test can set up is not claimed as an OTS requirement. DictionaryMarkCore
+keeps its own never list for network paths because FileScope does not classify a `//host` path as a network path on
+Linux and macOS.
+
+The unit tests of the consuming units, in `test/DemaConsulting.DictionaryMark.Core.Tests/` and
 `test/DemaConsulting.DictionaryMark.Tests/`, exercise each OTS item through the production path. They are supplemental
 evidence of the integration and are linked to the requirements of the consuming units, not to the OTS requirements.
-The self-validation mode (`--validate`) further exercises the OTS items in the deployment environment at run time.
 
 ## OTS Tools
 

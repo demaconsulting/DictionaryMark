@@ -3,67 +3,61 @@
 ### Verification Approach
 
 YamlDotNet is a runtime OTS item used by both YAML readers of the DictionaryMarkCore library: the dictionary loader
-(`YamlDictionaryLoader`) and the configuration file reader (`ConfigFile`). It is qualified by the integration tests in
-`test/OtsSoftwareTests/YamlDotNetTests.cs`, which call the YamlDotNet representation model directly (`YamlStream`,
-`YamlMappingNode`, `YamlSequenceNode`, `YamlScalarNode` and `YamlException`), in the same way both readers do, with the
-package version that ships. No local code is involved and nothing is mocked, so the evidence isolates the parser from
-the rules that the readers apply on top of it. Each OTS requirement in `docs/reqstream/ots/yaml-dot-net.yaml` names one
-parser feature and links only these tests.
+(`YamlDictionaryLoader`) and the configuration file reader (`ConfigFile`). It has no self-validation of its own, so it
+is verified through evidence that CI already produces for the tool that ships it:
 
-The tests of the two readers are supplemental evidence that the integration works through the production path; they
-are listed under *Supplemental Evidence* and are linked to the reader requirements, not to the OTS requirements. When
-this OTS dependency is updated, the version in the OTS test project is updated with it and all scenarios must pass
-before the update is accepted.
+- **Self-validation**: the `DictionaryMark_YamlParsing` self-test, and the generation self-tests that read dictionary
+  and configuration files, run the tool on real files in every CI integration job, on every operating system and .NET
+  version, with the package version that ships. Their results are in the `validation-{os}-dotnet{N}.trx` files.
+- **Integration tests of the tool**: tests in `IntegrationTests.cs` run the built tool as a process on real files.
+
+Each OTS requirement in `docs/reqstream/ots/yaml-dot-net.yaml` names one parser feature and links the self-tests and
+integration tests that depend on it. These tests check the output of the tool, so they also run the rules that the
+readers add on top of the parser. A broken parser feature fails them all the same. When this OTS dependency is updated,
+the self-validation of every CI integration job and the linked integration tests must pass before the update is
+accepted.
 
 ### Test Environment
 
-The tests parse YAML text held in memory. They need no files, network access or configuration beyond the standard
-test runner, and run on every operating system and target framework of the CI matrix.
+The self-tests write their files in the system temporary folder of the CI machine and run the tool in-process. The
+integration tests run the built tool in a temporary folder. No network access is needed.
 
 ### Acceptance Criteria
 
-The OTS item is accepted when every test in `YamlDotNetTests.cs` passes with zero failures and zero skips on every
-platform and target framework of the CI run.
+The OTS item is accepted when the linked self-tests pass in the self-validation results of every CI integration job,
+and the linked integration tests pass on every platform and target framework of the CI run.
 
 ### Test Scenarios
 
-**Block mapping keeps keys and values in order**: a block mapping of three terms that are not in alphabetical order
-loads as a mapping whose scalar keys and values keep the document order. This scenario is tested by
-`YamlDotNet_YamlStream_BlockMapping_LoadsScalarKeysAndValuesInOrder`.
+**Block mapping keeps keys and values in order**: the entries Gamma and Alpha of a dictionary are written in document
+order, not in alphabetical order. This scenario is tested by `DictionaryMark_YamlParsing` and
+`DictionaryMark_Generate_DefaultSort_PreservesFileOrder`.
 
-**Nested mappings**: a block mapping of fields and a flow mapping with `use` and `where`, each written as the value of a
-key, load as nested mappings with their fields in order. This scenario is tested by
-`YamlDotNet_YamlStream_NestedBlockMapping_LoadsMappingNode` and
-`YamlDotNet_YamlStream_NestedFlowMapping_LoadsMappingNode`.
+**Nested mappings**: an entry written as a block mapping of fields, an entry written as a flow mapping, a deprecated
+term written as a flow mapping with `use` and `where`, and the table jobs of a configuration file are each read as a
+mapping. This scenario is tested by `DictionaryMark_YamlParsing`, `DictionaryMark_HiddenEntry` and
+`DictionaryMark_DeprecatedTable`.
 
-**Sequences**: a block sequence and a flow sequence load as sequences whose scalar items keep the document order, and
-a sequence of mappings (as table jobs are written) loads as a sequence of mappings, one with a nested sequence value.
-This scenario is tested by `YamlDotNet_YamlStream_Sequence_LoadsScalarItemsInOrder` and
-`YamlDotNet_YamlStream_SequenceOfMappings_LoadsMappingItems`.
+**Sequences**: a block `pos` sequence, flow `pos` and `variants` sequences, a flow sequence of input patterns whose
+order is kept, and the block sequence of table-job mappings are read. This scenario is tested by
+`DictionaryMark_YamlParsing`, `DictionaryMark_FileAccessGlob` and `DictionaryMark_ConfigTables`.
 
-**Scalar text kept as written**: the values `02`, `1.50`, `False` and `yes` keep their exact text. This scenario is
-tested by `YamlDotNet_YamlScalarNode_NumbersAndBooleans_KeepsTextAsWritten`.
+**Scalar text kept as written**: the plain values `042` and `yes` are written as `042` and `yes`, and the
+configuration value `column-widths: [25, 75]` is parsed by the reader as the weights 25 and 75. This scenario is tested
+by `DictionaryMark_YamlParsing` and `DictionaryMark_Config_FormattingDefaults_AppliedToCommandLineRun`.
 
-**Scalar style**: an empty value, `~` and an unquoted `null` are plain scalars, and `'null'` and `"null"` are
-single-quoted and double-quoted scalars with the text `null`. This scenario is tested by
-`YamlDotNet_YamlScalarNode_UnquotedNullForms_HavePlainStyle` and `YamlDotNet_YamlScalarNode_QuotedNull_HasQuotedStyle`.
+**Scalar style**: the quoted value `'null'` is written as the text `null`, while the plain `~` and an empty value are
+reported as missing definitions. This scenario is tested by `DictionaryMark_YamlParsing`.
 
-**Syntax errors**: the fixed text `first: ok` / `second: [a, b}`, whose flow sequence is closed by a stray brace,
-throws `YamlException` with a message and a start mark at line 2, column 14 (the stray brace), and the fixed text
-`first: one` / `second: two` / `   third: three`, whose third key is indented under a scalar value, throws
-`YamlException` with a start mark at line 3, column 9 (the colon after the over-indented key). This scenario is tested
-by `YamlDotNet_YamlStream_SyntaxError_ThrowsYamlExceptionWithLineAndColumn` and
-`YamlDotNet_YamlStream_BadIndentation_ReportsLineAndColumnOfError`.
+**Syntax errors**: a dictionary with an unclosed flow sequence fails its table, and a malformed configuration file is
+reported as `invalid YAML` with its name. This scenario is tested by `DictionaryMark_YamlParsing` and
+`DictionaryMark_Config_InvalidFile_ReturnsErrorNamingFile`.
 
-**Empty text**: empty text and text with only a comment load with no document. This scenario is tested by
-`YamlDotNet_YamlStream_NoContent_LoadsNoDocument`.
+**Empty text**: a dictionary that holds only a comment adds no entries to its table. This scenario is tested by
+`DictionaryMark_YamlParsing`.
 
-**Duplicate keys**: a mapping that repeats the key `tables` throws `YamlException` on the line of the repeated key.
-This scenario is tested by `YamlDotNet_YamlStream_DuplicateKey_ThrowsYamlException`.
-
-**Keys differing in letter case (pinned, no requirement)**: `API` and `api` load as two distinct keys, which is why the
-dictionary loader needs its own case-insensitive duplicate check. This scenario is tested by
-`YamlDotNet_YamlStream_KeysDifferingInCase_LoadsBothKeys`.
+**Duplicate keys**: a configuration file that repeats the `format` key is refused as `invalid YAML` with the parser's
+`Duplicate key` message, and nothing is written. This scenario is tested by `DictionaryMark_YamlParsing`.
 
 ### Supplemental Evidence
 

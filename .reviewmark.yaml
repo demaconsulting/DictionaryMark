@@ -588,7 +588,8 @@ reviews:
       - "docs/reqstream/ots/yaml-dot-net.yaml"
       - "docs/design/ots/yaml-dot-net.md"
       - "docs/verification/ots/yaml-dot-net.md"
-      - "test/OtsSoftwareTests/YamlDotNetTests.cs"
+      - "src/DemaConsulting.DictionaryMark/SelfTest/Validation.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs"
 
   - id: OTS-FileScope
     title: Review that FileScope Provides Required Functionality
@@ -597,7 +598,7 @@ reviews:
       - "docs/design/ots/file-scope.md"
       - "docs/verification/ots/file-scope.md"
       - "src/DemaConsulting.DictionaryMark/SelfTest/Validation.cs"
-      - "test/DemaConsulting.DictionaryMark.Tests/SelfTest/ValidationTests.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs"
 
   - id: OTS-TestResults
     title: Review that TestResults Provides Required Functionality
@@ -605,7 +606,8 @@ reviews:
       - "docs/reqstream/ots/test-results.yaml"
       - "docs/design/ots/test-results.md"
       - "docs/verification/ots/test-results.md"
-      - "test/OtsSoftwareTests/TestResultsTests.cs"
+      - "src/DemaConsulting.DictionaryMark/SelfTest/Validation.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs"
 
   - id: OTS-HelpCards
     title: Review that HelpCards Provides Required Functionality
@@ -613,5 +615,5 @@ reviews:
       - "docs/reqstream/ots/help-cards.yaml"
       - "docs/design/ots/help-cards.md"
       - "docs/verification/ots/help-cards.md"
-      - "test/OtsSoftwareTests/HelpCardsTests.cs"
-      - "test/OtsSoftwareTests/Help/**"
+      - "test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/Cli/HelpCommandTests.cs"

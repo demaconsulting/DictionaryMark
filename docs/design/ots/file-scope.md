@@ -57,8 +57,9 @@ DictionaryMarkCore and the DictionaryMark tool rely on these features of the `De
   compares lexically; `PathIdentity.Comparer` and `PathIdentity.Comparison` follow the host letter-case rule
   (ignoring case on Windows and macOS, exact on Linux).
 
-Each feature is verified through the tool's self-validation: the `DictionaryMark_FileAccess*` and
-`DictionaryMark_AtomicOutput` self-tests run real table jobs through these features (see *FileScope Verification*).
+The features are verified through the tool's self-validation, whose `DictionaryMark_FileAccess*` and
+`DictionaryMark_AtomicOutput` self-tests run real table jobs through them, and the exact letter-case comparison on Linux
+through an integration test of the tool (see *FileScope Verification*).
 The self-tests also use `ScratchDirectory` and its `TryCreateLink` to create the folder-link (junction on Windows,
 symbolic link elsewhere) and hard-link fixtures without elevated rights, so the tool's `Validation` unit depends on
 FileScope directly as well.

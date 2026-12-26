@@ -3,43 +3,47 @@
 ### Verification Approach
 
 DemaConsulting.TestResults is a runtime OTS item used only by the `Validation` unit of the DictionaryMark tool, to
-accumulate the outcomes of the self-tests and write them as a TRX or JUnit XML results file. It is qualified by the
-integration tests in `test/OtsSoftwareTests/TestResultsTests.cs`, which call the package directly: they build a result
-collection the way `Validation` does (a named collection, and results with a name, class name, code base, outcome,
-duration and, for a failed test, an error message, added in run order), serialize it with `TrxSerializer` and
-`JUnitSerializer`, and parse the XML. No local code is involved and nothing is mocked. Each OTS requirement in
-`docs/reqstream/ots/test-results.yaml` names one serialization feature and links only these tests.
+accumulate the outcomes of the self-tests and write them as a TRX or JUnit XML results file. It is verified through
+evidence that CI already produces for the tool that ships it:
 
-The `Validation` tests that write results files are supplemental evidence of the integration and are listed under
-*Supplemental Evidence*. When this OTS dependency is updated, the version in the OTS test project is updated with it
-and all scenarios must pass before the update is accepted.
+- **Self-validation**: the `DictionaryMark_ResultsFormats` self-test builds one passed and one failed result the way
+  `Validation` does, serializes them through `SerializeResults` (the code that writes the results file) for `.trx` and
+  `.xml`, and parses both documents. It runs in every CI integration job, on every operating system and .NET version,
+  with the package version that ships. A passing self-validation never writes a failure, so this self-test is the only
+  run evidence of the failure output.
+- **Integration tests of the tool**: the built tool writes each results format with `--validate --results`.
+
+Each OTS requirement in `docs/reqstream/ots/test-results.yaml` names one serialization feature and links these tests.
+When this OTS dependency is updated, the self-validation of every CI integration job and the linked integration tests
+must pass before the update is accepted.
 
 ### Test Environment
 
-The tests serialize results held in memory and parse the XML text. They need no files, network access or
-configuration beyond the standard test runner.
+The self-test serializes results held in memory and parses the XML text. The integration tests run the built tool in a
+temporary folder. No network access is needed.
 
 ### Acceptance Criteria
 
-The OTS item is accepted when every test in `TestResultsTests.cs` passes with zero failures and zero skips on every
-platform and target framework of the CI run.
+The OTS item is accepted when `DictionaryMark_ResultsFormats` passes in the self-validation results of every CI
+integration job, and the linked integration tests pass on every platform and target framework of the CI run.
 
 ### Test Scenarios
 
 **TRX names and outcomes in order**: a passed and a failed result serialize to well-formed TRX XML whose root is
-`TestRun` and whose `UnitTestResult` elements give the names and outcomes of the two tests in the order added. This
-scenario is tested by `TestResults_TrxSerializer_PassedAndFailedResults_WritesNamesAndOutcomesInOrder`.
+`TestRun` and whose `UnitTestResult` elements give the names and outcomes of the two tests in the order added, and the
+built tool writes a TRX results file. This scenario is tested by `DictionaryMark_ResultsFormats` and
+`DictionaryMark_ValidateWithTrxResults_Requested_GeneratesTrxFile`.
 
 **TRX error message**: the TRX result of the failed test holds a `Message` with its error message. This scenario is
-tested by `TestResults_TrxSerializer_FailedResult_WritesErrorMessage`.
+tested by `DictionaryMark_ResultsFormats`.
 
 **JUnit test cases in order**: the same results serialize to well-formed JUnit XML whose root is `testsuites` and whose
-`testcase` elements give the names of the two tests in the order added. This scenario is tested by
-`TestResults_JUnitSerializer_PassedAndFailedResults_WritesTestCasesInOrder`.
+`testcase` elements give the names of the two tests in the order added, and the built tool writes a JUnit results file.
+This scenario is tested by `DictionaryMark_ResultsFormats` and
+`DictionaryMark_ValidateWithXmlResults_Requested_GeneratesJUnitFile`.
 
 **JUnit failure and counts**: only the failed test case has a `failure` element, which holds its error message, and
-the test suite counts two tests and one failure. This scenario is tested by
-`TestResults_JUnitSerializer_FailedResult_WritesFailureAndCounts`.
+the test suite counts two tests and one failure. This scenario is tested by `DictionaryMark_ResultsFormats`.
 
 ### Supplemental Evidence
 

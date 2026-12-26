@@ -37,11 +37,10 @@ OTS tools, which build, test, lint, and document the library and the tool but ne
 OTS items are verified by exercising their required functionality within the DictionaryMark
 CI pipeline. Each OTS item has a dedicated requirements file and verification document: under
 `docs/reqstream/ots/` and `docs/verification/ots/` for runtime OTS items, and under
-`docs/reqstream/ots/tools/` and `docs/verification/ots/tools/` for OTS tools. Runtime OTS items are verified by the
-integration tests of `test/OtsSoftwareTests/`, one test file per item, which prove each feature that DictionaryMark
-or DictionaryMarkCore uses directly against the OTS API, except DemaConsulting.FileScope, which is verified through the
-tool's self-validation. OTS tools are verified by evidence drawn from CI pipeline
-execution logs, self-validation output, and artifact assertions.
+`docs/reqstream/ots/tools/` and `docs/verification/ots/tools/` for OTS tools. Runtime OTS items are verified through
+the evidence that CI already produces for the tool that ships them: the self-validation of the tool and its integration
+tests (and, for the HelpCards catalog checks, the test that applies them to the shipped catalog). OTS tools are verified
+by evidence drawn from CI pipeline execution logs, self-validation output, and artifact assertions.
 
 Tools that ship with a built-in self-validation suite (BuildMark, CanvasNet, FileAssert, LintMark,
 ReqStream, ReviewMark, SarifMark, SbomMark, SonarMark, SysML2Tools, TextLint, VersionMark, and YamlLint) are run with
@@ -74,26 +73,25 @@ Evidence is collected for each OTS item through one or more of the following mec
 - **xUnit test-run results**: xUnit is verified by self-validation evidence embedded in the
   CI test run itself; every test discovered, executed, and reported by xUnit provides evidence
   that the framework is functioning correctly.
-- **Integration tests of the runtime OTS items**: YamlDotNet, DemaConsulting.TestResults and DemaConsulting.HelpCards
-  are each qualified by their own test file in the repository-level project `test/OtsSoftwareTests/`
-  (`YamlDotNetTests.cs`, `TestResultsTests.cs` and `HelpCardsTests.cs`). The tests call the OTS API directly, with the
-  package versions that ship, and the OTS requirements link only these tests. The project references no local project,
-  so the evidence does not depend on the behavior of the consuming units. CI runs the project with the rest of the
-  solution on every platform of the matrix, and its TRX results feed ReqStream with the other test results.
-- **DictionaryMark self-validation for DemaConsulting.FileScope**: the tool's self-tests
-  `DictionaryMark_FileAccessGlob`, `DictionaryMark_FileAccessRefusals`, `DictionaryMark_FileAccessLinks`,
-  `DictionaryMark_FileAccessHardLinks`, `DictionaryMark_AtomicOutput`, `DictionaryMark_FileAccessRoots` and
-  `DictionaryMark_ConfigTables` run real table jobs through FileScope (globs, refusals, folder links, hard links and
-  atomic writes) in every CI integration job, and the FileScope OTS requirements link them; the
-  `validation-{os}-dotnet{N}.trx` results feed ReqStream. Three guarantees that self-validation cannot set up link the
-  DictionaryMarkCore tests that depend on them (see *FileScope Verification*).
-- **Supplemental evidence through the production path**: the unit and integration tests of the consuming units
-  (`YamlDictionaryLoader` and `ConfigFile` for YamlDotNet, `JobFileAccess`, `DictionaryGenerator` and `Context` for
-  DemaConsulting.FileScope,
-  `Validation` for DemaConsulting.TestResults, and `HelpCommand` and the integration tests of the tool for
-  DemaConsulting.HelpCards) run the real OTS libraries through the production path. They prove the behavior that the
-  consuming units add and are linked to the requirements of those units; each OTS verification document lists them
-  separately from the OTS evidence.
+- **DictionaryMark self-validation for the runtime OTS items**: the tool's self-tests run in every CI integration job,
+  with the packaged tool and the package versions that ship, and their `validation-{os}-dotnet{N}.trx` results feed
+  ReqStream. `DictionaryMark_YamlParsing` and the generation self-tests read real dictionary and configuration files
+  through YamlDotNet; `DictionaryMark_ResultsFormats` serializes a passed and a failed result through
+  DemaConsulting.TestResults; and `DictionaryMark_FileAccessGlob`, `DictionaryMark_FileAccessRefusals`,
+  `DictionaryMark_FileAccessLinks`, `DictionaryMark_FileAccessHardLinks`, `DictionaryMark_AtomicOutput`,
+  `DictionaryMark_FileAccessRoots` and `DictionaryMark_ConfigTables` run real table jobs through
+  DemaConsulting.FileScope (globs, refusals, folder links, hard links and atomic writes).
+- **Integration tests of the tool**: tests in `IntegrationTests.cs` run the built tool as a process on every platform of
+  the CI matrix. They are the evidence of DemaConsulting.HelpCards (the help verb, an unknown topic, the usage-text
+  pointer and every command example of the shipped cards), and add evidence for YamlDotNet (ordering, flow sequences and
+  syntax errors), DemaConsulting.TestResults (each results format) and DemaConsulting.FileScope (exact letter case on
+  Linux). `HelpCommand_CreateOptions_ShippedCatalog_PassesValidation` is the evidence of the HelpCards catalog checks. A
+  guarantee that neither self-validation nor these tests can set up is not claimed as an OTS requirement.
+- **Supplemental evidence through the production path**: the unit tests of the consuming units (`YamlDictionaryLoader`
+  and `ConfigFile` for YamlDotNet, `JobFileAccess`, `DictionaryGenerator` and `Context` for DemaConsulting.FileScope,
+  `Validation` for DemaConsulting.TestResults, and `HelpCommand` for DemaConsulting.HelpCards) run the real OTS
+  libraries through the production path. They prove the behavior that the consuming units add and are linked to the
+  requirements of those units; each OTS verification document lists them separately from the OTS evidence.
 
 ## Regression Approach
 
@@ -101,9 +99,8 @@ On an OTS version upgrade the following steps are performed:
 
 1. The CI pipeline is re-executed with the new version. All self-validation TRX files are
    reviewed for regressions against the previously passing baseline. For a runtime OTS item, the
-   package version in `test/OtsSoftwareTests/` is updated together with the `src` project, and every
-   test of its OTS test file must pass; for DemaConsulting.FileScope, the self-validation of every CI integration job
-   must pass.
+   package version is updated in the `src` project, and the self-validation of every CI integration job and the
+   integration tests of the tool must pass.
 2. The transitive pipeline evidence chain (Pandoc → FileAssert → WeasyPrint → FileAssert →
    ReqStream) is verified to remain passing end-to-end.
 3. The release notes for the upgraded tool are reviewed; new or changed features that affect

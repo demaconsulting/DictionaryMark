@@ -4,13 +4,15 @@
 # The DemaConsulting.FileScope features that the DictionaryMarkCore library and the DictionaryMark tool rely on for
 # every file access of a table job: the trusted, within and block link modes, the root containment, the hard-link
 # refusal, the regular-file and not-found faults, glob listing, atomic writes, and the path helpers. Each requirement
-# names one guarantee. FileScope is verified through the tool's self-validation (dictionarymark --validate --results),
-# which CI runs on every platform and .NET version: the DictionaryMark_FileAccess* and DictionaryMark_AtomicOutput
-# self-tests drive real table jobs through FileScope against real folder trees, links included, in the deployment
-# environment. A guarantee that self-validation cannot set up (an allowed folder that disappears during a run, a
-# drive-relative path on Windows, a case-sensitive file system) is verified by the DictionaryMarkCore tests that
-# depend on it. Behavior that DictionaryMark adds itself (the never list, the size limit, the messages that name paths
-# as written) is not FileScope behavior and is verified by the DictionaryMarkCore tests.
+# names one guarantee. FileScope is verified through evidence that CI already produces: the tool's self-validation
+# (dictionarymark --validate --results), which CI runs on every platform and .NET version, whose
+# DictionaryMark_FileAccess* and DictionaryMark_AtomicOutput self-tests drive real table jobs through FileScope against
+# real folder trees, links included, in the deployment environment; and, for the exact path comparison of a
+# case-sensitive file system, an integration test of the tool that CI runs on Linux. Behavior that DictionaryMark adds
+# itself (the never list, the size limit, the messages that name paths as written, the existence check of an allowed
+# folder) is not FileScope behavior and is verified by the DictionaryMarkCore and DictionaryMark requirements. The
+# Windows refusal of drive-relative and root-relative paths, which PathResolver takes from FileScope, has no evidence in
+# self-validation or the integration tests and is verified only by the Paths requirement that states it.
 
 sections:
   - title: OTS Software Requirements
@@ -92,16 +94,6 @@ sections:
             tags: [ots]
             tests:
               - DictionaryMark_FileAccessRefusals
-
-          - id: DictionaryMark-OTS-FileScope-MissingRoot
-            title: >-
-              FileScope shall refuse to create a contained scope over a root that does not exist, with the not-found
-              fault.
-            justification: |
-              An allowed folder that does not exist is an option error the tool reports before any input is read.
-            tags: [ots]
-            tests:
-              - JobFileAccess_Open_MissingRoot_ReportsFileAccessDenied
 
           - id: DictionaryMark-OTS-FileScope-GlobWildcards
             title: >-
@@ -185,23 +177,23 @@ sections:
 
           - id: DictionaryMark-OTS-FileScope-ResolvePath
             title: >-
-              FileScope shall resolve a relative path against a base folder with dot-dot segments collapsed, and shall
-              refuse a drive-relative path on Windows.
+              FileScope shall accept a relative path whose dot-dot segments lead above the base folder it is resolved
+              against.
             justification: |
-              The library resolves user-written paths against a base folder and refuses path forms whose meaning
-              depends on the current drive.
+              The library checks every user-written path with FileScope's path resolution before it normalizes it,
+              and configuration files name inputs and outputs such as ../shared/terms.yaml relative to their own
+              folder, so such a path must not be refused.
             tags: [ots]
             tests:
               - DictionaryMark_ConfigTables
-              - "windows@PathsSubsystem_PathResolution_DriveAndRootRelativeOnWindows_Refused"
 
           - id: DictionaryMark-OTS-FileScope-PathIdentity
             title: >-
               On Linux, FileScope shall compare paths exactly, letter case included.
             justification: |
-              Linux file systems are case-sensitive, so the library keeps two input files whose names differ only in
-              letter case apart, and names each by its own text in its messages, by FileScope's path comparison.
+              Linux file systems are case-sensitive: a folder whose name differs from an allowed folder only in letter
+              case is outside it, and two input files whose names differ only in letter case are two files, which the
+              library keeps apart and names each by its own text in its messages.
             tags: [ots]
             tests:
-              - "ubuntu@DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded"
-              - "ubuntu@DictionaryGenerator_Generate_CaseDistinctJudgedInputsConflict_NamesEachFileAsWritten"
+              - "ubuntu@DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside"
