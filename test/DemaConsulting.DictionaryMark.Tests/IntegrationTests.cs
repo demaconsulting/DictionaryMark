@@ -2801,4 +2801,27 @@ public class IntegrationTests
         Assert.Contains("Error: The folder '/proc' of --allow-root is not on a file system known to be local", output);
         Assert.Contains("use --file-access any.", output);
     }
+
+    /// <summary>
+    ///     Test that a configuration file without tables whose root key names a network share makes a relative
+    ///     command-line input it relocates fail as a network path, instead of the share being taken as a local folder,
+    ///     and that the host is never named or contacted.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_Config_NetworkRoot_RelocatedCommandLineInputRefusedAsProcess()
+    {
+        // Arrange: a root key naming a share under the .invalid top-level domain, and no tables
+        using var tmpDir = new TemporaryDirectory();
+        var config = WriteFile(tmpDir, "config/dictionarymark.yaml", "root: \"//dictionarymark-test.invalid/share\"\n");
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config, "--input", "terms.yaml");
+
+        // Assert: refused by the network-path rule, naming the input as written
+        Assert.Equal(1, exitCode);
+        Assert.Contains(
+            "Failed to resolve input pattern 'terms.yaml': The path 'terms.yaml' is not allowed: network paths are not permitted.",
+            output);
+        Assert.DoesNotContain("was not found", output);
+    }
 }
