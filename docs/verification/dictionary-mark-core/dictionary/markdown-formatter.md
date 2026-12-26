@@ -93,6 +93,7 @@ deprecated term, use and where become one space, giving one bullet line. This sc
 **MarkdownFormatter_FormatDeprecated_MultilineValuesInTable_StayOnOneRow**: Verifies that line breaks in a deprecated
 term, use and where (LF, U+0085 and U+2029) become one space, giving one table row below the header and separator.
 This scenario is tested by `MarkdownFormatter_FormatDeprecated_MultilineValuesInTable_StayOnOneRow`.
+
 **MarkdownFormatter_Format_DuplicateEntries_DeduplicatesKeepingFirst**: Verifies that when two entries
 share the same term (case-insensitive) but have different definitions, only the first definition appears
 in the output and the second is discarded, confirming that deduplication keeps the first occurrence.

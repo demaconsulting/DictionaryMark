@@ -229,6 +229,7 @@ inside it. This scenario is tested by `DictionaryMarkCore_Generate_ContainedMode
 and in a contained mode, so the output replaces the file at its path instead of writing through the link. The scenario
 skips only when the machine cannot create a hard link, like the hard-link input scenario. This scenario is tested by
 `DictionaryMarkCore_Generate_OutputHardLink_ReplacedNotWrittenThrough`.
+
 **EnvironmentExpansionInJobs**: In a trusted configuration file, `root: ${VAR}` and a table input
 `glossary/${VAR}` are expanded from the environment when the jobs run: the expanded input is read and the output is
 written below the expanded root. This scenario is tested by

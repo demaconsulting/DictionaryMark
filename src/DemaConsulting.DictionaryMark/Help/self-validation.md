@@ -43,7 +43,7 @@ examples:
     exit: 1
     expect: 'Unsupported results file format'
 ---
---validate runs 16 short tests of the tool itself, with dictionary and
+--validate runs 18 short tests of the tool itself, with dictionary and
 configuration files that it writes to temporary folders, so a regulated
 project can show that the installed version works on its build machine. The
 exit code is 0 only when every test passes:

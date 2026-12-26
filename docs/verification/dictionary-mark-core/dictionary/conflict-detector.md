@@ -69,6 +69,7 @@ of one term, all without a source, give identical messages whether they are pass
 messages name the first entry of the total order (term `API` before `api`, `Bench mode` before `bench mode`) with
 `<unknown>` sources. This is the boundary where ordering by source alone would leave the result to the input order.
 This scenario is tested by `ConflictDetector_Detect_TiedSourcesInEitherOrder_GiveIdenticalMessages`.
+
 **ConflictDetector_Detect_HiddenEntry_StillConflicts**: Hidden entries take part in conflict
 detection. This scenario is tested by `ConflictDetector_Detect_HiddenEntry_StillConflicts`.
 

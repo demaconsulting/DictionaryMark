@@ -7,7 +7,7 @@
 The SelfTest subsystem provides self-validation functionality for DictionaryMark. It enables the
 tool to verify its own correct operation in the deployment environment, which is a requirement for
 tool qualification in regulated environments. The subsystem contains one unit, `Validation`, which
-implements the `--validate` CLI behavior. It runs a fixed suite of sixteen in-process self-tests,
+implements the `--validate` CLI behavior. It runs a fixed suite of eighteen in-process self-tests,
 collects results into a `TestResults` object, optionally serializes results to a file, and reports
 pass/fail counts. `Validation` has no persistent state and is safe to call multiple times in the
 same process.
@@ -18,7 +18,7 @@ same process.
 
 - *Type*: Internal in-process entry point (the `Validation` class is internal to the tool assembly)
 - *Role*: Provider — `Program.Run` invokes this when `--validate` is set
-- *Contract*: `Validation.Run(Context context)` runs all sixteen self-tests, prints a summary, and
+- *Contract*: `Validation.Run(Context context)` runs all eighteen self-tests, prints a summary, and
   optionally writes a results file. Calls `context.WriteError` for each failed test, setting
   `context.ExitCode` to 1.
 - *Constraints*: `context` must be non-null; throws `ArgumentNullException` otherwise.
@@ -35,15 +35,17 @@ same process.
 **Program.Run**: Full tool execution entry point from the Program unit.
 
 - *Type*: Internal in-process entry point (the `Program` class is internal to the tool assembly)
-- *Role*: Consumer — each self-test calls `Program.Run` with a crafted context to exercise the
-  full tool path
+- *Role*: Consumer — every self-test except `DictionaryMark_ResultsFormats` calls `Program.Run` with a crafted
+  context to exercise the full tool path
 - *Contract*: `Program.Run(Context context)` executes the tool with the supplied context.
 - *Constraints*: N/A
 
 **TemporaryDirectory**: Disposable temporary directory helper from the Utilities subsystem.
 
 - *Type*: Internal in-process interface (the `TemporaryDirectory` class is internal to the tool assembly)
-- *Role*: Consumer — each self-test creates a `TemporaryDirectory` for isolated working files
+- *Role*: Consumer — each self-test that writes files creates a `TemporaryDirectory` for isolated working files,
+  except the link self-tests, which use FileScope's `ScratchDirectory`; `DictionaryMark_ResultsFormats` writes no
+  files and uses no folder
 - *Contract*: Constructor creates a temp directory; `GetFilePath(string)` returns safe paths
   inside it; `Dispose()` cleans up.
 - *Constraints*: Must be used in a `using` block to ensure cleanup.
@@ -82,14 +84,18 @@ sequentially: the private test methods `RunVersionTest`, `RunHelpTest`, `RunBull
 DemaConsulting.FileScope, `CheckYamlParsing` drives them through YamlDotNet, and `CheckResultsFormats` serializes a
 sample of results through DemaConsulting.TestResults; they are the verification evidence of the OTS requirements of
 these packages.
-Each test method:
+Each test method except `CheckResultsFormats`:
 
-1. Creates a `TemporaryDirectory` scoped to the test (the link checks use FileScope's `ScratchDirectory`, which
-   removes links without following them).
-2. Constructs a string-array argument list (and, for `RunConfigTablesTest`, `RunFileAccessRootsTest` and the
-   file-access checks, a configuration file) and an in-memory `Context` (with `--silent`).
-3. Calls `Program.Run(context)` to exercise the tool.
-4. Asserts expected output or exit-code behavior; records a `Passed` or `Failed` `TestResult`.
+1. Creates a `TemporaryDirectory` scoped to the test (the link checks `CheckFileAccessLinks` and
+   `CheckFileAccessHardLinks` use FileScope's `ScratchDirectory` instead, which removes links without following them).
+2. Constructs a string-array argument list (and, for `RunConfigTablesTest`, `RunFileAccessRootsTest`, the
+   file-access checks and `CheckYamlParsing`, a configuration file) and an in-memory `Context` (with `--silent`).
+3. Calls `Program.Run(context)` to exercise the tool, directly or through the `RunTool` helper, one or more times.
+4. Asserts expected output or exit-code behavior; records a `Passed` or `Failed` `TestResult` (the checks run
+   through `RunCheckedTest` return the failed assertions, and `RunCheckedTest` records the outcome).
+
+`CheckResultsFormats` uses no folder and does not call `Program.Run`: it builds an in-memory sample of one passed and
+one failed result, serializes it to TRX and to JUnit XML in memory, and asserts the content of both documents.
 
 After all tests complete, `Validation.Run` prints pass/fail totals, calls `context.WriteError`
 for each failure, and writes the results file if `context.ResultsFile` is set (format inferred

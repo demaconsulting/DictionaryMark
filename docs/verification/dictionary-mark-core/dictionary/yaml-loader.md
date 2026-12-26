@@ -89,6 +89,7 @@ backward-compatible scalar rule kept by owner decision. This scenario is tested 
 **YamlDictionaryLoader_LoadDeprecated_UnquotedNumbersAndBooleans_ReadAsText**: `old: { use: 2024, where: true }`
 loads one deprecated entry with the use `2024` and the where `true`. This scenario is tested by
 `YamlDictionaryLoader_LoadDeprecated_UnquotedNumbersAndBooleans_ReadAsText`.
+
 **YamlDictionaryLoader_Load_VariantsAsMapping_ThrowsNamingStringOrList**: A `variants` value written as
 a mapping is rejected with a `DictionaryFormatException` whose message names the term (`Term 'prime'`)
 and both accepted shapes (`'variants' must be a string or a list of strings`). This scenario is tested by

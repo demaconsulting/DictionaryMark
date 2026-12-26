@@ -12,9 +12,11 @@ file content, and results file content.
   tests. Log files are captured via `TemporaryDirectory` to assert on written content and
   summary lines.
 - **`Program`** — Exercised directly by `Validation.Run`, which calls `Program.Run` internally
-  for each self-test. The full tool execution path is exercised, not a stub.
-- **`TemporaryDirectory`** — Used by `Validation` itself during each self-test run, and also
-  used by the test infrastructure to hold log and results files for assertion.
+  for every self-test except `DictionaryMark_ResultsFormats`, which serializes an in-memory sample of results. The
+  full tool execution path is exercised, not a stub.
+- **`TemporaryDirectory`** — Used by `Validation` itself during the self-tests that write files (the link self-tests
+  use FileScope's `ScratchDirectory` instead), and also used by the test infrastructure to hold log and results files
+  for assertion.
 
 #### Test Environment
 
@@ -88,8 +90,9 @@ points to a file with an unsupported extension (e.g. `.json`), no results file i
 code becomes 1, and the log contains "Unsupported results file format". This scenario is tested
 by `Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile`.
 
-**Validation_Run_WithSilentContext_HiddenEntryTestPasses**: Verifies the hidden-entry self-test
-passes (log contains "DictionaryMark_HiddenEntry - Passed"). This scenario is tested by
+**Validation_Run_WithSilentContext_HiddenEntryTestPasses**: Runs `Validation.Run` and verifies the log reports
+`DictionaryMark_HiddenEntry` as passed, confirming that an entry with `visible: false` is omitted from the generated
+Markdown while a visible entry is written. This scenario is tested by
 `Validation_Run_WithSilentContext_HiddenEntryTestPasses`.
 
 **Validation_Run_WithSilentContext_DeprecatedTableTestPasses**: Verifies the deprecated-table
@@ -106,8 +109,10 @@ reports `DictionaryMark_ConfigTables` as passed, confirming configuration table 
 config-relative `..` paths and output directory creation work in the deployment environment. This
 scenario is tested by `Validation_Run_WithSilentContext_ConfigTablesTestPasses`.
 
-**Validation_Run_WithSilentContext_FileAccessRootsTestPasses**: Test that Run includes a file-access roots test that
-passes. This scenario is tested by `Validation_Run_WithSilentContext_FileAccessRootsTestPasses`.
+**Validation_Run_WithSilentContext_FileAccessRootsTestPasses**: Runs `Validation.Run` and verifies the log reports
+`DictionaryMark_FileAccessRoots` as passed, confirming that with `--allow-root` a table writing inside the allowed
+folder is generated while a table writing outside it is denied with `file-access-denied`, writes nothing and makes the
+run exit with code 1. This scenario is tested by `Validation_Run_WithSilentContext_FileAccessRootsTestPasses`.
 
 **Validation_Run_WithSilentContext_FileAccessGlobTestPasses**: Runs `Validation.Run` and verifies the log reports
 `DictionaryMark_FileAccessGlob` as passed, confirming that a contained glob selects exactly the files its wildcards
@@ -145,6 +150,7 @@ refused. This scenario is tested by `Validation_Run_WithSilentContext_YamlParsin
 `DictionaryMark_ResultsFormats` as passed, confirming that the TRX and JUnit serializations of one passed and one
 failed result hold the names, outcomes and order of the results, the message of the failure and the suite counts. This
 scenario is tested by `Validation_Run_WithSilentContext_ResultsFormatsTestPasses`.
+
 **Validation_Run_InformationTable_AllRowsHaveSameWidth**: Verifies that the header, separator, and
 all five rows of the system information table have the same width and the same column break.
 This scenario is tested by `Validation_Run_InformationTable_AllRowsHaveSameWidth`.
