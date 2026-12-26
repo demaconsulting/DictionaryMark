@@ -40,7 +40,8 @@ marked `[Collection("Sequential")]` because some scenarios set environment varia
 - All unit tests in `DictionaryGeneratorTests.cs` pass with zero failures.
 - All requirements linked to the `DictionaryGenerator` unit have at least one passing test scenario.
 - No test is marked as an expected failure. A test may be skipped only in these bounded cases; each is linked from its
-  requirement with a source filter, so the CI run of the named platform is the evidence (ReqStream counts a skipped test as not executed, and a filtered link ignores the other platforms):
+  requirement with a source filter, so the CI run of the named platform is the evidence (ReqStream counts a skipped test
+  as not executed, and a filtered link ignores the other platforms):
   - Link capability: `DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkUnderNoSymlinks_FileAccessDenied` and
     `DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkUnderNoSymlinks_FileAccessDenied` skip when the
     host cannot create a directory link. Every CI machine can (a junction needs no privilege on Windows), so they run
