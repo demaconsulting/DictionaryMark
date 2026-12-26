@@ -80,10 +80,11 @@ internal static class PathHelpers
     ///     A bare file name refers to the current folder, which already exists.
     /// </param>
     /// <remarks>
-    ///     Every output path the tool writes (log file, results file, Markdown output) goes through this helper
-    ///     first, so writing into a folder that does not exist yet works the way users expect instead of
-    ///     failing. Creates all missing folders on the path; an existing folder is left as it is. Not
-    ///     thread-safe against a concurrent delete of the same folder.
+    ///     The tool's own output files (the log file and the results file) go through this helper first, so writing
+    ///     into a folder that does not exist yet works the way users expect instead of failing. Markdown output files
+    ///     do not use it: the DictionaryMarkCore generator creates their missing folders itself. Creates all missing
+    ///     folders on the path; an existing folder is left as it is. Not thread-safe against a concurrent delete of the
+    ///     same folder.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
