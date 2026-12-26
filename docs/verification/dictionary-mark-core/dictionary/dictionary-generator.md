@@ -7,7 +7,7 @@
 project (`test/DemaConsulting.DictionaryMark.Tests/Dictionary/DictionaryGeneratorTests.cs`) and drive it the way the
 tool does: they supply a `Context` constructed from controlled argument arrays and call the tool's
 `Program.Generate(context)`, which runs `DictionaryGenerator.Generate` and prints each job result as it finishes. They
-also and write temporary YAML files to disk using
+also write temporary YAML files to disk using
 `TemporaryDirectory`. Console standard output and standard error are redirected with `StringWriter`
 instances to capture generated output and error messages. All collaborating units (`GlobMatcher`,
 `PathResolver`, `YamlDictionaryLoader`, `ConflictDetector`, and `MarkdownFormatter`) run with their real

@@ -315,7 +315,7 @@ scenario is tested by `Context_Create_RootFlag_ConfigPathNotResolvedAgainstRoot`
 
 **Context_Create_ConfigRootWithoutTables_CommandLineJobPathsAreJudged**: Verifies that with `--config` naming a file
 with a `root` key and no tables, and no `--root`, the command-line job is marked so that its relative paths are judged
-and its absolute paths are not. This scenario is tested by
+(`RelativePathsJudged` and `HasJudgedPaths`). This scenario is tested by
 `Context_Create_ConfigRootWithoutTables_CommandLineJobPathsAreJudged`.
 
 **Context_Create_ConfigRootAndRootFlag_CommandLineJobStaysTrusted**: Verifies that `--root` keeps the command-line job

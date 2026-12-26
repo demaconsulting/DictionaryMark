@@ -144,19 +144,19 @@ public class FileReferenceResolverTests
     /// <param name="reference">The reference.</param>
     /// <param name="kind">The expected failure kind.</param>
     [Theory]
-    [InlineData("", FileReferenceFailureKind.EmptyPath)]
-    [InlineData("   ", FileReferenceFailureKind.EmptyPath)]
-    [InlineData("a\0b.txt", FileReferenceFailureKind.ControlCharacter)]
-    [InlineData("a\nb.txt", FileReferenceFailureKind.ControlCharacter)]
-    [InlineData("a\u007Fb.txt", FileReferenceFailureKind.ControlCharacter)]
-    [InlineData("a\u0085b.txt", FileReferenceFailureKind.ControlCharacter)]
-    [InlineData("a.txt:stream", FileReferenceFailureKind.InvalidPath)]
-    [InlineData("C:a.txt", FileReferenceFailureKind.InvalidPath)]
-    [InlineData("\\\\server\\share\\a.txt", FileReferenceFailureKind.NetworkPath)]
-    [InlineData("//server/share/a.txt", FileReferenceFailureKind.NetworkPath)]
-    [InlineData("\\\\?\\C:\\a.txt", FileReferenceFailureKind.InvalidPath)]
-    [InlineData("\\\\.\\pipe\\x", FileReferenceFailureKind.InvalidPath)]
-    public void FileReferenceResolver_Resolve_HostilePathText_IsRejectedWithoutAnyAccess(string reference, FileReferenceFailureKind kind)
+    [InlineData("", nameof(FileReferenceFailureKind.EmptyPath))]
+    [InlineData("   ", nameof(FileReferenceFailureKind.EmptyPath))]
+    [InlineData("a\0b.txt", nameof(FileReferenceFailureKind.ControlCharacter))]
+    [InlineData("a\nb.txt", nameof(FileReferenceFailureKind.ControlCharacter))]
+    [InlineData("a\u007Fb.txt", nameof(FileReferenceFailureKind.ControlCharacter))]
+    [InlineData("a\u0085b.txt", nameof(FileReferenceFailureKind.ControlCharacter))]
+    [InlineData("a.txt:stream", nameof(FileReferenceFailureKind.InvalidPath))]
+    [InlineData("C:a.txt", nameof(FileReferenceFailureKind.InvalidPath))]
+    [InlineData("\\\\server\\share\\a.txt", nameof(FileReferenceFailureKind.NetworkPath))]
+    [InlineData("//server/share/a.txt", nameof(FileReferenceFailureKind.NetworkPath))]
+    [InlineData("\\\\?\\C:\\a.txt", nameof(FileReferenceFailureKind.InvalidPath))]
+    [InlineData("\\\\.\\pipe\\x", nameof(FileReferenceFailureKind.InvalidPath))]
+    public void FileReferenceResolver_Resolve_HostilePathText_IsRejectedWithoutAnyAccess(string reference, string kind)
     {
         // Arrange: a file-system resolver that records opens
         using var directory = new FileTestDirectory();
@@ -167,7 +167,7 @@ public class FileReferenceResolverTests
         var diskError = Assert.Throws<FileReferenceException>(() => onDisk.Resolve(reference));
 
         // Assert: the rule is named, the reference is printable, and nothing was touched
-        Assert.Equal(kind, diskError.Kind);
+        Assert.Equal(Enum.Parse<FileReferenceFailureKind>(kind), diskError.Kind);
         Assert.NotNull(diskError.Reason);
         Assert.DoesNotContain(diskError.Reference, char.IsControl);
         Assert.Contains("is not allowed", diskError.Message, StringComparison.Ordinal);

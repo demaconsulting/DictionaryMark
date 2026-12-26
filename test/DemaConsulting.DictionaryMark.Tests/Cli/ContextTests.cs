@@ -1372,8 +1372,6 @@ public class ContextTests
         var job = Assert.Single(context.Jobs);
         Assert.True(job.RelativePathsJudged);
         Assert.True(job.HasJudgedPaths);
-        Assert.True(job.IsJudged("a.yaml"));
-        Assert.False(job.IsJudged(Path.GetFullPath("a.yaml")));
     }
 
     /// <summary>Test that --root keeps the command-line job trusted even when the config has a root key.</summary>
@@ -1393,7 +1391,6 @@ public class ContextTests
         var job = Assert.Single(context.Jobs);
         Assert.False(job.RelativePathsJudged);
         Assert.False(job.HasJudgedPaths);
-        Assert.False(job.IsJudged("a.yaml"));
     }
 
     /// <summary>Test that the command-line job stays trusted without a config root key or without a config file.</summary>

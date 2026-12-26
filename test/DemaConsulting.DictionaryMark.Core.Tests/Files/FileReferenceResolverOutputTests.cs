@@ -124,12 +124,12 @@ public class FileReferenceResolverOutputTests
     /// <param name="path">The output path.</param>
     /// <param name="kind">The expected failure kind.</param>
     [Theory]
-    [InlineData("\\\\server\\share\\out.md", FileReferenceFailureKind.NetworkPath)]
-    [InlineData("//server/share/out.md", FileReferenceFailureKind.NetworkPath)]
-    [InlineData("\\\\.\\pipe\\out", FileReferenceFailureKind.InvalidPath)]
-    [InlineData("out.md:stream", FileReferenceFailureKind.InvalidPath)]
-    [InlineData("out\u0001.md", FileReferenceFailureKind.ControlCharacter)]
-    public void FileReferenceResolver_CheckOutputPath_NeverListText_IsRefusedUnderAllowAll(string path, FileReferenceFailureKind kind)
+    [InlineData("\\\\server\\share\\out.md", nameof(FileReferenceFailureKind.NetworkPath))]
+    [InlineData("//server/share/out.md", nameof(FileReferenceFailureKind.NetworkPath))]
+    [InlineData("\\\\.\\pipe\\out", nameof(FileReferenceFailureKind.InvalidPath))]
+    [InlineData("out.md:stream", nameof(FileReferenceFailureKind.InvalidPath))]
+    [InlineData("out\u0001.md", nameof(FileReferenceFailureKind.ControlCharacter))]
+    public void FileReferenceResolver_CheckOutputPath_NeverListText_IsRefusedUnderAllowAll(string path, string kind)
     {
         // Arrange
         using var directory = new FileTestDirectory();
@@ -140,7 +140,7 @@ public class FileReferenceResolverOutputTests
         var ex = Assert.Throws<FileReferenceException>(() => resolver.CheckOutputPath(path));
 
         // Assert
-        Assert.Equal(kind, ex.Kind);
+        Assert.Equal(Enum.Parse<FileReferenceFailureKind>(kind), ex.Kind);
         Assert.Empty(opened);
     }
 
