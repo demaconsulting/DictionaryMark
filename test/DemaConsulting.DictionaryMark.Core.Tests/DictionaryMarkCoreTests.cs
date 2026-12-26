@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.DictionaryMark.Configuration;
+using DemaConsulting.DictionaryMark.Core.Tests.Files;
 using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
 using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.Files;
@@ -27,8 +28,10 @@ using DemaConsulting.DictionaryMark.Paths;
 namespace DemaConsulting.DictionaryMark.Core.Tests;
 
 /// <summary>
-///     System tests of the DictionaryMark Core library, written as a library consumer would: they use only the public
-///     API (no internal member) and observe returned values, thrown exceptions and the files written.
+///     System tests of the DictionaryMark Core library, written as a library consumer would: they use the public API
+///     and observe returned values, thrown exceptions and the files written. The one exception is the judged-bytes
+///     scenario, which uses the generator's internal open hooks to change a file between its open and its read, a
+///     moment no public caller can reach deterministically.
 /// </summary>
 [Collection("Sequential")]
 public class DictionaryMarkCoreTests
@@ -384,4 +387,376 @@ public class DictionaryMarkCoreTests
             "Environment variable 'DICTIONARYMARK_CORE_UNDEFINED' referenced by output path '${DICTIONARYMARK_CORE_UNDEFINED}/a.md' is not defined.",
             ex.Message);
     }
+
+    /// <summary>
+    ///     Test that glossaries loaded from bytes the caller already holds give the same approved and deprecated entries
+    ///     as the same files loaded from their paths.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_LoadDictionaries_FromBytes_SameEntriesAsFromPath()
+    {
+        // Arrange: an approved glossary with rich entries and a deprecated-terms file
+        using var tmpDir = new TestDirectory();
+        var approvedPath = tmpDir.GetFilePath("terms.yaml");
+        var deprecatedPath = tmpDir.GetFilePath("retired.yaml");
+        File.WriteAllText(approvedPath, "API: Application programming interface\nprime:\n  definition: To fill a pump\n  pos: verb\n  variants: [priming]\n  visible: false\n");
+        File.WriteAllText(deprecatedPath, "bench mode: { use: Test Mode, where: Product A }\nold term: { use: New Term }\n");
+
+        // Act
+        var approvedFromPath = YamlDictionaryLoader.Load(approvedPath);
+        var approvedFromBytes = YamlDictionaryLoader.Load(approvedPath, File.ReadAllBytes(approvedPath));
+        var deprecatedFromPath = YamlDictionaryLoader.LoadDeprecated(deprecatedPath);
+        var deprecatedFromBytes = YamlDictionaryLoader.LoadDeprecated(deprecatedPath, File.ReadAllBytes(deprecatedPath));
+
+        // Assert: field by field the same entries, in the same order
+        Assert.Equal(2, approvedFromBytes.Count);
+        Assert.Equal(approvedFromPath.Select(Describe), approvedFromBytes.Select(Describe));
+        Assert.Equal(2, deprecatedFromBytes.Count);
+        Assert.Equal(deprecatedFromPath.Select(Describe), deprecatedFromBytes.Select(Describe));
+    }
+
+    /// <summary>
+    ///     Test that an invalid configuration file is refused when it is loaded, with a message that names the file and
+    ///     the offending key, or the table job and the key when the problem is inside a table.
+    /// </summary>
+    /// <param name="content">The configuration file content.</param>
+    /// <param name="expected">The message after the file prefix.</param>
+    [Theory]
+    [InlineData("tables: [unclosed\n", "invalid YAML: ")]
+    [InlineData("palette: red\n", "unknown key 'palette'")]
+    [InlineData("tables:\n  - input: terms.yaml\n", "table job 1: missing required key 'output'")]
+    [InlineData("tables:\n  - input: terms.yaml\n    output: terms.md\n    root: ../shared\n", "table job 1: key 'root' is only allowed at the top level")]
+    public void DictionaryMarkCore_ConfigFile_InvalidFiles_ThrowNamingFileAndKeyOrTable(string content, string expected)
+    {
+        // Arrange
+        using var tmpDir = new TestDirectory();
+        var path = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(path, content);
+
+        // Act
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+
+        // Assert: the file, then the job and key
+        Assert.StartsWith($"Config file '{Path.GetFullPath(path)}': {expected}", ex.Message);
+    }
+
+    /// <summary>
+    ///     Test that environment-variable references in the root key and in a table input are refused when the file is
+    ///     loaded with expansion disallowed, before any job runs: nothing is written, and the message reveals neither the
+    ///     variable name nor its value.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_ConfigFile_RootAndInputEnvironmentReferences_RefusedBeforeAnyAccess()
+    {
+        // Arrange: a root and an input that each name a folder through a defined variable
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("secret-folder", "terms.yaml")), "Alpha: First\n");
+        var rootConfig = tmpDir.GetFilePath("root.yaml");
+        var inputConfig = tmpDir.GetFilePath("input.yaml");
+        File.WriteAllText(rootConfig, "root: ${DICTIONARYMARK_CORE_SYSTEM_SECRET}\ntables:\n  - input: terms.yaml\n    output: out/root.md\n");
+        File.WriteAllText(inputConfig, "tables:\n  - input: ${DICTIONARYMARK_CORE_SYSTEM_SECRET}/terms.yaml\n    output: out/input.md\n");
+        Environment.SetEnvironmentVariable("DICTIONARYMARK_CORE_SYSTEM_SECRET", "secret-folder");
+        try
+        {
+            // Act
+            var root = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(rootConfig, allowEnvironmentVariables: false));
+            var input = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(inputConfig, allowEnvironmentVariables: false));
+
+            // Assert: refused at load naming the key, nothing written, nothing revealed
+            Assert.Contains("key 'root' must not contain environment variable references", root.Message);
+            Assert.Contains("table job 1: key 'input' must not contain environment variable references", input.Message);
+            foreach (var message in new[] { root.Message, input.Message })
+            {
+                Assert.DoesNotContain("DICTIONARYMARK_CORE_SYSTEM_SECRET", message);
+                Assert.DoesNotContain("secret-folder", message);
+            }
+
+            Assert.False(Directory.Exists(Path.Combine(tmpDir.DirectoryPath, "out")));
+            Assert.False(Directory.Exists(Path.Combine(tmpDir.DirectoryPath, "secret-folder", "out")));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DICTIONARYMARK_CORE_SYSTEM_SECRET", null);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a configuration glob whose match is reached through a folder link leading out of the allowed folder
+    ///     is denied by the real path of the opened file, although its path as written lies inside, and that the denial
+    ///     names the match as written.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath()
+    {
+        // Arrange: repo/linked is a folder link to a folder outside the repository
+        using var tmpDir = new TestDirectory();
+        var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("outside", "secret.yaml")), "Secret: Hidden\n");
+        var config = tmpDir.GetFilePath(Path.Combine("repo", "dictionarymark.yaml"));
+        File.WriteAllText(config, "tables:\n  - input: linked/*.yaml\n    output: terms.md\n");
+        FileTestSupport.CreateDirectoryLinkOrSkip(Path.Combine(repo, "linked"), Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "outside"));
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(repo));
+
+        // Assert: denied, named as written, and nothing written
+        var error = Assert.Single(result.Jobs[0].Errors);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, error.Kind);
+        Assert.Contains("'linked/secret.yaml'", error.Message);
+        Assert.DoesNotContain(tmpDir.DirectoryPath, error.Message);
+        Assert.False(File.Exists(Path.Combine(repo, "terms.md")));
+    }
+
+    /// <summary>
+    ///     Test that a literal configuration input outside the allowed folder is denied before it is looked up, with the
+    ///     same message whether or not the file exists, so a denial reveals nothing about what exists outside.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_LiteralInputOutsideRoots_DeniedWhetherOrNotItExists()
+    {
+        // Arrange: one table names an existing file outside the repository, the other a missing one
+        using var tmpDir = new TestDirectory();
+        var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("outside", "a.yaml")), "Secret: Hidden\n");
+        var config = tmpDir.GetFilePath(Path.Combine("repo", "dictionarymark.yaml"));
+        File.WriteAllText(config,
+            "tables:\n  - input: ../outside/a.yaml\n    output: a.md\n  - input: ../outside/b.yaml\n    output: b.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(repo));
+
+        // Assert: both denied, and the messages differ only in the file name
+        var existing = Assert.Single(result.Jobs[0].Errors);
+        var missing = Assert.Single(result.Jobs[1].Errors);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, existing.Kind);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, missing.Kind);
+        Assert.Equal(existing.Message.Replace("a.yaml", "b.yaml", StringComparison.Ordinal), missing.Message);
+    }
+
+    /// <summary>
+    ///     Test that a judged input replaced by another file after it was opened and approved is parsed from the bytes of
+    ///     the opened file, not from the replacement, so the bytes parsed are always the bytes judged.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes()
+    {
+        // Arrange: a configuration table under a roots policy; once opened, its input is moved and replaced
+        using var tmpDir = new TestDirectory();
+        var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
+        var input = tmpDir.GetFilePath(Path.Combine("repo", "terms.yaml"));
+        File.WriteAllText(input, "Original: Approved bytes\n");
+        var config = tmpDir.GetFilePath(Path.Combine("repo", "dictionarymark.yaml"));
+        File.WriteAllText(config, "tables:\n  - input: terms.yaml\n    output: terms.md\n");
+        var job = Assert.Single(TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false)));
+        var hooks = new FileOpenHooks
+        {
+            AfterOpen = path =>
+            {
+                File.Move(path, path + ".old");
+                File.WriteAllText(path, "Swapped: Replacement bytes\n");
+            }
+        };
+
+        // Act
+        var result = DictionaryGenerator.GenerateJob(job, FileAccessPolicy.UnderRoots(repo), hooks);
+
+        // Assert: the written output holds the opened file's term only
+        Assert.True(result.Succeeded);
+        var written = File.ReadAllText(Path.Combine(repo, "terms.md"));
+        Assert.Contains("- **Original**: Approved bytes", written);
+        Assert.DoesNotContain("Swapped", written);
+        Assert.Contains("Swapped", File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that a judged input one byte longer than the 16 MiB limit fails its job with a read error naming the
+    ///     input as written, while a later job still runs.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_JudgedInputOverSizeLimit_FailsJobWithReadError()
+    {
+        // Arrange: a YAML comment of 16 MiB + 1 bytes, and a normal glossary
+        using var tmpDir = new TestDirectory();
+        var repo = Path.Combine(Path.GetFullPath(tmpDir.DirectoryPath), "repo");
+        var bytes = new byte[(16 * 1024 * 1024) + 1];
+        Array.Fill(bytes, (byte)' ');
+        bytes[0] = (byte)'#';
+        File.WriteAllBytes(tmpDir.GetFilePath(Path.Combine("repo", "big.yaml")), bytes);
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("repo", "terms.yaml")), "Alpha: First\n");
+        var config = tmpDir.GetFilePath(Path.Combine("repo", "dictionarymark.yaml"));
+        File.WriteAllText(config, "tables:\n  - input: big.yaml\n    output: big.md\n  - input: terms.yaml\n    output: terms.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(repo));
+
+        // Assert
+        var error = Assert.Single(result.Jobs[0].Errors);
+        Assert.Equal(GenerationErrorKind.ReadFailed, error.Kind);
+        Assert.Equal("Failed to read file 'big.yaml': The file 'big.yaml' is larger than the allowed size.", error.Message);
+        Assert.False(File.Exists(Path.Combine(repo, "big.md")));
+        Assert.True(result.Jobs[1].Succeeded);
+    }
+
+    /// <summary>
+    ///     Test that a configuration input naming a device (<c>NUL</c> on Windows, <c>/dev/null</c> elsewhere) is never
+    ///     read, even under the default policy.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_DeviceInput_Refused()
+    {
+        // Arrange
+        using var tmpDir = new TestDirectory();
+        var device = OperatingSystem.IsWindows() ? "NUL" : "/dev/null";
+        var config = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(config, $"tables:\n  - input: {device}\n    output: terms.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+
+        // Assert: refused by its name on Windows before anything is listed, and by its file type elsewhere
+        var error = Assert.Single(result.Jobs[0].Errors);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(GenerationErrorKind.InvalidPattern, error.Kind);
+            Assert.StartsWith("Failed to resolve input pattern 'NUL': ", error.Message);
+        }
+        else
+        {
+            Assert.Equal(GenerationErrorKind.ReadFailed, error.Kind);
+            Assert.Equal("Failed to read file '/dev/null': The file '/dev/null' is not a regular file.", error.Message);
+        }
+
+        Assert.False(File.Exists(tmpDir.GetFilePath("terms.md")));
+    }
+
+    /// <summary>
+    ///     Test that a configuration input naming an alternate data stream of an existing file is refused before
+    ///     anything is read, so the stream's hidden content never reaches the output.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_AlternateDataStreamInput_Refused()
+    {
+        // Alternate data streams exist only on Windows (NTFS)
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip(FileTestSupport.WindowsOnly);
+        }
+
+        // Arrange: a glossary with a hidden stream holding another term
+        using var tmpDir = new TestDirectory();
+        var input = tmpDir.GetFilePath("terms.yaml");
+        File.WriteAllText(input, "Alpha: First\n");
+        File.WriteAllText(input + ":hidden", "Hidden: Stream content\n");
+        var config = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(config, "tables:\n  - input: \"terms.yaml:hidden\"\n    output: terms.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+
+        // Assert
+        var error = Assert.Single(result.Jobs[0].Errors);
+        Assert.Equal(GenerationErrorKind.InvalidPattern, error.Kind);
+        Assert.StartsWith("Failed to resolve input pattern 'terms.yaml:hidden': ", error.Message);
+        Assert.False(File.Exists(tmpDir.GetFilePath("terms.md")));
+    }
+
+    /// <summary>
+    ///     Test that a configuration input containing a control character is refused before anything is listed or read.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_ControlCharacterInput_Refused()
+    {
+        // Arrange: an input name with a BEL character (written as a YAML escape)
+        using var tmpDir = new TestDirectory();
+        var config = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(config, "tables:\n  - input: \"terms\\x07.yaml\"\n    output: terms.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+
+        // Assert: refused, with the control character shown as '?'
+        var error = Assert.Single(result.Jobs[0].Errors);
+        Assert.Equal(GenerationErrorKind.InvalidPattern, error.Kind);
+        Assert.StartsWith("Failed to resolve input pattern 'terms?.yaml': ", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("\a", error.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(tmpDir.GetFilePath("terms.md")));
+    }
+
+    /// <summary>
+    ///     Test that a configuration input naming a folder rather than a regular file is refused, even under the default
+    ///     policy.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_NonRegularInput_Refused()
+    {
+        // Arrange: the input names a folder holding a glossary
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("glossary", "terms.yaml")), "Alpha: First\n");
+        var config = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(config, "tables:\n  - input: glossary\n    output: terms.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+
+        // Assert
+        var error = Assert.Single(result.Jobs[0].Errors);
+        Assert.Equal(GenerationErrorKind.ReadFailed, error.Kind);
+        Assert.Equal("Failed to read file 'glossary': The file 'glossary' is not a regular file.", error.Message);
+        Assert.False(File.Exists(tmpDir.GetFilePath("terms.md")));
+    }
+
+    /// <summary>
+    ///     Test that input patterns whose text breaks a never-list rule (a colon outside a drive prefix, a device-namespace
+    ///     path) are refused before any folder is listed, even where the named folders exist, and the other tables run.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_InvalidPatternText_RefusedBeforeListing()
+    {
+        // Arrange: a folder whose name the colon pattern would otherwise reach, and one valid table
+        using var tmpDir = new TestDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "Alpha: First\n");
+        var config = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(config,
+            "tables:\n  - input: \"glossary/a:b/*.yaml\"\n    output: colon.md\n" +
+            "  - input: \"//./pipe/*.yaml\"\n    output: device.md\n" +
+            "  - input: terms.yaml\n    output: terms.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
+
+        // Assert: both refused as invalid patterns naming the pattern as written; the valid table ran
+        var colon = Assert.Single(result.Jobs[0].Errors);
+        var device = Assert.Single(result.Jobs[1].Errors);
+        Assert.Equal(GenerationErrorKind.InvalidPattern, colon.Kind);
+        Assert.StartsWith("Failed to resolve input pattern 'glossary/a:b/*.yaml': ", colon.Message);
+        Assert.Equal(GenerationErrorKind.InvalidPattern, device.Kind);
+        Assert.StartsWith("Failed to resolve input pattern '//./pipe/*.yaml': ", device.Message);
+        Assert.True(result.Jobs[2].Succeeded);
+        Assert.False(File.Exists(tmpDir.GetFilePath("colon.md")));
+        Assert.False(File.Exists(tmpDir.GetFilePath("device.md")));
+    }
+
+    /// <summary>
+    ///     Describes an approved entry by every field a consumer can read.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The description.</returns>
+    private static string Describe(DictionaryEntry entry) =>
+        $"{entry.Term}|{entry.Definition}|{string.Join(',', entry.Pos)}|{string.Join(',', entry.Variants)}|{entry.Visible}|{entry.Source}";
+
+    /// <summary>
+    ///     Describes a deprecated entry by every field a consumer can read.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The description.</returns>
+    private static string Describe(DeprecatedEntry entry) =>
+        $"{entry.Term}|{entry.Use}|{entry.Where}|{entry.Source}";
 }
