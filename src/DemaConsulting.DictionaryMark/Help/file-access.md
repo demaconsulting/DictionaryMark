@@ -67,6 +67,10 @@ configuration file are allowed.
 network folder. These mistakes are reported before any input is read and are
 always printed.
 
+--accept-reduced-guarantees lets a contained mode use a container's overlay or
+a WSL /mnt drive, and prints a `Warning:` line for each table that used one;
+without a contained mode it is an error.
+
 A relative --input or --output that the root key moves, when no --root is
 given, is judged. --config, --log, --results, absolute command-line paths,
 and any command-line path when --root is given are not.

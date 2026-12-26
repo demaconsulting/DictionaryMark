@@ -404,7 +404,10 @@ give no `--root` and the configuration file has a `root:` key (and no `tables`),
 `--input` and `--output` paths, relative `--input` and `--output` paths when `--root` is given or when the
 configuration file has no `root:` key, and `--config`, `--log` and `--results` stay trusted. Giving `--root` never
 makes the configuration file's own paths trusted: the inputs and outputs of its tables are judged by the file-access
-mode in every case, also when `--root` supplies their base directory.
+mode in every case, also when `--root` supplies their base directory. The trusted paths are read and written through
+FileScope's trusted scope, which makes no locality checks, so they work under every mode on any file system, including
+the overlay file system of a container and the Windows drives that WSL shows under `/mnt` (an output under `/mnt` keeps
+the known limit described in *Output Files*).
 
 | Mode | What configuration tables, and the relative command-line paths a `root:` key moves, may read and write |
 | :--- | :--- |
@@ -517,7 +520,13 @@ A mistake in the options is reported before any input is read, always printed, a
   --allow-root is not on a file system known to be local ...` (for a default folder the message says `(a default
   allowed folder: the working directory or the configuration file's folder)` instead of `of --allow-root`).
 - A contained mode on a platform without race-safe file operations: `This platform lacks the race-safe file operations
-  that --file-access roots needs. Use --file-access any.`
+  that --file-access roots needs. Accept reduced guarantees with --accept-reduced-guarantees, or use --file-access
+  any.`
+- `--accept-reduced-guarantees` without a contained mode: `The option --accept-reduced-guarantees applies only to the
+  contained file-access modes.`
+
+The message for a folder that is not on a file system known to be local, and the message for a platform without
+race-safe file operations, name `--accept-reduced-guarantees` as one of the ways out (see *Reduced Guarantees*).
 
 If an allowed folder disappears or changes after the run starts, each table that needs it fails with
 `file-access-denied: The file-access settings cannot be applied: <reason>.`, for example `an allowed folder does not
@@ -537,7 +546,8 @@ the operating system reports links, hard links and changes reliably, so they als
   that WSL shows under `/mnt`. An allowed folder on such a file system is an option error before any input is read; a
   file reached on one is denied (`it is not on a file system known to be local`).
 - **Other mounted file systems inside an allowed folder.** A file on a different volume mounted below an allowed folder
-  is denied (`it is on another mounted file system`).
+  is denied (`it is on another mounted file system`), also with `--accept-reduced-guarantees`. Name the mounted folder
+  itself with its own `--allow-root`.
 - **Short (8.3) names on Windows.** A judged path written with a short name segment such as `TERMS~1` is denied
   (`the path uses a short (8.3) name`), because it can name a folder other than the one it appears to name. Write the
   long name.
@@ -549,8 +559,43 @@ allowed folder a bind-mounted volume or a tmpfs (for example `docker run -v "$PW
 `--allow-root /work`) with no other mount inside it. A bind mount is local only when the host folder is on a local
 Linux file system; Docker Desktop on Windows and macOS shares host folders through its virtual machine, so use a named
 volume or a tmpfs there. In WSL, work below your Linux home folder instead of `/mnt/c`, and copy the files from a FAT,
-exFAT or HFS+ drive to a local disk. If you trust the configuration file, run with
-`--file-access any` (or without a file-access option).
+exFAT or HFS+ drive to a local disk. If you accept weaker protection there, add `--accept-reduced-guarantees` (see
+*Reduced Guarantees*). For a mounted folder inside an allowed folder, name the mounted folder with its own
+`--allow-root`. If you trust the configuration file, run with `--file-access any` (or without a file-access option).
+
+### Reduced Guarantees
+
+`--accept-reduced-guarantees` lets a contained mode use allowed folders and files on file systems that are not known to
+be local, such as the overlay file system of a container or a WSL `/mnt` drive, and run on a platform without race-safe
+file operations. There the operating system cannot report every change reliably, so a link or hard link changed by
+another computer or program while the run reads or writes may go unnoticed. Use it when you accept that risk for the
+folders you allow; the rules that apply under every mode, the allowed folders and the link mode still apply.
+
+Each table whose file access ran with reduced guarantees prints a warning on the error output before its errors, and
+still runs:
+
+```text
+Warning: table job 1 ('out.md'): file access ran with reduced guarantees (--accept-reduced-guarantees): a file or
+folder it used is not on a file system known to be local, so a link or hard link changed there by another computer or
+program may go unnoticed.
+```
+
+The warning does not change the exit code. `--silent` hides it on the console, and `--log` still records it. A table
+that uses only local file systems prints no warning, even with the option.
+
+The option does not relax everything:
+
+- Another mounted file system inside an allowed folder is still denied (`it is on another mounted file system`); name
+  the mounted folder with its own `--allow-root`.
+- An output under a WSL `/mnt` drive still fails (see *Known limit in WSL* under *Output Files*).
+- Without a contained mode (no `--allow-root` and no `--file-access roots` or `no-symlinks`) the option is an error,
+  because the default `any` mode has nothing to relax. Command-line paths never need it: they are trusted.
+
+```bash
+# In a container whose working folder is on the overlay file system, confine the tables to that folder and accept
+# the weaker protection there
+dictionarymark --config dictionarymark.yaml --allow-root . --accept-reduced-guarantees
+```
 
 ### Output Files
 
@@ -571,7 +616,8 @@ written atomically there. In the default `any` mode the write fails with the rea
 checked`, and the exit code is 1, although the output file may already hold the new Markdown: a `--output` file gives
 `Failed to write output file '...': The file '...' cannot be used: it changed while it was being checked.`, and a table
 of a configuration file gives `file-access-denied: ... it changed while it was being checked.` The contained modes
-refuse `/mnt` folders before writing (see *Contained Modes and File Systems*). Do not rely on such a file: write the
+refuse `/mnt` folders before writing (see *Contained Modes and File Systems*), and with `--accept-reduced-guarantees`
+they fail the write the same way. Do not rely on such a file: write the
 outputs to a Linux folder, such as one below your home folder, and copy them to `/mnt` afterwards. Inputs under `/mnt`
 are read normally in the `any` mode, and `--log` and `--results` files, which are not written atomically, are not
 affected.
@@ -614,7 +660,8 @@ Known limits:
 
 - The allowed folders must exist when the run starts; a table cannot create an allowed folder for a later table.
 - The contained modes work only on local file systems and on platforms with race-safe file operations (see
-  *Contained Modes and File Systems*); elsewhere, use `--file-access any` for configuration files you trust.
+  *Contained Modes and File Systems*); elsewhere, accept reduced guarantees with `--accept-reduced-guarantees`, or use
+  `--file-access any` for configuration files you trust.
 - Under `any`, links are followed wherever they lead and the folders of a wildcard pattern are listed wherever the
   pattern reaches; only the rules that apply under every mode protect it. Use a contained mode for a configuration file
   you do not fully trust.
@@ -773,6 +820,7 @@ The following command-line options are supported:
 | `--root <dir>` | Base directory for relative input and output paths (once only) |
 | `--file-access <mode>` | File-access mode for tables and `root:`-moved paths (default `any`; see File Access) |
 | `--allow-root <dir>` | A folder those files may be in (repeatable; implies `roots` unless `no-symlinks` is given) |
+| `--accept-reduced-guarantees` | Let a contained mode use file systems not known to be local, with a warning |
 
 # Examples
 

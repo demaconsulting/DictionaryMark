@@ -82,10 +82,11 @@ command is `{{tool}} help`. Common runs:
 - --root DIR: The base folder of relative paths.
 - --file-access MODE: The files that a configuration may use.
 - --allow-root DIR: A folder those files may be in. Repeatable.
+- --accept-reduced-guarantees: Let a contained mode use file systems not known to be local, with a warning.
 
 The formats and headers are in [[output-formats]], deprecated terms in
 [[deprecated-terms]], --config and --root in [[configuration]], and the last
-two options in [[file-access]].
+three options in [[file-access]].
 
 ## Names and values
 

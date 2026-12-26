@@ -59,7 +59,9 @@ examples:
 Each of these errors exits 1 (examples: [[#conflict]], [[#bad-entry]], and
 [[#bad-config]]). For `matched no files` or `was not found`, also check the
 current folder for --input, and quote a glob pattern so that the shell does
-not expand it. Choose the any mode with --file-access any.
+not expand it. Choose the any mode with --file-access any. Accept reduced
+guarantees with --accept-reduced-guarantees; each table that used them prints
+a `Warning: ... file access ran with reduced guarantees` line and still runs.
 
 - `Unsupported argument 'help'`: `help` is the help command only as the first
   argument (example: [[#help-not-first]]); anywhere else it is an unknown

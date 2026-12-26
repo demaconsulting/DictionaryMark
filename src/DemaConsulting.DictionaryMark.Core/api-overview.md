@@ -55,7 +55,9 @@ Error model: a call that cannot start throws (`ArgumentException` for invalid ar
 `DictionaryGenerator` never throws for a problem with a job's files: every failure is a `GenerationError` with a
 `GenerationErrorKind`, one failing job never stops the others, and a failed job writes no output file. Messages are
 complete sentences meant for users; a message about a path from a configuration file names the path as written, never
-the absolute host path.
+the absolute host path. A caller that sets `ScopeOptions.AcceptReducedGuarantees` lets a contained mode run on a file
+system that is not known to be local (a container's overlay, a WSL `/mnt` drive); each job that did so reports
+`JobResult.ReducedGuarantees` (and the run `GenerationResult.ReducedGuarantees`), so the caller can warn its users.
 
 Side effects and thread safety: the library never writes to the console and never changes the current directory or
 the environment. `DictionaryGenerator` reads the input files, lists glob folders, creates output folders and writes

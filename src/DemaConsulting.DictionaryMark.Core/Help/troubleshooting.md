@@ -35,8 +35,11 @@ Find the message you see, then apply the fix after it.
 - `is not on a file system known to be local`: A contained file-access mode
   cannot confine files on a network share, a container's overlay file system,
   FAT, exFAT, HFS+, FUSE, or a WSL /mnt drive. Move the files to a local disk,
-  a bind-mounted volume, or a tmpfs, or use the any mode for a configuration
-  file you trust (more in [[file-access]]).
+  a bind-mounted volume, or a tmpfs, accept reduced guarantees, or use the any
+  mode for a configuration file you trust (more in [[file-access]]).
+- `it is on another mounted file system`: A file lies on a file system that is
+  mounted inside an allowed folder. Allow the mounted folder itself; accepting
+  reduced guarantees does not change this.
 - `it changed while it was being checked` for an output in WSL: the output is
   in a Windows folder under /mnt, where the atomic write of an output fails
   even when the file was written. Write the output to a Linux folder and copy

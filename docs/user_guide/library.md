@@ -113,6 +113,44 @@ foreach (var error in result.AllErrors)
 A table that names a file outside the roots fails with an error of kind `FileAccessDenied`, and the other tables still
 run.
 
+## Trusted and Confined Paths
+
+A job from `TableJob.ForInputs`, built from paths that your code chose, reads and writes through a trusted FileScope
+scope, the one `Scope.Trusted` creates: it makes no locality, race-safety, or root checks, so it works on any file
+system, including the overlay file system of a container and the Windows drives that WSL shows under `/mnt`. FileScope
+recommends this for paths given on a command line. The tables of a configuration file are judged by the `ScopeOptions`
+you pass, because their paths come from the file's content.
+
+A contained mode (`LinkMode.Within` or `LinkMode.Block`) refuses a file system that is not known to be local, because
+it cannot detect there every change that another computer or program makes. To run there anyway, set
+`AcceptReducedGuarantees = true`; each job that used such a file system then reports `JobResult.ReducedGuarantees`, and
+`GenerationResult.ReducedGuarantees` tells whether any job did, so you can warn your users:
+
+```csharp
+using DemaConsulting.DictionaryMark.Configuration;
+using DemaConsulting.DictionaryMark.Dictionary;
+using DemaConsulting.FileScope;
+
+var repo = Environment.CurrentDirectory;
+var config = ConfigFile.Load(Path.Combine(repo, "dictionarymark.yaml"), allowEnvironmentVariables: false);
+var fileAccess = new ScopeOptions
+{
+    BaseDirectory = repo,
+    LinkMode = LinkMode.Block,
+    Roots = [repo],
+    AcceptReducedGuarantees = true,
+};
+
+var result = DictionaryGenerator.Generate(TableJob.FromConfigFile(config), fileAccess);
+foreach (var job in result.Jobs.Where(job => job.ReducedGuarantees))
+{
+    Console.Error.WriteLine($"Warning: {job.Job.Label}: file access ran with reduced guarantees.");
+}
+```
+
+Another file system mounted inside a root is refused even with `AcceptReducedGuarantees`; add the mounted folder itself
+to `Roots`. An output under a WSL `/mnt` drive fails in every mode (see *Known limit in WSL* in the usage chapter).
+
 ## Errors and Results
 
 A call that cannot start throws:
