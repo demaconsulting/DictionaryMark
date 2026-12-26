@@ -586,6 +586,38 @@ public class DictionarySubsystemTests
     }
 
     /// <summary>
+    ///     Test that the dictionary subsystem writes a job's output atomically: an existing output is replaced by the new
+    ///     Markdown, and an output path that is a second hard link of another file is replaced without changing that
+    ///     file.
+    /// </summary>
+    [Fact]
+    public void DictionarySubsystem_Output_ExistingFileAndHardLink_ReplacedAtomically()
+    {
+        // Arrange: an old output, and a second output that is a hard link of keep.md
+        using var scratch = ScratchDirectory.Create("dictionarymark-");
+        var input = scratch.WriteText("terms.yaml", "API: Application Programming Interface\n");
+        var existing = scratch.WriteText("existing.md", "old\n");
+        scratch.WriteText("keep.md", "kept\n");
+        if (!scratch.TryCreateLink(LinkKind.HardLink, "linked.md", "keep.md", out var linked, out var reason))
+        {
+            Assert.Skip("Hard links cannot be created in this environment: " + reason);
+        }
+
+        // Act
+        var result = DictionaryGenerator.Generate(
+            [
+                TableJob.ForInputs([input], scratch.Path, outputFile: existing),
+                TableJob.ForInputs([input], scratch.Path, outputFile: linked),
+            ],
+            TestScopes.Any);
+
+        // Assert: both outputs hold the Markdown; keep.md is unchanged
+        Assert.True(result.Succeeded);
+        Assert.Contains("- **API**:", File.ReadAllText(existing));
+        Assert.Contains("- **API**:", File.ReadAllText(linked));
+        Assert.Equal("kept\n", File.ReadAllText(scratch.PathOf("keep.md")));
+    }
+    /// <summary>
     ///     Determines whether the current user can open a file for reading.
     /// </summary>
     /// <param name="path">The full path of the file.</param>

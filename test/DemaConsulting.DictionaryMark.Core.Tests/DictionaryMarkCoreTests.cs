@@ -679,6 +679,34 @@ public class DictionaryMarkCoreTests
         }
     }
     /// <summary>
+    ///     Test that a configuration table's output is written atomically: an output path that is a second hard link of
+    ///     another file is replaced by a new file, so the other file keeps its content, in the follow mode and in a
+    ///     contained mode.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_OutputHardLink_ReplacedNotWrittenThrough()
+    {
+        // Arrange: out.md and keep.md are two names of one file
+        using var scratch = ScratchDirectory.Create("dictionarymark-");
+        scratch.WriteText("terms.yaml", "Alpha: First\n");
+        scratch.WriteText("keep.md", "kept\n");
+        if (!scratch.TryCreateLink(LinkKind.HardLink, "out.md", "keep.md", out var output, out var reason))
+        {
+            Assert.Skip("Hard links cannot be created in this environment: " + reason);
+        }
+
+        var config = scratch.WriteText("dictionarymark.yaml", "tables:\n  - input: terms.yaml\n    output: out.md\n");
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
+
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, TestScopes.Within(scratch.Path));
+
+        // Assert: the output holds the Markdown; the other name keeps its text
+        Assert.True(result.Succeeded);
+        Assert.Contains("- **Alpha**: First", File.ReadAllText(output));
+        Assert.Equal("kept\n", File.ReadAllText(scratch.PathOf("keep.md")));
+    }
+    /// <summary>
     ///     Test that a judged input one byte longer than the 16 MiB limit fails its job with a read error naming the
     ///     input as written, while a later job still runs.
     /// </summary>

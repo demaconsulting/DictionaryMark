@@ -473,6 +473,78 @@ public class JobFileAccessTests
     }
 
     /// <summary>
+    ///     Test that an empty or white-space path text breaks the first never-list rule.
+    /// </summary>
+    /// <param name="text">The path text.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void JobFileAccess_NeverListReason_EmptyPath_IsRefused(string text)
+    {
+        // Act
+        var reason = JobFileAccess.NeverListReason(text);
+
+        // Assert
+        Assert.Equal("the path is empty", reason);
+    }
+
+    /// <summary>
+    ///     Test that on Windows a judged pattern with a reserved device name in any segment is refused before any
+    ///     folder is listed. Windows only.
+    /// </summary>
+    /// <param name="pattern">The pattern as written.</param>
+    [Theory]
+    [InlineData("NUL")]
+    [InlineData("glossary/con.yaml")]
+    [InlineData("COM1/*.yaml")]
+    public void JobFileAccess_CheckPatterns_ReservedDeviceNameOnWindows_Refused(string pattern)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip(FileTestSupport.WindowsOnly);
+        }
+
+        // Arrange
+        using var tmpDir = new TestDirectory();
+        var job = TableJob.Create(1, [pattern], "out.md", tmpDir.DirectoryPath, []);
+        var errors = new List<(GenerationErrorKind Kind, string Text)>();
+
+        // Act
+        var passed = JobFileAccess.CheckPatterns(job, (kind, text) => errors.Add((kind, text)));
+
+        // Assert
+        Assert.False(passed);
+        Assert.Equal(
+            (GenerationErrorKind.InvalidPattern, $"Failed to resolve input pattern '{pattern}': The path '{pattern}' is not allowed: the path names a device."),
+            Assert.Single(errors));
+    }
+
+    /// <summary>
+    ///     Test that a glob whose walk meets a folder link the block mode refuses fails with a file-access-denied error
+    ///     naming the link as written, instead of skipping it.
+    /// </summary>
+    [Fact]
+    public void JobFileAccess_ResolveInputs_RefusedMatchInBlockMode_ReportsFileAccessDenied()
+    {
+        // Arrange: a match in the folder and a folder link beside it
+        using var tmpDir = new TestDirectory();
+        var root = Path.GetFullPath(tmpDir.DirectoryPath);
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("real", "terms.yaml")), "Alpha: First\n");
+        FileTestSupport.CreateDirectoryLinkOrSkip(Path.Combine(root, "alias"), Path.Combine(root, "real"));
+        var job = TableJob.Create(1, ["**/*.yaml"], "out.md", root, []);
+
+        // Act
+        var (inputs, errors) = Resolve(job, TestScopes.Block(root));
+
+        // Assert
+        Assert.Null(inputs);
+        var error = Assert.Single(errors);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, error.Kind);
+        Assert.StartsWith(
+            "file-access-denied: The path 'alias' was denied by the file-access settings: it is reached through a symbolic link or junction.",
+            error.Text);
+    }
+    /// <summary>
     ///     Writes a YAML file holding one comment of the given length.
     /// </summary>
     /// <param name="path">The file to write.</param>
