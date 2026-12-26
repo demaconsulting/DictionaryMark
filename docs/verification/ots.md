@@ -6,9 +6,9 @@ covered.
 
 Runtime OTS items, which ship with the library or the tool:
 
+- **DemaConsulting.FileScope**: `docs/verification/ots/file-scope.md`
 - **DemaConsulting.HelpCards**: `docs/verification/ots/help-cards.md`
 - **DemaConsulting.TestResults**: `docs/verification/ots/test-results.md`
-- **Microsoft.Extensions.FileSystemGlobbing**: `docs/verification/ots/file-system-globbing.md`
 - **YamlDotNet**: `docs/verification/ots/yaml-dot-net.md`
 
 OTS tools, which build, test, lint, and document the library and the tool but never ship:
@@ -74,13 +74,14 @@ Evidence is collected for each OTS item through one or more of the following mec
   CI test run itself; every test discovered, executed, and reported by xUnit provides evidence
   that the framework is functioning correctly.
 - **Integration tests of the runtime OTS items**: each runtime OTS item is qualified by its own test file in the
-  repository-level project `test/OtsSoftwareTests/` (`YamlDotNetTests.cs`, `FileSystemGlobbingTests.cs`,
+  repository-level project `test/OtsSoftwareTests/` (`YamlDotNetTests.cs`, `FileScopeTests.cs`,
   `TestResultsTests.cs` and `HelpCardsTests.cs`). The tests call the OTS API directly, with the package versions that
   ship, and the OTS requirements link only these tests. The project references no local project, so the evidence
   does not depend on the behavior of the consuming units. CI runs the project with the rest of the solution on every
   platform of the matrix, and its TRX results feed ReqStream with the other test results.
 - **Supplemental evidence through the production path**: the unit and integration tests of the consuming units
-  (`YamlDictionaryLoader` and `ConfigFile` for YamlDotNet, `GlobMatcher` for Microsoft.Extensions.FileSystemGlobbing,
+  (`YamlDictionaryLoader` and `ConfigFile` for YamlDotNet, `JobFileAccess`, `DictionaryGenerator` and `Context` for
+  DemaConsulting.FileScope,
   `Validation` for DemaConsulting.TestResults, and `HelpCommand` and the integration tests of the tool for
   DemaConsulting.HelpCards) run the real OTS libraries through the production path. They prove the behavior that the
   consuming units add and are linked to the requirements of those units; each OTS verification document lists them

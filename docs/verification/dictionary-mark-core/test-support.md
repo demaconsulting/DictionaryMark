@@ -12,23 +12,27 @@ verification. It consists of:
   depend on the tool. Its `WriteCaseDistinctFilesOrSkip` writes two files whose names differ only in letter case and
   skips the calling test, with its reason, on Windows and macOS (whose host rule treats the names as one file) and
   wherever the folder is observed to be case-insensitive; it changes no file-system setting.
-- `test/DemaConsulting.DictionaryMark.Core.Tests/Files/FileFixtureSupport.cs`: `FileTestDirectory` (a temporary folder
-  that writes text and byte files), `EndlessStream` (a readable stream of spaces that never ends and counts the bytes
-  read, for the size-limit scenarios), `CountingStream` (a readable stream of a given length that does not report its
-  length and counts the bytes read, for the bounded-read boundary scenarios) and `FileLinkSupport` (creates directory
-  and file links, falling back to a junction on Windows when a symbolic link needs a privilege).
-- `test/DemaConsulting.DictionaryMark.Core.Tests/Files/FileTestSupport.cs`: operating-system helpers for the Files tests
-  (execute-only folders, named pipes, short and volume paths on Windows, creating a directory link or skipping with the
-  reason when the host cannot, removing a directory link, canonical path comparison), the shared skip reasons
-  (`WindowsOnly`, `UnixOnly`, `PermissionsNotEnforced`) used by the bounded platform and capability skips, and the test
-  policies `RecordingPolicy` and `AnchoredPolicy`, which derive from the closed `FileAccessPolicy` through the library's
-  `InternalsVisibleTo` grant to record what the resolver asks.
+- `test/DemaConsulting.DictionaryMark.Core.Tests/TestSupport/TestScopes.cs`: `TestScopes` gives the FileScope
+  `ScopeOptions` the tests pass to the generator and to `JobFileAccess`: `Any` (the follow mode without roots, only the
+  never-list refusals apply), `Within(roots)` and `Block(roots)` (the two contained link modes over the given roots),
+  each with the current directory as base folder.
+- `test/DemaConsulting.DictionaryMark.Core.Tests/TestSupport/FileFixtureSupport.cs`: `FileLinkSupport` creates
+  directory and file links, falling back to a junction on Windows (made with `mklink /J`) when a symbolic link needs a
+  privilege.
+- `test/DemaConsulting.DictionaryMark.Core.Tests/TestSupport/FileTestSupport.cs`: `FileTestSupport` gives the
+  operating-system fixtures of the file-access tests (execute-only folders and restoring owner access on Linux and
+  macOS, named pipes made with `mkfifo`, creating a directory or file link or skipping with the reason when the host
+  cannot, removing a directory link) and the shared skip reasons (`WindowsOnly`, `UnixOnly`, `PermissionsNotEnforced`)
+  used by the bounded platform and capability skips.
+- FileScope's `ScratchDirectory` (from the runtime OTS package, not a local helper): the tests that need a hard link
+  create their fixture in a `ScratchDirectory` with `TryCreateLink(LinkKind.HardLink, ...)`, skipping with the reason
+  where the file system cannot hold one; the folder is removed, links included, on disposal.
 - `test/DemaConsulting.DictionaryMark.Core.Tests/AssemblyInfo.cs`: defines the `Sequential` test collection with
   parallel execution disabled, so test classes that share process state (environment variables, the console streams,
   the working directory) never run at the same time.
 
 Their correctness is demonstrated transitively: every library test that uses them and correctly asserts on the files,
-links, streams or policy requests it set up proves that the helper did its part. No dedicated tests exist for them.
+links and scope decisions it set up proves that the helper did its part. No dedicated tests exist for them.
 
 ### Test Environment
 

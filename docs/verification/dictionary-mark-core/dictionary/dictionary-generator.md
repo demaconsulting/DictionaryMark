@@ -2,8 +2,9 @@
 
 #### Verification Approach
 
-`DictionaryGenerator` is a `static` class that runs table jobs by coordinating `GlobMatcher`, `PathResolver`, the
-`FileReferenceResolver`, `YamlDictionaryLoader`, `ConflictDetector` and `MarkdownFormatter`, and returns the outcome as
+`DictionaryGenerator` is a `static` class that runs table jobs by coordinating `JobFileAccess` (which resolves, reads
+and writes the files of a job through FileScope scopes), `YamlDictionaryLoader`, `ConflictDetector` and
+`MarkdownFormatter`, and returns the outcome as
 a `GenerationResult` of `JobResult` values with `GenerationError` entries (`GenerationErrorKind`, message and job
 label). The unit tests in `DictionaryGeneratorTests.cs` drive it through the library's own job types and observe the
 returned result, the files written, and the error text of `GenerationError.ToString()`:
@@ -11,8 +12,8 @@ returned result, the files written, and the error text of `GenerationError.ToStr
 - **Trusted jobs** are built with `TableJob.ForInputs` (no index, so no path is judged), with absolute inputs or
   inputs relative to the current directory.
 - **Configuration-table jobs** are built by loading a real configuration file with `ConfigFile.Load` (environment
-  references allowed only under `FileAccessPolicy.AllowAll`) and calling `TableJob.FromConfigFile`; every path of
-  such a job is judged by the policy.
+  references allowed only in the follow mode) and calling `TableJob.FromConfigFile`; every path of such a job is
+  judged by the scope options.
 - **Relocated jobs** are built with `TableJob.Create` on the configuration file's `root` key (no index, base marked as
   the configuration root), so their relative paths are judged and their absolute paths stay trusted; a variant
   builds the job on a caller-chosen trusted folder instead of the `root` key.
@@ -20,15 +21,14 @@ returned result, the files written, and the error text of `GenerationError.ToStr
 A test helper renders a result the way a command-line front end shows it - the Markdown of each successful job
 without an output file, every error line in job order followed by the run-level errors - and treats a result whose
 `Succeeded` is false as a failed run; the asserted error texts are those of `GenerationError.ToString()`. All
-collaborating units run with their real implementations against real files; no mocking or stubbing is used. The one
-seam is the internal overload `GenerateJob(job, policy, hooks)`, whose `FileOpenHooks` run code right after a judged
-input is opened; the judged-bytes scenario uses it to replace the file between its open and its read, which no timing
-could do reliably.
+collaborating units and FileScope run with their real implementations against real files; no mocking or stubbing is
+used. The internal `Redact(text, shown, comparison)` overload is called directly by one scenario, so that the
+case-sensitive redaction rule is proven on every host.
 
 #### Test Environment
 
 Tests write temporary YAML and configuration files using `TestDirectory` for automatic cleanup after each test.
-Policies naming allowed folders are built with `FileAccessPolicy.UnderRoots`, `NoSymlinks` and `Combine`. Scenarios
+Scope options are built with the test helper `TestScopes` (`Any`, `Within(roots)` and `Block(roots)`). Scenarios
 that need a directory link create one with the test support (a junction on Windows) and skip with the reason where
 the host cannot create one. Scenarios for Windows-only behavior skip with `Assert.Skip` on other systems (listed under
 *Acceptance Criteria*). The case-distinct scenario writes two files whose names differ only in
@@ -42,9 +42,10 @@ marked `[Collection("Sequential")]` because some scenarios set environment varia
 - No test is marked as an expected failure. A test may be skipped only in these bounded cases; each is linked from its
   requirement with a source filter, so the CI run of the named platform is the evidence (ReqStream counts a skipped test
   as not executed, and a filtered link ignores the other platforms):
-  - Link capability: `DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkUnderNoSymlinks_FileAccessDenied` and
-    `DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkUnderNoSymlinks_FileAccessDenied` skip when the
-    host cannot create a directory link. Every CI machine can (a junction needs no privilege on Windows), so they run
+  - Link capability: `DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkInBlockMode_FileAccessDenied`,
+    `DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkInBlockMode_FileAccessDenied` and
+    `DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped` skip when the host cannot create a
+    directory link. Every CI machine can (a junction needs no privilege on Windows), so they run
     in CI.
   - Windows only (`Assert.Skip` elsewhere):
     `DictionaryGenerator_Generate_ConfigDeviceNamePatternOnWindows_RefusedBeforeListing`, because reserved device names
@@ -53,7 +54,8 @@ marked `[Collection("Sequential")]` because some scenarios set environment varia
     `DictionaryGenerator_Generate_WildcardOutputFileNameOnWindows_ContinuesWithLaterJob` and
     `DictionaryGenerator_Generate_ConfigNetworkPatternBackslashesOnWindows_RefusedBeforeListing`; linked with
     `windows@`, so only the Windows result is evidence.
-  - Case-sensitive host only: `DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded` skips on Windows
+  - Case-sensitive host only: `DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded` and
+    `DictionaryGenerator_Generate_CaseDistinctJudgedInputsConflict_NamesEachFileAsWritten` skip on Windows
     and macOS, whose host rule treats the two names as one file by design, and where the temporary folder is
     case-insensitive; linked with `ubuntu@`, so the Linux CI result is the evidence.
 
@@ -77,9 +79,9 @@ same term with different definitions, the run fails with exactly one error of ki
 Markdown to that file, reports `Succeeded` and `OutputWritten`, and returns the same text as `Markdown`. This scenario
 is tested by `DictionaryGenerator_Generate_OutputFile_WritesToFile`.
 
-**DictionaryGenerator_Generate_InvalidArguments_Throw**: Verifies that `Generate` rejects a null job list and a null
-policy with `ArgumentNullException` and a null job inside the list with `ArgumentException`, and that `GenerateJob`
-rejects a null job and a null policy with `ArgumentNullException`. This scenario is tested by
+**DictionaryGenerator_Generate_InvalidArguments_Throw**: Verifies that `Generate` rejects a null job list and null
+scope options with `ArgumentNullException` and a null job inside the list with `ArgumentException`, and that
+`GenerateJob` rejects a null job and null scope options with `ArgumentNullException`. This scenario is tested by
 `DictionaryGenerator_Generate_InvalidArguments_Throw`.
 
 **DictionaryGenerator_GenerateJob_Failures_ReportErrorKinds**: Verifies through `GenerateJob` that a missing input is
@@ -163,7 +165,7 @@ malformed deprecated-terms file loaded by a table with `kind: deprecated`. This 
 
 An unreadable trusted input file (`UnauthorizedAccessException`) is not tested here, because file permissions cannot
 be denied reliably on every platform (for example when tests run as root); it is handled by the same code path as other
-read errors. An unreadable judged input is tested at subsystem level through the open hooks
+read errors. An unreadable judged input is tested at subsystem level on Linux and macOS
 (`DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath`, see *Dictionary Verification*).
 
 **DictionaryGenerator_Generate_JobsFailed_WritesSummaryAndExitCodeOne**: Verifies that when both tables of a
@@ -187,11 +189,16 @@ the trusted job's `InputNotFound`. This scenario is tested by
 literally; both jobs must succeed and hold both terms, so neither file is dropped by the host letter-case rule. This
 scenario is tested by `DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded`.
 
-**DictionaryGenerator_GenerateJob_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes**: Through the internal hooks
-overload, a table job's judged input holding `Original: Approved bytes` is moved away and replaced by a file holding
-`Swapped: Replacement bytes` right after it was opened. The job must succeed with Markdown that contains `Original` and
-not `Swapped`, while the file on disk holds the replacement, proving that the parsed bytes are the bytes of the judged
-handle. This scenario is tested by `DictionaryGenerator_GenerateJob_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes`.
+**DictionaryGenerator_Redact_CaseSensitiveRule_ReplacesEachCaseDistinctPathByItsOwnText**: Verifies with the ordinal
+(case-sensitive) comparison that a message naming `/work/glossary/Terms.yaml` and `/work/glossary/terms.yaml` becomes
+`Term 'Alpha' in 'Terms.yaml' conflicts with 'terms.yaml'.`: each case-distinct full path is replaced by its own shown
+text. It runs on every host, because the comparison is given rather than taken from the host. This scenario is tested
+by `DictionaryGenerator_Redact_CaseSensitiveRule_ReplacesEachCaseDistinctPathByItsOwnText`.
+
+**DictionaryGenerator_Generate_CaseDistinctJudgedInputsConflict_NamesEachFileAsWritten**: On a case-sensitive host
+(Linux), a table job reading `terms.yaml` and `Terms.yaml` that define `Alpha` differently fails with one `Conflict`
+error that names `'terms.yaml'` and `'Terms.yaml'` as written and no full path. This scenario is tested by
+`DictionaryGenerator_Generate_CaseDistinctJudgedInputsConflict_NamesEachFileAsWritten`.
 
 **DictionaryGenerator_Generate_OutputInMissingDirectory_CreatesDirectory**: Verifies that an output path inside two
 missing directories is written after the directories are created. This scenario is tested by
@@ -221,31 +228,33 @@ than a not-found error, so its existence is never probed. This scenario is teste
 
 **DictionaryGenerator_Generate_ConfigLiteralMissingInputInsideRoots_ReportsNotFound**: Test that a literal
 configuration-table input inside the allowed roots that does not exist (in a folder that does not exist either) fails
-its job with `Input file 'sub/missing.yaml' was not found.` (the path as written, not the full path), the resolver's
-outcome, and writes no output. This scenario is tested by
+its job with `Input file 'sub/missing.yaml' was not found.` (the path as written, not the full path), the scope's
+outcome when the file is opened, and writes no output. This scenario is tested by
 `DictionaryGenerator_Generate_ConfigLiteralMissingInputInsideRoots_ReportsNotFound`.
 
-**DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped**: Test that a glob whose matches lie
-both inside and outside the allowed roots fails its job: the match outside is denied rather than skipped, and the
-match inside is not used alone. This scenario is tested by
+**DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped**: Test that a glob whose walk meets both
+a match inside the allowed roots and a folder link `linked` leading out of them fails its job in the within mode: the
+link is denied (`file-access-denied: The path 'linked' was denied by the file-access settings`) rather than skipped,
+no file name outside is revealed, and the match inside is not used alone. This scenario is tested by
 `DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped`.
 
-**DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkUnderNoSymlinks_FileAccessDenied**: Test that a glob match
-reached through a directory link is denied under `FileAccessPolicy.NoSymlinks`. This scenario is tested by
-`DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkUnderNoSymlinks_FileAccessDenied`.
+**DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkInBlockMode_FileAccessDenied**: Test that a glob match
+reached through a directory link inside the root is denied in the block link mode (`symbolic link or junction`) and
+nothing is written. This scenario is tested by
+`DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkInBlockMode_FileAccessDenied`.
 
 **DictionaryGenerator_Generate_ConfigOutputOutsideRoots_DeniedAndNothingCreated**: Test that a configuration-table
 output outside the allowed roots is denied and nothing is created. This scenario is tested by
 `DictionaryGenerator_Generate_ConfigOutputOutsideRoots_DeniedAndNothingCreated`.
 
-**DictionaryGenerator_Generate_ConfigNeverListOutputUnderAny_RefusedWithoutAccess**: Test that under
-`FileAccessPolicy.AllowAll` a configuration-table output that breaks a never-list rule (a colon outside a drive, and
+**DictionaryGenerator_Generate_ConfigNeverListOutputUnderAny_RefusedWithoutAccess**: Test that in the follow mode a
+configuration-table output that breaks a never-list rule (a colon outside a drive, and
 on Windows a network path) is refused before anything is accessed or created. This scenario is tested by
 `DictionaryGenerator_Generate_ConfigNeverListOutputUnderAny_RefusedWithoutAccess`.
 
 **DictionaryGenerator_Generate_ConfigNetworkOutput_RefusedBeforeNormalization**: Test that a configuration-table output
 naming a network share (`//dictionarymark-test.invalid/share/out.md` on every platform, and on Windows also the
-backslash spelling) is refused by the network-path rule before anything is accessed or created, because the resolver
+backslash spelling) is refused by the network-path rule before anything is accessed or created, because the never list
 sees the path before a leading `//` can collapse to `/` on Linux and macOS. This scenario is tested by
 `DictionaryGenerator_Generate_ConfigNetworkOutput_RefusedBeforeNormalization`.
 
@@ -271,14 +280,17 @@ than the allowed size.`, naming the file as written and not by its full path. Th
 `DictionaryGenerator_Generate_ConfigInputOverSizeLimit_ReadError`.
 
 **DictionaryGenerator_Generate_ConfigInputOutsideRoots_MessageShowsWrittenPath**: Test that the denial of
-`../shared/terms.yaml` reads exactly `file-access-denied: The file '../shared/terms.yaml' was denied by the
-file-access policy 'roots'.` after the job label, and that neither the temporary folder nor `Path.GetTempPath()`
-appears. This scenario is tested by `DictionaryGenerator_Generate_ConfigInputOutsideRoots_MessageShowsWrittenPath`.
+`../shared/terms.yaml` reads
+`file-access-denied: The file '../shared/terms.yaml' was denied by the file-access settings: it is outside the allowed folders.`
+after the job label, and that neither the temporary folder nor `Path.GetTempPath()` appears. This scenario is tested by
+`DictionaryGenerator_Generate_ConfigInputOutsideRoots_MessageShowsWrittenPath`.
 
-**DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_MessageShowsMatchRelativeToBase**: Test that the denied
-match of `../*/terms-*.yaml` is shown as `../other/terms-b.yaml`, relative to the base directory, with no host path.
-This scenario is tested by
-`DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_MessageShowsMatchRelativeToBase`.
+**DictionaryGenerator_Generate_ConfigGlobOutsideRoots_DeniedNamingFolderRelativeToBase**: Test that the glob
+`../*/terms-*.yaml`, whose walk starts outside the only allowed root, is denied at its start before any folder outside
+is listed: the message reads `file-access-denied: The path '..' was denied by the file-access settings: it is outside
+the allowed folders.`, relative to the base directory, without the name of the file outside (`terms-b.yaml`) or any
+host path, and no output is written. This scenario is tested by
+`DictionaryGenerator_Generate_ConfigGlobOutsideRoots_DeniedNamingFolderRelativeToBase`.
 
 **DictionaryGenerator_Generate_ConfigOutputOutsideRoots_MessageShowsWrittenPath**: Test that the denial of the output
 `../out/terms.md` shows it as written, with no host path, and that its folder is not created. This scenario is tested
@@ -292,8 +304,8 @@ without the host name (the pattern as written, not the root joined with it). Thi
 
 **DictionaryGenerator_Generate_RootRelocatedCommandLineInputDenied_MessageShowsWrittenPath**: Test that the relative
 input `terms.yaml` of a relocated job whose `root` key lies outside the allowed roots is denied as
-`Error: file-access-denied: The file 'terms.yaml' was denied by the file-access policy 'roots'.` (no job label) with
-no host path. This scenario is tested by
+`Error: file-access-denied: The file 'terms.yaml' was denied by the file-access settings: it is outside the allowed
+folders.` (no job label) with no host path. This scenario is tested by
 `DictionaryGenerator_Generate_RootRelocatedCommandLineInputDenied_MessageShowsWrittenPath`.
 
 **DictionaryGenerator_Generate_ConfigInputsConflict_MessageShowsWrittenPaths**: Test that a conflict between two
@@ -316,8 +328,8 @@ fails only itself: the other tables run and the run fails. This scenario is test
 `DictionaryGenerator_Generate_DeniedJob_OtherJobsRunAndExitCodeIsOne`.
 
 **DictionaryGenerator_Generate_CommandLineJob_IsNeverJudged**: Test that a trusted job whose absolute input and output
-lie outside the only allowed root is not judged by the policy: it succeeds with no error and writes its output. This
-scenario is tested by `DictionaryGenerator_Generate_CommandLineJob_IsNeverJudged`.
+lie outside the only allowed root is not judged by the scope options: it succeeds with no error and writes its output.
+This scenario is tested by `DictionaryGenerator_Generate_CommandLineJob_IsNeverJudged`.
 
 **DictionaryGenerator_Generate_ConfigRootRelocatedInputOutsideRoots_FileAccessDenied**: Test that the relative input of
 a relocated job whose `root` key lies outside the allowed folder is denied with `Error: file-access-denied:` and its
@@ -329,7 +341,8 @@ relocated literal input outside the allowed folder that does not exist is denied
 scenario is tested by `DictionaryGenerator_Generate_ConfigRootRelocatedLiteralInputOutsideRoots_DeniedWithoutLookup`.
 
 **DictionaryGenerator_Generate_ConfigRootRelocatedGlobMatchOutsideRoots_IsDeniedNotSkipped**: Test that a relocated
-glob with one match inside and one outside the allowed folder is denied and produces no output. This scenario is
+glob `*/terms.yaml` whose walk reaches outside the allowed folder is denied and produces no output from the match
+inside alone. This scenario is
 tested by `DictionaryGenerator_Generate_ConfigRootRelocatedGlobMatchOutsideRoots_IsDeniedNotSkipped`.
 
 **DictionaryGenerator_Generate_ConfigRootRelocatedOutputOutsideRoots_DeniedAndNothingCreated**: Test that the relative
@@ -353,15 +366,15 @@ output outside the allowed folder are read and written without error. This scena
 
 **DictionaryGenerator_Generate_ConfigRootRelocatedNetworkRoot_RefusedBeforeNormalization**: Test that the relative
 input of a relocated job whose `root` key names a network share is refused by the network-path rule before any
-lookup, under `FileAccessPolicy.AllowAll`. This scenario is tested by
+lookup, in the follow mode. This scenario is tested by
 `DictionaryGenerator_Generate_ConfigRootRelocatedNetworkRoot_RefusedBeforeNormalization`.
 
-**DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkUnderNoSymlinks_FileAccessDenied**: Test that a
-relocated input reached through a directory link is denied under `FileAccessPolicy.NoSymlinks` (skipped where links
-cannot be created). This scenario is tested by
-`DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkUnderNoSymlinks_FileAccessDenied`.
+**DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkInBlockMode_FileAccessDenied**: Test that a
+relocated input reached through a directory link is denied in the block link mode (`symbolic link or junction`;
+skipped where links cannot be created). This scenario is tested by
+`DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkInBlockMode_FileAccessDenied`.
 
-**DictionaryGenerator_Generate_ConfigRootRelocatedInputUnderAny_IsRead**: Test that under `FileAccessPolicy.AllowAll`
+**DictionaryGenerator_Generate_ConfigRootRelocatedInputUnderAny_IsRead**: Test that in the follow mode
 a relocated input outside the working directory is read, so the `root` key keeps working. This scenario is tested by
 `DictionaryGenerator_Generate_ConfigRootRelocatedInputUnderAny_IsRead`.
 

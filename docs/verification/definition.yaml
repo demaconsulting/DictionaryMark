@@ -4,7 +4,6 @@ resource-path:
   - docs/verification/dictionary-mark-core
   - docs/verification/dictionary-mark-core/dictionary
   - docs/verification/dictionary-mark-core/configuration
-  - docs/verification/dictionary-mark-core/files
   - docs/verification/dictionary-mark-core/paths
   - docs/verification/dictionary-mark
   - docs/verification/dictionary-mark/cli
@@ -23,15 +22,11 @@ input-files:
   - docs/verification/dictionary-mark-core/dictionary/conflict-detector.md
   - docs/verification/dictionary-mark-core/dictionary/markdown-formatter.md
   - docs/verification/dictionary-mark-core/dictionary/dictionary-generator.md
+  - docs/verification/dictionary-mark-core/dictionary/job-file-access.md
   - docs/verification/dictionary-mark-core/configuration.md
   - docs/verification/dictionary-mark-core/configuration/config-file.md
   - docs/verification/dictionary-mark-core/configuration/table-job.md
-  - docs/verification/dictionary-mark-core/files.md
-  - docs/verification/dictionary-mark-core/files/file-reference-resolver.md
-  - docs/verification/dictionary-mark-core/files/file-access-policy.md
-  - docs/verification/dictionary-mark-core/files/real-path.md
   - docs/verification/dictionary-mark-core/paths.md
-  - docs/verification/dictionary-mark-core/paths/glob-matcher.md
   - docs/verification/dictionary-mark-core/paths/path-resolver.md
   - docs/verification/dictionary-mark-core/test-support.md
   - docs/verification/dictionary-mark.md
@@ -46,7 +41,7 @@ input-files:
   - docs/verification/dictionary-mark/utilities/temporary-directory.md
   - docs/verification/dictionary-mark/test-helpers.md
   - docs/verification/ots.md
-  - docs/verification/ots/file-system-globbing.md
+  - docs/verification/ots/file-scope.md
   - docs/verification/ots/test-results.md
   - docs/verification/ots/help-cards.md
   - docs/verification/ots/yaml-dot-net.md

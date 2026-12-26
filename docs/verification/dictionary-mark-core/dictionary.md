@@ -3,39 +3,41 @@
 ### Verification Approach
 
 The Dictionary subsystem is verified through integration tests in `DictionarySubsystemTests.cs` that exercise the
-complete pipeline from YAML loading through conflict detection to Markdown formatting, and the generation of table
-jobs under a file-access policy. Pipeline scenarios call `YamlDictionaryLoader`, `ConflictDetector` and
-`MarkdownFormatter` directly, composing them as the subsystem does in production. Generation scenarios build their
-jobs through the public API of the library - `TableJob.ForInputs` for a caller's job, `ConfigFile.Load` with
-`TableJob.FromConfigFile` for configuration tables, and `TableJob.Create` for a job relocated by a configuration
-`root` key - and call `DictionaryGenerator.Generate`, asserting on the returned `GenerationResult` (its job results,
-their `GenerationErrorKind` and the error text of `GenerationError.ToString()`) and on the files written. No mocking
-is applied at the subsystem boundary: the Configuration, Files and Paths subsystems run their real logic against
-real files. One scenario (the unreadable judged input) uses the internal
-`DictionaryGenerator.GenerateJob(job, policy, hooks)` overload with the Files subsystem's `FileOpenHooks`, because an
-open that fails as a locked file would cannot be produced reliably on every platform; the hook throws the
-`IOException` such a file would give.
+complete pipeline from YAML loading through conflict detection to Markdown formatting, and the generation of table jobs
+under FileScope scope options (built with the test helper `TestScopes`). Pipeline scenarios call `YamlDictionaryLoader`,
+`ConflictDetector` and `MarkdownFormatter` directly, composing them as the subsystem does in production. Generation
+scenarios build their jobs through the public API of the library - `TableJob.ForInputs` for a caller's job,
+`ConfigFile.Load` with `TableJob.FromConfigFile` for configuration tables, and `TableJob.Create` for a job relocated by
+a configuration `root` key - and call `DictionaryGenerator.Generate`, asserting on the returned `GenerationResult` (its
+job results, their `GenerationErrorKind` and the error text of `GenerationError.ToString()`) and on the files written.
+No mocking is applied at the subsystem boundary: the Configuration and Paths subsystems and the FileScope scopes of
+`JobFileAccess` run their real logic against real files. The unreadable-input scenario removes the read permission of a
+real file, which Linux and macOS enforce for the file's owner.
 
 Individual units are additionally covered by unit-level tests in `YamlDictionaryLoaderTests.cs`,
-`ConflictDetectorTests.cs`, `MarkdownFormatterTests.cs` and `DictionaryGeneratorTests.cs`. The `DictionaryEntry` data
-type is verified here by `DictionaryEntryTests.cs`, because it has no behavior beyond its constructors; the other data
-types (`DeprecatedEntry`, `MarkdownOptions`, `InputKind`, `OutputFormat`, `SortOrder`) and the supporting result and
-error types (`GenerationResult`, `JobResult`, `GenerationError`, `GenerationErrorKind` and
-`DictionaryFormatException`) are exercised through the tests of the units that create or use them: the result types
-by every `DictionaryGenerator` and generation scenario, which assert on their members, and
-`DictionaryFormatException` by the `YamlDictionaryLoader` tests.
+`ConflictDetectorTests.cs`, `MarkdownFormatterTests.cs`, `DictionaryGeneratorTests.cs` and `JobFileAccessTests.cs`. The
+`DictionaryEntry` data type is verified here by `DictionaryEntryTests.cs`, because it has no behavior beyond its
+constructors; the other data types (`DeprecatedEntry`, `MarkdownOptions`, `InputKind`, `OutputFormat`, `SortOrder`) and
+the supporting result and error types (`GenerationResult`, `JobResult`, `GenerationError`, `GenerationErrorKind` and
+`DictionaryFormatException`) are exercised through the tests of the units that create or use them: the result types by
+every `DictionaryGenerator` and generation scenario, which assert on their members, and `DictionaryFormatException` by
+the `YamlDictionaryLoader` tests.
 
 ### Test Environment
 
-N/A - standard test environment. Tests that load YAML files use `TestDirectory` to create temporary files that are
-cleaned up automatically after each test; the test classes run in the `Sequential` collection.
+Tests that load YAML files use `TestDirectory` to create temporary files that are cleaned up automatically after each
+test; the test classes run in the `Sequential` collection. The unreadable-input scenario needs a Linux or macOS host
+whose permissions are enforced for the test process (not a process running as root).
 
 ### Acceptance Criteria
 
 - All integration tests in `DictionarySubsystemTests.cs` and all tests in `DictionaryEntryTests.cs` pass with zero
   failures.
 - All subsystem requirements have at least one passing test scenario.
-- No tests are skipped or marked as expected failures; the subsystem tests have no platform or capability skip.
+- No test is marked as an expected failure. One bounded skip exists:
+  `DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath` skips on Windows (where removing a
+  file's read permission would mean changing access-control lists) and where file permissions are not enforced for
+  the test process; it runs on the Linux and macOS CI machines.
 
 ### Test Scenarios
 
@@ -82,12 +84,12 @@ and output directory creation.
 This scenario is tested by `DictionarySubsystem_Generation_MultipleJobs_GeneratesEachOutput`.
 
 **DictionarySubsystem_FileAccess_ConfigJobOutsideRoots_DeniedAndOtherJobsRun**: With the configuration folder as the
-only allowed root (`FileAccessPolicy.UnderRoots`), a table whose input `../other/secret.yaml` lies outside it must
+only allowed root (the within link mode), a table whose input `../other/secret.yaml` lies outside it must
 fail with one `FileAccessDenied` error and write nothing, while the other table still generates its output and the
 run reports failure. This scenario is tested by
 `DictionarySubsystem_FileAccess_ConfigJobOutsideRoots_DeniedAndOtherJobsRun`.
 
-**DictionarySubsystem_FileAccess_NetworkPattern_RefusedAndOtherJobsRun**: Under `FileAccessPolicy.AllowAll`, a
+**DictionarySubsystem_FileAccess_NetworkPattern_RefusedAndOtherJobsRun**: In the follow mode (no roots), a
 configuration table whose input pattern names the network share `//dictionarymark-test.invalid/share/*.yaml` must
 fail with one `InvalidPattern` error before anything is listed and write nothing, while the other table still
 generates its output and the run reports failure. This scenario is tested by
@@ -100,11 +102,12 @@ with `InputNotFound` (`Error: table job 2 ('inside.md'): Input file 'missing.yam
 contain the allowed folder, and a third table must still generate its output. This scenario is tested by
 `DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup`.
 
-**DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths**: With the configuration folder as the
-only allowed root, a denied table input (`../other/more.yaml`), a denied glob match (`../other/*.yaml`) and a denied
-output (`../out/c.md`) must each be reported as `file-access-denied` after the job label with the path as written
-(the glob match relative to the base directory), no error may contain the temporary folder, and the denied output's
-folder must not be created. This scenario is tested by
+**DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths**: With the configuration folder as the only
+allowed root, a denied table input (`../other/more.yaml`), a glob that starts outside the root (`../other/*.yaml`) and a
+denied output (`../out/c.md`) must each be reported as `file-access-denied` after the job label with the path as written
+(`The file '../other/more.yaml' was denied`, `The path '../other' was denied` for the folder where the glob walk is
+refused, so no file name outside is revealed, and `The file '../out/c.md' was denied`), no error may contain the
+temporary folder, and the denied output's folder must not be created. This scenario is tested by
 `DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths`.
 
 **DictionarySubsystem_FileAccess_ConfigRootRelocatedCommandLineJob_DeniedOutsideRoots**: A configuration file without
@@ -120,7 +123,7 @@ drop the Where column and rescale the first two weights over their own total (a 
 `| bench mode | Test Mode |`, and no `Where` header). This scenario is tested by
 `DictionarySubsystem_DeprecatedTable_ColumnWidths_RescaledWithoutWhereAndAllThreeWithWhere`.
 
-**DictionarySubsystem_FileAccess_InvalidYamlInJudgedInput_MessageShowsWrittenPath**: Under `UnderRoots` of the
+**DictionarySubsystem_FileAccess_InvalidYamlInJudgedInput_MessageShowsWrittenPath**: In the within mode over the
 configuration folder, a table whose glob `glossary/*.yaml` matches a malformed glossary must fail with
 `InvalidDictionary`, a message starting with `Invalid YAML in file 'glossary/bad.yaml': ` (the match as written
 relative to the base folder, although the loader quotes the full path), and no temporary-folder path in the message.
@@ -132,10 +135,18 @@ glossaries defining `API` differently must fail with `Conflict` and exactly the 
 scenario is tested by `DictionarySubsystem_FileAccess_ConflictBetweenJudgedInputs_MessageShowsWrittenPaths`.
 
 **DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath**: A table job whose judged input
-exists but whose open fails (the open hook throws the `IOException` of a file in use) must fail with `ReadFailed` and
-exactly the message `Failed to read file 'terms.yaml': The file 'terms.yaml' cannot be read.` - a read failure, not a
-missing input, named as written - and write no output. This scenario is tested by
+exists but whose owner may not read it (mode `000`, Linux and macOS) must fail in the within mode with `ReadFailed`
+and exactly the message `Failed to read file 'terms.yaml': The file 'terms.yaml' cannot be read.` - a read failure,
+not a missing input, named as written - and write no output. This scenario is tested by
 `DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath`.
+
+**DictionarySubsystem_FileAccess_RootRelocatedJobFailures_MessagesShowWrittenPaths**: Five caller's jobs relocated by
+a configuration file's `root: ../shared` key, run in the follow mode, must each name their paths as written and never
+the root folder: a missing input (`Input file 'missing.yaml' was not found.`), invalid YAML (`Invalid YAML in file
+'bad.yaml': `), a conflict (`Conflict: term 'API' differs in definition between a.yaml and b.yaml.`), an input that
+is a folder (`Failed to read file 'folder.yaml': The file 'folder.yaml' is not a regular file.`) and an output that
+is an existing folder (`Failed to write output file 'out.md': `). This scenario is tested by
+`DictionarySubsystem_FileAccess_RootRelocatedJobFailures_MessagesShowWrittenPaths`.
 
 **DictionarySubsystem_FileAccess_FailedJudgedOutput_MessageShowsWrittenPath**: A table whose output `out/terms.md` is an
 existing folder, so the write fails, must fail with `OutputFailed`, a message starting with
@@ -148,7 +159,7 @@ name their files by full path: a missing input (`Input file '{full path}' was no
 that is an existing folder (`Failed to write output file '{full path}': `). This scenario is tested by
 `DictionarySubsystem_FileAccess_TrustedJobPaths_MessagesShowFullPath`.
 
-**DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged**: Under `UnderRoots` of the configuration folder, a
+**DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged**: In the within mode over the configuration folder, a
 caller's job built with `TableJob.ForInputs`, and a job relocated by the configuration file's `root` key whose input
 and output are absolute, must both read a dictionary outside the allowed folder and write their outputs outside it;
 the run must succeed. This scenario is tested by `DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged`.

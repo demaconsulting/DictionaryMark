@@ -28,15 +28,12 @@ that owns all dictionary logic behind a documented public API:
     - **MarkdownFormatter**: formats entries as Markdown.
     - **DictionaryGenerator**: runs table jobs and returns the outcome as data (`GenerationResult`,
       `JobResult`, `GenerationError`, `GenerationErrorKind`).
+    - **JobFileAccess**: the file access of one table job through DemaConsulting.FileScope (internal to
+      the library).
   - **Configuration**: configuration subsystem, with the `FormattingSettings` layer type.
     - **ConfigFile**: YAML configuration file loader and validator, with its `ConfigTable` records.
     - **TableJob**: resolved table generation job with merged formatting settings.
-  - **Files**: file-access confinement subsystem (adapted from CanvasNet).
-    - **FileReferenceResolver**: reads judged files and checks output paths.
-    - **FileAccessPolicy**: the closed set of file-access policies.
-    - **RealPath**: operating-system facts of an open file.
   - **Paths**: path resolution subsystem.
-    - **GlobMatcher**: file matching via glob patterns (internal to the library).
     - **PathResolver**: public path resolution against a base directory, with `..` and `${VAR}` support.
 
 Local items of the **DictionaryMark** system, the `dictionarymark` command-line tool, a thin front end
@@ -57,7 +54,8 @@ Runtime OTS items:
 
 - **DemaConsulting.HelpCards**: built-in help library (used by the tool).
 - **DemaConsulting.TestResults**: TRX and JUnit XML test results library (used by the tool).
-- **Microsoft.Extensions.FileSystemGlobbing**: glob pattern matching for file system paths (used by the library).
+- **DemaConsulting.FileScope**: confined file access, glob listing and atomic writes (used by the library, whose
+  public API takes its `ScopeOptions`, and by the tool).
 - **YamlDotNet**: YAML parsing library (used by the library).
 
 OTS tools:

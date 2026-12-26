@@ -3,17 +3,19 @@
 The `PathResolver` unit is verified with unit tests in `PathResolverTests.cs`. Tests call each method with controlled
 paths, base directories and environment variables, and assert on the returned path or the exception message.
 `PathResolver` is public API of the library: `ResolvePath`, `ResolveDirectory`, `ResolveExistingDirectory`,
-`ExpandEnvironmentVariables` and `ContainsEnvironmentReference` are public, while `Combine`, `IsInvalidPathException`,
-`PathComparer` and `SortPaths` are internal and are reached through the library's `InternalsVisibleTo` grant to its test
-project; `PathComparer` and `SortPaths` are verified through the results of their callers (see *GlobMatcher
-Verification* and *DictionaryGenerator Verification*, whose case-distinct scenarios run on Linux and whose order
-scenarios run everywhere). The public members are also verified through the public API alone by the system scenario
+`ExpandEnvironmentVariables` and `ContainsEnvironmentReference` are public, while `Combine`, `IsInvalidPathException`
+and `SortPaths` are internal and are reached through the library's `InternalsVisibleTo` grant to its test project;
+`SortPaths` is verified through the results of its caller (see *JobFileAccess Verification* and *DictionaryGenerator
+Verification*, whose case-distinct scenarios run on Linux and whose order scenarios run everywhere). The refusal of
+Windows drive-relative and root-relative paths by FileScope's `FsPath.Resolve` is verified at subsystem level (see
+*Paths Verification*). The public members are also verified through the public API alone by the system scenario
 **PathResolution** (see *DictionaryMarkCore Verification Design*).
 
 #### Verification Approach
 
 `PathResolver` has no dependencies to mock. Its collaborators are the .NET path and environment
-APIs and, for `ResolveExistingDirectory`, the real file system (`ResolveDirectory` never touches it). Directories and
+APIs, FileScope's lexical `FsPath.Resolve` (used with its real implementation), and, for `ResolveExistingDirectory`,
+the real file system (`ResolveDirectory` never touches it). Directories and
 files are created in a `TestDirectory` so that existence checks run against real paths.
 
 #### Test Environment
@@ -115,8 +117,9 @@ directory without the folder existing. This scenario is tested by
 `PathResolver_ResolveDirectory_EnvironmentVariable_Expanded`.
 
 **PathResolver_ResolveDirectory_Wildcard_Throws**: A value containing `?` must be rejected with the capitalized
-description in the message. A directory is refused for `?` as well as `*`, because `GlobMatcher` splits a rooted pattern
-at the first of these characters, even though the matcher compares `?` literally. This scenario is tested by
+description in the message. A directory is refused for `?` as well as `*`, because both are glob wildcards of the
+input patterns, so such a folder would almost always be a mistake as the base of a rooted pattern. This scenario is
+tested by
 `PathResolver_ResolveDirectory_Wildcard_Throws`.
 
 **PathResolver_ResolvePath_NullCharacter_ThrowsInvalidOperationExceptionNamingPath** and

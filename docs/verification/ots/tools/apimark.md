@@ -35,26 +35,25 @@ solution; no tool manifest entry or network service is needed.
   public member lacks XML documentation (CS1591).
 - `ApiMark_GeneratesApiReference` passes, which requires all of the following:
   - exactly one `api.md`, containing `DemaConsulting.DictionaryMark.Configuration`,
-    `DemaConsulting.DictionaryMark.Dictionary`, `DemaConsulting.DictionaryMark.Files` and
-    `DemaConsulting.DictionaryMark.Paths`;
-  - exactly one namespace page for each of the four namespaces
-    (`DemaConsulting.DictionaryMark.{Configuration,Dictionary,Files,Paths}.md`);
+    `DemaConsulting.DictionaryMark.Dictionary` and `DemaConsulting.DictionaryMark.Paths`;
+  - exactly one namespace page for each of the three namespaces
+    (`DemaConsulting.DictionaryMark.{Configuration,Dictionary,Paths}.md`);
   - exactly one `DemaConsulting.DictionaryMark.Dictionary/DictionaryGenerator.md`, containing `GenerateJob`;
   - at least 130 Markdown pages in the reference.
 - `ApiMark_DocumentsOnlyPublicApi` passes, which requires all of the following:
   - exactly one `DemaConsulting.DictionaryMark.Paths.md` namespace page, so the reference was generated;
-  - no page whose name contains `GlobMatcher`, `FileReferenceResolver`, `FileAccessRequest` or `RealPath`, proving
-    that internal types are not documented.
+  - no page whose name contains `JobFileAccess`, the internal unit of the library, proving that internal types are not
+    documented.
 - In the ReqStream trace matrix, `DictionaryMark-OTS-ApiMark` is linked to `ApiMark_GeneratesApiReference` and
   `DictionaryMark-OTS-ApiMark-PublicOnly` to `ApiMark_DocumentsOnlyPublicApi`.
 
 ### Test Scenarios
 
 **ApiMark_GeneratesApiReference**: After the build, FileAssert checks the generated API reference of the
-DictionaryMarkCore library. The landing page is expected to name the four public namespaces, each namespace to have
+DictionaryMarkCore library. The landing page is expected to name the three public namespaces, each namespace to have
 its page, the generator page to document `GenerateJob`, and the reference to hold at least 130 pages. This scenario is
 tested by `ApiMark_GeneratesApiReference`.
 
 **ApiMark_DocumentsOnlyPublicApi**: After the build, FileAssert checks that the generated reference holds the `Paths`
-namespace page and no page for the internal types `GlobMatcher`, `FileReferenceResolver`, `FileAccessRequest` and
-`RealPath`, so only the public API is documented. This scenario is tested by `ApiMark_DocumentsOnlyPublicApi`.
+namespace page and no page for the internal type `JobFileAccess`, so only the public API is documented. This scenario is
+tested by `ApiMark_DocumentsOnlyPublicApi`.

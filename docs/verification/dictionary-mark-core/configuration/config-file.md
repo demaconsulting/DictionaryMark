@@ -14,7 +14,8 @@ message.
 - **PathResolver** — the real resolver of the Paths subsystem is used for the `root` key, so the root tests confirm
   `${VAR}` expansion, `..` normalization and that the key is resolved as text only (a folder that does not exist, or a
   network share, is accepted without being probed) through `ConfigFile`.
-- **File system** — configuration files and root directories are created in a `TestDirectory`. Nothing is mocked.
+- **File system** — configuration files and root directories are created in a `TestDirectory` and read through the
+  real trusted FileScope scope. Nothing is mocked.
 - **ConfigTable** — the record's invariants are tested by constructing it directly with each invalid value and by
   `with` expressions, because `ConfigFile` itself only ever builds valid tables.
 

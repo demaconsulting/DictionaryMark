@@ -7,29 +7,25 @@ Microsoft Testing Platform (MTP) in the test project `test/DemaConsulting.Dictio
 references only the library:
 
 - **System tests** in `DictionaryMarkCoreTests.cs` (namespace `DemaConsulting.DictionaryMark.Core.Tests`) are
-  written as a library consumer would write them: they use only the public API of the four public namespaces
-  (`Configuration`, `Dictionary`, `Files` and `Paths`) and observe returned values, thrown exceptions and the files
-  written. The one exception is the judged-bytes scenario (*FileAccessJudgedBytes*), which calls the internal
-  `DictionaryGenerator.GenerateJob(job, policy, hooks)` overload with `FileOpenHooks` to replace the input file
-  between its open and its read, a moment no public caller can reach deterministically; the rest of that scenario
-  (the configuration file, the jobs, the policy and the written output) goes through the public API. Each system
-  requirement maps to one or more named system scenarios below.
-- **Subsystem tests** (`DictionarySubsystemTests.cs`, `ConfigurationSubsystemTests.cs`, `FilesSubsystemTests.cs` and
-  `PathsSubsystemTests.cs`) exercise the units of each subsystem together; see the subsystem verification sections.
+  written as a library consumer would write them: they use only the public API of the three public namespaces
+  (`Configuration`, `Dictionary` and `Paths`) and the FileScope `ScopeOptions` that API takes (through the test helper
+  `TestScopes`), and observe returned values, thrown exceptions and the files written. Each system requirement maps to
+  one or more named system scenarios below.
+- **Subsystem tests** (`DictionarySubsystemTests.cs`, `ConfigurationSubsystemTests.cs` and `PathsSubsystemTests.cs`)
+  exercise the units of each subsystem together; see the subsystem verification sections.
 - **Unit tests** (one or more `{Item}Tests.cs` files per unit, in the folder of its subsystem) verify each unit in
   isolation; see the unit verification sections.
 
-The test project folders mirror the source folders: `Dictionary/`, `Configuration/`, `Files/` and `Paths/`, plus
-`TestSupport/` for the shared test folder helper (see *DictionaryMarkCore Test Support Verification Design*). The
-library grants `InternalsVisibleTo` only to this test project, so subsystem and unit tests may reach internal members
-(for example `GlobMatcher` and the `FileReferenceResolver`), while the system tests deliberately do not, apart from
-the one open-hooks seam named above.
+The test project folders mirror the source folders: `Dictionary/`, `Configuration/` and `Paths/`, plus
+`TestSupport/` for the shared test helpers (see *DictionaryMarkCore Test Support Verification Design*). The library
+grants `InternalsVisibleTo` only to this test project, so subsystem and unit tests may reach internal members (for
+example `JobFileAccess` and `PathResolver.SortPaths`), while the system tests deliberately do not.
 
 The library never writes to the console: generation results are data (`GenerationResult`, `JobResult` and
 `GenerationError` with a `GenerationErrorKind`), and problems with an input the caller loads directly are documented
 exceptions. The system tests therefore assert on these values and exceptions rather than on console output, and one
 scenario captures the console to prove that nothing is written to it. No mocking is used at the system boundary: the
-real YAML parser, glob matcher and file system run against files created by the test.
+real YAML parser, FileScope scopes and file system run against files created by the test.
 
 The dictionarymark tool relies on this system for every dictionary capability; the tool's own system tests run the
 compiled tool and are described in *DictionaryMark Verification Design*.
@@ -42,19 +38,21 @@ compiled tool and are described in *DictionaryMark Verification Design*.
 - **Operating systems**: Windows, Ubuntu and macOS, the platforms the library requirements name, each a machine of
   the CI build matrix.
 - **Runtimes**: .NET 10.0 and .NET 11.0; the test project targets `net10.0` and `net11.0`, so every test runs on both.
-- **Temporary files**: every test that needs files creates a uniquely named folder with `TestDirectory` (or, in the
-  Files tests, `FileTestDirectory`) and deletes it on disposal; no repository file is read.
+- **Temporary files**: every test that needs files creates a uniquely named folder with `TestDirectory` (or, where a
+  hard link is needed, a FileScope `ScratchDirectory`) and deletes it on disposal; no repository file is read.
 - **Environment variables**: tests of `${VAR}` expansion set a uniquely named variable in the test process and remove
   it in a `finally` block. Test classes that change process state (environment variables, the console streams) run in
   the `Sequential` collection, which is not run in parallel.
-- **Runtime dependencies**: the runtime OTS packages YamlDotNet (YAML parsing) and
-  Microsoft.Extensions.FileSystemGlobbing (glob matching), which the library references and the tests exercise only
-  through the library; their own verification is described in *OTS Verification*.
+- **Runtime dependencies**: the runtime OTS packages YamlDotNet (YAML parsing) and DemaConsulting.FileScope (confined
+  file access, glob listing and atomic writes), which the library references; the tests exercise YamlDotNet only
+  through the library, and use FileScope directly only for the `ScopeOptions` the public API takes and for
+  `ScratchDirectory` hard-link fixtures. Their own verification is described in *OTS Verification*.
 - **External services**: none. The library needs no network service, database or other running process; network paths
   in the tests use the reserved `.invalid` host name and are refused before any connection is attempted.
-- **File-system capabilities**: the real-path scenario creates a folder link (a symbolic link, or a junction on
-  Windows); the alternate-data-stream scenario needs NTFS on Windows; the size-limit scenario writes one file of
-  16 MiB + 1 bytes to the temporary folder.
+- **File-system capabilities**: the link scenarios create folder links (a symbolic link, or a junction on Windows)
+  and a hard link; the contained-mode scenarios need FileScope's race-safe platform support and a temporary folder on
+  a local file system, which every CI machine provides; the alternate-data-stream scenario needs NTFS on Windows; the
+  size-limit scenario writes one file of 16 MiB + 1 bytes to the temporary folder.
 
 ## Acceptance Criteria
 
@@ -65,14 +63,16 @@ compiled tool and are described in *DictionaryMark Verification Design*.
   - `DictionaryMarkCore_Generate_AlternateDataStreamInput_Refused` skips on Linux and macOS, because alternate data
     streams exist only on Windows (NTFS). Its requirement links it with the `windows@` source filter, so the Windows
     CI result is the evidence; a skip elsewhere leaves nothing unverified.
-  - `DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath` skips only when the machine
-    cannot create a folder link. Every CI machine can (a junction on Windows needs no privilege; symbolic links on
-    Linux and macOS), so the test runs in CI; ReqStream counts a skipped test as not executed, so a skip would leave
-    its requirement unsatisfied rather than falsely passed.
+  - `DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath`,
+    `DictionaryMarkCore_Generate_BlockMode_LiteralAndGlobLinksDenied` and
+    `DictionaryMarkCore_Generate_WithinMode_LinkInsideFollowedLinkLeavingDenied` skip only when the machine cannot
+    create a folder link, and `DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied` only when it cannot
+    create a hard link. Every CI machine can (a junction on Windows needs no privilege; symbolic links on Linux and
+    macOS; hard links on every CI file system), so the tests run in CI; ReqStream counts a skipped test as not
+    executed, so a skip would leave its requirement unsatisfied rather than falsely passed.
   - Platform branches inside a test (for example `NUL` on Windows and `/dev/null` elsewhere in
     `DictionaryMarkCore_Generate_DeviceInput_Refused`) are not skips: the test asserts the platform's own behavior.
-- The system tests use only the public API of the library, except the judged-bytes scenario, which uses the internal
-  open hooks of the generator as described under *Verification Approach*.
+- The system tests use only the public API of the library and the FileScope types it takes.
 - Every system requirement is linked to at least one passing system test in the ReqStream trace matrix, and each
   platform requirement to passing system tests from TRX files of its platform or runtime (source filters
   `windows@`, `ubuntu@`, `macos@`, `net10.0@` and `net11.0@`).
@@ -135,7 +135,7 @@ must appear. This scenario is tested by `DictionaryMarkCore_Generate_DeprecatedT
 **Jobs**: A job whose relative glob `glossary/*.yaml` resolves against its base folder must return the entries of both
 matched files, and a configuration table's relative literal input must resolve against the configuration file's folder.
 This scenario is tested by `DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown` and
-`DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob`.
+`DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob`.
 
 **JobOutput**: A job without an output file must return its Markdown with `OutputWritten` false and create no file; a
 job with an output file in a folder that does not exist must create the folder and write the file. This scenario is
@@ -155,7 +155,7 @@ no Markdown, while a succeeding job of the same run still succeeds. This scenari
 **ConfigFile**: A configuration file with two tables is loaded with `ConfigFile.Load` and turned into jobs with
 `TableJob.FromConfigFile`; the relative paths of each table must resolve against the file's folder, and the job
 labels must name the table (`table job 2 ('docs/secret.md')`). A file with defaults and a table must give a job that
-runs. This scenario is tested by `DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob` and
+runs. This scenario is tested by `DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob` and
 `DictionaryMarkCore_FromConfigFile_CallerOverrides_TakePrecedence`.
 
 **ConfigRoot**: A configuration file in a `tools` folder with `root: ../repo` and a table reading `terms.yaml` and
@@ -204,41 +204,53 @@ output folder may exist, neither the folder the value names nor the tables' `out
 `secret-folder`) must be expanded and its file written into `secret-folder`. This scenario is tested by
 `DictionaryMarkCore_ConfigFile_EnvironmentReferences_ExpandedOrRefusedWithoutLeak`.
 
-**FileAccessPolicies**: A configuration file inside a repository folder has a table inside the folder and a table
-that reads `../outside/secret.yaml`; it is run under `FileAccessPolicy.Combine(UnderRoots(repo), NoSymlinks)`, whose
-name must be `roots+no-symlinks`. The inside table must be written and the outside table denied. A second
-configuration is run under `UnderRoots(repo)` with a table that writes outside the folder, which must be denied. This
-scenario is tested by `DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob` and
+**FileAccessModes**: A configuration file inside a repository folder has a table inside the folder and a table that
+reads `../outside/secret.yaml`; it is run in the block link mode (`LinkMode.Block` with the repository as root) with
+environment variables refused. The inside table must be written and the outside table denied. A second configuration
+is run in the within mode (`LinkMode.Within`) with a table that writes outside the folder, which must be denied. This
+scenario is tested by `DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob` and
 `DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated`.
+
+**FileAccessLinkModes**: In the block mode, a configuration input reached through a folder link inside the
+repository is denied as a link (`symbolic link or junction`), whether it is named literally (`alias/terms.yaml`) or
+matched by a glob (`alias/*.yaml`), while the same file read directly (`real/terms.yaml`) succeeds. In the within mode,
+a literal input through a link to a folder inside the repository is read, and one through a link leading out of it
+(`leaving/terms.yaml`) is denied, named as written, without the temporary folder's path, and with no output written.
+This scenario is tested by `DictionaryMarkCore_Generate_BlockMode_LiteralAndGlobLinksDenied` and
+`DictionaryMarkCore_Generate_WithinMode_LinkInsideFollowedLinkLeavingDenied`.
+
+**FileAccessHardLinks**: A configuration input with a second hard link is denied in the within mode (`more than one
+hard link`) and read in the follow mode, so a hard link cannot give a file outside the allowed folder a second name
+inside it. This scenario is tested by `DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied`.
+
+**EnvironmentExpansionInJobs**: In a trusted configuration file, `root: ${VAR}` and a table input
+`glossary/${VAR}` are expanded from the environment when the jobs run: the expanded input is read and the output is
+written below the expanded root. This scenario is tested by
+`DictionaryMarkCore_Generate_EnvironmentReferencesInRootAndInput_Expanded`.
 
 **FileAccessRelocatedPaths**: A configuration file without tables whose `root: ../shared` leads out of the allowed
 repository folder is turned into a caller's job with `TableJob.Create` (base directory and text from the root key,
-`baseIsConfigRoot` true, the file's folder as `configDirectory`). Under `UnderRoots(repo)`, the job's relative input
+`baseIsConfigRoot` true). In the within mode over the repository, the job's relative input
 `terms.yaml`, relocated below `shared`, must be denied with `FileAccessDenied`. This scenario is tested by
 `DictionaryMarkCore_Generate_RootRelocatedCallerJob_RelativePathsJudgedAbsolutePathsTrusted`.
 
-**TrustedPathsNotJudged**: Under `UnderRoots(allowed)` with an empty allowed folder, a caller's job built with
+**TrustedPathsNotJudged**: In the within mode over an empty allowed folder, a caller's job built with
 `TableJob.ForInputs` that reads and writes outside that folder must succeed and write its output; the relocated job
 above must read an absolute input outside the allowed folder, because an absolute path is not moved by the root key.
 This scenario is tested by `DictionaryMarkCore_Generate_CallerJobOutsideRoots_IsNotJudged` and
 `DictionaryMarkCore_Generate_RootRelocatedCallerJob_RelativePathsJudgedAbsolutePathsTrusted`.
 
-**FileAccessJudged**: A configuration table inside the repository reads `linked/*.yaml`, where `linked` is a folder
-link to a folder outside the repository. Under `UnderRoots(repo)`, its match must be denied as `FileAccessDenied` by
-the real path of the opened file, although its path as written lies inside the repository, and nothing may be
-written. The denial of `../outside/secret.yaml` must keep its content out of every output. This scenario is tested by
+**FileAccessJudged**: A configuration table inside the repository reads `linked/*.yaml`, where `linked` is a folder link
+to a folder outside the repository. In the within mode over the repository, the glob walk must be denied as
+`FileAccessDenied` where the link leads out of the allowed folder, although its path as written lies inside the
+repository; the denial names the link `'linked'` as written and no name found outside (not `secret.yaml`), and nothing
+may be written. This scenario is tested by
 `DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath`.
 
 **FileAccessBeforeLookup**: Two tables name a literal input outside the repository, one that exists and one that does
 not. Both must be denied with `FileAccessDenied`, and the two messages must be equal apart from the file name, so a
 denial reveals nothing about whether the file exists. This scenario is tested by
 `DictionaryMarkCore_Generate_LiteralInputOutsideRoots_DeniedWhetherOrNotItExists`.
-
-**FileAccessJudgedBytes**: A configuration table's judged input holds `Original: Approved bytes`. Through the internal
-open hooks, the file is moved away and replaced by a file holding `Swapped: Replacement bytes` right after it was
-opened and before it is read. The job must succeed, the written output must contain `Original` and not `Swapped`, and
-the file on disk must hold the replacement, proving that the bytes parsed are the bytes of the file that was judged.
-This scenario is tested by `DictionaryMarkCore_Generate_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes`.
 
 **FileAccessSizeLimit**: A judged input of 16 MiB + 1 bytes (a YAML comment) must fail its job with `ReadFailed` and
 the message `Failed to read file 'big.yaml': The file 'big.yaml' is larger than the allowed size.`, writing no output,
@@ -249,7 +261,7 @@ while a later job of the same run succeeds. This scenario is tested by
 `FileAccessDenied`, and neither the file nor the `outside` folder may exist afterwards. This scenario is tested by
 `DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated`.
 
-**FileAccessNeverList**: Under `AllowAll`, each never-list category must be refused, and no output written:
+**FileAccessNeverList**: In the follow mode (no roots), each never-list category must be refused, and no output written:
 
 - a device input: `NUL` on Windows is refused as `InvalidPattern` before anything is listed, and `/dev/null` on Linux
   and macOS is refused as `ReadFailed` with `The file '/dev/null' is not a regular file.`;
@@ -266,24 +278,24 @@ This scenario is tested by `DictionaryMarkCore_Generate_DeviceInput_Refused`,
 `DictionaryMarkCore_Generate_ControlCharacterInput_Refused`, `DictionaryMarkCore_Generate_NonRegularInput_Refused` and
 `DictionaryMarkCore_Generate_NeverListOutput_RefusedUnderAllowAll`.
 
-**FileAccessPatternNeverList**: Under `AllowAll`, the input patterns `glossary/a:b/*.yaml` (a colon outside a drive)
+**FileAccessPatternNeverList**: In the follow mode, the input patterns `glossary/a:b/*.yaml` (a colon outside a drive)
 and `//./pipe/*.yaml` (a device path) must each fail with `InvalidPattern` naming the pattern as written, before any
-folder is listed, while a valid table of the same run succeeds. Under `UnderRoots(repo)`, the network pattern
+folder is listed, while a valid table of the same run succeeds. In the within mode, the network pattern
 `//dictionarymark-test.invalid/share/*.yaml` must fail with `InvalidPattern` before anything is listed. This scenario
 is tested by `DictionaryMarkCore_Generate_InvalidPatternText_RefusedBeforeListing` and
 `DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated`.
 
 **FileAccessDenial**: The denied table must report one error of kind `FileAccessDenied`, whose message starts with
-`file-access-denied: `, with the job label `table job 2 ('docs/secret.md')`, while the other tables still run and
-write their output; the run must report `Succeeded` false and the run-level summary `Error: 1 of 2 table jobs failed.`
-of kind `JobsFailed`. This scenario is tested by `DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob`
-and `DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated`.
+`file-access-denied: `, with the job label `table job 2 ('docs/secret.md')`, while the other tables still run and write
+their output; the run must report `Succeeded` false and the run-level summary `Error: 1 of 2 table jobs failed.` of kind
+`JobsFailed`. This scenario is tested by `DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob` and
+`DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated`.
 
 **WrittenPathMessages**: The denial message of the outside table must name `'../outside/secret.yaml'` as written,
 must not contain the full path of the repository folder, and must keep the `file-access-denied:` keyword and the job
-label; the denial of the glob match reached through a link must name `'linked/secret.yaml'` relative to the base
-folder and must not contain the temporary folder's path. This scenario is tested by
-`DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob` and
+label; the denial of the glob walk through a link must name the link `'linked'` relative to the base folder and must
+not contain the temporary folder's path or a name found outside. This scenario is tested by
+`DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob` and
 `DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath`.
 
 **TrustedPathMessages**: The `InputNotFound` error of a caller's job must name the missing file by its full path. This
@@ -297,7 +309,7 @@ input is missing must leave both streams empty. This scenario is tested by
 (`OutputWritten`), and each error with its kind, message and job label, plus the run-level errors and `AllErrors`.
 This scenario is tested by `DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown`,
 `DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths` and
-`DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob`.
+`DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob`.
 
 **ArgumentExceptionsOnly**: Problems the caller loads directly (a malformed glossary, an invalid configuration file, a
 column-width mismatch, a zero width) must be thrown, while the same kind of problem inside generation (a malformed
@@ -318,13 +330,13 @@ path, and must also detect a reference to an undefined variable. This scenario i
 
 **CrossPlatform**: The system tests `DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading`,
 `DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown` and
-`DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob` must pass, without a source filter, in every TRX
-file that contains them; the platform children below require them on each platform and runtime.
+`DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob` must pass, without a source filter, in every
+TRX file that contains them; the platform children below require them on each platform and runtime.
 
 **PlatformWindows**: The system tests `DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading`,
 `DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown`,
 `DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths`,
-`DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob` and
+`DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob` and
 `DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory` must pass in a TRX file of a Windows machine (source
 filter `windows@`).
 

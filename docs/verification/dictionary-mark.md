@@ -18,9 +18,9 @@ input files of `test/DemaConsulting.DictionaryMark.Tests/TestData/HelpExamples/`
 before every command, runs the compiled tool there with `Runner.RunInDirectory`, and the runner
 compares the exit code and the output with the `exit` and `expect` values of the example.
 
-The tool is a thin front end over the public API of the DictionaryMarkCore library: it parses the command line,
-builds the file-access policy and the table jobs with the library's public types, calls the library's generator, and
-reports the returned results.
+The tool is a thin front end over the public API of the DictionaryMarkCore library: it parses the command line, builds
+the file-access scope options (FileScope `ScopeOptions`) and the table jobs with the library's public types, calls the
+library's generator, and reports the returned results.
 
 DictionaryMarkCore is a *dependency system*: a separate software system in this repository that the tool references
 and ships, but does not contain. It is verified by its own system, subsystem and unit tests, described in
@@ -59,13 +59,17 @@ they reuse as children. These links record traceable reuse; they do not move Cor
   *DictionaryMark Test Helpers Verification Design*). The size-limit scenario writes one file of 16 MiB + 1 bytes.
 - **Runtime dependencies**: the DictionaryMarkCore library (the dependency system described above), the runtime OTS
   packages `DemaConsulting.TestResults` (results files of self-validation) and `DemaConsulting.HelpCards` (the `help`
-  command), and, inside the library, YamlDotNet and Microsoft.Extensions.FileSystemGlobbing. All of them are built
+  command), and, inside the library, YamlDotNet and DemaConsulting.FileScope (whose `ScopeOptions` the tool builds).
+  All of them are built
   into or shipped with the tool, and their own verification is described in *DictionaryMarkCore Verification Design*
   and *OTS Verification*.
 - **External services**: none. The tool needs no network service, database or other running process; network paths in
   the tests use the reserved `.invalid` host name and are refused before any connection is attempted.
 - **File-system capabilities**: the scenarios that deny an input reached through a directory link create the link
-  with the `LinkSupport` test helper (a symbolic link, or a junction on Windows, which needs no privilege). The
+  with the `LinkSupport` test helper (a symbolic link, or a junction on Windows, which needs no privilege), and the
+  hard-link scenarios create their fixture in a FileScope `ScratchDirectory` with `TryCreateLink(LinkKind.HardLink,
+  ...)`. The contained file-access modes need FileScope's race-safe platform support and a temporary folder on a local
+  file system, which every CI machine provides. The
   letter-case scenarios need opposite folders: `DictionaryMark_FileAccess_AllowRootInOtherCase_AllowsConfigJobsInside`
   needs a case-insensitive temporary folder (Windows and macOS by default), and
   `DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside` needs a case-sensitive one (Ubuntu
@@ -84,10 +88,14 @@ they reuse as children. These links record traceable reuse; they do not move Cor
     observed to be case-insensitive (Windows and macOS by default), because the two spellings then name one folder.
     Its requirement links it only with the `ubuntu@` source filter, so the Linux CI result is the evidence; a skip on
     Windows or macOS leaves nothing unverified.
-  - `DictionaryMark_FileAccess_NoSymlinksAsProcess_DeniesLinkedConfigInput` and
+  - `DictionaryMark_FileAccess_NoSymlinksAsProcess_DeniesLinkedConfigInput`,
+    `DictionaryMark_FileAccess_GlobMatchOutsideRoots_IsDeniedNotSkipped` and
     `DictionaryMark_FileAccess_RootsAndNoSymlinksAsProcess_DeniesLinksAndOutsideFolders` skip only when the machine
-    cannot create a directory link (`LinkSupport.CreateDirectoryLinkOrSkip`). Every CI machine can (a junction on
-    Windows needs no privilege; symbolic links on Linux and macOS), so the tests run in CI. ReqStream counts a skipped
+    cannot create a directory link (`LinkSupport.CreateDirectoryLinkOrSkip`), and
+    `DictionaryMark_FileAccess_HardLinkedInputUnderAllowRootAsProcess_IsDenied` and
+    `DictionaryMark_Output_HardLinkAtOutputAsProcess_ReplacedNotWrittenThrough` only when it cannot create a hard link.
+    Every CI machine can (a junction on Windows needs no privilege; symbolic links on Linux and macOS; hard links on
+    every CI file system), so the tests run in CI. ReqStream counts a skipped
     test as not executed, so a skip would leave its requirements unsatisfied rather than falsely passed.
   - Platform branches inside a test (for example `NUL` on Windows and `/dev/null` elsewhere for a device input, or the
     backslash network path that only Windows reads as a network location) are not skips: the test asserts the
@@ -183,6 +191,10 @@ This scenario is tested by `DictionaryMark_Generate_WithOutputFile_WritesFile`.
 the pattern and process all matching YAML files. This ensures the glob-expansion requirement
 is satisfied for batch-processing workflows.
 This scenario is tested by `DictionaryMark_Generate_GlobInput_ProcessesMatches`.
+
+**GlobWildcards**: The wildcards `?` (one character) and `[...]` (one character of a set) in `--input` patterns must
+select exactly the matching files (`Alpha` and `Beta`, not `Gamma`), with exit code 0.
+This scenario is tested by `DictionaryMark_Input_QuestionMarkAndCharacterClassAsProcess_AreWildcards`.
 
 **MultipleInputs**: When multiple `--input` flags are provided with non-conflicting YAML files,
 the tool must merge all entries into a single output. This ensures the multi-file merge
@@ -367,6 +379,10 @@ exist; the exit code must be 0 and both files must be written into the new folde
 This scenario is tested by `DictionaryMark_Generate_OutputInMissingDirectory_CreatesDirectory` and
 `DictionaryMark_OutputFiles_MissingFolder_CreatesFolders`.
 
+**OutputAtomicReplace**: An `--output` path that is a second hard link of another file must be replaced by a new file
+holding the dictionary, while the other file keeps its content, so the tool never writes through a link.
+This scenario is tested by `DictionaryMark_Output_HardLinkAtOutputAsProcess_ReplacedNotWrittenThrough`.
+
 **OutputDirectoryFailure**: When the folder of an output file cannot be created because its parent is an existing
 file, the tool must report an `Error:` line and exit with code 1, without `Unexpected error`: `Error: Failed to open
 log file` for `--log` (and nothing else is printed); `Error: Failed to write results file:` for `--results`, after the
@@ -391,9 +407,9 @@ This scenario is tested by `DictionaryMark_Config_Root_TablesResolvedAgainstRoot
 
 **ConfigRootAsText**: A configuration `root` key is resolved as text and never probed. A `root` naming a folder that
 does not exist must not be rejected when the file is loaded; its table must fail with `Input file '...' was not found.`
-reported by the file-access resolver, and nothing may be created. A `root` naming a network share
+reported by the job's file access, and nothing may be created. A `root` naming a network share
 (`//dictionarymark-test.invalid/share`, and on Windows also `\\dictionarymark-test.invalid\share`) must fail its table
-through the resolver - refused as a network path on every platform, because the root is joined with the table's paths
+through the never list - refused as a network path on every platform, because the root is joined with the table's paths
 as text before normalization - with no "does not exist" or "not found" error.
 This scenario is tested by `DictionaryMark_Config_NonexistentRoot_JobFailsThroughResolver` and
 `DictionaryMark_Config_NetworkRoot_JobFailsThroughResolverWithoutProbing`.
@@ -418,9 +434,10 @@ The file-access scenarios below run the compiled tool with configuration files w
 outside the allowed folders. A denied table reports `Error: table job {n} ('{output}'): file-access-denied:` and the
 run exits with code 1.
 
-**FileAccessModes**: With `--allow-root` (the `roots` mode), a table inside the folder must be generated while a table
-whose input or output lies outside it is denied and writes nothing. With `--file-access no-symlinks`, a table whose
-input is reached through a directory link must be denied while the same input by its real path is read. With
+**FileAccessModes**: With `--allow-root` (the `roots` mode, `LinkMode.Within`), a table inside the folder must be
+generated while a table whose input or output lies outside it is denied and writes nothing. With
+`--file-access no-symlinks` (`LinkMode.Block` over the default folders), a table whose input is reached through a
+directory link must be denied while the same input by its real path is read. With
 `--file-access roots,no-symlinks` and `--allow-root config`, a table read through a link and a table reading
 `../other/secret.yaml` must both be denied, the content of the outside file must not appear, and the table by its real
 path must be generated. The two link scenarios carry the bounded link-capability skip (see *Acceptance Criteria*).
@@ -441,16 +458,23 @@ This scenario is tested by `DictionaryMark_FileAccess_AllowRootAsProcess_Confine
 `DictionaryMark_FileAccess_RelativeAllowRootAsProcess_ReplacesDefaultFolders`.
 
 **FileAccessAllowRootValidation**: `--allow-root` combined with `--file-access any`
-(`Error: The options --file-access any and --allow-root cannot be used together.`) or with `--file-access no-symlinks`
-(`Error: The options --file-access no-symlinks and --allow-root cannot be used together.`), and an `--allow-root`
-folder that does not exist (`Error: The folder '...' of --allow-root does not exist.`), must each be a usage error with
-exit code 1.
+(`Error: The options --file-access any and --allow-root cannot be used together.`) and an `--allow-root` folder that
+does not exist (`Error: The folder '...' of --allow-root does not exist.`) must each be a usage error with exit code 1.
+`--allow-root` combined with `--file-access no-symlinks` must be accepted (no `cannot be used together`) and confine
+the tables to the named folder: the table inside it is generated and a table reading `../other/secret.yaml` is denied.
 This scenario is tested by `DictionaryMark_FileAccess_MistakesAsProcess_AreUsageErrors` and
-`DictionaryMark_FileAccess_AllowRootWithNoSymlinksAsProcess_IsUsageError`.
+`DictionaryMark_FileAccess_AllowRootWithNoSymlinksAsProcess_ConfinesToTheFolder`.
 
 **FileAccessDefaultRoots**: `--file-access roots` without `--allow-root` must allow table inputs in the working
-directory and in the configuration file's folder, and deny an input in another folder.
-This scenario is tested by `DictionaryMark_FileAccess_RootsWithoutAllowRoot_AllowsWorkingAndConfigFolders`.
+directory and in the configuration file's folder, and deny an input in another folder; `--file-access no-symlinks`
+without `--allow-root` must also confine the tables to those default folders, so a table reading
+`../other/secret.yaml` outside both is denied and writes nothing.
+This scenario is tested by `DictionaryMark_FileAccess_RootsWithoutAllowRoot_AllowsWorkingAndConfigFolders` and
+`DictionaryMark_FileAccess_NoSymlinksWithoutAllowRootAsProcess_ConfinesToTheDefaultFolders`.
+
+**FileAccessHardLinks**: With `--allow-root`, a table input that has a second hard link must be denied with
+`file-access-denied` and write nothing, so a hard link cannot give a file outside the folder a name inside it.
+This scenario is tested by `DictionaryMark_FileAccess_HardLinkedInputUnderAllowRootAsProcess_IsDenied`.
 
 **FileAccessLetterCase**: An `--allow-root` folder named `site` for a folder stored on disk as `Site` must still allow
 the table inside it (exit code 0, no `file-access-denied`) on a case-insensitive file system. The test is linked with
@@ -465,9 +489,9 @@ Criteria*).
 This scenario is tested by `DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside`.
 
 **FileAccessConfigPathsJudged**: Every input file of a table must be judged by the file actually opened: a literal
-input outside the allowed folder is denied; every match of a glob pattern is judged, so a match outside the folder
-fails its table instead of being skipped; and an input reached through a directory link is judged by its real path
-under `no-symlinks`.
+input outside the allowed folder is denied; everything a glob pattern meets is judged, so a folder link leading outside
+the folder fails its table (`The path 'linked' was denied`) instead of being skipped; and an input reached through a
+directory link is denied under `no-symlinks`.
 This scenario is tested by `DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs`,
 `DictionaryMark_FileAccess_GlobMatchOutsideRoots_IsDeniedNotSkipped` and
 `DictionaryMark_FileAccess_NoSymlinksAsProcess_DeniesLinkedConfigInput`.
@@ -541,7 +565,7 @@ working directory (exit code 0, both entries generated), and deny an input in an
 This scenario is tested by
 `DictionaryMark_FileAccess_ConfigRootRelocatedUnderRootsWithoutAllowRoot_AllowsWorkingAndConfigFolders`.
 
-The `${VAR}` scenarios below run under each restrictive mode: `roots`, `no-symlinks`, and `--allow-root`, which
+The `${VAR}` scenarios below run under each contained mode: `roots`, `no-symlinks`, and `--allow-root`, which
 implies `roots`.
 
 **FileAccessConfigEnvironmentRefused**: A `${VAR}` reference in a configuration table `output` and in a table `input`
@@ -580,11 +604,11 @@ command line must still be expanded and the output written with exit code 0. (Th
 This scenario is tested by `DictionaryMark_FileAccess_CommandLineEnvironmentVariablesAsProcess_StillExpandedUnderRoots`.
 
 **FileAccessWrittenPathMessages**: With `--allow-root` naming the configuration file's folder, a table whose input is
-`../other/more.yaml`, a table whose glob `../other/*.yaml` matches a file outside, a table whose literal input does
-not exist, and a table whose output is `../out/d.md` must report their failures with the path as written
-(`The file '../other/more.yaml' was denied`, `Input file 'missing.yaml' was not found.`, `The file '../out/d.md' was
-denied`), keeping `file-access-denied` and the job label; neither the console output nor the `--log` file may contain
-the temporary folder or the working directory.
+`../other/more.yaml`, a table whose glob `../other/*.yaml` starts outside, a table whose literal input does not exist,
+and a table whose output is `../out/d.md` must report their failures with the path as written
+(`The file '../other/more.yaml' was denied`, `The path '../other' was denied`,
+`Input file 'missing.yaml' was not found.`, `The file '../out/d.md' was denied`), keeping `file-access-denied` and the
+job label; neither the console output nor the `--log` file may contain the temporary folder or the working directory.
 This scenario is tested by `DictionaryMark_FileAccess_DeniedAndMissingConfigPathsAsProcess_ShowNoHostPath`.
 
 **FileAccessCommandLinePathsInFull**: A missing command-line input `missing.yaml` under `--root` must be reported by

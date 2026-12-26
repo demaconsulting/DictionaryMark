@@ -15,15 +15,16 @@ directly:
 - **File system** — tests that exercise log file writing, configuration files and root
   directories create temporary files via `TemporaryDirectory` for automatic cleanup. No
   file-system behavior is stubbed or replaced.
-- **ConfigFile, TableJob, FileAccessPolicy, PathResolver** — documented dependencies of `Context` from the public API
-  of the DictionaryMarkCore library; they run their real logic, so the configuration and root tests confirm how
-  `Context` combines them. The tool tests see only this public API.
-- **File-access policies** — the policy that `Context` builds is a closed library type whose decision method is
-  internal to the library, so the tests observe what it allows through generation: a test helper (`Allows`) writes
-  a one-term dictionary at the probed path when no file is there, runs a configuration-table job (one with an index,
-  so its input is judged) reading that path through `DictionaryGenerator.GenerateJob` under the policy, and treats
-  the path as allowed when no error of kind `FileAccessDenied` is reported; it deletes the file again only when it
-  created it. The library resolves the real path of the file itself.
+- **ConfigFile, TableJob, PathResolver** — documented dependencies of `Context` from the public API of the
+  DictionaryMarkCore library; they run their real logic, so the configuration and root tests confirm how `Context`
+  combines them. The tool tests see only this public API.
+- **File-access scope options** — `Context` builds FileScope `ScopeOptions`, a public immutable record, so the tests
+  assert its `LinkMode`, `Roots` and `BaseDirectory` directly. What the options allow is also observed through
+  generation: a test helper (`Allows`) writes a one-term dictionary at the probed path when no file is there, runs a
+  configuration-table job (one with an index, so its input is judged) reading that path, written relative to the base
+  folder, through `DictionaryGenerator.GenerateJob` under the options, and treats the path as allowed when no error of
+  kind `FileAccessDenied` is reported (any other failure fails the test); it deletes the file again only when it
+  created it. FileScope makes the decision on the opened file with its real implementation.
 
 #### Test Environment
 
@@ -38,7 +39,10 @@ remove it in a `finally` block. The test class runs in the `Sequential` collecti
 
 - All unit tests in `ContextTests.cs` pass with zero failures.
 - All requirements linked to the `Context` unit have at least one passing test scenario.
-- No tests may be skipped or marked as expected failures.
+- No test is marked as an expected failure. One bounded skip exists:
+  `Context_ReadFileAccess_AllowRootOnFileSystemNotLocal_IsUsageError` skips on Windows and macOS, because it needs
+  Linux and its `/proc` file system (a file system FileScope does not know to be local); the Linux CI result is the
+  evidence.
 
 #### Test Scenarios
 
@@ -355,30 +359,49 @@ This scenario is tested by `Context_Create_AnyModeWithEnvironmentConfigPaths_Exp
 `${VAR}` in `--config` and `--root` is still expanded and `--input` and `--output` are accepted. This scenario is
 tested by `Context_Create_RootsWithCommandLineEnvironmentPaths_StillExpanded`.
 
-**Context_ReadFileAccess_WithoutOptions_IsAllowAll**: Test that without either option the policy is the default, which
-allows every file. This scenario is tested by `Context_ReadFileAccess_WithoutOptions_IsAllowAll`.
+**Context_ReadFileAccess_WithoutOptions_IsFollowModeWithoutRoots**: Test that without either option the scope options
+are FileScope's follow mode (`LinkMode.Follow`) without roots, with the full path of the working directory as base
+folder. This scenario is tested by `Context_ReadFileAccess_WithoutOptions_IsFollowModeWithoutRoots`.
 
-**Context_ReadFileAccess_EachMode_BuildsItsPolicy**: Test that each mode, in any letter case and with spaces around its
-tokens, builds its policy. This scenario is tested by `Context_ReadFileAccess_EachMode_BuildsItsPolicy`.
+**Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode**: Test that each mode, in any letter case and with spaces around
+its tokens, maps onto its link mode: `any` onto `Follow` without roots, `roots` onto `Within`, and `no-symlinks`,
+`roots,no-symlinks` and `NO-SYMLINKS, roots` onto `Block`, the contained modes with the working directory as the only
+default root. This scenario is tested by `Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode`.
 
 **Context_ReadFileAccess_InvalidMode_IsUsageErrorListingTheModes**: Test that a value that is not a mode is a usage
 error that lists the modes. This scenario is tested by `Context_ReadFileAccess_InvalidMode_IsUsageErrorListingTheModes`.
 
 **Context_ReadFileAccess_AllowRootAlone_ConfinesToTheNamedFolders**: Test that `--allow-root` alone builds the `roots`
-policy confined to the folders it names (a relative folder taken from the working directory), which replace the
-default folders: observed through generation, a file in each named folder is read, while a file in the folder of the
+(within) options confined to the folders it names (a relative folder taken from the working directory), which replace
+the default folders: observed through generation, a file in each named folder is read, while a file in the folder of the
 input and a file in the working directory are denied. This scenario is tested by
 `Context_ReadFileAccess_AllowRootAlone_ConfinesToTheNamedFolders`.
 
-**Context_ReadFileAccess_AllowRootWithAnyOrNoSymlinks_IsUsageErrorNamingTheConflict**: Test that `--allow-root` with a
-mode that has no folders is a usage error that names the conflict. This scenario is tested by
-`Context_ReadFileAccess_AllowRootWithAnyOrNoSymlinks_IsUsageErrorNamingTheConflict`.
+**Context_ReadFileAccess_AllowRootWithNoSymlinks_IsBlockModeWithTheNamedFolders**: Test that `--allow-root` with
+`--file-access no-symlinks` is accepted and gives the block mode confined to the named folder, the same options as
+`roots,no-symlinks`. This scenario is tested by
+`Context_ReadFileAccess_AllowRootWithNoSymlinks_IsBlockModeWithTheNamedFolders`.
+
+**Context_ReadFileAccess_AllowRootWithAny_IsUsageErrorNamingTheConflict**: Test that `--allow-root` with
+`--file-access any` (in any letter case), which confines nothing, is a usage error that names the conflict and how to
+fix it. This scenario is tested by `Context_ReadFileAccess_AllowRootWithAny_IsUsageErrorNamingTheConflict`.
 
 **Context_ReadFileAccess_AllowRootThatDoesNotExist_IsUsageError**: Test that an `--allow-root` folder that does not
 exist (or is a file) is a usage error. This scenario is tested by
 `Context_ReadFileAccess_AllowRootThatDoesNotExist_IsUsageError`.
 
-**Context_DefaultRoots_AreTheWorkingDirectoryAndEachInputFolderOutsideIt**: Test that the default folders of `roots` are
+**Context_ReadFileAccess_AllowRootNetworkLocation_IsUsageError**: Test that an `--allow-root` naming a network location
+(`//dictionarymark-test.invalid/share`, and the backslash UNC spelling) is a usage error, decided from its text so no
+host is contacted, with the message that the contained modes allow only folders on a local file system. This scenario
+is tested by `Context_ReadFileAccess_AllowRootNetworkLocation_IsUsageError`.
+
+**Context_ReadFileAccess_AllowRootOnFileSystemNotLocal_IsUsageError**: Test on Linux that `--allow-root /proc` with
+`--file-access roots` is a usage error starting `The folder '/proc' of --allow-root is not on a file system known to be
+local` and naming the workaround `use --file-access any.` This scenario is tested by
+`Context_ReadFileAccess_AllowRootOnFileSystemNotLocal_IsUsageError`.
+
+**Context_DefaultRoots_AreTheWorkingDirectoryAndEachInputFolderOutsideIt**: Test that the default folders of the
+contained modes are
 the working directory and the folder of each input outside it, once each. This scenario is tested by
 `Context_DefaultRoots_AreTheWorkingDirectoryAndEachInputFolderOutsideIt`.
 
@@ -387,8 +410,14 @@ the working directory and the folder of each input outside it, once each. This s
 generation, a file in each of the two folders is read and a file in their parent folder is denied. This scenario is
 tested by `Context_ReadFileAccess_RootsWithoutAllowRoot_UsesTheDefaultRoots`.
 
-**Context_Create_NoFileAccessOptions_IsAllowAll**: Test that without --file-access and --allow-root the context's policy
-allows every file. This scenario is tested by `Context_Create_NoFileAccessOptions_IsAllowAll`.
+**Context_ReadFileAccess_NoSymlinksWithoutAllowRoot_ConfinesToTheDefaultRoots**: Test that `--file-access no-symlinks`
+without `--allow-root` gives the block mode confined to the default folders: observed through generation, a file in
+the working directory is read and a file in its parent folder is denied. This scenario is tested by
+`Context_ReadFileAccess_NoSymlinksWithoutAllowRoot_ConfinesToTheDefaultRoots`.
+
+**Context_Create_NoFileAccessOptions_IsFollowMode**: Test that without `--file-access` and `--allow-root` the context's
+`FileAccess` is the follow mode without roots. This scenario is tested by
+`Context_Create_NoFileAccessOptions_IsFollowMode`.
 
 **Context_Create_FileAccessRepeated_LastValueWins**: Test that a repeated --file-access keeps the value of its last
 occurrence. This scenario is tested by `Context_Create_FileAccessRepeated_LastValueWins`.

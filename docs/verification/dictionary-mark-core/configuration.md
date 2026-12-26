@@ -5,8 +5,8 @@
 The Configuration subsystem is verified through integration tests in `ConfigurationSubsystemTests.cs` that load real
 configuration files with `ConfigFile.Load` and turn them into runnable jobs with `TableJob.FromConfigFile` (or, for a
 file without tables, a caller's job built with `TableJob.Create` on the file's defaults and `root` key). The tests
-assert on the resulting jobs - index, label, input patterns, base directory and its unnormalized text, trusted
-configuration folder, merged formatting options and which paths are judged - and on the exceptions raised for an
+assert on the resulting jobs - index, label, input patterns, base directory and its unnormalized text, merged
+formatting options and which paths are judged - and on the exceptions raised for an
 invalid table or a refused environment reference. No mocking is applied at the subsystem boundary: the real YAML parser
 and the real `PathResolver` of the Paths subsystem run, so `${VAR}` expansion and `..` normalization are exercised as
 in production. Generation of the jobs is outside this subsystem and is verified by the Dictionary subsystem tests.
@@ -32,8 +32,8 @@ expansion set a uniquely named environment variable and remove it in a `finally`
 
 **ConfigurationSubsystem_FromConfigFile_TablesBecomeJudgedJobs**: A configuration file with two tables (the second
 with the inputs `b.yaml` and `c/*.yaml`) must give two jobs in file order with the indexes 1 and 2, the label
-`table job 1 ('a.md')`, the input patterns as written, judged paths, and the file's folder as both base directory and
-trusted configuration folder. This scenario is tested by `ConfigurationSubsystem_FromConfigFile_TablesBecomeJudgedJobs`.
+`table job 1 ('a.md')`, the input patterns as written, judged paths, and the file's folder as base directory. This
+scenario is tested by `ConfigurationSubsystem_FromConfigFile_TablesBecomeJudgedJobs`.
 
 **ConfigurationSubsystem_FromConfigFile_Precedence_OverridesThenTableThenDefaults**: Defaults setting
 `format: table`, `section: Defaults` and `sort: alpha`, a table setting `section: Table` and `format: bullets`, and
@@ -43,8 +43,8 @@ alphabetical sort (defaults) and the `Definition` header (built-in default). Thi
 
 **ConfigurationSubsystem_FromConfigFile_RootKeyAndTrustedRoot_SetBaseDirectory**: A `root: ../shared` key must become
 the base directory of the table jobs (the normalized `shared` folder, with the key's text kept as
-`BaseDirectoryText`); a trusted root folder passed by the caller must replace it as base directory and base text,
-while the trusted configuration folder of both jobs stays the file's folder. This scenario is tested by
+`BaseDirectoryText`); a trusted root folder passed by the caller must replace it as base directory and base text.
+This scenario is tested by
 `ConfigurationSubsystem_FromConfigFile_RootKeyAndTrustedRoot_SetBaseDirectory`.
 
 **ConfigurationSubsystem_FromConfigFile_NoTables_CallerBuildsRelocatedJob**: A configuration file with `format: table`

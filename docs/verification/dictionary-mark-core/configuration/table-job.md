@@ -58,9 +58,6 @@ change neither the layer's `ColumnWidths` nor the job's `Options.ColumnWidths`. 
 widths must be equal and have the same hash code, while layers with different or missing widths must not be equal.
 This scenario is tested by `FormattingSettings_Equals_SameColumnWidthsContent_AreEqual`.
 
-**TableJob_Create_ConfigDirectory_IsKept**: The trusted configuration folder passed to `Create` must be kept as
-`ConfigDirectory`. This scenario is tested by `TableJob_Create_ConfigDirectory_IsKept`.
-
 **TableJob_Create_InputList_IsCopied**: Adding a pattern to the caller's list after `Create` must not change the job's
 input patterns. This scenario is tested by `TableJob_Create_InputList_IsCopied`.
 
