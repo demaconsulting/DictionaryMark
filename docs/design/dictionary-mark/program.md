@@ -86,8 +86,9 @@ the detail (for example the file-access modes) is in the help topics.
 **RunToolLogic** *(private)*: If `context.Jobs` is non-empty (from `--input` patterns or
 configuration-file tables), calls the library's `DictionaryGenerator.Generate(context.Jobs,
 context.FileAccess)` (static method; no instance is created) and passes the returned
-`GenerationResult` to `ReportGeneration`. Otherwise writes a hint directing the user to `--input`
-and `--help`.
+`GenerationResult` to `ReportGeneration`. Otherwise writes the two-line usage hint
+`No input files specified. Use --input (-i) to specify input YAML files.` and
+`Run with --help for usage information.` with `context.WriteLine`; the hint is not an error, so the exit code stays 0.
 
 - *Parameters*: `Context context` — provides the jobs, the file-access policy and the output channels.
 - *Returns*: `void`.

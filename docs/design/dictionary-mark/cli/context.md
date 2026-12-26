@@ -117,9 +117,10 @@ from `--file-access` and `--allow-root`; default
    returns exactly the `AllowAll` instance for no options and for `--file-access any`, and a different policy for
    `roots`, `no-symlinks`, `roots,no-symlinks` and `--allow-root` (which implies `roots`), so this is the precise
    test for "anything other than `any`", with no second parse of the mode. The paths typed on the command line
-   (`--config`, `--root`, `--input`, `--output`, `--log`, `--results`) are trusted and are expanded in every mode;
-   only the file is checked. The file is checked even when `--root` is given. The load also resolves its `root`
-   key as text only.
+   are trusted, and `${VAR}` references in `--config`, `--root`, `--input` and `--output` are expanded in every mode
+   (by the `PathResolver` calls above and by the library's job resolution); `--log` and `--results` paths are used
+   as typed, without expansion. Only the file's content is checked. The file is checked even when `--root` is given.
+   The load also resolves its `root` key as text only.
 6. Select the effective root: `--root`, else the configuration file's `RootDirectory`; and its text
    before normalization: `--root`, else the configuration file's `RootText`.
 7. Build the jobs (private `BuildJobs`). When the configuration file has tables, `--input` or
@@ -147,21 +148,8 @@ from `--file-access` and `--allow-root`; default
 - *Postconditions*: Returns a fully initialized `Context`; all parsed properties are set; every
   job has been created and validated; log file is open if `--log` was specified.
 
-Throws `ArgumentException` when an argument is unknown, invalid, repeated or missing its value,
-when `--input`/`--output` is combined with configuration tables, or when a column-width count does
-not match the table. Throws `InvalidOperationException` when the `--root` directory is invalid or
-missing, the `--root` or `--config` path is malformed (reported by `PathResolver` as
-`Invalid --root option '...': ...` or `Invalid config file path '...': ...`), the configuration
-file is invalid, or the folder of the log file cannot be created or the file cannot be opened
-(`Failed to open log file '{path}': {detail}`).
-
-Argument errors are created without a parameter name, so their messages are exactly the text shown
-to the user, with no `(Parameter 'args')` suffix. A value option (for example `--log`, `--output`,
-or `--section`) never takes one of the tool's own option names as its value: the private
-`GetRequiredStringArgument` checks the next token against the exact list of known options
-(`KnownOptions`) and reports it as a missing value (`{option} requires {description}`), so
-`--log --silent` is an error rather than a log file named `--silent`. Any other value, including
-one that starts with `-`, is accepted.
+The exceptions `Create` throws, and the order in which it checks for them, are described under *Error Handling*
+below.
 
 **ParseColumnWidths** (private, in `ArgumentParser`): splits the `--column-widths` value on `,`,
 trims each item, and parses it with `NumberStyles.None` and the invariant culture, which rejects
@@ -231,16 +219,47 @@ in either order. Anything else throws `ArgumentException("'{text}' is not a valu
 is not the working directory or inside it (`IsSameOrUnder`, a lexical comparison under the platform's
 case rule), without duplicates. An input whose path cannot be read is skipped.
 
-- Construction errors: `Create` throws `ArgumentException` when an argument is unrecognized,
-  invalid, repeated or missing its required value, when `--input`/`--output` is combined with
-  configuration tables, when a column-width count does not match the table, or when the
-  file-access options are invalid; throws
-  `InvalidOperationException` when the `--root` directory is invalid or missing, the configuration
-  file is invalid, or the log file cannot be opened. `Program.Main` is expected to catch both
-  types. All of these stop the run before any job runs.
-- Runtime errors: `WriteError` does not throw; it records the error message and sets
-  `_hasErrors = true` so that `ExitCode` returns 1. No exception is raised at the point of the
-  error.
+#### Error Handling
+
+`Context` has two kinds of errors: construction errors, which `Create` throws before any job runs, and runtime
+errors, which the caller reports through `WriteError` after the `Context` exists.
+
+**Construction errors** are thrown by `Create` and are not handled locally; they propagate to `Program.Main`, which
+writes them to stderr as `Error: {message}` and returns exit code 1. `Create` detects them in this order, and stops
+at the first one:
+
+1. **Argument errors** (`ArgumentException`), found by `ArgumentParser`: an unknown argument; a value option without
+   its value; an invalid value (`--format`, `--sort`, `--kind`, `--depth`, `--column-widths`); a repeated `--config`
+   or `--root`; or an empty `--root`.
+2. **Root and configuration-path errors** (`InvalidOperationException`), found by `PathResolver`: a `--root` folder
+   that is malformed or does not exist (`Invalid --root option '...': ...`), or a malformed `--config` path
+   (`Invalid config file path '...': ...`).
+3. **File-access option errors** (`ArgumentException`), found by `ReadFileAccess`: an unknown `--file-access` mode,
+   `--allow-root` combined with `any` or `no-symlinks`, or an `--allow-root` folder that does not exist. They are
+   found before the configuration file or any input is read.
+4. **Configuration-file errors** (`InvalidOperationException`), found by `ConfigFile.Load`: a missing or unreadable
+   file, invalid YAML, a wrongly structured file, an unknown, misplaced or invalid key, or a `${VAR}` reference that a
+   restrictive mode refuses. The message names the file and the key, and the table job for a table key (see
+   *ConfigFile Design*).
+5. **Job errors** (`ArgumentException`), found by `BuildJobs` and `TableJob`: `--input` or `--output` combined with
+   configuration tables (the message names the file), or a column-width count that does not match the table.
+6. **Log-file errors** (`InvalidOperationException`), found by `OpenLogFile`: a log folder that cannot be created or
+   a log file that cannot be opened (`Failed to open log file '{path}': {detail}`).
+
+Argument errors are created without a parameter name, so their messages are exactly the text shown to the user, with
+no `(Parameter 'args')` suffix. A value option (for example `--log`, `--output`, or `--section`) never takes one of
+the tool's own option names as its value: the private `GetRequiredStringArgument` checks the next token against the
+exact list of known options (`KnownOptions`) and reports it as a missing value (`{option} requires {description}`),
+so `--log --silent` is an error rather than a log file named `--silent`. Any other value, including one that starts
+with `-`, is accepted.
+
+Because every construction error is thrown before `Create` returns, `--silent` and `--log` have not taken effect: a
+construction error is always written to stderr, even with `--silent`, and is never written to the `--log` file.
+
+**Runtime errors** are reported after construction. `WriteError` does not throw: it sets `_hasErrors = true`, so that
+`ExitCode` returns 1, and writes the message to stderr (unless `Silent`) and to the log file (when one is open).
+`WriteLine` and `WriteError` therefore honor `--silent` and `--log` for every error found after construction, such as
+a failed job or a results file that cannot be written. No exception is raised at the point of the error.
 
 #### Dependencies
 

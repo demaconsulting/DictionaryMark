@@ -112,7 +112,8 @@ command-line `FormattingSettings` layer. `Context.Create` then:
    which also resolves the file's `root` key against the file's directory as text only. The load is told to refuse
    `${VAR}` references in the file's `root`, `input` and `output` whenever the policy is not the allow-all policy (any
    mode but `any`, including the mode `--allow-root` implies), because the file's content is untrusted and must not
-   read the process environment; command-line paths are expanded in every mode.
+   read the process environment; the `--config`, `--root`, `--input` and `--output` values typed on the command line
+   are expanded in every mode, and `--log` and `--results` are used as typed.
 3. Selects the effective root: `--root`, else the configuration `root`, else none.
 4. Builds the jobs. With configuration tables, `TableJob.FromConfigFile(config, commandLine, commandLineRoot)` makes
    one judged job per table, with formatting layers command line, job and configuration defaults, and base directory

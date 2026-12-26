@@ -7,13 +7,17 @@ This document describes the integration and usage design for the `ApiMark` OTS s
 ApiMark (`DemaConsulting.ApiMark.MSBuild`) is chosen to give the DictionaryMarkCore library a Markdown reference of
 its public API, generated from the compiled assembly and its XML documentation comments. The reference is gradually
 disclosed (an `api.md` index, then one page per namespace, then one page per type and member), so library callers and
-coding agents can read the API without the source code. ApiMark also enforces that every public member is documented,
-so the reference cannot silently develop gaps. It never ships in the library itself; its output is the reference.
+coding agents can read the API without the source code. It never ships in the library itself; its output is the
+reference.
+
+The completeness of the reference does not rest on ApiMark. The library builds with `GenerateDocumentationFile` and
+`TreatWarningsAsErrors`, so the compiler's missing-documentation warning CS1591 is an error: a public member without
+XML documentation fails the compilation on every build, before ApiMark runs.
 
 ### Features Used
 
 - Generation of the API reference after each build from the assembly and its XML documentation file
-- Enforcement of XML documentation on every public member (`ApiMarkEnforceDocs` with error severity)
+- Generation of pages for the public API only: no page for an internal type
 - A landing text for `api.md` read from a file (`ApiMarkLibraryDescriptionFile`)
 - Per-namespace descriptions read from files (`ApiMarkNamespaceDocs` items)
 - Packing of the generated reference into the NuGet package (`ApiMarkPackDocs`)
@@ -28,8 +32,10 @@ library project sets `GenerateDocumentationFile`, which ApiMark needs, and these
 - `ApiMarkOutputDir` = `$(MSBuildProjectDirectory)/generated/api`, so the reference is written to
   `src/DemaConsulting.DictionaryMark.Core/generated/api/`; the folder is git-ignored and excluded from linting and
   review, and is regenerated on every build.
-- `ApiMarkEnforceDocs` = `Public` and `ApiMarkEnforceDocsSeverity` = `Error`, so a public member without an XML
-  documentation summary fails the build (the build treats warnings as errors as well).
+- `ApiMarkEnforceDocs` = `Public` and `ApiMarkEnforceDocsSeverity` = `Error` are configured as well. This ApiMark
+  check is not claimed as verified OTS behavior and no requirement relies on it: CI never builds an undocumented
+  public member, so its failure path is not exercised. Documentation completeness is gated by CS1591 under
+  `GenerateDocumentationFile` and `TreatWarningsAsErrors`, as described under *Purpose*.
 - `ApiMarkLibraryDescriptionFile` = `api-overview.md`, the landing text of `api.md`: the purpose of the library, its
   main scenarios as code snippets that must keep compiling, the error model, side effects and thread safety. A file is
   used rather than an inline description, which ApiMark limits in length.
@@ -44,9 +50,10 @@ generate the reference. The output folder can be redirected for a review with
 `-p:ApiMarkOutputDir=<folder>` on the build command line.
 
 ApiMark has no self-validation suite, so its OTS evidence is produced by FileAssert in CI: after the build step, the
-build job runs `dotnet fileassert --results artifacts/fileassert-apimark-{os}.trx apimark`, whose test
+build job runs `dotnet fileassert --results artifacts/fileassert-apimark-{os}.trx apimark`, which runs two tests.
 `ApiMark_GeneratesApiReference` asserts that `api.md` exists and names the four namespaces, that each namespace page
-exists, that the `DictionaryGenerator` page documents `GenerateJob`, that at least 130 pages were generated, and that
-no page exists for the internal types `GlobMatcher`, `FileReferenceResolver`, `FileAccessRequest` and `RealPath`. The
-build job also captures the version of the package (`apimark-msbuild`) with VersionMark. The package version is
-managed by Dependabot like the other NuGet references.
+exists, that the `DictionaryGenerator` page documents `GenerateJob`, and that at least 130 pages were generated.
+`ApiMark_DocumentsOnlyPublicApi` asserts that the `Paths` namespace page exists (so the check cannot pass on an empty
+folder) and that no page exists for the internal types `GlobMatcher`, `FileReferenceResolver`, `FileAccessRequest` and
+`RealPath`. The build job also captures the version of the package (`apimark-msbuild`) with VersionMark. The package
+version is managed by Dependabot like the other NuGet references.

@@ -57,3 +57,10 @@ The shipped third-party packages carry reviewed concluded licenses in the SBOMs:
 review with a `SbomMarkConclude` item (package, reviewed version range, declared license, concluded license,
 and reason), so a changed license or a version outside the reviewed range (the next major version, or the
 next minor version for 0.x packages) surfaces as a build warning until it is reviewed again.
+
+The two SbomMark features that the project relies on are separate OTS requirements, each with its own evidence.
+Embedding both SBOM formats in the package (`DictionaryMark-OTS-SbomMark`) is evidenced by the self-test
+`SbomMarkTool_GenerateBothFormats` and by the FileAssert test `SbomMark_PackageSboms` on the package that CI built.
+Verifying the package against its SBOMs (`DictionaryMark-OTS-SbomMark-Verify`) is evidenced by the self-test
+`SbomMarkTool_VerifyPackage`; the `sbommark verify` and `sbommark check` steps of the build job apply the same feature
+to every package CI builds and fail the build on any finding.
