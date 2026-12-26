@@ -17,6 +17,9 @@ package DictionaryMarkCore_TableJob {
     // TableJob merges formatting layers and produces the Markdown options used by the formatter
     dependency TableJob to DictionaryMarkCore_ConfigurationSubsystem::FormattingSettings;
     dependency TableJob to DictionaryMarkCore_DictionarySubsystem::MarkdownOptions;
+    dependency TableJob to DictionaryMarkCore_DictionarySubsystem::OutputFormat;
+    dependency TableJob to DictionaryMarkCore_DictionarySubsystem::SortOrder;
+    dependency TableJob to DictionaryMarkCore_DictionarySubsystem::InputKind;
 
     // TableJob.FromConfigFile makes one job per table of a loaded configuration file
     dependency TableJob to ConfigFile;

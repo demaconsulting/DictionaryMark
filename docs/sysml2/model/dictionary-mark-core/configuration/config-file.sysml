@@ -19,4 +19,9 @@ package DictionaryMarkCore_ConfigFile {
     dependency ConfigFile to DictionaryMarkCore_ConfigurationSubsystem::ConfigTable;
     dependency ConfigFile to OtsDependencies::YamlDotNet;
     dependency ConfigFile to PathResolver;
+
+    // ConfigFile parses the format, sort and kind keys into the Dictionary subsystem's formatting enums
+    dependency ConfigFile to DictionaryMarkCore_DictionarySubsystem::OutputFormat;
+    dependency ConfigFile to DictionaryMarkCore_DictionarySubsystem::SortOrder;
+    dependency ConfigFile to DictionaryMarkCore_DictionarySubsystem::InputKind;
 }
