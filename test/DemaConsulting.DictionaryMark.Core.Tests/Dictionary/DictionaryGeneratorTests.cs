@@ -1688,11 +1688,10 @@ public class DictionaryGeneratorTests
         // Act
         var result = DictionaryGenerator.GenerateJob(job, TestScopes.Any);
 
-        // Assert: the conflict names both files as written and no full path
+        // Assert: the conflict names both files as written (unquoted, sources in ordinal order) and no full path
         var error = Assert.Single(result.Errors);
         Assert.Equal(GenerationErrorKind.Conflict, error.Kind);
-        Assert.Contains("'terms.yaml'", error.Message);
-        Assert.Contains("'Terms.yaml'", error.Message);
+        Assert.Equal("Conflict: term 'Alpha' differs in definition between Terms.yaml and terms.yaml.", error.Message);
         Assert.DoesNotContain(tmpDir.DirectoryPath, error.Message);
     }
 }
