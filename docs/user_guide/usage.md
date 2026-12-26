@@ -566,6 +566,16 @@ file and an interrupted run leaves the old file in place.
 - Missing folders of an output are created. In the contained modes the folders are created from an allowed folder with
   held handles, so a link swapped in before the write is caught.
 
+**Known limit in WSL.** An output in a Windows folder that WSL shows under `/mnt` (the DrvFs file system) cannot be
+written atomically there. In the default `any` mode the write fails with the reason `it changed while it was being
+checked`, and the exit code is 1, although the output file may already hold the new Markdown: a `--output` file gives
+`Failed to write output file '...': The file '...' cannot be used: it changed while it was being checked.`, and a table
+of a configuration file gives `file-access-denied: ... it changed while it was being checked.` The contained modes
+refuse `/mnt` folders before writing (see *Contained Modes and File Systems*). Do not rely on such a file: write the
+outputs to a Linux folder, such as one below your home folder, and copy them to `/mnt` afterwards. Inputs under `/mnt`
+are read normally in the `any` mode, and `--log` and `--results` files, which are not written atomically, are not
+affected.
+
 ### Environment Variables in the Configuration File
 
 Because the content of the configuration file is untrusted, a `${VAR}` environment-variable reference in its `root`

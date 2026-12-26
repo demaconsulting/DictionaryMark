@@ -128,5 +128,11 @@ file and renamed over the old one, so a reader never sees a partial file, and
 a link at the output path is replaced, never written through. On Linux and
 macOS the new file keeps the permissions of the old one.
 
+In WSL, an output in a Windows folder under /mnt (the DrvFs file system)
+fails with `it changed while it was being checked` and exit code 1, although
+the file may already hold the new Markdown. Do not rely on that file: write
+the output to a Linux folder, such as one below your home folder, and copy it
+to /mnt afterwards.
+
 Relative paths are taken from the current folder, or from the root folder
 (more in [[configuration]]).

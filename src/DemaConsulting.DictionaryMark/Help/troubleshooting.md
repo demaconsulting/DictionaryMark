@@ -92,6 +92,10 @@ exits 1.
   FAT, exFAT, HFS+, FUSE, or a WSL /mnt drive. Move the files to a local disk,
   a bind-mounted volume, or a tmpfs, or use --file-access any for a
   configuration file you trust (more in [[file-access]]).
+- `it changed while it was being checked` for an output in WSL: the output is
+  in a Windows folder under /mnt, where the atomic write of an output fails
+  even when the file was written. Write the output to a Linux folder and copy
+  it (more in [[output-formats]]).
 
 ## Other symptoms
 
