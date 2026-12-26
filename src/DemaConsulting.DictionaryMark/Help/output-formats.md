@@ -89,7 +89,13 @@ also the level of the --validate report.
 Repeat --input, or use a glob pattern, to merge several files into one list or
 table; quote the pattern so that the shell does not expand it. A pattern that
 matches no file, a missing file, and an undefined `${VAR}` in a path are
-errors. `..` is allowed before the first wildcard.
+errors.
+
+In a pattern, `*` matches any characters in one name, `**` (a whole segment)
+any number of folders, `?` one character, and `[abc]`, `[a-z]`, or `[!a]` one
+character of a set. Braces and a leading `!` have no special meaning, and
+letter case is ignored. `..` is allowed before the first wildcard, but not
+after it.
 
 ## Order
 
@@ -111,7 +117,10 @@ are scaled to about 100 in total, with at least 3 per column, so 25,75 gives
 
 Without --output, the Markdown is printed after the banner of the tool.
 --output writes only the Markdown to the file, replacing it, and creates
-missing folders (example: [[#to-file]]).
+missing folders (example: [[#to-file]]). The file is written to a temporary
+file and renamed over the old one, so a reader never sees a partial file, and
+a link at the output path is replaced, never written through. On Linux and
+macOS the new file keeps the permissions of the old one.
 
 Relative paths are taken from the current folder, or from the root folder
 (more in [[configuration]]).

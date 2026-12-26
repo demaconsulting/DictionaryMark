@@ -50,8 +50,8 @@ DictionaryMark is built with the following open-source projects:
 
 - [.NET](https://dotnet.microsoft.com/): Cross-platform framework for building applications
 - [YamlDotNet](https://github.com/aaubry/YamlDotNet): YAML parsing library for .NET
-- [Microsoft.Extensions.FileSystemGlobbing](https://www.nuget.org/packages/Microsoft.Extensions.FileSystemGlobbing):
-  Glob pattern matching for file system paths
+- [DemaConsulting.FileScope](https://github.com/demaconsulting/FileScope): Safe file and path access, glob pattern
+  matching and atomic file writes for .NET tools
 - [DemaConsulting.TestResults](https://github.com/demaconsulting/TestResults): TRX and JUnit XML test results library
 - [DemaConsulting.HelpCards](https://www.nuget.org/packages/DemaConsulting.HelpCards): Built-in help topics with
   runnable examples, search, and JSON output

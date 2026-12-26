@@ -72,21 +72,27 @@ repository. To keep the tables inside the current folder:
 
 Each mode says which files the tables may read and write:
 
-- any: The default. Every regular local file.
-- roots: Only files inside the allowed folders.
-- no-symlinks: No file reached through a symbolic link or junction.
-- roots,no-symlinks: Both rules, in either order.
+- any: The default. Every regular local file; links are followed.
+- roots: Only files inside the allowed folders. A link is followed only when
+  it stays inside them.
+- no-symlinks: Only files inside the allowed folders, and none reached through
+  a symbolic link or junction.
+- roots,no-symlinks: The same as no-symlinks, in either order.
+
+Every mode but any is a contained mode.
 
 ## Options
 
 Choose the mode with --file-access MODE, in any letter case; when it is
 repeated, the last value wins. Name an allowed folder with --allow-root DIR,
-which may be repeated, implies roots, and must exist; a relative folder is
-taken from the current folder. With roots and no --allow-root, the current
-folder and the folder of the configuration file are allowed.
+which may be repeated and must exist; a relative folder is taken from the
+current folder. --allow-root alone implies roots, and with no-symlinks it
+names the folders of that mode. Without --allow-root, the current folder and
+the folder of the configuration file are allowed.
 
---allow-root with any or no-symlinks is an error. These mistakes are reported
-before any input is read and are always printed.
+--allow-root with any is an error (example: [[#any-with-root]]), and so is a
+network folder. These mistakes are reported before any input is read and are
+always printed.
 
 ## What is judged
 
@@ -100,27 +106,48 @@ any command-line path when --root is given.
 
 ## Denied files
 
-A denied input or output fails its table with `file-access-denied` and writes
-nothing; the other tables still run, and the exit code is 1. A file without a
-wildcard is judged before it is looked up, so it is refused whether or not it
-exists (example: [[#denied]]).
+A denied input or output fails its table with `file-access-denied` and a
+reason, such as `it is outside the allowed folders`, and writes nothing; the
+other tables still run, and the exit code is 1. A file without a wildcard is
+judged before it is looked up, so it is refused whether or not it exists
+(example: [[#denied]]). A glob pattern that starts outside the allowed folders
+is refused before anything outside is listed.
+
+## Contained modes
+
+The contained modes also refuse a file with more than one hard link, a file on
+another mounted file system inside an allowed folder, and on Windows a short
+(8.3) name such as TERMS~1. They need a file system known to be local: NTFS
+or ReFS on Windows, APFS on macOS, and ext4, XFS, Btrfs, F2FS, ZFS, or tmpfs
+on Linux. A network share, the overlay file system of most containers, FAT,
+exFAT, HFS+, FUSE, and the WSL /mnt drives are refused, and an allowed folder
+on one is an error before any input is read. Place the files on a local disk,
+a bind-mounted volume, or a tmpfs, or use --file-access any for a file you
+trust.
+
+They also need Windows, or Linux or macOS on x64 or Arm64.
 
 ## Always refused
 
 In every mode, including any, the tables may not use network paths, device
 paths, alternate data streams, control characters, or anything but a regular
-file, and an input may not be larger than 16 MiB.
+file, and an input may not be larger than 16 MiB. Everywhere, also on the
+command line, a drive-relative path such as `C:docs` and a root-relative path
+such as `\docs` are refused.
 
 ## Links and environment variables
 
-no-symlinks trusts the folder of the configuration file and the folders above
-it, and refuses a link below it.
+no-symlinks trusts the allowed folders and the folders above them, and refuses
+a link below them. A link to a folder met by `**` is entered in any, in roots
+only when it stays inside, and refused in no-symlinks. Each folder is visited
+once, so a link loop does not repeat.
 
 Every mode except any refuses `${VAR}` in the root, input, and output of the
 file, so that the file cannot read the environment of the process.
 
-## Known limits
+## Outputs
 
-A hard link is not detected, the check of an output is not safe against a link
-swapped in before the write, and a glob pattern can reveal the names of files
-outside the allowed folders, though never their content.
+Every output is written to a temporary file and renamed over the old one, so a
+reader never sees a partial file. A link at the output path is replaced, never
+written through. On Linux and macOS the new file keeps the permissions of the
+old one.

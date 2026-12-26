@@ -164,13 +164,29 @@ Merge entries from multiple YAML files:
 dictionarymark --input terms/*.yaml --input extra/more-terms.yaml --output docs/glossary.md
 ```
 
-Input patterns may use `..` segments before the first wildcard (for example `../shared/*.yaml`), and
-may contain `${VAR}` environment variables (in a configuration file only when no restrictive file-access
-mode is in effect; see *File Access*). A pattern that matches no file, a
-literal file that does not exist and an undefined variable are all errors. For the tables of a
-configuration file, a literal input (one without wildcards) is not looked up in advance: it is read
-through the file-access checks (see *File Access*), which report a file that does not exist as
-`Input file '...' was not found.` once the file-access mode allows its path.
+An input pattern may use these wildcards:
+
+| Wildcard | Matches |
+| :--- | :--- |
+| `*` | Any run of characters, including none, inside one file or folder name |
+| `**` | Any number of folders, including none; it must be a whole segment, as in `docs/**/*.yaml` |
+| `?` | Exactly one character |
+| `[abc]`, `[a-z]` | One character of the set or the range |
+| `[!a]` | One character that is not in the set or the range |
+
+Matching ignores letter case. Braces (`{a,b}`) have no special meaning and match themselves, and so does a
+leading `!` (it never excludes files). A `..` segment may appear before the first wildcard (for example
+`../shared/*.yaml`), but not after it. A pattern that breaks these rules, such as `a**b.yaml` or
+`*/../terms.yaml`, is reported as `Invalid input pattern: ...` with the reason. A pattern without any
+wildcard names one file.
+
+Patterns may contain `${VAR}` environment variables (in a configuration file only when no restrictive
+file-access mode is in effect; see *File Access*). A pattern that matches no file
+(`Input pattern '...' matched no files.`), a literal file that does not exist
+(`Input file '...' was not found.`, also when its folder is missing) and an undefined variable are all
+errors. A literal input is not looked up in advance: it is opened when it is read, and for the tables of a
+configuration file it is first judged by the file-access mode (see *File Access*), which reports a file that
+does not exist only once the mode allows its path.
 
 The same term in several files is fine when the entries are identical. Entries that differ in
 `definition`, `pos`, `variants` or `visible` conflict. DictionaryMark does not check approved terms
@@ -298,7 +314,8 @@ a bullet list.
   file's directory, so the file works from any working directory. A root directory changes this; see
   *Root Directory*.
 - `..` segments are allowed anywhere before the first wildcard, for example `../shared/*.yaml` or
-  `sub/../../shared/*.yaml`.
+  `sub/../../shared/*.yaml`; a `..` after a wildcard is an error. The wildcards are described in
+  *Multiple Input Files*.
 - `${VAR}` environment variables are expanded in the `--config`, `--root`, `--input` and `--output` values on the
   command line, in every file-access mode. The `--log` and `--results` paths are used as typed, without expansion. In
   the configuration file's own `root`, `input` and `output` they are expanded only in the default and `any` modes; any
@@ -306,7 +323,7 @@ a bullet list.
 - A pattern that matches no file is an error for that job, and so is a literal input that does not
   exist (reported by the file-access checks; see *File Access*).
 - Missing parent directories of every output file are created (also for `--output` on the command
-  line).
+  line), and every output is written atomically (see *Output Files* under *File Access*).
 
 ### Job Failures
 
@@ -368,35 +385,37 @@ The trust boundary is the command line. Everything you type there is trusted, in
 content of the configuration file is not trusted, because it may come from a source you do not fully trust, for example
 a pull request or a shared repository. Everything that content names, or moves, reaches the disk only through the
 file-access checks: DictionaryMark judges every input and output its tables name by a file-access mode, and its `root:`
-key only moves where relative paths point (it never grants access, and the allowed folders never come from it). The one
-accepted exception is listing the folders of a wildcard pattern, which happens only after the pattern has passed the
-rules that refuse network paths. The paths you name on the command line yourself (`--config`, `--input`, `--output`,
-`--log` and `--results`) are trusted and not judged, with one exception: when you give no `--root` and the
-configuration file has a `root:` key (and no `tables`), a relative `--input` pattern or `--output` path is moved by that
-untrusted key, so it is judged exactly like a table input or output. Absolute `--input` and `--output` paths, relative
-`--input` and `--output` paths when `--root` is given or when the configuration file has no `root:` key, and
-`--config`, `--log` and `--results` stay trusted. Giving `--root` never makes the configuration file's own paths
-trusted: the inputs and outputs of its tables are judged by the file-access mode in every case, also when `--root`
-supplies their base directory.
+key only moves where relative paths point (it never grants access, and the allowed folders never come from it). Under
+`any`, the folders of a wildcard pattern are listed once the pattern has passed the rules that refuse network paths;
+under the other modes, listing starts only inside the allowed folders. The paths you name on the command line yourself
+(`--config`, `--input`, `--output`, `--log` and `--results`) are trusted and not judged, with one exception: when you
+give no `--root` and the configuration file has a `root:` key (and no `tables`), a relative `--input` pattern or
+`--output` path is moved by that untrusted key, so it is judged exactly like a table input or output. Absolute
+`--input` and `--output` paths, relative `--input` and `--output` paths when `--root` is given or when the
+configuration file has no `root:` key, and `--config`, `--log` and `--results` stay trusted. Giving `--root` never
+makes the configuration file's own paths trusted: the inputs and outputs of its tables are judged by the file-access
+mode in every case, also when `--root` supplies their base directory.
 
 | Mode | What configuration tables, and the relative command-line paths a `root:` key moves, may read and write |
 | :--- | :--- |
-| `any` (default) | Every regular local file, as Pandoc does |
-| `roots` | Only files inside the allowed folders |
-| `no-symlinks` | Only files not reached through a symbolic link or junction |
-| `roots,no-symlinks` | Both rules |
+| `any` (default) | Every regular local file, as Pandoc does; links are followed wherever they lead |
+| `roots` | Only files inside the allowed folders; a link is followed only when it stays inside them |
+| `no-symlinks` | Only files inside the allowed folders, and none reached through a symbolic link or junction |
+| `roots,no-symlinks` | The same as `no-symlinks` |
 
-Choose the mode with `--file-access <mode>` (case-insensitive; the two rules may be given in either order; if the
-option is repeated, the last value wins). Name the allowed folders with `--allow-root <dir>` (repeatable; a relative
-folder is taken from the working directory). `--allow-root` alone implies `roots`. With `roots` and no `--allow-root`,
-the allowed folders are the working directory and the configuration file's folder.
+Every mode except `any` is a *contained mode*: it confines the tables to the allowed folders. Choose the mode with
+`--file-access <mode>` (case-insensitive; the two rules may be given in either order; if the option is repeated, the
+last value wins). Name the allowed folders with `--allow-root <dir>` (repeatable; a relative folder is taken from the
+working directory). `--allow-root` alone implies `roots`, and together with `no-symlinks` it names the folders that
+mode allows (the same as `roots,no-symlinks`). Without `--allow-root`, the allowed folders of a contained mode are the
+working directory and, when it is outside the working directory, the configuration file's folder.
 
 ```bash
 # Confine the tables of a configuration file to the repository folder
 dictionarymark --config docs/glossary/dictionarymark.yaml --allow-root .
 
-# The same, and refuse every symbolic link or junction
-dictionarymark --config docs/glossary/dictionarymark.yaml --allow-root . --file-access roots,no-symlinks
+# The same, and refuse every symbolic link or junction below that folder (--file-access roots,no-symlinks is the same)
+dictionarymark --config docs/glossary/dictionarymark.yaml --allow-root . --file-access no-symlinks
 
 # A config file with only a root: key (no tables) moves a relative --input/--output, so they are judged as well;
 # this is denied when the root: key points outside the --allow-root folder
@@ -411,44 +430,131 @@ How the files are judged:
 - Every input is judged, including every match of a glob pattern. A match outside the allowed folders fails the
   table; it is never skipped. A literal input (one without wildcards) is judged before it is looked up, so a file
   outside the allowed folders is refused whether or not it exists.
-- The decision is about the file that was actually opened (its real path), and the bytes that were judged are the
-  bytes that are parsed, so a link swapped in by another process cannot slip past the check.
+- A glob pattern that starts outside the allowed folders (for example `../other/*.yaml`) is refused before anything
+  outside is listed, so no file name outside the allowed folders is revealed. A folder link met while matching `**` is
+  entered under `any`, entered under `roots` only when its target is inside the allowed folders, and refused under
+  `no-symlinks`; a refused link fails the table. Each folder is visited once, so a link loop does not repeat and a link
+  and its target give one match.
+- The decision is about the file that was actually opened, and the bytes that were judged are the bytes that are
+  parsed. In the contained modes, every folder on the way to an input, a listed folder or an output is opened from an
+  allowed folder and held open, so a link swapped in by another process cannot slip past the check.
 - Every output is judged before anything is written, so a refused output creates neither the file nor any folder.
-  An output that does not exist yet is judged by the real location of its deepest existing folder. An existing entry
-  at the output path that cannot be opened (for example a dangling link) is refused, and so is an output below a
-  dangling folder link.
-- The `no-symlinks` rule trusts the configuration file's folder and the folders above it; a link below it is refused.
+- The `no-symlinks` rule trusts the allowed folders themselves and the folders above them; a link below an allowed
+  folder is refused.
 - `--root` and the configuration `root:` key move the base of relative paths, but never widen the allowed folders. The
   allowed folders are the same for a table and for a relative command-line path that a `root:` key moves.
 - A denial of a relative command-line path that a `root:` key moves is reported as `Error: file-access-denied: ...`
   (without a table job label), the run writes nothing and the exit code is non-zero.
 
 Under every mode, including the default `any`, these are refused for configuration tables: network paths
-(`\\server\share` and `//host`), device paths (and on Windows reserved names such as `NUL`, `CON` or `COM1` in any part
-of the path), a colon anywhere except in a Windows drive (an alternate data stream; on Linux and macOS a folder name
-with `:` too), control characters, anything that is not a regular file (a folder, a device, a named pipe), and on
-Windows a local path that leads to a network share through a link. Each input is read up to 16 MiB; a larger file is an
-error.
+(`\\server\share` and `//host`), device paths (and on Windows reserved names such as `NUL`, `CON`, `COM0` to `COM9` or
+`LPT0` to `LPT9` in any part of the path), a colon anywhere except in a Windows drive (an alternate data stream; on
+Linux and macOS a folder name with `:` too), control characters, anything that is not a regular file (a folder, a
+device, a named pipe), and under `any` a local path that leads to a network share through a link. Each judged input is
+read up to 16 MiB; a larger file is an error.
 
-A table whose input or output the file-access mode denies fails with `file-access-denied`:
+Everywhere, also for the `--input`, `--output`, `--config` and `--root` values on the command line, a device path and,
+on Windows, a drive-relative path (`C:docs`) or a root-relative path (`\docs`) are refused, because their meaning
+depends on the current folder of each drive: write `C:\docs` or a relative path instead. A named pipe or a device given
+as `--input` is refused as not a regular file instead of being read.
+
+A table whose input or output the file-access mode denies fails with `file-access-denied`, followed by the reason:
 
 ```text
-Error: table job 2 ('../out/table.md'): file-access-denied: The file '../out/table.md' was denied by the
-file-access policy 'roots'. Allow the file in the file-access policy, or reference a file it allows.
+Error: table job 2 ('../out/table.md'): file-access-denied: The file '../out/table.md' was denied by the file-access
+settings: it is outside the allowed folders. Allow the file in the file-access settings, or reference a file they allow.
 ```
 
-A table that breaks one of the rules above, or names an input larger than 16 MiB, fails with the ordinary
-`Failed to read file` or `Failed to write output file` error, which names the rule:
+The reason is one of:
+
+- `it is outside the allowed folders`
+- `it is reached through a symbolic link or junction`
+- `it has more than one hard link`
+- `it is not on a file system known to be local`
+- `it is on another mounted file system`
+- `the path uses a short (8.3) name`
+- `it changed while it was being checked`
+- `the access is not allowed`
+
+A glob pattern that starts outside the allowed folders, or a folder link that the mode refuses while matching `**`,
+names the folder relative to the table's base directory, as in `The path '../other' was denied by the file-access
+settings: it is outside the allowed folders.` or `The path 'linked' was denied ...`.
+
+A table that breaks one of the rules that apply under every mode, or names an input larger than 16 MiB, fails with the
+ordinary `Failed to resolve input pattern`, `Failed to read file` or `Failed to write output file` error, which names
+the rule:
 
 ```text
 Error: table job 3 ('//host/share/t.md'): Failed to write output file '//host/share/t.md': The path
-'\\host\share\t.md' is not allowed: network paths are not permitted.
+'//host/share/t.md' is not allowed: network paths are not permitted.
 ```
+
+The other reasons are `the path is empty`, `the path contains a control character`, `device paths are not permitted`,
+`the path contains a colon` and `the path names a device`; a file that is not a regular file or is too large gives
+`The file '...' is not a regular file.` or `The file '...' is larger than the allowed size.`
 
 Either way the table writes nothing, the other tables still run, and the exit code is non-zero.
 
-A mistake in the options (an unknown mode, `--allow-root` with `any` or `no-symlinks`, or an `--allow-root` folder
-that does not exist) is reported before any input is read.
+A mistake in the options is reported before any input is read, always printed, and exits 1:
+
+- An unknown mode: `'root' is not a value of --file-access. Use any (the default), roots, no-symlinks, or
+  roots,no-symlinks.`
+- `--allow-root` with `--file-access any`: `The options --file-access any and --allow-root cannot be used together.`
+- An `--allow-root` folder that does not exist: `The folder 'docs' of --allow-root does not exist.`
+- An `--allow-root` folder that is a network location (`\\server\share` or `//host/share`): `The folder '...' of
+  --allow-root is a network location, and the contained file-access modes allow only folders on a local file system.`
+- An allowed folder, named or default, that is not on a file system known to be local: `The folder '...' of
+  --allow-root is not on a file system known to be local ...` (for a default folder the message says `(a default
+  allowed folder: the working directory or the configuration file's folder)` instead of `of --allow-root`).
+- A contained mode on a platform without race-safe file operations: `This platform lacks the race-safe file operations
+  that --file-access roots needs. Use --file-access any.`
+
+If an allowed folder disappears or changes after the run starts, each table that needs it fails with
+`file-access-denied: The file-access settings cannot be applied: <reason>.`, for example `an allowed folder does not
+exist or is not a folder`.
+
+### Contained Modes and File Systems
+
+The contained modes (`roots`, `no-symlinks`, `roots,no-symlinks`, and `--allow-root`) can keep their promise only where
+the operating system reports links, hard links and changes reliably, so they also refuse:
+
+- **Hard links.** A file with more than one hard link could be a second name of a file outside the allowed folders, so
+  it is denied (`it has more than one hard link`). Under `any`, hard links are read as before.
+- **File systems that are not known to be local.** The local file systems are NTFS and ReFS on a local disk on
+  Windows; APFS on macOS; and ext2, ext3, ext4, XFS, Btrfs, F2FS, ZFS, tmpfs and ramfs on Linux. Everything else is
+  refused, for example a network share (SMB, NFS, CIFS), the overlay file system that is the root file system of most
+  containers, FAT and exFAT (most USB sticks and SD cards), HFS+, a FUSE or macFUSE file system, and the Windows drives
+  that WSL shows under `/mnt`. An allowed folder on such a file system is an option error before any input is read; a
+  file reached on one is denied (`it is not on a file system known to be local`).
+- **Other mounted file systems inside an allowed folder.** A file on a different volume mounted below an allowed folder
+  is denied (`it is on another mounted file system`).
+- **Short (8.3) names on Windows.** A judged path written with a short name segment such as `TERMS~1` is denied
+  (`the path uses a short (8.3) name`), because it can name a folder other than the one it appears to name. Write the
+  long name.
+- **Platforms without race-safe file operations.** The contained modes need Windows, or Linux or macOS on x64 or Arm64
+  (on Linux with `/proc` mounted). Elsewhere they are an option error.
+
+If a contained mode refuses the folders you work in, place the files on a local file system: in a container, make the
+allowed folder a bind-mounted volume or a tmpfs (for example `docker run -v "$PWD:/work" -w /work ...`, then
+`--allow-root /work`) with no other mount inside it. A bind mount is local only when the host folder is on a local
+Linux file system; Docker Desktop on Windows and macOS shares host folders through its virtual machine, so use a named
+volume or a tmpfs there. In WSL, work below your Linux home folder instead of `/mnt/c`, and copy the files from a FAT,
+exFAT or HFS+ drive to a local disk. If you trust the configuration file, run with
+`--file-access any` (or without a file-access option).
+
+### Output Files
+
+Every output, of a table or of `--output`, is written atomically in every mode: the Markdown is written to a temporary
+file next to the output, flushed to storage and renamed over the output in one step, so a reader never sees a partial
+file and an interrupted run leaves the old file in place.
+
+- An output is never written through a link. A symbolic link, junction or hard link at the output path is replaced by
+  a regular file, and the file it pointed to keeps its content. A dangling link at the output path is replaced too.
+- On Linux and macOS the new file keeps the permissions of the file it replaces, except the setuid, setgid and sticky
+  bits, which are cleared; on Windows it gets the access rules it inherits from its folder. In every case it is a new
+  file: it belongs to the user who ran the tool, and other hard links to the old file keep the old content.
+- Missing folders of an output are created. In the contained modes the folders are created from an allowed folder with
+  held handles, so a link swapped in before the write is caught.
 
 ### Environment Variables in the Configuration File
 
@@ -478,25 +584,20 @@ A message about a path that the configuration file names, or that its `root:` ke
 written, never the absolute path on the machine, so a message that is shown to the author of the file does not reveal
 where the checkout, the working directory or the temporary folders are. This covers the `file-access-denied` and the
 read and write errors, `Input file '...' was not found.`, invalid YAML, conflicts between inputs, and failures writing
-an output. A literal input is shown as written (`../other/terms.yaml`); a glob match is shown relative to the table's
-base directory with `/` separators (`../other/terms-b.yaml`), or in full when the pattern itself is an absolute path;
-an output is shown as written. A path that you type on the command line is shown in full, as before. The error text of
-the operating system is not rewritten where it names other folders, for example a missing parent folder of an output.
+an output. A literal input is shown as written (`../other/terms.yaml`); a glob match, and a folder that a glob refuses,
+is shown relative to the table's base directory with `/` separators (`../other/terms-b.yaml`), or in full when the
+pattern itself is an absolute path; an output is shown as written. A path that you type on the command line is shown in
+full, as before. The error text of the operating system is not rewritten where it names other folders, for example a
+missing parent folder of an output.
 
 Known limits:
 
-- A hard link cannot be told apart from the file it links to, so `no-symlinks` does not refuse it.
-- The output check is not race-proof: the write that follows goes by name, so a link swapped in between the check and
-  the write is not caught.
-- A configuration input pattern is checked against the rules that apply under every mode before anything is listed,
-  so a network or URL-like pattern (such as `//host/share/*.yaml`) is refused without contacting the host. Under local
-  folders, glob matching lists the folders of a wildcard pattern before each match is judged, so file names outside the
-  allowed folders can still be learned; no content of such a file is read. Literal inputs are not listed or looked up
-  in advance.
-- The real location of each allowed folder is captured when the run starts; a folder that does not exist then allows
-  nothing, even if a table creates it.
-- An existing output that cannot be opened for reading (for example a write-only file) is refused, and an output that
-  does not exist yet, written with short (8.3) names, is refused under `no-symlinks`.
+- The allowed folders must exist when the run starts; a table cannot create an allowed folder for a later table.
+- The contained modes work only on local file systems and on platforms with race-safe file operations (see
+  *Contained Modes and File Systems*); elsewhere, use `--file-access any` for configuration files you trust.
+- Under `any`, links are followed wherever they lead and the folders of a wildcard pattern are listed wherever the
+  pattern reaches; only the rules that apply under every mode protect it. Use a contained mode for a configuration file
+  you do not fully trust.
 
 Letter case: whether a file is inside an allowed folder is decided by the letter case stored on disk. An
 `--allow-root` folder (or a path in the configuration file) written in another letter case works where the file system
@@ -627,7 +728,7 @@ The following command-line options are supported:
 | `--config <file>` | Read formatting defaults and table jobs from a YAML file (once only) |
 | `--root <dir>` | Base directory for relative input and output paths (once only) |
 | `--file-access <mode>` | File-access mode for tables and `root:`-moved paths (default `any`; see File Access) |
-| `--allow-root <dir>` | A folder those files may be in (repeatable; implies `roots`) |
+| `--allow-root <dir>` | A folder those files may be in (repeatable; implies `roots` unless `no-symlinks` is given) |
 
 # Examples
 
