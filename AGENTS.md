@@ -172,7 +172,8 @@ DictionaryMark has two source projects, the library `DemaConsulting.DictionaryMa
 the test projects a change affects through the project reference graph (a library change runs both test projects, a
 tool change only the tool's), and `build.ps1 -Project Core` (or `-Project Tool`, `Core.Tests`, `ToolTests`) does
 the same for a named project. A third test project, `test/OtsSoftwareTests`, qualifies the runtime OTS packages
-(YamlDotNet, DemaConsulting.FileScope, DemaConsulting.TestResults, DemaConsulting.HelpCards) by calling
+(YamlDotNet, DemaConsulting.TestResults, DemaConsulting.HelpCards; DemaConsulting.FileScope is verified by the tool's
+self-validation) by calling
 them directly; it references no local project, so only `build.ps1 -Project Ots` or a change to its own files selects
 it. A build-wide file (solution, project, props/targets, `global.json`, `.editorconfig`,
 `nuget.config`, tool manifest, `build.ps1`, `scripts/ProjectScripts.psm1`) runs the full build and tests;

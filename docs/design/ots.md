@@ -48,14 +48,16 @@ examples.
 ## Qualification Strategy
 
 Runtime OTS items are qualified by the integration tests of the repository-level project
-`test/OtsSoftwareTests/`, which has one test file per item: `YamlDotNetTests.cs`, `FileScopeTests.cs`,
-`TestResultsTests.cs` and `HelpCardsTests.cs`. Each test calls the OTS API directly and proves one feature listed under
-*Features Used* in the integration design of the item. The project references no local project, so its evidence does
-not depend on the behavior of the consuming units, and it references the same package versions as the `src` projects,
-so it qualifies the versions that ship; an upgrade of a runtime OTS package changes both. The OTS requirements under
-`docs/reqstream/ots/` link only these tests. A few further tests pin library behavior that the consuming units must
-allow for without relying on it (for example that FileScope does not classify a `//host` path as a network path on
-Linux and macOS, which is why DictionaryMarkCore keeps its own never list), so that a change in an upgrade is noticed.
+`test/OtsSoftwareTests/`, which has one test file per item: `YamlDotNetTests.cs`, `TestResultsTests.cs` and
+`HelpCardsTests.cs`. Each test calls the OTS API directly and proves one feature listed under *Features Used* in the
+integration design of the item. The project references no local project, so its evidence does not depend on the
+behavior of the consuming units, and it references the same package versions as the `src` projects, so it qualifies
+the versions that ship; an upgrade of a runtime OTS package changes both. The OTS requirements of these items link
+only these tests. DemaConsulting.FileScope is the exception: it is verified through the tool's self-validation, whose
+file-access self-tests run real table jobs through FileScope, with the version that ships, on every CI platform, and
+its OTS requirements link those self-tests (and, for the three guarantees self-validation cannot set up, the
+DictionaryMarkCore tests that depend on them; see *FileScope Verification*). DictionaryMarkCore keeps its own never list
+for network paths because FileScope does not classify a `//host` path as a network path on Linux and macOS.
 
 The unit and integration tests of the consuming units, in `test/DemaConsulting.DictionaryMark.Core.Tests/` and
 `test/DemaConsulting.DictionaryMark.Tests/`, exercise each OTS item through the production path. They are supplemental

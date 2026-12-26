@@ -57,8 +57,11 @@ DictionaryMarkCore and the DictionaryMark tool rely on these features of the `De
   compares lexically; `PathIdentity.Comparer` and `PathIdentity.Comparison` follow the host letter-case rule
   (ignoring case on Windows and macOS, exact on Linux).
 
-Each feature is qualified by `test/OtsSoftwareTests/FileScopeTests.cs` (see *OTS Dependencies*). The tests also use
-`ScratchDirectory` and its `TryCreateLink` to create the link and hard-link fixtures.
+Each feature is verified through the tool's self-validation: the `DictionaryMark_FileAccess*` and
+`DictionaryMark_AtomicOutput` self-tests run real table jobs through these features (see *FileScope Verification*).
+The self-tests also use `ScratchDirectory` and its `TryCreateLink` to create the folder-link (junction on Windows,
+symbolic link elsewhere) and hard-link fixtures without elevated rights, so the tool's `Validation` unit depends on
+FileScope directly as well.
 
 Features not used: `AllowHardLinks`, `AcceptReducedGuarantees`, exclusion patterns, the write and delete operations
 other than `TryWriteAllText`, the internal `OutputWriter`, and FileScope's own command-line option parsing.
@@ -103,7 +106,7 @@ exceptions into usage errors that name the folder and the fix (see *Context Desi
 - The contained modes allow only folders and files on a file system known to be local (on Linux ext2/3/4, XFS, Btrfs,
   F2FS, tmpfs, ramfs and ZFS); network shares, overlayfs, FUSE, FAT and exFAT, 9P (a WSL `/mnt` drive) and HFS+ are
   refused.
-- **Upgrade rule**: the OTS qualification project (`test/OtsSoftwareTests/OtsSoftwareTests.csproj`) references the
-  same version of the package as the DictionaryMarkCore project, so that its tests qualify the version that ships; an
-  upgrade changes both references, keeps the license conclusions in both `src` projects in range, and is reviewed
-  against this design because `ScopeOptions` is part of the public API of DictionaryMarkCore.
+- **Upgrade rule**: the package is referenced only by the DictionaryMarkCore project (the tool gets it through the
+  library), so the self-validation of the tool runs the version that ships; an upgrade changes that reference, keeps
+  the license conclusions in both `src` projects in range, requires the self-validation of every CI integration job to
+  pass, and is reviewed against this design because `ScopeOptions` is part of the public API of DictionaryMarkCore.

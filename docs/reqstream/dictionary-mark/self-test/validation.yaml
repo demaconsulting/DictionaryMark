@@ -164,6 +164,74 @@ sections:
                 tests:
                   - Validation_Run_WithSilentContext_FileAccessRootsTestPasses
 
+              - id: DictionaryMark-Validation-FileAccessGlob
+                title: >-
+                  The Validation unit shall record the self-test DictionaryMark_FileAccessGlob as passed only when the
+                  tool, run with the allow-root option on a configuration file, writes exactly the files that the
+                  wildcards **, *, ? and [...] select inside the allowed folder, ignoring letter case and in the
+                  ordinal order of their relative paths, and fails, without writing their outputs, a table whose pattern
+                  selects no file, a table whose pattern has a ** that is not a whole segment, and a table whose
+                  pattern starts outside the allowed folder (denied with file-access-denied).
+                justification: |
+                  Glob listing comes from DemaConsulting.FileScope and depends on the file system, so it must be
+                  confirmed on each deployment platform; the self-test is the verification evidence of the FileScope
+                  glob requirements.
+                tests:
+                  - Validation_Run_WithSilentContext_FileAccessGlobTestPasses
+
+              - id: DictionaryMark-Validation-FileAccessRefusals
+                title: >-
+                  The Validation unit shall record the self-test DictionaryMark_FileAccessRefusals as passed only when
+                  the tool, run with the allow-root option on a configuration file, denies an existing input outside
+                  the allowed folder with file-access-denied, reports a folder named as an input as not a regular file,
+                  reports a missing input as not found and refuses a network pattern, writing none of their outputs,
+                  while it generates a table inside the allowed folder.
+                justification: |
+                  The refusals come from DemaConsulting.FileScope and depend on the file system, so they must be
+                  confirmed on each deployment platform; the self-test is the verification evidence of the FileScope
+                  containment and open-fault requirements.
+                tests:
+                  - Validation_Run_WithSilentContext_FileAccessRefusalsTestPasses
+
+              - id: DictionaryMark-Validation-FileAccessLinks
+                title: >-
+                  The Validation unit shall record the self-test DictionaryMark_FileAccessLinks as passed only when,
+                  with folder links (junctions on Windows, symbolic links elsewhere), the roots mode follows a link that
+                  stays inside the allowed folder, also while walking **, where a link loop yields the file once, and
+                  denies a link that leaves it; the no-symlinks mode denies a link below the allowed folder; and the
+                  default mode follows a link that leaves the folder.
+                justification: |
+                  Links behave differently on each operating system, and the link modes come from
+                  DemaConsulting.FileScope, so they must be confirmed on each deployment platform; junctions and
+                  symbolic links outside Windows need no elevated rights. The self-test is the verification evidence of
+                  the FileScope link requirements.
+                tests:
+                  - Validation_Run_WithSilentContext_FileAccessLinksTestPasses
+
+              - id: DictionaryMark-Validation-FileAccessHardLinks
+                title: >-
+                  The Validation unit shall record the self-test DictionaryMark_FileAccessHardLinks as passed only when
+                  the roots mode denies an input that has a second hard link with file-access-denied, the default mode
+                  reads it, and an output that is a hard link is replaced without changing the other name of the file.
+                justification: |
+                  Hard links are reported differently by each file system, and the hard-link refusal and the atomic
+                  replacement come from DemaConsulting.FileScope, so they must be confirmed on each deployment platform;
+                  the self-test is the verification evidence of the FileScope hard-link requirements.
+                tests:
+                  - Validation_Run_WithSilentContext_FileAccessHardLinksTestPasses
+
+              - id: DictionaryMark-Validation-AtomicOutput
+                title: >-
+                  The Validation unit shall record the self-test DictionaryMark_AtomicOutput as passed only when the
+                  tool, run with the allow-root option on a configuration file, writes a table output into missing
+                  folders, replaces it with the new content on a second run, and leaves no other file beside it.
+                justification: |
+                  The atomic write comes from DemaConsulting.FileScope and depends on the file system, so it must be
+                  confirmed on each deployment platform; the self-test is the verification evidence of the FileScope
+                  atomic-write requirement.
+                tests:
+                  - Validation_Run_WithSilentContext_AtomicOutputTestPasses
+
               - id: DictionaryMark-Validation-ResultsFolder
                 title: >-
                   The Validation unit shall create the missing folders of the results file path and write the results

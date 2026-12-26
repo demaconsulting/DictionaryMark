@@ -18,8 +18,10 @@ file content, and results file content.
 
 #### Test Environment
 
-N/A - standard test environment. Tests that write log or results files use `TemporaryDirectory`
-for automatic cleanup.
+Standard test environment, with the system temporary folder on a local file system: the file-access self-tests use
+`--allow-root` there, which the contained modes accept only on a file system known to be local. The link self-test
+creates junctions on Windows and symbolic links elsewhere, and the hard-link self-test creates hard links; none of
+them needs elevated rights. Tests that write log or results files use `TemporaryDirectory` for automatic cleanup.
 
 #### Acceptance Criteria
 
@@ -35,7 +37,7 @@ valid context must be supplied. This scenario is tested by
 `Validation_Run_NullContext_ThrowsArgumentNullException`.
 
 **Validation_Run_WithSilentContext_PrintsSummary**: Verifies that after `Validation.Run`
-completes, the log file reports `Total Tests: 11`, `Passed: 11` and `Failed: 0` as numbers, and that the
+completes, the log file reports `Total Tests: 16`, `Passed: 16` and `Failed: 0` as numbers, and that the
 total equals the passed count plus the failed count. This scenario is tested by
 `Validation_Run_WithSilentContext_PrintsSummary`.
 
@@ -73,13 +75,13 @@ detection self-test passes by checking that the log file contains
 `Validation_Run_WithSilentContext_ConflictDetectionTestPasses`.
 
 **Validation_Run_WithTrxResultsFile_WritesTrxFile**: Verifies that when `--results` points to a `.trx` file,
-`Validation.Run` creates a file that parses as XML, whose root element is `TestRun` and which holds eleven
+`Validation.Run` creates a file that parses as XML, whose root element is `TestRun` and which holds sixteen
 `UnitTestResult` elements, one per self-test. This scenario is tested by
 `Validation_Run_WithTrxResultsFile_WritesTrxFile`.
 
 **Validation_Run_WithXmlResultsFile_WritesXmlFile**: Verifies that when `--results` points to a `.xml` file,
-`Validation.Run` creates a file that parses as XML, whose root element is `testsuites` and which holds eleven `testcase`
-elements, one per self-test. This scenario is tested by `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
+`Validation.Run` creates a file that parses as XML, whose root element is `testsuites` and which holds sixteen
+`testcase` elements, one per self-test. This scenario is tested by `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
 
 **Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile**: Verifies that when `--results`
 points to a file with an unsupported extension (e.g. `.json`), no results file is created, exit
@@ -106,6 +108,32 @@ scenario is tested by `Validation_Run_WithSilentContext_ConfigTablesTestPasses`.
 
 **Validation_Run_WithSilentContext_FileAccessRootsTestPasses**: Test that Run includes a file-access roots test that
 passes. This scenario is tested by `Validation_Run_WithSilentContext_FileAccessRootsTestPasses`.
+
+**Validation_Run_WithSilentContext_FileAccessGlobTestPasses**: Runs `Validation.Run` and verifies the log reports
+`DictionaryMark_FileAccessGlob` as passed, confirming that a contained glob selects exactly the files its wildcards
+match, ignoring letter case and in ordinal order, and that a pattern with no match, an invalid `**` and a pattern
+outside the allowed folder fail their tables. This scenario is tested by
+`Validation_Run_WithSilentContext_FileAccessGlobTestPasses`.
+
+**Validation_Run_WithSilentContext_FileAccessRefusalsTestPasses**: Runs `Validation.Run` and verifies the log reports
+`DictionaryMark_FileAccessRefusals` as passed, confirming that an input outside the allowed folder is denied, a folder
+is not a regular file, a missing file is not found and a network pattern is refused, while a table inside the folder is
+generated. This scenario is tested by `Validation_Run_WithSilentContext_FileAccessRefusalsTestPasses`.
+
+**Validation_Run_WithSilentContext_FileAccessLinksTestPasses**: Runs `Validation.Run` and verifies the log reports
+`DictionaryMark_FileAccessLinks` as passed, confirming that folder links are followed inside the allowed folder (also
+by a `**` walk, where a link loop yields the file once), denied when they leave it, denied in the no-symlinks mode and
+followed in the default mode. This scenario is tested by `Validation_Run_WithSilentContext_FileAccessLinksTestPasses`.
+
+**Validation_Run_WithSilentContext_FileAccessHardLinksTestPasses**: Runs `Validation.Run` and verifies the log reports
+`DictionaryMark_FileAccessHardLinks` as passed, confirming that the roots mode denies a hard-linked input, the default
+mode reads it, and a hard link at the output is replaced without changing the other name. This scenario is tested by
+`Validation_Run_WithSilentContext_FileAccessHardLinksTestPasses`.
+
+**Validation_Run_WithSilentContext_AtomicOutputTestPasses**: Runs `Validation.Run` and verifies the log reports
+`DictionaryMark_AtomicOutput` as passed, confirming that a contained output is written into missing folders, replaced
+on a second run, and leaves no temporary file. This scenario is tested by
+`Validation_Run_WithSilentContext_AtomicOutputTestPasses`.
 
 **Validation_Run_InformationTable_AllRowsHaveSameWidth**: Verifies that the header, separator, and
 all five rows of the system information table have the same width and the same column break.

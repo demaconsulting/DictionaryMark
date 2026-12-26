@@ -596,7 +596,8 @@ reviews:
       - "docs/reqstream/ots/file-scope.yaml"
       - "docs/design/ots/file-scope.md"
       - "docs/verification/ots/file-scope.md"
-      - "test/OtsSoftwareTests/FileScopeTests.cs"
+      - "src/DemaConsulting.DictionaryMark/SelfTest/Validation.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/SelfTest/ValidationTests.cs"
 
   - id: OTS-TestResults
     title: Review that TestResults Provides Required Functionality

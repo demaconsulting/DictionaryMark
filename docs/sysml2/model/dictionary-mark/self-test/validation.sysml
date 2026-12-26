@@ -19,4 +19,7 @@ package DictionaryMark_Validation {
 
     // Validation creates the missing folder of the results file before writing it
     dependency Validation to PathHelpers;
+
+    // Validation creates the folder links and hard links of the file-access self-tests with FileScope's scratch folder
+    dependency Validation to OtsDependencies::FileScope;
 }

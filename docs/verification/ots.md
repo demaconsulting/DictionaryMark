@@ -39,7 +39,8 @@ CI pipeline. Each OTS item has a dedicated requirements file and verification do
 `docs/reqstream/ots/` and `docs/verification/ots/` for runtime OTS items, and under
 `docs/reqstream/ots/tools/` and `docs/verification/ots/tools/` for OTS tools. Runtime OTS items are verified by the
 integration tests of `test/OtsSoftwareTests/`, one test file per item, which prove each feature that DictionaryMark
-or DictionaryMarkCore uses directly against the OTS API. OTS tools are verified by evidence drawn from CI pipeline
+or DictionaryMarkCore uses directly against the OTS API, except DemaConsulting.FileScope, which is verified through the
+tool's self-validation. OTS tools are verified by evidence drawn from CI pipeline
 execution logs, self-validation output, and artifact assertions.
 
 Tools that ship with a built-in self-validation suite (BuildMark, CanvasNet, FileAssert, LintMark,
@@ -73,12 +74,19 @@ Evidence is collected for each OTS item through one or more of the following mec
 - **xUnit test-run results**: xUnit is verified by self-validation evidence embedded in the
   CI test run itself; every test discovered, executed, and reported by xUnit provides evidence
   that the framework is functioning correctly.
-- **Integration tests of the runtime OTS items**: each runtime OTS item is qualified by its own test file in the
-  repository-level project `test/OtsSoftwareTests/` (`YamlDotNetTests.cs`, `FileScopeTests.cs`,
-  `TestResultsTests.cs` and `HelpCardsTests.cs`). The tests call the OTS API directly, with the package versions that
-  ship, and the OTS requirements link only these tests. The project references no local project, so the evidence
-  does not depend on the behavior of the consuming units. CI runs the project with the rest of the solution on every
-  platform of the matrix, and its TRX results feed ReqStream with the other test results.
+- **Integration tests of the runtime OTS items**: YamlDotNet, DemaConsulting.TestResults and DemaConsulting.HelpCards
+  are each qualified by their own test file in the repository-level project `test/OtsSoftwareTests/`
+  (`YamlDotNetTests.cs`, `TestResultsTests.cs` and `HelpCardsTests.cs`). The tests call the OTS API directly, with the
+  package versions that ship, and the OTS requirements link only these tests. The project references no local project,
+  so the evidence does not depend on the behavior of the consuming units. CI runs the project with the rest of the
+  solution on every platform of the matrix, and its TRX results feed ReqStream with the other test results.
+- **DictionaryMark self-validation for DemaConsulting.FileScope**: the tool's self-tests
+  `DictionaryMark_FileAccessGlob`, `DictionaryMark_FileAccessRefusals`, `DictionaryMark_FileAccessLinks`,
+  `DictionaryMark_FileAccessHardLinks`, `DictionaryMark_AtomicOutput`, `DictionaryMark_FileAccessRoots` and
+  `DictionaryMark_ConfigTables` run real table jobs through FileScope (globs, refusals, folder links, hard links and
+  atomic writes) in every CI integration job, and the FileScope OTS requirements link them; the
+  `validation-{os}-dotnet{N}.trx` results feed ReqStream. Three guarantees that self-validation cannot set up link the
+  DictionaryMarkCore tests that depend on them (see *FileScope Verification*).
 - **Supplemental evidence through the production path**: the unit and integration tests of the consuming units
   (`YamlDictionaryLoader` and `ConfigFile` for YamlDotNet, `JobFileAccess`, `DictionaryGenerator` and `Context` for
   DemaConsulting.FileScope,
@@ -94,7 +102,8 @@ On an OTS version upgrade the following steps are performed:
 1. The CI pipeline is re-executed with the new version. All self-validation TRX files are
    reviewed for regressions against the previously passing baseline. For a runtime OTS item, the
    package version in `test/OtsSoftwareTests/` is updated together with the `src` project, and every
-   test of its OTS test file must pass.
+   test of its OTS test file must pass; for DemaConsulting.FileScope, the self-validation of every CI integration job
+   must pass.
 2. The transitive pipeline evidence chain (Pandoc → FileAssert → WeasyPrint → FileAssert →
    ReqStream) is verified to remain passing end-to-end.
 3. The release notes for the upgraded tool are reviewed; new or changed features that affect

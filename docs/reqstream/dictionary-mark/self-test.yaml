@@ -24,6 +24,11 @@ sections:
               - DictionaryMark-Validation-ColumnWidths
               - DictionaryMark-Validation-ConfigTables
               - DictionaryMark-Validation-FileAccessRoots
+              - DictionaryMark-Validation-FileAccessGlob
+              - DictionaryMark-Validation-FileAccessRefusals
+              - DictionaryMark-Validation-FileAccessLinks
+              - DictionaryMark-Validation-FileAccessHardLinks
+              - DictionaryMark-Validation-AtomicOutput
               - DictionaryMark-Validation-TrxOutput
               - DictionaryMark-Validation-JUnitOutput
               - DictionaryMark-Validation-UnsupportedExtension

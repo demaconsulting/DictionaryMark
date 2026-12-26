@@ -21,7 +21,6 @@ package OtsDependencies {
             designFiles = ("docs/design/ots/file-scope.md");
             verificationFiles = ("docs/verification/ots/file-scope.md");
             requirementFiles = ("docs/reqstream/ots/file-scope.yaml");
-            testFiles = ("test/OtsSoftwareTests/FileScopeTests.cs");
         }
     }
 

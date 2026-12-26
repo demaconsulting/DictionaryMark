@@ -299,12 +299,14 @@ by `DictionaryMark_VersionFlag_Provided_OutputsVersion`, `DictionaryMark_Generat
 **Platform**: The packaged tool's self-validation must pass on each supported platform and runtime. The self-tests
 `DictionaryMark_VersionDisplay`, `DictionaryMark_HelpDisplay`, `DictionaryMark_BulletGeneration`,
 `DictionaryMark_TableGeneration`, `DictionaryMark_CustomHeaders`, `DictionaryMark_ConflictDetection`,
-`DictionaryMark_ColumnWidths`, `DictionaryMark_ConfigTables` and `DictionaryMark_FileAccessRoots` (see *Validation
-Verification*) must be recorded as passed in the `validation-{os}-dotnet{N}.trx` results of the CI integration jobs.
-The platform requirements select them by source filter: `windows@`, `ubuntu@` and `macos@` for the operating systems
-(`DictionaryMark-Platform-Windows`, `-Ubuntu` and `-MacOS`), and `dotnet10@` and `dotnet11@` for the runtimes
-(`DictionaryMark-Platform-DotNet10` and `-DotNet11`). The macOS results also cover the temporary folder reached through
-a link and the case-insensitive file system.
+`DictionaryMark_ColumnWidths`, `DictionaryMark_ConfigTables`, `DictionaryMark_FileAccessRoots`,
+`DictionaryMark_FileAccessGlob`, `DictionaryMark_FileAccessRefusals`, `DictionaryMark_FileAccessLinks`,
+`DictionaryMark_FileAccessHardLinks` and `DictionaryMark_AtomicOutput` (see *Validation Verification*) must be recorded
+as passed in the `validation-{os}-dotnet{N}.trx` results of the CI integration jobs. The platform requirements select
+them by source filter: `windows@`, `ubuntu@` and `macos@` for the operating systems (`DictionaryMark-Platform-Windows`,
+`-Ubuntu` and `-MacOS`), and `dotnet10@` and `dotnet11@` for the runtimes (`DictionaryMark-Platform-DotNet10` and
+`-DotNet11`). The macOS results also cover the temporary folder reached through a link and the case-insensitive file
+system.
 
 **ColumnWidths**: When `--column-widths 25,75` is given with table output, the separator row must contain exactly 25
 and 75 dashes after the `:` markers. Bullet output must be byte-for-byte identical with and without widths.

@@ -24,6 +24,11 @@ sections:
               - dotnet10@DictionaryMark_ColumnWidths
               - dotnet10@DictionaryMark_ConfigTables
               - dotnet10@DictionaryMark_FileAccessRoots
+              - dotnet10@DictionaryMark_FileAccessGlob
+              - dotnet10@DictionaryMark_FileAccessRefusals
+              - dotnet10@DictionaryMark_FileAccessLinks
+              - dotnet10@DictionaryMark_FileAccessHardLinks
+              - dotnet10@DictionaryMark_AtomicOutput
 
           - id: DictionaryMark-Platform-DotNet11
             title: The tool shall run on .NET 11.0.
@@ -43,6 +48,11 @@ sections:
               - dotnet11@DictionaryMark_ColumnWidths
               - dotnet11@DictionaryMark_ConfigTables
               - dotnet11@DictionaryMark_FileAccessRoots
+              - dotnet11@DictionaryMark_FileAccessGlob
+              - dotnet11@DictionaryMark_FileAccessRefusals
+              - dotnet11@DictionaryMark_FileAccessLinks
+              - dotnet11@DictionaryMark_FileAccessHardLinks
+              - dotnet11@DictionaryMark_AtomicOutput
 
           - id: DictionaryMark-Platform-Windows
             title: The tool shall run on Windows operating systems.
@@ -63,6 +73,11 @@ sections:
               - windows@DictionaryMark_ColumnWidths
               - windows@DictionaryMark_ConfigTables
               - windows@DictionaryMark_FileAccessRoots
+              - windows@DictionaryMark_FileAccessGlob
+              - windows@DictionaryMark_FileAccessRefusals
+              - windows@DictionaryMark_FileAccessLinks
+              - windows@DictionaryMark_FileAccessHardLinks
+              - windows@DictionaryMark_AtomicOutput
 
           - id: DictionaryMark-Platform-Ubuntu
             title: The tool shall run on Ubuntu operating systems.
@@ -83,6 +98,11 @@ sections:
               - ubuntu@DictionaryMark_ColumnWidths
               - ubuntu@DictionaryMark_ConfigTables
               - ubuntu@DictionaryMark_FileAccessRoots
+              - ubuntu@DictionaryMark_FileAccessGlob
+              - ubuntu@DictionaryMark_FileAccessRefusals
+              - ubuntu@DictionaryMark_FileAccessLinks
+              - ubuntu@DictionaryMark_FileAccessHardLinks
+              - ubuntu@DictionaryMark_AtomicOutput
 
           - id: DictionaryMark-Platform-MacOS
             title: The tool shall run on macOS operating systems.
@@ -103,3 +123,8 @@ sections:
               - macos@DictionaryMark_ColumnWidths
               - macos@DictionaryMark_ConfigTables
               - macos@DictionaryMark_FileAccessRoots
+              - macos@DictionaryMark_FileAccessGlob
+              - macos@DictionaryMark_FileAccessRefusals
+              - macos@DictionaryMark_FileAccessLinks
+              - macos@DictionaryMark_FileAccessHardLinks
+              - macos@DictionaryMark_AtomicOutput

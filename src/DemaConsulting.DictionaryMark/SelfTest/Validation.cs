@@ -22,6 +22,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Utilities;
+using DemaConsulting.FileScope;
 using DemaConsulting.TestResults.IO;
 
 namespace DemaConsulting.DictionaryMark.SelfTest;
@@ -36,6 +37,24 @@ internal static partial class Validation
 
     /// <summary>Argument string for the --input flag passed to self-test sub-invocations.</summary>
     private const string InputArg = "--input";
+
+    /// <summary>Argument string for the --log flag passed to self-test sub-invocations.</summary>
+    private const string LogArg = "--log";
+
+    /// <summary>Argument string for the --config flag passed to self-test sub-invocations.</summary>
+    private const string ConfigArg = "--config";
+
+    /// <summary>Argument string for the --allow-root flag passed to self-test sub-invocations.</summary>
+    private const string AllowRootArg = "--allow-root";
+
+    /// <summary>
+    ///     The advice added to a self-test failure when the temporary folder is not on a file system known to be local,
+    ///     where the contained file-access modes that the file-access self-tests use cannot be applied.
+    /// </summary>
+    private const string LocalTempFolderAdvice =
+        "Self-validation needs a temporary folder on a local file system: in a container, set TMPDIR (TEMP on Windows) "
+        + "to a bind-mounted volume or a tmpfs.";
+
     /// <summary>
     ///     Runs self-validation tests and optionally writes results to a file.
     /// </summary>
@@ -73,6 +92,11 @@ internal static partial class Validation
         RunColumnWidthsTest(context, testResults);
         RunConfigTablesTest(context, testResults);
         RunFileAccessRootsTest(context, testResults);
+        RunCheckedTest(context, testResults, "DictionaryMark_FileAccessGlob", CheckFileAccessGlob);
+        RunCheckedTest(context, testResults, "DictionaryMark_FileAccessRefusals", CheckFileAccessRefusals);
+        RunCheckedTest(context, testResults, "DictionaryMark_FileAccessLinks", CheckFileAccessLinks);
+        RunCheckedTest(context, testResults, "DictionaryMark_FileAccessHardLinks", CheckFileAccessHardLinks);
+        RunCheckedTest(context, testResults, "DictionaryMark_AtomicOutput", CheckAtomicOutput);
 
         // Calculate totals
         var totalTests = testResults.Results.Count;
@@ -816,13 +840,7 @@ internal static partial class Validation
                 $"  - input: terms.yaml{nl}    output: inside.md{nl}" +
                 $"  - input: terms.yaml{nl}    output: ../out/table.md{nl}");
 
-            var args = new[] { SilentArg, "--log", logFile, "--config", configFile, "--allow-root", configFolder };
-            int exitCode;
-            using (var testContext = Context.Create(args))
-            {
-                Program.Run(testContext);
-                exitCode = testContext.ExitCode;
-            }
+            var exitCode = RunTool(SilentArg, LogArg, logFile, ConfigArg, configFile, AllowRootArg, configFolder);
 
             // The denied table fails the run, writes nothing, and is reported as file-access-denied
             var insideWritten = File.Exists(insideFile) && File.ReadAllText(insideFile).Contains("- **Alpha**");
@@ -850,6 +868,420 @@ internal static partial class Validation
         }
 
         FinalizeTestResult(test, startTime, testResults);
+    }
+
+    /// <summary>
+    ///     Checks that a contained glob lists the files its wildcards select: <c>**</c>, <c>*</c>, <c>?</c> and
+    ///     <c>[...]</c> select files ignoring letter case, in the ordinal order of their relative paths, inside the
+    ///     allowed folder; a pattern that selects no file, a <c>**</c> that is not a whole segment, and a pattern that
+    ///     starts outside the allowed folder each fail their own table and write nothing.
+    /// </summary>
+    /// <returns><see langword="null"/> when every check passed; otherwise the checks that failed.</returns>
+    private static string? CheckFileAccessGlob()
+    {
+        using var tempDir = new TemporaryDirectory(Path.GetTempPath());
+        var configFolder = Path.Combine(tempDir.DirectoryPath, "config");
+        WriteFile(tempDir, "config/terms/a/alpha-1.yaml", "Alpha: First letter");
+        WriteFile(tempDir, "config/terms/b/beta-2.yaml", "Beta: Second letter");
+        WriteFile(tempDir, "config/terms/b/deep/gamma-1.yaml", "Gamma: Third letter");
+        WriteFile(tempDir, "config/terms/b/delta-9.yaml", "Delta: Not selected by the class");
+        WriteFile(tempDir, "config/terms/b/epsilon-1.txt", "Epsilon: Not selected by the extension");
+        WriteFile(tempDir, "config/terms/zeta.yaml", "Zeta: Last letter");
+        WriteFile(tempDir, "outside/omega.yaml", "Omega: Outside the allowed folder");
+
+        // The wildcard segments are written in another letter case than the files; sort: file keeps the listed order
+        var configFile = WriteFile(
+            tempDir,
+            "config/dictionarymark.yaml",
+            Lines(
+                "format: bullets",
+                "sort: file",
+                "tables:",
+                "  - input: [\"terms/**/*-[12].YAML\", \"terms/Z?TA.yaml\"]",
+                "    output: out/glob.md",
+                "  - input: \"terms/*.none\"",
+                "    output: out/none.md",
+                "  - input: \"terms/a**/x.yaml\"",
+                "    output: out/invalid.md",
+                "  - input: \"../outside/*.yaml\"",
+                "    output: out/outside.md"));
+        var logFile = tempDir.GetFilePath("glob.log");
+
+        var exitCode = RunTool(SilentArg, LogArg, logFile, ConfigArg, configFile, AllowRootArg, configFolder);
+
+        var outFolder = Path.Combine(configFolder, "out");
+        var selected = ReadLines(Path.Combine(outFolder, "glob.md"));
+        var log = ReadIfExists(logFile);
+        var failures = new List<string>();
+        Expect(failures, exitCode == 1, $"exit code {exitCode} instead of 1");
+        Expect(
+            failures,
+            selected.SequenceEqual(
+                ["- **Alpha**: First letter", "- **Beta**: Second letter", "- **Gamma**: Third letter", "- **Zeta**: Last letter"]),
+            $"the glob table holds [{string.Join(" | ", selected)}]");
+        Expect(failures, log.Contains("Input pattern 'terms/*.none' matched no files."), "no-match error not logged");
+        Expect(failures, log.Contains("Invalid input pattern:"), "invalid-pattern error not logged");
+        Expect(
+            failures,
+            log.Contains("file-access-denied: The path '../outside' was denied by the file-access settings: it is outside the allowed folders."),
+            "glob outside the allowed folder not denied");
+        Expect(
+            failures,
+            !File.Exists(Path.Combine(outFolder, "none.md")) && !File.Exists(Path.Combine(outFolder, "invalid.md"))
+                && !File.Exists(Path.Combine(outFolder, "outside.md")),
+            "a failed table wrote its output");
+        return Outcome(failures);
+    }
+
+    /// <summary>
+    ///     Checks that a contained table refuses what it may not read: a literal input outside the allowed folder is
+    ///     denied with <c>file-access-denied</c>, a folder is not a regular file, a missing file is not found, and a
+    ///     network pattern is refused; each failed table writes nothing, while a table inside the folder is generated.
+    /// </summary>
+    /// <returns><see langword="null"/> when every check passed; otherwise the checks that failed.</returns>
+    private static string? CheckFileAccessRefusals()
+    {
+        using var tempDir = new TemporaryDirectory(Path.GetTempPath());
+        var configFolder = Path.Combine(tempDir.DirectoryPath, "config");
+        WriteFile(tempDir, "config/terms.yaml", "Alpha: First letter");
+        Directory.CreateDirectory(Path.Combine(configFolder, "folder"));
+        WriteFile(tempDir, "outside/secret.yaml", "Secret: Outside the allowed folder");
+        var configFile = WriteFile(
+            tempDir,
+            "config/dictionarymark.yaml",
+            Lines(
+                "format: bullets",
+                "tables:",
+                "  - input: terms.yaml",
+                "    output: out/control.md",
+                "  - input: ../outside/secret.yaml",
+                "    output: out/outside.md",
+                "  - input: folder",
+                "    output: out/folder.md",
+                "  - input: missing.yaml",
+                "    output: out/missing.md",
+                "  - input: \"//dictionarymark-test.invalid/share/*.yaml\"",
+                "    output: out/network.md"));
+        var logFile = tempDir.GetFilePath("refusals.log");
+
+        var exitCode = RunTool(SilentArg, LogArg, logFile, ConfigArg, configFile, AllowRootArg, configFolder);
+
+        var outFolder = Path.Combine(configFolder, "out");
+        var log = ReadIfExists(logFile);
+        var failures = new List<string>();
+        Expect(failures, exitCode == 1, $"exit code {exitCode} instead of 1");
+        Expect(failures, ReadIfExists(Path.Combine(outFolder, "control.md")).Contains("- **Alpha**: First letter"), "control table not generated");
+        Expect(
+            failures,
+            log.Contains("file-access-denied: The file '../outside/secret.yaml' was denied by the file-access settings: it is outside the allowed folders."),
+            "input outside the allowed folder not denied");
+        Expect(failures, log.Contains("The file 'folder' is not a regular file."), "folder not refused as not a regular file");
+        Expect(failures, log.Contains("Input file 'missing.yaml' was not found."), "missing file not reported as not found");
+        Expect(failures, log.Contains("network paths are not permitted"), "network pattern not refused");
+        Expect(
+            failures,
+            new[] { "outside.md", "folder.md", "missing.md", "network.md" }.All(name => !File.Exists(Path.Combine(outFolder, name))),
+            "a failed table wrote its output");
+        return Outcome(failures);
+    }
+
+    /// <summary>
+    ///     Checks how folder links (a symbolic link, or a junction on Windows) are handled: the roots mode follows a link
+    ///     that stays inside the allowed folder, also while walking <c>**</c> (visiting each folder once, so a link loop
+    ///     does not repeat), and denies one that leaves it; the no-symlinks mode denies every link below the allowed
+    ///     folder; and the default mode follows a link wherever it leads.
+    /// </summary>
+    /// <returns><see langword="null"/> when every check passed; otherwise the checks that failed.</returns>
+    private static string? CheckFileAccessLinks()
+    {
+        using var scratch = ScratchDirectory.Create("dictionarymark-validation-");
+        scratch.WriteText("config/real/inside.yaml", "Alpha: First letter\n");
+        scratch.WriteText("outside/far.yaml", "Omega: Last letter\n");
+        CreateFolderLink(scratch, "config/in-link", "config/real");
+        CreateFolderLink(scratch, "config/out-link", "outside");
+        CreateFolderLink(scratch, "config/walk/in", "config/real");
+        CreateFolderLink(scratch, "config/real/loop", "config/real");
+        CreateFolderLink(scratch, "config/walk-out/out", "outside");
+        var configFolder = scratch.PathOf("config");
+        var rootsConfig = scratch.WriteText(
+            "config/roots.yaml",
+            Lines(
+                "format: bullets",
+                "tables:",
+                "  - input: in-link/inside.yaml",
+                "    output: out/inside.md",
+                "  - input: out-link/far.yaml",
+                "    output: out/leaving.md",
+                "  - input: \"walk/**/*.yaml\"",
+                "    output: out/walk.md",
+                "  - input: \"walk-out/**/*.yaml\"",
+                "    output: out/walk-out.md"));
+        var blockConfig = scratch.WriteText(
+            "config/block.yaml",
+            Lines("format: bullets", "tables:", "  - input: in-link/inside.yaml", "    output: out/block.md"));
+        var anyConfig = scratch.WriteText(
+            "config/any.yaml",
+            Lines("format: bullets", "tables:", "  - input: out-link/far.yaml", "    output: out/any.md"));
+        var rootsLog = scratch.PathOf("roots.log");
+        var blockLog = scratch.PathOf("block.log");
+        var anyLog = scratch.PathOf("any.log");
+
+        var rootsExit = RunTool(SilentArg, LogArg, rootsLog, ConfigArg, rootsConfig, AllowRootArg, configFolder);
+        var blockExit = RunTool(
+            SilentArg, LogArg, blockLog, ConfigArg, blockConfig, AllowRootArg, configFolder, "--file-access", "no-symlinks");
+        var anyExit = RunTool(SilentArg, LogArg, anyLog, ConfigArg, anyConfig);
+
+        var outFolder = Path.Combine(configFolder, "out");
+        var roots = ReadIfExists(rootsLog);
+        var failures = new List<string>();
+        Expect(failures, rootsExit == 1, $"roots mode exit code {rootsExit} instead of 1");
+        Expect(failures, ReadIfExists(Path.Combine(outFolder, "inside.md")).Contains("**Alpha**"), "link inside the allowed folder not followed");
+        Expect(
+            failures,
+            roots.Contains("file-access-denied: The file 'out-link/far.yaml' was denied by the file-access settings")
+                && !File.Exists(Path.Combine(outFolder, "leaving.md")),
+            "link leaving the allowed folder not denied");
+        var walk = ReadIfExists(Path.Combine(outFolder, "walk.md"));
+        Expect(
+            failures,
+            walk.Split("**Alpha**").Length == 2,
+            "glob walk did not enter the link inside exactly once (a link loop must not repeat a folder)");
+        Expect(
+            failures,
+            roots.Contains("file-access-denied: The path 'walk-out/out' was denied by the file-access settings")
+                && !File.Exists(Path.Combine(outFolder, "walk-out.md")),
+            "glob walk did not report the link leaving the allowed folder");
+        Expect(failures, blockExit == 1, $"no-symlinks mode exit code {blockExit} instead of 1");
+        Expect(
+            failures,
+            ReadIfExists(blockLog).Contains(
+                "file-access-denied: The file 'in-link/inside.yaml' was denied by the file-access settings: it is reached through a symbolic link or junction.")
+                && !File.Exists(Path.Combine(outFolder, "block.md")),
+            "no-symlinks mode did not deny the link");
+        Expect(failures, anyExit == 0, $"default mode exit code {anyExit} instead of 0");
+        Expect(failures, ReadIfExists(Path.Combine(outFolder, "any.md")).Contains("**Omega**"), "default mode did not follow the link");
+        return Outcome(failures);
+    }
+
+    /// <summary>
+    ///     Checks how hard links are handled: the roots mode denies an input with a second hard link, the default mode
+    ///     reads it, and an output that is a hard link is replaced by a new file, leaving the other name unchanged.
+    /// </summary>
+    /// <returns><see langword="null"/> when every check passed; otherwise the checks that failed.</returns>
+    private static string? CheckFileAccessHardLinks()
+    {
+        using var scratch = ScratchDirectory.Create("dictionarymark-validation-");
+        scratch.WriteText("config/terms.yaml", "Alpha: First letter\n");
+        var keepFile = scratch.WriteText("config/out/keep.md", "kept\n");
+        CreateLink(scratch, LinkKind.HardLink, "config/alias.yaml", "config/terms.yaml");
+        CreateLink(scratch, LinkKind.HardLink, "config/out/linked.md", "config/out/keep.md");
+        var configFolder = scratch.PathOf("config");
+        var rootsConfig = scratch.WriteText(
+            "config/roots.yaml",
+            Lines("format: bullets", "tables:", "  - input: alias.yaml", "    output: out/roots.md"));
+        var anyConfig = scratch.WriteText(
+            "config/any.yaml",
+            Lines("format: bullets", "tables:", "  - input: alias.yaml", "    output: out/linked.md"));
+        var rootsLog = scratch.PathOf("roots.log");
+
+        var rootsExit = RunTool(SilentArg, LogArg, rootsLog, ConfigArg, rootsConfig, AllowRootArg, configFolder);
+        var anyExit = RunTool(SilentArg, ConfigArg, anyConfig);
+
+        var outFolder = Path.Combine(configFolder, "out");
+        var failures = new List<string>();
+        Expect(failures, rootsExit == 1, $"roots mode exit code {rootsExit} instead of 1");
+        Expect(
+            failures,
+            ReadIfExists(rootsLog).Contains(
+                "file-access-denied: The file 'alias.yaml' was denied by the file-access settings: it has more than one hard link.")
+                && !File.Exists(Path.Combine(outFolder, "roots.md")),
+            "roots mode did not deny the hard-linked input");
+        Expect(failures, anyExit == 0, $"default mode exit code {anyExit} instead of 0");
+        Expect(failures, ReadIfExists(Path.Combine(outFolder, "linked.md")).Contains("**Alpha**"), "default mode did not read the hard-linked input");
+        Expect(failures, ReadIfExists(keepFile) == "kept\n", "the output was written through its hard link");
+        return Outcome(failures);
+    }
+
+    /// <summary>
+    ///     Checks that a contained table output is written atomically: its missing folders are created, a second run
+    ///     replaces the existing output with the new content, and no temporary file is left beside it.
+    /// </summary>
+    /// <returns><see langword="null"/> when every check passed; otherwise the checks that failed.</returns>
+    private static string? CheckAtomicOutput()
+    {
+        using var tempDir = new TemporaryDirectory(Path.GetTempPath());
+        var configFolder = Path.Combine(tempDir.DirectoryPath, "config");
+        var inputFile = WriteFile(tempDir, "config/terms.yaml", "Alpha: First letter");
+        var configFile = WriteFile(
+            tempDir,
+            "config/dictionarymark.yaml",
+            Lines("format: bullets", "tables:", "  - input: terms.yaml", "    output: out/a/b/terms.md"));
+        var outputFolder = Path.Combine(configFolder, "out", "a", "b");
+        var outputFile = Path.Combine(outputFolder, "terms.md");
+
+        var firstExit = RunTool(SilentArg, ConfigArg, configFile, AllowRootArg, configFolder);
+        var first = ReadIfExists(outputFile);
+        File.WriteAllText(inputFile, "Alpha: Changed letter\n");
+        var secondExit = RunTool(SilentArg, ConfigArg, configFile, AllowRootArg, configFolder);
+        var second = ReadIfExists(outputFile);
+
+        var failures = new List<string>();
+        Expect(failures, firstExit == 0 && first.Contains("- **Alpha**: First letter"), "output not written into its missing folders");
+        Expect(
+            failures,
+            secondExit == 0 && second.Contains("- **Alpha**: Changed letter") && !second.Contains("First letter"),
+            "existing output not replaced");
+        Expect(
+            failures,
+            Directory.Exists(outputFolder) && Directory.GetFileSystemEntries(outputFolder).Length == 1,
+            "a temporary file was left beside the output");
+        return Outcome(failures);
+    }
+
+    /// <summary>
+    ///     Runs one self-test whose check returns <see langword="null"/> when it passed or the reason it failed, and
+    ///     records its outcome.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    /// <param name="testName">The name of the self-test.</param>
+    /// <param name="check">The check.</param>
+    private static void RunCheckedTest(
+        Context context, DemaConsulting.TestResults.TestResults testResults, string testName, Func<string?> check)
+    {
+        var startTime = DateTime.UtcNow;
+        var test = CreateTestResult(testName);
+
+        try
+        {
+            var failure = check();
+            if (failure == null)
+            {
+                test.Outcome = DemaConsulting.TestResults.TestOutcome.Passed;
+                context.WriteLine($"✓ {testName} - Passed");
+            }
+            else
+            {
+                test.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
+                test.ErrorMessage = failure;
+                context.WriteError($"✗ {testName} - Failed: {failure}");
+            }
+        }
+        // Generic catch is justified here as this is a test framework - any exception should be
+        // recorded as a test failure to ensure robust test execution and reporting.
+        catch (Exception ex)
+        {
+            HandleTestException(test, context, testName, ex);
+        }
+
+        FinalizeTestResult(test, startTime, testResults);
+    }
+
+    /// <summary>
+    ///     Runs the tool in-process with the given arguments and returns its exit code.
+    /// </summary>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>The exit code of the run.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when an allowed folder is not on a file system known to be local, with the advice to place the
+    ///     temporary folder on a local file system.
+    /// </exception>
+    private static int RunTool(params string[] args)
+    {
+        try
+        {
+            using var testContext = Context.Create(args);
+            Program.Run(testContext);
+            return testContext.ExitCode;
+        }
+        catch (ArgumentException ex) when (ex.InnerException is PathAccessException { Fault: PathFault.NetworkRefused })
+        {
+            throw new InvalidOperationException($"{ex.Message} {LocalTempFolderAdvice}", ex);
+        }
+    }
+
+    /// <summary>
+    ///     Writes a text file below a temporary folder, creating its folders, with a final line break.
+    /// </summary>
+    /// <param name="tempDir">The temporary folder.</param>
+    /// <param name="relativePath">The file below the folder, with <c>/</c> separators.</param>
+    /// <param name="text">The text without its final line break.</param>
+    /// <returns>The full path of the file.</returns>
+    private static string WriteFile(TemporaryDirectory tempDir, string relativePath, string text)
+    {
+        var path = tempDir.GetFilePath(relativePath.Replace('/', Path.DirectorySeparatorChar));
+        File.WriteAllText(path, text + "\n");
+        return path;
+    }
+
+    /// <summary>
+    ///     Joins lines of YAML with line breaks, ending with one.
+    /// </summary>
+    /// <param name="lines">The lines.</param>
+    /// <returns>The text.</returns>
+    private static string Lines(params string[] lines) => string.Join('\n', lines) + "\n";
+
+    /// <summary>
+    ///     Reads a file, or gives an empty text when it does not exist.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns>The text of the file, or an empty text.</returns>
+    private static string ReadIfExists(string path) => File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+
+    /// <summary>
+    ///     Reads the lines of a file that are not empty, or none when it does not exist.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns>The lines.</returns>
+    private static string[] ReadLines(string path) =>
+        ReadIfExists(path).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    ///     Adds the description of a failed check to the list when the condition does not hold.
+    /// </summary>
+    /// <param name="failures">The failed checks so far.</param>
+    /// <param name="condition">The condition the check expects.</param>
+    /// <param name="description">What failed when the condition does not hold.</param>
+    private static void Expect(List<string> failures, bool condition, string description)
+    {
+        if (!condition)
+        {
+            failures.Add(description);
+        }
+    }
+
+    /// <summary>
+    ///     Gives the outcome of a check from its failed checks.
+    /// </summary>
+    /// <param name="failures">The failed checks.</param>
+    /// <returns><see langword="null"/> when none failed; otherwise the failed checks, separated by semicolons.</returns>
+    private static string? Outcome(List<string> failures) => failures.Count == 0 ? null : string.Join("; ", failures);
+
+    /// <summary>
+    ///     Creates a folder link below a scratch folder: a junction on Windows, which needs no privilege, and a symbolic
+    ///     link elsewhere.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="link">The link below the folder.</param>
+    /// <param name="target">The target folder below the folder.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the link cannot be created.</exception>
+    private static void CreateFolderLink(ScratchDirectory scratch, string link, string target) =>
+        CreateLink(scratch, OperatingSystem.IsWindows() ? LinkKind.Junction : LinkKind.SymbolicLinkFolder, link, target);
+
+    /// <summary>
+    ///     Creates a link of a kind below a scratch folder.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="kind">The kind of link.</param>
+    /// <param name="link">The link below the folder.</param>
+    /// <param name="target">The target below the folder.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the link cannot be created.</exception>
+    private static void CreateLink(ScratchDirectory scratch, LinkKind kind, string link, string target)
+    {
+        if (!scratch.TryCreateLink(kind, link, target, out _, out var reason))
+        {
+            throw new InvalidOperationException($"The link '{link}' ({kind}) cannot be created in the temporary folder: {reason}");
+        }
     }
 
     /// <summary>

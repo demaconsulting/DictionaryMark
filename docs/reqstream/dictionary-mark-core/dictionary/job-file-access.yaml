@@ -118,6 +118,7 @@ sections:
                 tags: [security]
                 children:
                   - DictionaryMark-OTS-FileScope-WithinRefusesLeaving
+                  - DictionaryMark-OTS-FileScope-OutsideRoots
                 tests:
                   - JobFileAccess_Read_OutsideRoots_ReportsFileAccessDenied
 

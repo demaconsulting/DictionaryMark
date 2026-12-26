@@ -33,7 +33,7 @@ namespace DemaConsulting.DictionaryMark.Tests.SelfTest;
 public class ValidationTests
 {
     /// <summary>The number of self-validation tests that <see cref="Validation.Run"/> performs.</summary>
-    private const int SelfValidationTestCount = 11;
+    private const int SelfValidationTestCount = 16;
 
     /// <summary>
     ///     Reads one count of the validation summary (a line <c>{label}: {count}</c>).
@@ -273,6 +273,51 @@ public class ValidationTests
     public void Validation_Run_WithSilentContext_FileAccessRootsTestPasses()
     {
         AssertSelfTestPasses("DictionaryMark_FileAccessRoots");
+    }
+
+    /// <summary>
+    ///     Test that Run includes a file-access glob test that passes.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithSilentContext_FileAccessGlobTestPasses()
+    {
+        AssertSelfTestPasses("DictionaryMark_FileAccessGlob");
+    }
+
+    /// <summary>
+    ///     Test that Run includes a file-access refusals test that passes.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithSilentContext_FileAccessRefusalsTestPasses()
+    {
+        AssertSelfTestPasses("DictionaryMark_FileAccessRefusals");
+    }
+
+    /// <summary>
+    ///     Test that Run includes a file-access folder links test that passes.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithSilentContext_FileAccessLinksTestPasses()
+    {
+        AssertSelfTestPasses("DictionaryMark_FileAccessLinks");
+    }
+
+    /// <summary>
+    ///     Test that Run includes a file-access hard links test that passes.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithSilentContext_FileAccessHardLinksTestPasses()
+    {
+        AssertSelfTestPasses("DictionaryMark_FileAccessHardLinks");
+    }
+
+    /// <summary>
+    ///     Test that Run includes an atomic output test that passes.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithSilentContext_AtomicOutputTestPasses()
+    {
+        AssertSelfTestPasses("DictionaryMark_AtomicOutput");
     }
 
     /// <summary>

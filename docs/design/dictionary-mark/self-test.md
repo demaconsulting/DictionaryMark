@@ -7,7 +7,7 @@
 The SelfTest subsystem provides self-validation functionality for DictionaryMark. It enables the
 tool to verify its own correct operation in the deployment environment, which is a requirement for
 tool qualification in regulated environments. The subsystem contains one unit, `Validation`, which
-implements the `--validate` CLI behavior. It runs a fixed suite of eleven in-process self-tests,
+implements the `--validate` CLI behavior. It runs a fixed suite of sixteen in-process self-tests,
 collects results into a `TestResults` object, optionally serializes results to a file, and reports
 pass/fail counts. `Validation` has no persistent state and is safe to call multiple times in the
 same process.
@@ -18,7 +18,7 @@ same process.
 
 - *Type*: Internal in-process entry point (the `Validation` class is internal to the tool assembly)
 - *Role*: Provider — `Program.Run` invokes this when `--validate` is set
-- *Contract*: `Validation.Run(Context context)` runs all eleven self-tests, prints a summary, and
+- *Contract*: `Validation.Run(Context context)` runs all sixteen self-tests, prints a summary, and
   optionally writes a results file. Calls `context.WriteError` for each failed test, setting
   `context.ExitCode` to 1.
 - *Constraints*: `context` must be non-null; throws `ArgumentNullException` otherwise.
@@ -52,6 +52,17 @@ same process.
   (`DictionaryMark-System-Validate`) lists as a child next to the SelfTest subsystem requirement. The
   SelfTest subsystem depends on it but does not own it.
 
+**DemaConsulting.FileScope**: OTS confined file access package.
+
+- *Type*: In-process .NET public API (NuGet package, reached through the DictionaryMarkCore library)
+- *Role*: Consumer — the link self-tests create their folder links (a junction on Windows, a symbolic link elsewhere)
+  and hard links with `ScratchDirectory.TryCreateLink`, which needs no elevated rights, in a `ScratchDirectory` that
+  removes links without following them; `Validation` also recognizes FileScope's `PathAccessException` with the
+  `NetworkRefused` fault to explain a temporary folder that is not on a local file system
+- *Contract*: `ScratchDirectory`, `LinkKind`, `PathAccessException`, `PathFault` APIs.
+- *Constraints*: See *DemaConsulting.FileScope Integration Design*. The file-access self-tests are the verification
+  evidence of the FileScope OTS requirements, so self-validation needs a temporary folder on a local file system.
+
 **DemaConsulting.TestResults**: OTS test result collection and serialization package.
 
 - *Type*: In-process .NET public API (NuGet package)
@@ -61,16 +72,20 @@ same process.
 
 ### Design
 
-`Validation.Run` creates a `TestResults` collection, then calls eleven private test methods
-sequentially: `RunVersionTest`, `RunHelpTest`, `RunBulletGenerationTest`,
+`Validation.Run` creates a `TestResults` collection, then runs sixteen self-tests
+sequentially: the private test methods `RunVersionTest`, `RunHelpTest`, `RunBulletGenerationTest`,
 `RunTableGenerationTest`, `RunCustomHeadersTest`, `RunConflictDetectionTest`,
 `RunHiddenEntryTest`, `RunDeprecatedTableTest`, `RunColumnWidthsTest`, `RunConfigTablesTest` and
-`RunFileAccessRootsTest`.
+`RunFileAccessRootsTest`, followed by the file-access checks `CheckFileAccessGlob`, `CheckFileAccessRefusals`,
+`CheckFileAccessLinks`, `CheckFileAccessHardLinks` and `CheckAtomicOutput`, each run through `RunCheckedTest`. The
+file-access checks drive real table jobs through DemaConsulting.FileScope and are the verification evidence of the
+FileScope OTS requirements.
 Each test method:
 
-1. Creates a `TemporaryDirectory` scoped to the test.
-2. Constructs a string-array argument list (and, for `RunConfigTablesTest` and `RunFileAccessRootsTest`, a
-   configuration file) and an in-memory `Context` (with `--silent`).
+1. Creates a `TemporaryDirectory` scoped to the test (the link checks use FileScope's `ScratchDirectory`, which
+   removes links without following them).
+2. Constructs a string-array argument list (and, for `RunConfigTablesTest`, `RunFileAccessRootsTest` and the
+   file-access checks, a configuration file) and an in-memory `Context` (with `--silent`).
 3. Calls `Program.Run(context)` to exercise the tool.
 4. Asserts expected output or exit-code behavior; records a `Passed` or `Failed` `TestResult`.
 
