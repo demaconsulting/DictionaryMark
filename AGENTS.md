@@ -6,7 +6,7 @@
 - **description**: A .NET command-line tool that reads YAML dictionary files and generates formatted Markdown output as
   bullet lists or tables
 - **languages**: C#
-- **technologies**: .NET 10/11, YamlDotNet, Microsoft.Extensions.FileSystemGlobbing, DemaConsulting.TestResults
+- **technologies**: .NET 10/11, YamlDotNet, DemaConsulting.FileScope, DemaConsulting.TestResults
 - **packages**: `DemaConsulting.DictionaryMark` → `dictionarymark` (dotnet tool); library
   `DemaConsulting.DictionaryMark.Core` (built, not yet published; the tool bundles it)
 - **dotnet**: `net10.0;net11.0`, .NET 10 or later (`RollForward` `LatestMajor`)
@@ -31,7 +31,7 @@
 │   ├── user_guide/
 │   └── verification/
 ├── src/
-│   ├── DemaConsulting.DictionaryMark.Core/    # library: Dictionary, Configuration, Files, Paths
+│   ├── DemaConsulting.DictionaryMark.Core/    # library: Dictionary, Configuration, Paths
 │   └── DemaConsulting.DictionaryMark/         # dotnet tool: Program, Cli, SelfTest, Utilities
 └── test/
     ├── DemaConsulting.DictionaryMark.Core.Tests/
@@ -172,7 +172,7 @@ DictionaryMark has two source projects, the library `DemaConsulting.DictionaryMa
 the test projects a change affects through the project reference graph (a library change runs both test projects, a
 tool change only the tool's), and `build.ps1 -Project Core` (or `-Project Tool`, `Core.Tests`, `ToolTests`) does
 the same for a named project. A third test project, `test/OtsSoftwareTests`, qualifies the runtime OTS packages
-(YamlDotNet, Microsoft.Extensions.FileSystemGlobbing, DemaConsulting.TestResults, DemaConsulting.HelpCards) by calling
+(YamlDotNet, DemaConsulting.FileScope, DemaConsulting.TestResults, DemaConsulting.HelpCards) by calling
 them directly; it references no local project, so only `build.ps1 -Project Ots` or a change to its own files selects
 it. A build-wide file (solution, project, props/targets, `global.json`, `.editorconfig`,
 `nuget.config`, tool manifest, `build.ps1`, `scripts/ProjectScripts.psm1`) runs the full build and tests;

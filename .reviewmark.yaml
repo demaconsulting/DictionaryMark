@@ -193,6 +193,21 @@ reviews:
       - "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationErrorKind.cs"
       - "test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionaryGeneratorTests.cs"
 
+  # DictionaryMarkCore-Dictionary-JobFileAccess Review (unit under a subsystem; internal)
+  - id: DictionaryMarkCore-Dictionary-JobFileAccess
+    title: Review that DictionaryMarkCore Dictionary JobFileAccess Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/dictionary.md"
+      - "docs/reqstream/dictionary-mark-core/dictionary.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/dictionary/job-file-access.yaml"
+      - "docs/design/dictionary-mark-core/dictionary/job-file-access.md"
+      - "docs/verification/dictionary-mark-core/dictionary/job-file-access.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/JobFileAccess.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/JobFileAccessTests.cs"
+
   # DictionaryMarkCore-Configuration Review (subsystem)
   - id: DictionaryMarkCore-Configuration
     title: Review that DictionaryMarkCore Configuration Satisfies Subsystem Requirements
@@ -237,73 +252,6 @@ reviews:
       - "src/DemaConsulting.DictionaryMark.Core/Configuration/TableJob.cs"
       - "test/DemaConsulting.DictionaryMark.Core.Tests/Configuration/TableJobTests.cs"
 
-  # DictionaryMarkCore-Files Review (subsystem)
-  - id: DictionaryMarkCore-Files
-    title: Review that DictionaryMarkCore Files Satisfies Subsystem Requirements
-    context:
-      - "docs/design/dictionary-mark-core.md"
-      - "docs/reqstream/dictionary-mark-core.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark-core/files.yaml"
-      - "docs/design/dictionary-mark-core/files.md"
-      - "docs/verification/dictionary-mark-core/files.md"
-      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/FilesSubsystemTests.cs"
-      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/*Support.cs"
-
-  # DictionaryMarkCore-Files-FileReferenceResolver Review (unit under a subsystem; internal)
-  - id: DictionaryMarkCore-Files-FileReferenceResolver
-    title: Review that DictionaryMarkCore Files FileReferenceResolver Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark-core.md"
-      - "docs/reqstream/dictionary-mark-core.yaml"
-      - "docs/design/dictionary-mark-core/files.md"
-      - "docs/reqstream/dictionary-mark-core/files.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark-core/files/file-reference-resolver.yaml"
-      - "docs/design/dictionary-mark-core/files/file-reference-resolver.md"
-      - "docs/verification/dictionary-mark-core/files/file-reference-resolver.md"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/FileReferenceResolver*.cs"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/FileReferenceOptions.cs"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/FileReference.cs"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/FileReferenceException.cs"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/FileReferenceFailureKind.cs"
-      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/FileReferenceResolver*Tests.cs"
-      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/FileReferenceExceptionTests.cs"
-
-  # DictionaryMarkCore-Files-FileAccessPolicy Review (unit under a subsystem; public API, closed hierarchy)
-  - id: DictionaryMarkCore-Files-FileAccessPolicy
-    title: Review that DictionaryMarkCore Files FileAccessPolicy Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark-core.md"
-      - "docs/reqstream/dictionary-mark-core.yaml"
-      - "docs/design/dictionary-mark-core/files.md"
-      - "docs/reqstream/dictionary-mark-core/files.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark-core/files/file-access-policy.yaml"
-      - "docs/design/dictionary-mark-core/files/file-access-policy.md"
-      - "docs/verification/dictionary-mark-core/files/file-access-policy.md"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/FileAccessPolicy*.cs"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/FileAccessRequest.cs"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/FileAccessDecision.cs"
-      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/FileAccessPolicyTests.cs"
-
-  # DictionaryMarkCore-Files-RealPath Review (unit under a subsystem; internal)
-  - id: DictionaryMarkCore-Files-RealPath
-    title: Review that DictionaryMarkCore Files RealPath Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark-core.md"
-      - "docs/reqstream/dictionary-mark-core.yaml"
-      - "docs/design/dictionary-mark-core/files.md"
-      - "docs/reqstream/dictionary-mark-core/files.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark-core/files/real-path.yaml"
-      - "docs/design/dictionary-mark-core/files/real-path.md"
-      - "docs/verification/dictionary-mark-core/files/real-path.md"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/RealPath*.cs"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/NativeMethods.cs"
-      - "src/DemaConsulting.DictionaryMark.Core/Files/FileOpenHooks.cs"
-      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/RealPathTests.cs"
-
   # DictionaryMarkCore-Paths Review (subsystem)
   - id: DictionaryMarkCore-Paths
     title: Review that DictionaryMarkCore Paths Satisfies Subsystem Requirements
@@ -315,21 +263,6 @@ reviews:
       - "docs/design/dictionary-mark-core/paths.md"
       - "docs/verification/dictionary-mark-core/paths.md"
       - "test/DemaConsulting.DictionaryMark.Core.Tests/Paths/PathsSubsystemTests.cs"
-
-  # DictionaryMarkCore-Paths-GlobMatcher Review (unit under a subsystem; internal)
-  - id: DictionaryMarkCore-Paths-GlobMatcher
-    title: Review that DictionaryMarkCore Paths GlobMatcher Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark-core.md"
-      - "docs/reqstream/dictionary-mark-core.yaml"
-      - "docs/design/dictionary-mark-core/paths.md"
-      - "docs/reqstream/dictionary-mark-core/paths.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark-core/paths/glob-matcher.yaml"
-      - "docs/design/dictionary-mark-core/paths/glob-matcher.md"
-      - "docs/verification/dictionary-mark-core/paths/glob-matcher.md"
-      - "src/DemaConsulting.DictionaryMark.Core/Paths/GlobMatcher.cs"
-      - "test/DemaConsulting.DictionaryMark.Core.Tests/Paths/GlobMatcherTests.cs"
 
   # DictionaryMarkCore-Paths-PathResolver Review (unit under a subsystem; public API)
   - id: DictionaryMarkCore-Paths-PathResolver
@@ -657,13 +590,13 @@ reviews:
       - "docs/verification/ots/yaml-dot-net.md"
       - "test/OtsSoftwareTests/YamlDotNetTests.cs"
 
-  - id: OTS-FileSystemGlobbing
-    title: Review that FileSystemGlobbing Provides Required Functionality
+  - id: OTS-FileScope
+    title: Review that FileScope Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/file-system-globbing.yaml"
-      - "docs/design/ots/file-system-globbing.md"
-      - "docs/verification/ots/file-system-globbing.md"
-      - "test/OtsSoftwareTests/FileSystemGlobbingTests.cs"
+      - "docs/reqstream/ots/file-scope.yaml"
+      - "docs/design/ots/file-scope.md"
+      - "docs/verification/ots/file-scope.md"
+      - "test/OtsSoftwareTests/FileScopeTests.cs"
 
   - id: OTS-TestResults
     title: Review that TestResults Provides Required Functionality

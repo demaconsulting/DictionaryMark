@@ -15,9 +15,4 @@ query-filters:
       id: cs/catch-of-all-exceptions
     paths:
       - src/DemaConsulting.DictionaryMark/Cli/Context.cs
-      - src/DemaConsulting.DictionaryMark/Cli/Validation.cs
-  # Exclude path-combine warnings in GlobMatcher (validated safe usage)
-  - exclude:
-      id: cs/path-combine
-    paths:
-      - src/DemaConsulting.DictionaryMark.Core/Paths/GlobMatcher.cs
+      - src/DemaConsulting.DictionaryMark/SelfTest/Validation.cs
