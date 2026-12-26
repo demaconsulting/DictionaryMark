@@ -56,7 +56,295 @@ reviews:
       - "docs/design/introduction.md"
       - "docs/sysml2/**/*.sysml"
 
-  # DictionaryMark-Architecture Review (one per system)
+  # DictionaryMarkCore-Architecture Review (library system; includes the API reference landing and namespace text)
+  - id: DictionaryMarkCore-Architecture
+    title: Review that DictionaryMarkCore Architecture Satisfies Requirements
+    context:
+      - "README.md"
+      - "docs/user_guide/**/*.md"
+    paths:
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/introduction.md"
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/verification/introduction.md"
+      - "docs/verification/dictionary-mark-core.md"
+      - "docs/verification/dictionary-mark-core/test-support.md"
+      - "src/DemaConsulting.DictionaryMark.Core/api-overview.md"
+      - "src/DemaConsulting.DictionaryMark.Core/api-namespaces/*.md"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/DictionaryMarkCoreTests.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/AssemblyInfo.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/TestSupport/*.cs"
+
+  # DictionaryMarkCore-Design Review (library system)
+  - id: DictionaryMarkCore-Design
+    title: Review that DictionaryMarkCore Design is Consistent and Complete
+    context:
+      - "docs/reqstream/dictionary-mark-core.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/platform-requirements.yaml"
+      - "docs/design/introduction.md"
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/design/dictionary-mark-core/**/*.md"
+      - "docs/design/ots.md"
+
+  # DictionaryMarkCore-Verification Review (library system)
+  - id: DictionaryMarkCore-Verification
+    title: Review that DictionaryMarkCore Verification is Consistent and Complete
+    context:
+      - "docs/reqstream/dictionary-mark-core.yaml"
+    paths:
+      - "docs/verification/introduction.md"
+      - "docs/verification/dictionary-mark-core.md"
+      - "docs/verification/dictionary-mark-core/**/*.md"
+      - "docs/verification/ots.md"
+
+  # DictionaryMarkCore-AllRequirements Review (library system)
+  - id: DictionaryMarkCore-AllRequirements
+    title: Review that All DictionaryMarkCore Requirements are Complete
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/**/*.yaml"
+
+  # DictionaryMarkCore-Dictionary Review (subsystem)
+  - id: DictionaryMarkCore-Dictionary
+    title: Review that DictionaryMarkCore Dictionary Satisfies Subsystem Requirements
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/dictionary.yaml"
+      - "docs/design/dictionary-mark-core/dictionary.md"
+      - "docs/verification/dictionary-mark-core/dictionary.md"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionarySubsystemTests.cs"
+
+  # DictionaryMarkCore-Dictionary-YamlLoader Review (unit under a subsystem; public API)
+  - id: DictionaryMarkCore-Dictionary-YamlLoader
+    title: Review that DictionaryMarkCore Dictionary YamlLoader Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/dictionary.md"
+      - "docs/reqstream/dictionary-mark-core/dictionary.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/dictionary/yaml-loader.yaml"
+      - "docs/design/dictionary-mark-core/dictionary/yaml-loader.md"
+      - "docs/verification/dictionary-mark-core/dictionary/yaml-loader.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryEntry.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/DeprecatedEntry.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryFormatException.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/YamlDictionaryLoader.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionaryEntryTests.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/YamlDictionaryLoaderTests.cs"
+
+  # DictionaryMarkCore-Dictionary-ConflictDetector Review (unit under a subsystem; public API)
+  - id: DictionaryMarkCore-Dictionary-ConflictDetector
+    title: Review that DictionaryMarkCore Dictionary ConflictDetector Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/dictionary.md"
+      - "docs/reqstream/dictionary-mark-core/dictionary.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/dictionary/conflict-detector.yaml"
+      - "docs/design/dictionary-mark-core/dictionary/conflict-detector.md"
+      - "docs/verification/dictionary-mark-core/dictionary/conflict-detector.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/ConflictDetector.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/ConflictDetectorTests.cs"
+
+  # DictionaryMarkCore-Dictionary-MarkdownFormatter Review (unit under a subsystem; public API)
+  - id: DictionaryMarkCore-Dictionary-MarkdownFormatter
+    title: Review that DictionaryMarkCore Dictionary MarkdownFormatter Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/dictionary.md"
+      - "docs/reqstream/dictionary-mark-core/dictionary.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/dictionary/markdown-formatter.yaml"
+      - "docs/design/dictionary-mark-core/dictionary/markdown-formatter.md"
+      - "docs/verification/dictionary-mark-core/dictionary/markdown-formatter.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/MarkdownOptions.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/OutputFormat.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/InputKind.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/SortOrder.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/MarkdownFormatter.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/MarkdownFormatterTests.cs"
+
+  # DictionaryMarkCore-Dictionary-Generator Review (unit under a subsystem; public API)
+  - id: DictionaryMarkCore-Dictionary-Generator
+    title: Review that DictionaryMarkCore Dictionary Generator Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/dictionary.md"
+      - "docs/reqstream/dictionary-mark-core/dictionary.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/dictionary/dictionary-generator.yaml"
+      - "docs/design/dictionary-mark-core/dictionary/dictionary-generator.md"
+      - "docs/verification/dictionary-mark-core/dictionary/dictionary-generator.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryGenerator.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationResult.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/JobResult.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationError.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationErrorKind.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionaryGeneratorTests.cs"
+
+  # DictionaryMarkCore-Configuration Review (subsystem)
+  - id: DictionaryMarkCore-Configuration
+    title: Review that DictionaryMarkCore Configuration Satisfies Subsystem Requirements
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/configuration.yaml"
+      - "docs/design/dictionary-mark-core/configuration.md"
+      - "docs/verification/dictionary-mark-core/configuration.md"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Configuration/ConfigurationSubsystemTests.cs"
+
+  # DictionaryMarkCore-Configuration-ConfigFile Review (unit under a subsystem; public API)
+  - id: DictionaryMarkCore-Configuration-ConfigFile
+    title: Review that DictionaryMarkCore Configuration ConfigFile Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/configuration.md"
+      - "docs/reqstream/dictionary-mark-core/configuration.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/configuration/config-file.yaml"
+      - "docs/design/dictionary-mark-core/configuration/config-file.md"
+      - "docs/verification/dictionary-mark-core/configuration/config-file.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Configuration/ConfigFile.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Configuration/ConfigTable.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Configuration/ConfigFileTests.cs"
+
+  # DictionaryMarkCore-Configuration-TableJob Review (unit under a subsystem; public API)
+  - id: DictionaryMarkCore-Configuration-TableJob
+    title: Review that DictionaryMarkCore Configuration TableJob Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/configuration.md"
+      - "docs/reqstream/dictionary-mark-core/configuration.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/configuration/table-job.yaml"
+      - "docs/design/dictionary-mark-core/configuration/table-job.md"
+      - "docs/verification/dictionary-mark-core/configuration/table-job.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Configuration/FormattingSettings.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Configuration/TableJob.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Configuration/TableJobTests.cs"
+
+  # DictionaryMarkCore-Files Review (subsystem)
+  - id: DictionaryMarkCore-Files
+    title: Review that DictionaryMarkCore Files Satisfies Subsystem Requirements
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/files.yaml"
+      - "docs/design/dictionary-mark-core/files.md"
+      - "docs/verification/dictionary-mark-core/files.md"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/FilesSubsystemTests.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/*Support.cs"
+
+  # DictionaryMarkCore-Files-FileReferenceResolver Review (unit under a subsystem; internal)
+  - id: DictionaryMarkCore-Files-FileReferenceResolver
+    title: Review that DictionaryMarkCore Files FileReferenceResolver Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/files.md"
+      - "docs/reqstream/dictionary-mark-core/files.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/files/file-reference-resolver.yaml"
+      - "docs/design/dictionary-mark-core/files/file-reference-resolver.md"
+      - "docs/verification/dictionary-mark-core/files/file-reference-resolver.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/FileReferenceResolver*.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/FileReferenceOptions.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/FileReference.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/FileReferenceException.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/FileReferenceFailureKind.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/FileReferenceResolver*Tests.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/FileReferenceExceptionTests.cs"
+
+  # DictionaryMarkCore-Files-FileAccessPolicy Review (unit under a subsystem; public API, closed hierarchy)
+  - id: DictionaryMarkCore-Files-FileAccessPolicy
+    title: Review that DictionaryMarkCore Files FileAccessPolicy Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/files.md"
+      - "docs/reqstream/dictionary-mark-core/files.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/files/file-access-policy.yaml"
+      - "docs/design/dictionary-mark-core/files/file-access-policy.md"
+      - "docs/verification/dictionary-mark-core/files/file-access-policy.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/FileAccessPolicy*.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/FileAccessRequest.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/FileAccessDecision.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/FileAccessPolicyTests.cs"
+
+  # DictionaryMarkCore-Files-RealPath Review (unit under a subsystem; internal)
+  - id: DictionaryMarkCore-Files-RealPath
+    title: Review that DictionaryMarkCore Files RealPath Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/files.md"
+      - "docs/reqstream/dictionary-mark-core/files.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/files/real-path.yaml"
+      - "docs/design/dictionary-mark-core/files/real-path.md"
+      - "docs/verification/dictionary-mark-core/files/real-path.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/RealPath*.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/NativeMethods.cs"
+      - "src/DemaConsulting.DictionaryMark.Core/Files/FileOpenHooks.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Files/RealPathTests.cs"
+
+  # DictionaryMarkCore-Paths Review (subsystem)
+  - id: DictionaryMarkCore-Paths
+    title: Review that DictionaryMarkCore Paths Satisfies Subsystem Requirements
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/paths.yaml"
+      - "docs/design/dictionary-mark-core/paths.md"
+      - "docs/verification/dictionary-mark-core/paths.md"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Paths/PathsSubsystemTests.cs"
+
+  # DictionaryMarkCore-Paths-GlobMatcher Review (unit under a subsystem; internal)
+  - id: DictionaryMarkCore-Paths-GlobMatcher
+    title: Review that DictionaryMarkCore Paths GlobMatcher Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/paths.md"
+      - "docs/reqstream/dictionary-mark-core/paths.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/paths/glob-matcher.yaml"
+      - "docs/design/dictionary-mark-core/paths/glob-matcher.md"
+      - "docs/verification/dictionary-mark-core/paths/glob-matcher.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Paths/GlobMatcher.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Paths/GlobMatcherTests.cs"
+
+  # DictionaryMarkCore-Paths-PathResolver Review (unit under a subsystem; public API)
+  - id: DictionaryMarkCore-Paths-PathResolver
+    title: Review that DictionaryMarkCore Paths PathResolver Implementation is Correct
+    context:
+      - "docs/design/dictionary-mark-core.md"
+      - "docs/reqstream/dictionary-mark-core.yaml"
+      - "docs/design/dictionary-mark-core/paths.md"
+      - "docs/reqstream/dictionary-mark-core/paths.yaml"
+    paths:
+      - "docs/reqstream/dictionary-mark-core/paths/path-resolver.yaml"
+      - "docs/design/dictionary-mark-core/paths/path-resolver.md"
+      - "docs/verification/dictionary-mark-core/paths/path-resolver.md"
+      - "src/DemaConsulting.DictionaryMark.Core/Paths/PathResolver.cs"
+      - "test/DemaConsulting.DictionaryMark.Core.Tests/Paths/PathResolverTests.cs"
+
+  # DictionaryMark-Architecture Review (tool system)
   - id: DictionaryMark-Architecture
     title: Review that DictionaryMark Architecture Satisfies Requirements
     context:
@@ -69,11 +357,11 @@ reviews:
       - "docs/verification/introduction.md"
       - "docs/verification/dictionary-mark.md"
       - "docs/verification/dictionary-mark/test-helpers.md"
-      - "test/**/IntegrationTests.cs"
-      - "test/**/AssemblyInfo.cs"
-      - "test/**/Helpers/*.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/IntegrationTests.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/AssemblyInfo.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/Helpers/*.cs"
 
-  # DictionaryMark-Design Review (one per system)
+  # DictionaryMark-Design Review (tool system)
   - id: DictionaryMark-Design
     title: Review that DictionaryMark Design is Consistent and Complete
     context:
@@ -85,7 +373,7 @@ reviews:
       - "docs/design/dictionary-mark/**/*.md"
       - "docs/design/ots.md"
 
-  # DictionaryMark-Verification Review (one per system)
+  # DictionaryMark-Verification Review (tool system)
   - id: DictionaryMark-Verification
     title: Review that DictionaryMark Verification is Consistent and Complete
     context:
@@ -96,7 +384,7 @@ reviews:
       - "docs/verification/dictionary-mark/**/*.md"
       - "docs/verification/ots.md"
 
-  # DictionaryMark-AllRequirements Review (one per system)
+  # DictionaryMark-AllRequirements Review (tool system)
   - id: DictionaryMark-AllRequirements
     title: Review that All DictionaryMark Requirements are Complete
     context:
@@ -116,8 +404,8 @@ reviews:
       - "docs/reqstream/dictionary-mark/program.yaml"
       - "docs/design/dictionary-mark/program.md"
       - "docs/verification/dictionary-mark/program.md"
-      - "src/**/Program.cs"
-      - "test/**/ProgramTests.cs"
+      - "src/DemaConsulting.DictionaryMark/Program.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/ProgramTests.cs"
 
   # DictionaryMark-Cli Review (subsystem)
   - id: DictionaryMark-Cli
@@ -129,7 +417,7 @@ reviews:
       - "docs/reqstream/dictionary-mark/cli.yaml"
       - "docs/design/dictionary-mark/cli.md"
       - "docs/verification/dictionary-mark/cli.md"
-      - "test/**/Cli/CliSubsystemTests.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/Cli/CliSubsystemTests.cs"
 
   # DictionaryMark-Cli-Context Review (unit under a subsystem)
   - id: DictionaryMark-Cli-Context
@@ -143,40 +431,10 @@ reviews:
       - "docs/reqstream/dictionary-mark/cli/context.yaml"
       - "docs/design/dictionary-mark/cli/context.md"
       - "docs/verification/dictionary-mark/cli/context.md"
-      - "src/**/Cli/Context*.cs"
-      - "test/**/Cli/ContextTests.cs"
+      - "src/DemaConsulting.DictionaryMark/Cli/Context*.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/Cli/ContextTests.cs"
 
-  # DictionaryMark-Cli-ConfigFile Review (unit under a subsystem)
-  - id: DictionaryMark-Cli-ConfigFile
-    title: Review that DictionaryMark Cli ConfigFile Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/cli.md"
-      - "docs/reqstream/dictionary-mark/cli.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/cli/config-file.yaml"
-      - "docs/design/dictionary-mark/cli/config-file.md"
-      - "docs/verification/dictionary-mark/cli/config-file.md"
-      - "src/**/Cli/ConfigFile.cs"
-      - "test/**/Cli/ConfigFileTests.cs"
-
-  # DictionaryMark-Cli-TableJob Review (unit under a subsystem)
-  - id: DictionaryMark-Cli-TableJob
-    title: Review that DictionaryMark Cli TableJob Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/cli.md"
-      - "docs/reqstream/dictionary-mark/cli.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/cli/table-job.yaml"
-      - "docs/design/dictionary-mark/cli/table-job.md"
-      - "docs/verification/dictionary-mark/cli/table-job.md"
-      - "src/**/Cli/FormattingSettings.cs"
-      - "src/**/Cli/TableJob.cs"
-      - "test/**/Cli/TableJobTests.cs"
-
+  # DictionaryMark-Cli-HelpCommand Review (unit under a subsystem)
   - id: DictionaryMark-Cli-HelpCommand
     title: Review that DictionaryMark Cli HelpCommand Implementation is Correct
     context:
@@ -188,9 +446,9 @@ reviews:
       - "docs/reqstream/dictionary-mark/cli/help-command.yaml"
       - "docs/design/dictionary-mark/cli/help-command.md"
       - "docs/verification/dictionary-mark/cli/help-command.md"
-      - "src/**/Cli/HelpCommand.cs"
-      - "src/**/Help/**"
-      - "test/**/Cli/HelpCommandTests.cs"
+      - "src/DemaConsulting.DictionaryMark/Cli/HelpCommand.cs"
+      - "src/DemaConsulting.DictionaryMark/Help/**"
+      - "test/DemaConsulting.DictionaryMark.Tests/Cli/HelpCommandTests.cs"
 
   # DictionaryMark-SelfTest Review (subsystem)
   - id: DictionaryMark-SelfTest
@@ -202,7 +460,7 @@ reviews:
       - "docs/reqstream/dictionary-mark/self-test.yaml"
       - "docs/design/dictionary-mark/self-test.md"
       - "docs/verification/dictionary-mark/self-test.md"
-      - "test/**/SelfTest/SelfTestSubsystemTests.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/SelfTest/SelfTestSubsystemTests.cs"
 
   # DictionaryMark-SelfTest-Validation Review (unit under a subsystem)
   - id: DictionaryMark-SelfTest-Validation
@@ -216,87 +474,8 @@ reviews:
       - "docs/reqstream/dictionary-mark/self-test/validation.yaml"
       - "docs/design/dictionary-mark/self-test/validation.md"
       - "docs/verification/dictionary-mark/self-test/validation.md"
-      - "src/**/SelfTest/Validation.cs"
-      - "test/**/SelfTest/ValidationTests.cs"
-
-  # DictionaryMark-Dictionary Review (subsystem)
-  - id: DictionaryMark-Dictionary
-    title: Review that DictionaryMark Dictionary Satisfies Subsystem Requirements
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/dictionary.yaml"
-      - "docs/design/dictionary-mark/dictionary.md"
-      - "docs/verification/dictionary-mark/dictionary.md"
-      - "test/**/Dictionary/DictionarySubsystemTests.cs"
-
-  # DictionaryMark-Dictionary-YamlLoader Review (unit under a subsystem)
-  - id: DictionaryMark-Dictionary-YamlLoader
-    title: Review that DictionaryMark Dictionary YamlLoader Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/dictionary.md"
-      - "docs/reqstream/dictionary-mark/dictionary.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/dictionary/yaml-loader.yaml"
-      - "docs/design/dictionary-mark/dictionary/yaml-loader.md"
-      - "docs/verification/dictionary-mark/dictionary/yaml-loader.md"
-      - "src/**/Dictionary/DictionaryEntry.cs"
-      - "src/**/Dictionary/DeprecatedEntry.cs"
-      - "src/**/Dictionary/YamlDictionaryLoader.cs"
-      - "test/**/Dictionary/DictionaryEntryTests.cs"
-      - "test/**/Dictionary/YamlDictionaryLoaderTests.cs"
-
-  # DictionaryMark-Dictionary-ConflictDetector Review (unit under a subsystem)
-  - id: DictionaryMark-Dictionary-ConflictDetector
-    title: Review that DictionaryMark Dictionary ConflictDetector Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/dictionary.md"
-      - "docs/reqstream/dictionary-mark/dictionary.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/dictionary/conflict-detector.yaml"
-      - "docs/design/dictionary-mark/dictionary/conflict-detector.md"
-      - "docs/verification/dictionary-mark/dictionary/conflict-detector.md"
-      - "src/**/Dictionary/ConflictDetector.cs"
-      - "test/**/Dictionary/ConflictDetectorTests.cs"
-
-  # DictionaryMark-Dictionary-MarkdownFormatter Review (unit under a subsystem)
-  - id: DictionaryMark-Dictionary-MarkdownFormatter
-    title: Review that DictionaryMark Dictionary MarkdownFormatter Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/dictionary.md"
-      - "docs/reqstream/dictionary-mark/dictionary.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/dictionary/markdown-formatter.yaml"
-      - "docs/design/dictionary-mark/dictionary/markdown-formatter.md"
-      - "docs/verification/dictionary-mark/dictionary/markdown-formatter.md"
-      - "src/**/Dictionary/MarkdownOptions.cs"
-      - "src/**/Dictionary/OutputFormat.cs"
-      - "src/**/Dictionary/InputKind.cs"
-      - "src/**/Dictionary/SortOrder.cs"
-      - "src/**/Dictionary/MarkdownFormatter.cs"
-      - "test/**/Dictionary/MarkdownFormatterTests.cs"
-
-  # DictionaryMark-Dictionary-Generator Review (unit under a subsystem)
-  - id: DictionaryMark-Dictionary-Generator
-    title: Review that DictionaryMark Dictionary Generator Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/dictionary.md"
-      - "docs/reqstream/dictionary-mark/dictionary.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/dictionary/dictionary-generator.yaml"
-      - "docs/design/dictionary-mark/dictionary/dictionary-generator.md"
-      - "docs/verification/dictionary-mark/dictionary/dictionary-generator.md"
-      - "src/**/Dictionary/DictionaryGenerator.cs"
-      - "test/**/Dictionary/DictionaryGeneratorTests.cs"
+      - "src/DemaConsulting.DictionaryMark/SelfTest/Validation.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/SelfTest/ValidationTests.cs"
 
   # DictionaryMark-Utilities Review (subsystem)
   - id: DictionaryMark-Utilities
@@ -308,37 +487,7 @@ reviews:
       - "docs/reqstream/dictionary-mark/utilities.yaml"
       - "docs/design/dictionary-mark/utilities.md"
       - "docs/verification/dictionary-mark/utilities.md"
-      - "test/**/Utilities/UtilitiesSubsystemTests.cs"
-
-  # DictionaryMark-Utilities-GlobMatcher Review (unit under a subsystem)
-  - id: DictionaryMark-Utilities-GlobMatcher
-    title: Review that DictionaryMark Utilities GlobMatcher Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/utilities.md"
-      - "docs/reqstream/dictionary-mark/utilities.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/utilities/glob-matcher.yaml"
-      - "docs/design/dictionary-mark/utilities/glob-matcher.md"
-      - "docs/verification/dictionary-mark/utilities/glob-matcher.md"
-      - "src/**/Utilities/GlobMatcher.cs"
-      - "test/**/Utilities/GlobMatcherTests.cs"
-
-  # DictionaryMark-Utilities-PathResolver Review (unit under a subsystem)
-  - id: DictionaryMark-Utilities-PathResolver
-    title: Review that DictionaryMark Utilities PathResolver Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/utilities.md"
-      - "docs/reqstream/dictionary-mark/utilities.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/utilities/path-resolver.yaml"
-      - "docs/design/dictionary-mark/utilities/path-resolver.md"
-      - "docs/verification/dictionary-mark/utilities/path-resolver.md"
-      - "src/**/Utilities/PathResolver.cs"
-      - "test/**/Utilities/PathResolverTests.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/Utilities/UtilitiesSubsystemTests.cs"
 
   # DictionaryMark-Utilities-PathHelpers Review (unit under a subsystem)
   - id: DictionaryMark-Utilities-PathHelpers
@@ -352,8 +501,8 @@ reviews:
       - "docs/reqstream/dictionary-mark/utilities/path-helpers.yaml"
       - "docs/design/dictionary-mark/utilities/path-helpers.md"
       - "docs/verification/dictionary-mark/utilities/path-helpers.md"
-      - "src/**/Utilities/PathHelpers.cs"
-      - "test/**/Utilities/PathHelpersTests.cs"
+      - "src/DemaConsulting.DictionaryMark/Utilities/PathHelpers.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/Utilities/PathHelpersTests.cs"
 
   # DictionaryMark-Utilities-TemporaryDirectory Review (unit under a subsystem)
   - id: DictionaryMark-Utilities-TemporaryDirectory
@@ -367,77 +516,17 @@ reviews:
       - "docs/reqstream/dictionary-mark/utilities/temporary-directory.yaml"
       - "docs/design/dictionary-mark/utilities/temporary-directory.md"
       - "docs/verification/dictionary-mark/utilities/temporary-directory.md"
-      - "src/**/Utilities/TemporaryDirectory.cs"
-      - "test/**/Utilities/TemporaryDirectoryTests.cs"
-
-  # DictionaryMark-Files Review (subsystem)
-  - id: DictionaryMark-Files
-    title: Review that DictionaryMark Files Satisfies Subsystem Requirements
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/files.yaml"
-      - "docs/design/dictionary-mark/files.md"
-      - "docs/verification/dictionary-mark/files.md"
-      - "test/**/Files/FilesSubsystemTests.cs"
-      - "test/**/Files/*Support.cs"
-
-  # DictionaryMark-Files-FileReferenceResolver Review (unit under a subsystem)
-  - id: DictionaryMark-Files-FileReferenceResolver
-    title: Review that DictionaryMark Files FileReferenceResolver Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/files.md"
-      - "docs/reqstream/dictionary-mark/files.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/files/file-reference-resolver.yaml"
-      - "docs/design/dictionary-mark/files/file-reference-resolver.md"
-      - "docs/verification/dictionary-mark/files/file-reference-resolver.md"
-      - "src/**/Files/FileReferenceResolver*.cs"
-      - "src/**/Files/FileReferenceOptions.cs"
-      - "src/**/Files/FileReference.cs"
-      - "src/**/Files/FileReferenceException.cs"
-      - "src/**/Files/FileReferenceFailureKind.cs"
-      - "test/**/Files/FileReferenceResolver*Tests.cs"
-      - "test/**/Files/FileReferenceExceptionTests.cs"
-
-  # DictionaryMark-Files-FileAccessPolicy Review (unit under a subsystem)
-  - id: DictionaryMark-Files-FileAccessPolicy
-    title: Review that DictionaryMark Files FileAccessPolicy Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/files.md"
-      - "docs/reqstream/dictionary-mark/files.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/files/file-access-policy.yaml"
-      - "docs/design/dictionary-mark/files/file-access-policy.md"
-      - "docs/verification/dictionary-mark/files/file-access-policy.md"
-      - "src/**/Files/FileAccessPolicy*.cs"
-      - "src/**/Files/FileAccessRequest.cs"
-      - "src/**/Files/FileAccessDecision.cs"
-      - "test/**/Files/FileAccessPolicyTests.cs"
-
-  # DictionaryMark-Files-RealPath Review (unit under a subsystem)
-  - id: DictionaryMark-Files-RealPath
-    title: Review that DictionaryMark Files RealPath Implementation is Correct
-    context:
-      - "docs/design/dictionary-mark.md"
-      - "docs/reqstream/dictionary-mark.yaml"
-      - "docs/design/dictionary-mark/files.md"
-      - "docs/reqstream/dictionary-mark/files.yaml"
-    paths:
-      - "docs/reqstream/dictionary-mark/files/real-path.yaml"
-      - "docs/design/dictionary-mark/files/real-path.md"
-      - "docs/verification/dictionary-mark/files/real-path.md"
-      - "src/**/Files/RealPath*.cs"
-      - "src/**/Files/NativeMethods.cs"
-      - "src/**/Files/FileOpenHooks.cs"
-      - "test/**/Files/RealPathTests.cs"
+      - "src/DemaConsulting.DictionaryMark/Utilities/TemporaryDirectory.cs"
+      - "test/DemaConsulting.DictionaryMark.Tests/Utilities/TemporaryDirectoryTests.cs"
 
   # OTS Tools
+  - id: OTS-ApiMark
+    title: Review that ApiMark Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/apimark.yaml"
+      - "docs/design/ots/tools/apimark.md"
+      - "docs/verification/ots/tools/apimark.md"
+
   - id: OTS-BuildMark
     title: Review that BuildMark Provides Required Functionality
     paths:
