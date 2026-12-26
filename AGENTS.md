@@ -8,7 +8,7 @@
 - **languages**: C#
 - **technologies**: .NET 10/11, YamlDotNet, DemaConsulting.FileScope, DemaConsulting.TestResults
 - **packages**: `DemaConsulting.DictionaryMark` → `dictionarymark` (dotnet tool); library
-  `DemaConsulting.DictionaryMark.Core` (built, not yet published; the tool bundles it)
+  `DemaConsulting.DictionaryMark.Core` (published next to the tool; the tool package also bundles it)
 - **dotnet**: `net10.0;net11.0`, .NET 10 or later (`RollForward` `LatestMajor`)
 - **tests**: `xUnit v3`, `Microsoft.Testing.Platform`, `{Subsystem}/{Unit}Tests.cs`,
   `{Subsystem}/{Subsystem}SubsystemTests.cs`, `ProgramTests.cs`, `IntegrationTests.cs` (tool),

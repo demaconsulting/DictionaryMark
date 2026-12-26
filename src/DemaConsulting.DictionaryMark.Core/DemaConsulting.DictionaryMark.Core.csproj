@@ -9,8 +9,8 @@
     <!-- The moved units keep their namespaces (DemaConsulting.DictionaryMark.Dictionary, .Configuration, .Paths) -->
     <RootNamespace>DemaConsulting.DictionaryMark</RootNamespace>
 
-    <!-- NuGet Package Configuration: the library is package-ready, but it is not published yet (the dotnet tool
-         bundles it); publishing the package is a later step -->
+    <!-- NuGet Package Configuration: CI packs the library into the packages folder before the tool, and the release
+         publishes it next to the tool package -->
     <PackageId>DemaConsulting.DictionaryMark.Core</PackageId>
     <Version>0.0.0</Version>
     <Authors>DEMA Consulting</Authors>

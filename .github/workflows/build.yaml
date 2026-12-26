@@ -238,24 +238,46 @@ jobs:
           --results artifacts/fileassert-sonarscanner-${{ matrix.os }}.trx
           sonarscanner
 
-      - name: Create Dotnet Tool
+      # Packages are written to a single flat folder rather than each project's bin/Release.
+      # actions/upload-artifact roots its archive at the common ancestor of the paths it matches,
+      # so with two packable projects per-project output would preserve 'src/<project>/bin/Release/'
+      # inside the artifact, and neither the integration-test job (which installs the tool with the
+      # folder as its only package source) nor the release job (which pushes 'artifacts/*.nupkg')
+      # would find the packages at the top of the downloaded folder. The library is packed first.
+      - name: Create Library Package
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pack
+          src/DemaConsulting.DictionaryMark.Core/DemaConsulting.DictionaryMark.Core.csproj
           --no-build
           --no-restore
           --configuration Release
+          --output packages
           --property:PackageVersion="$VERSION"
 
-      # SbomMark embedded a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package during 'dotnet pack'.
+      - name: Create Dotnet Tool Package
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: >
+          dotnet pack
+          src/DemaConsulting.DictionaryMark/DemaConsulting.DictionaryMark.csproj
+          --no-build
+          --no-restore
+          --configuration Release
+          --output packages
+          --property:PackageVersion="$VERSION"
+
+      # SbomMark embedded a CycloneDX 1.6 and an SPDX 2.3 SBOM in each package during 'dotnet pack'.
       # 'verify' checks that they still describe every file of the package, and 'check' evaluates
-      # them against the NTIA 2021 minimum elements; either fails the build on a finding.
+      # them against the NTIA 2021 minimum elements; either fails the build on a finding. The glob
+      # matches the library and the tool package (and not the .snupkg symbols packages).
       - name: Verify and check package SBOMs with SbomMark
         shell: bash
         run: |
-          for package in src/DemaConsulting.DictionaryMark/bin/Release/*.nupkg; do
+          for package in packages/*.nupkg; do
             dotnet sbommark verify "$package"
             dotnet sbommark check "$package" --profile ntia-2021
           done
@@ -265,15 +287,20 @@ jobs:
         shell: bash
         continue-on-error: true
         run: |
-          for package in src/DemaConsulting.DictionaryMark/bin/Release/*.nupkg; do
+          for package in packages/*.nupkg; do
             dotnet sbommark check "$package" --profile bsi-tr-03183-2 || true
           done
 
-      # FileAssert asserts that the package carries both SBOM formats (OTS evidence for SbomMark).
-      - name: Assert package SBOMs with FileAssert
+      # FileAssert asserts the contents and metadata of the library package (the evidence of the
+      # DictionaryMarkCore-System-Package requirement) and that both packages carry both SBOM formats
+      # (OTS evidence for SbomMark). The two positional arguments are FileAssert test selectors (tags
+      # from .fileassert.yaml), not folders. The library patterns name '.Core.', which the tool
+      # package does not match, so both packages may be in the folder.
+      - name: Assert packages with FileAssert
         run: >
           dotnet fileassert
-          --results artifacts/fileassert-sbommark-${{ matrix.os }}.trx
+          --results artifacts/fileassert-packages-${{ matrix.os }}.trx
+          packages
           sbommark
 
       # === UPLOAD ARTIFACTS ===
@@ -286,13 +313,14 @@ jobs:
           name: artifacts-build-${{ matrix.os }}
           path: artifacts/
 
+      # Packages are staged flat by the pack steps above (library and tool, each with its symbols
+      # package), so the artifact is a usable local NuGet feed that the integration tests install
+      # from and the release job publishes from.
       - name: Upload packages
         uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.os }}
-          path: |
-            src/DemaConsulting.DictionaryMark/bin/Release/*.nupkg
-            src/DemaConsulting.DictionaryMark/bin/Release/*.snupkg
+          path: packages/
 
   # Runs CodeQL security and quality analysis, gathering results to include
   # in the code quality report.
@@ -613,31 +641,33 @@ jobs:
           echo "=== Build Notes Report ==="
           cat docs/build_notes/generated/build_notes.md
 
-      # SbomMark reports the SBOM embedded in this run's package (windows build, matching this job's OS).
-      - name: Download package for SBOM report
+      # SbomMark reports the SBOM embedded in each package of this run (windows build, matching this job's OS).
+      - name: Download packages for SBOM reports
         uses: actions/download-artifact@v8
         with:
           name: packages-windows-latest
           path: sbom-packages
 
-      # textlint:ignore nullglob (the bash shell option name)
-      - name: Generate SBOM Report with SbomMark
+      # One report per package, in the order of the packages in the build notes. The package ids share a
+      # prefix, so each package is named explicitly rather than globbed; a missing package fails the step.
+      - name: Generate SBOM Reports with SbomMark
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          shopt -s nullglob
-          packages=(sbom-packages/*.nupkg)
-          if [ "${#packages[@]}" -ne 1 ]; then
-            echo "Expected exactly one .nupkg, found ${#packages[@]}"; exit 1
-          fi
-          dotnet sbommark report "${packages[0]}" \
-            --depth 1 --dependencies all --group license \
-            --output docs/build_notes/generated/sbom.md
+          for id in DemaConsulting.DictionaryMark.Core DemaConsulting.DictionaryMark; do
+            dotnet sbommark report "sbom-packages/${id}.${VERSION}.nupkg" \
+              --depth 1 --dependencies all --group license --title "${id} Dependency Report" \
+              --output "docs/build_notes/generated/sbom-${id#DemaConsulting.}.md"
+          done
 
-      - name: Display SBOM Report
+      - name: Display SBOM Reports
         shell: bash
         run: |
-          echo "=== SBOM Report ==="
-          cat docs/build_notes/generated/sbom.md
+          for report in docs/build_notes/generated/sbom-*.md; do
+            echo "=== ${report} ==="
+            cat "${report}"
+          done
 
       - name: Publish Tool Versions
         shell: bash

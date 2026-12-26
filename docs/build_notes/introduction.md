@@ -17,10 +17,11 @@ This build notes report covers:
 - Changes and new features implemented since the previous version
 - Bugs fixed in this release
 - Versions of all tools used in the build and compliance pipeline
-- The software bill of materials (SBOM) of the DictionaryMark package, which lists the components it ships
+- The software bills of materials (SBOMs) of the DictionaryMark.Core library and DictionaryMark tool packages, which
+  list the components each ships
 
-The Software Bill of Materials section lists the components shipped in the package; its embedded CycloneDX and
-SPDX SBOMs conform to the NTIA 2021 minimum elements.
+The two Dependency Report sections list the components shipped in each package; their embedded CycloneDX and SPDX
+SBOMs conform to the NTIA 2021 minimum elements.
 
 ## References
 

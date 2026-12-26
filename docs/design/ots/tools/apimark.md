@@ -42,7 +42,8 @@ library project sets `GenerateDocumentationFile`, which ApiMark needs, and these
 - `ApiMarkNamespaceDocs` items, one per public namespace (`Configuration`, `Dictionary`, `Paths`), each with
   its description file in `src/DemaConsulting.DictionaryMark.Core/api-namespaces/` and its `Namespace` metadata.
 - `ApiMarkPackDocs` = `true`, so `dotnet pack` ships the generated reference in the `api/` folder of the library's
-  NuGet package. The library package is built by the solution-wide `dotnet pack` but is not published yet.
+  NuGet package. CI packs the library package into the flat `packages` folder before the tool package, and the
+  release publishes both.
 
 Generation runs after each build, once, for the first target framework only (`net10.0`); the public surface is
 identical across the target frameworks. No initialization or disposal is needed, and packing is not needed to

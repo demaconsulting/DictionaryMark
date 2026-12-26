@@ -819,6 +819,19 @@ sections:
         tests:
           - DictionaryMarkCore_HelpCards_HostImportsAndExtendsLibraryCards
 
+      - id: DictionaryMarkCore-System-Package
+        title: >-
+          The library shall be distributed as the NuGet package DemaConsulting.DictionaryMark.Core, holding its
+          assemblies and XML documentation for each supported .NET version, its API reference, and its declared
+          runtime dependencies.
+        justification: |
+          .NET applications other than the dictionarymark tool consume the library from NuGet. The package must hold
+          what a consumer compiles against and reads (the assemblies, their documentation and the API reference), and
+          declare the packages whose types the public API uses, so they are restored with it.
+        tags: [system]
+        tests:
+          - DictionaryMarkCore_Package_Packed_HasLibraryContents
+
       - id: DictionaryMarkCore-System-CrossPlatform
         title: >-
           The library shall run on supported operating systems and .NET runtime versions.

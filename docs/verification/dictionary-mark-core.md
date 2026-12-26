@@ -345,6 +345,14 @@ catalog composed with `DictionaryMarkHelp.Configure` must build, the `configurat
 text and the host text, and the roots must be `DictionaryMarkHelp.RootIds` followed by the host card. This scenario is
 tested by `DictionaryMarkCore_HelpCards_HostImportsAndExtendsLibraryCards`.
 
+**Package**: After the CI build job packs the library into the flat `packages` folder, FileAssert opens
+`packages/DemaConsulting.DictionaryMark.Core.*.nupkg` (exactly one) and checks that it holds the library assembly and
+its XML documentation for `net10.0` and `net11.0` and nothing else under `lib/`, a nuspec with the package id, the
+authors, the MIT license expression, the README and icon and the dependencies on DemaConsulting.FileScope and
+DemaConsulting.HelpCards, the README and icon files, and the API reference `api/api.md`; and that one symbols package of
+the library (two in the folder, with the tool's) was written next to it. This scenario runs in CI only, not in the test
+project. This scenario is tested by `DictionaryMarkCore_Package_Packed_HasLibraryContents`.
+
 **CrossPlatform**: The system tests `DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading`,
 `DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown` and
 `DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob` must pass, without a source filter, in every

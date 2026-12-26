@@ -250,9 +250,9 @@ argument, else the configuration `root` key, else the configuration file's folde
 
 ## Design Constraints
 
-- **Target frameworks**: `net10.0` and `net11.0`; the public surface is identical on both. The library is
-  package-ready (`DemaConsulting.DictionaryMark.Core`) and is currently shipped inside the DictionaryMark tool package
-  only.
+- **Target frameworks**: `net10.0` and `net11.0`; the public surface is identical on both. The library is published as
+  its own NuGet package (`DemaConsulting.DictionaryMark.Core`), which CI packs before the tool package, and is also
+  shipped inside the DictionaryMark tool package, because a dotnet tool package carries every assembly it runs.
 - **Platform**: runs on Windows, Linux and macOS, each a platform requirement of the library
   (`DictionaryMarkCore-Platform-Windows`, `-Ubuntu` and `-MacOS`) verified by the test results of the CI build on that
   operating system, on .NET 10 and .NET 11 (`-DotNet10`, `-DotNet11`); the operating-system calls are FileScope's, so

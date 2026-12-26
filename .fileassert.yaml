@@ -1,14 +1,18 @@
 ---
 # FileAssert document validation tests for DictionaryMark.
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
-# Tags: sonarscanner, apimark, sbommark, build-notes, code-quality, code-review, design, verification, user-guide, requirements.
+# Tags: sonarscanner, apimark, packages, sbommark, build-notes, code-quality, code-review, design, verification, user-guide,
+# requirements.
 #
 # NOTE: the apimark tests run in the build job after 'dotnet build' and provide the OTS evidence that ApiMark
 # generated the Markdown API reference of the Core library (index, one page per public namespace, the type pages)
 # and generated no page for any of its internal types.
-# NOTE: the sbommark test runs in the build job after 'dotnet pack' and provides the OTS evidence
-# that SbomMark embedded the CycloneDX and SPDX SBOMs in the package (the SbomMark self-validation
-# covers the rest of its functionality).
+# NOTE: the packages and sbommark tests run in the build job after both packages are packed into the flat packages/
+# folder. The packages test is the evidence that the DemaConsulting.DictionaryMark.Core package has its library contents
+# and metadata; the sbommark tests provide the OTS evidence that SbomMark embedded the CycloneDX and SPDX SBOMs in the
+# library and the tool package (the SbomMark self-validation covers the rest of its functionality). FileAssert globs
+# support only '*' and '**', so the checks shared by both packages match 'packages/*.nupkg' with count 2, and the
+# library checks match '.Core.', which the tool package (DemaConsulting.DictionaryMark.<version>) does not.
 # NOTE: build-notes through user-guide tests provide OTS evidence for Pandoc and WeasyPrint
 # and run before ReqStream. The requirements tests run after ReqStream and validate the
 # final outputs, but do not contribute to OTS requirements evidence.
@@ -62,14 +66,57 @@ tests:
       - pattern: "src/DemaConsulting.DictionaryMark.Core/generated/api/**/*JobFileAccess*"
         count: 0
 
-  # --- SBOM EMBEDDED IN THE PACKAGE ---
+  # --- LIBRARY PACKAGE ---
+
+  - name: DictionaryMarkCore_Package_Packed_HasLibraryContents
+    description: "The DemaConsulting.DictionaryMark.Core package holds the library assemblies, API reference and metadata"
+    tags: [packages]
+    files:
+      - pattern: "packages/DemaConsulting.DictionaryMark.Core.*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "lib/net10.0/DemaConsulting.DictionaryMark.Core.dll"
+              count: 1
+            - pattern: "lib/net10.0/DemaConsulting.DictionaryMark.Core.xml"
+              count: 1
+            - pattern: "lib/net11.0/DemaConsulting.DictionaryMark.Core.dll"
+              count: 1
+            - pattern: "lib/net11.0/DemaConsulting.DictionaryMark.Core.xml"
+              count: 1
+            - pattern: "lib/**"
+              count: 4
+            - pattern: "DemaConsulting.DictionaryMark.Core.nuspec"
+              count: 1
+              text:
+                - contains: "<id>DemaConsulting.DictionaryMark.Core</id>"
+                - contains: "<authors>DEMA Consulting</authors>"
+                - contains: "<license type=\"expression\">MIT</license>"
+                - contains: "<readme>README.md</readme>"
+                - contains: "<icon>Icon.png</icon>"
+                - contains: "id=\"DemaConsulting.FileScope\""
+                - contains: "id=\"DemaConsulting.HelpCards\""
+            - pattern: "README.md"
+              count: 1
+            - pattern: "Icon.png"
+              count: 1
+            - pattern: "api/api.md"
+              count: 1
+              text:
+                - contains: "DemaConsulting.DictionaryMark.Dictionary"
+      - pattern: "packages/DemaConsulting.DictionaryMark.Core.*.snupkg"
+        count: 1
+      - pattern: "packages/*.snupkg"
+        count: 2
+
+  # --- SBOM EMBEDDED IN THE PACKAGES ---
 
   - name: SbomMark_PackageSboms
-    description: "SbomMark embedded a CycloneDX 1.6 and an SPDX 2.3 SBOM in the tool package"
+    description: "SbomMark embedded a CycloneDX 1.6 and an SPDX 2.3 SBOM in the library and the tool package"
     tags: [sbommark]
     files:
-      - pattern: "src/DemaConsulting.DictionaryMark/bin/Release/*.nupkg"
-        count: 1
+      - pattern: "packages/*.nupkg"
+        count: 2
         zip:
           files:
             - pattern: "_manifest/cyclonedx_1.6/manifest.cdx.json"
@@ -80,6 +127,14 @@ tests:
               count: 1
               text:
                 - contains: "SPDX-2.3"
+      - pattern: "packages/DemaConsulting.DictionaryMark.Core.*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "_manifest/cyclonedx_1.6/manifest.cdx.json"
+              count: 1
+              text:
+                - contains: "pkg:nuget/DemaConsulting.DictionaryMark.Core@"
 
   # --- BUILD NOTES ---
 

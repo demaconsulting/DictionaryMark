@@ -60,8 +60,8 @@
   <!-- The library the tool is a thin command-line front end for. The tool uses only its public API (no
        InternalsVisibleTo). YamlDotNet and DemaConsulting.FileScope come through it (FileScope is a public dependency of
        the library, whose ScopeOptions the tool builds from its file-access options), are shipped with the tool, and so
-       keep their license conclusions below. The library is not published as its own package yet, so the tool package
-       bundles its assembly. -->
+       keep their license conclusions below. The library is also published as its own package, but a dotnet tool
+       package carries every assembly it runs, so the tool package still bundles the library assembly. -->
   <ItemGroup>
     <ProjectReference Include="..\DemaConsulting.DictionaryMark.Core\DemaConsulting.DictionaryMark.Core.csproj" />
   </ItemGroup>

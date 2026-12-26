@@ -5,8 +5,9 @@ This document describes the integration and usage design for the `SbomMark` OTS 
 ### Purpose
 
 SbomMark (`DemaConsulting.SbomMark.MSBuild` and `DemaConsulting.SbomMark.Tool`) is chosen to give the
-DictionaryMark tool package its software bill of materials (SBOM): a CycloneDX 1.6 and an SPDX 2.3
-document that describe the package, the components it contains, and the files it ships. Consumers of the
+DictionaryMark tool package and the DictionaryMark.Core library package their software bills of materials
+(SBOMs): a CycloneDX 1.6 and an SPDX 2.3 document that describe each package, the components it contains, and the
+files it ships. Consumers of the
 package can use them to inventory its dependencies and match them against vulnerability data.
 
 ### Features Used
@@ -35,23 +36,24 @@ source-only package. The
 tool is multi-targeted, so the
 package ships one runtime folder per target framework, and every shipped binary is recorded under the component
 that brought it. The
-tool project references the DictionaryMarkCore library project, which is not published as a package of its own
-yet, so the tool package bundles the library assembly; `sbommark verify` confirms that every file of the package,
-including that assembly, is listed in the SBOM, and no list of published projects is needed. The library project
-carries the same SbomMark configuration (`SbomMarkConformance` `ntia-2021`, the same `WarningsNotAsErrors`, and its
-own license conclusions for YamlDotNet and DemaConsulting.FileScope), so the library package that
-`dotnet pack` builds is ready to be checked the same way once it is published.
+tool project references the DictionaryMarkCore library project; a dotnet tool package carries every assembly it
+runs, so the tool package bundles the library assembly even though the library is also published as its own
+package, and `sbommark verify` confirms that every file of the package, including that assembly, is listed in the
+SBOM. The library project carries the same SbomMark configuration (`SbomMarkConformance` `ntia-2021`, the same
+`WarningsNotAsErrors`, its own license conclusions for YamlDotNet, DemaConsulting.FileScope, DemaConsulting.HelpCards
+and Polyfill, and its own `sbom-decoration.yaml` for Polyfill, which reaches its SBOM through the SBOM of
+DemaConsulting.HelpCards), so the library package is checked the same way.
 
-The `sbommark` command is also consumed as a dotnet tool restored from the tool manifest. The CI build job
-runs `dotnet sbommark --validate --results artifacts/sbommark-self-validation-{os}.trx` before the build.
-After `dotnet pack` it loops over the packages in `src/DemaConsulting.DictionaryMark/bin/Release/*.nupkg`
-and, for each one, runs `dotnet sbommark verify <package>` and
-`dotnet sbommark check <package> --profile ntia-2021`, which fail the build on any finding. A further
-informational step runs `dotnet sbommark check <package> --profile bsi-tr-03183-2` for each package and
-never fails the job. The build job also runs
-`dotnet fileassert --results artifacts/fileassert-sbommark-{os}.trx sbommark`, which asserts that the
-package contains both SBOMs and stores the results as OTS evidence. Each invocation is a single process
-call with no persistent state.
+The `sbommark` command is also consumed as a dotnet tool restored from the tool manifest. The CI build job runs
+`dotnet sbommark --validate --results artifacts/sbommark-self-validation-{os}.trx` before the build. CI packs the
+library and then the tool into one flat `packages` folder, then loops over `packages/*.nupkg` (both packages, not the
+symbols packages) and, for each one, runs `dotnet sbommark verify <package>` and
+`dotnet sbommark check <package> --profile ntia-2021`, which fail the build on any finding. A further informational step
+runs `dotnet sbommark check <package> --profile bsi-tr-03183-2` for each package and never fails the job. The build job
+also runs `dotnet fileassert --results artifacts/fileassert-packages-{os}.trx packages sbommark`, which asserts that
+each package contains both SBOMs and stores the results as OTS evidence. The build-docs job writes one dependency report
+per package (`sbom-DictionaryMark.Core.md` and `sbom-DictionaryMark.md`) for the build notes. Each invocation is a
+single process call with no persistent state.
 
 The shipped third-party packages carry reviewed concluded licenses in the SBOMs: the tool project states each
 review with a `SbomMarkConclude` item (package, reviewed version range, declared license, concluded license,
