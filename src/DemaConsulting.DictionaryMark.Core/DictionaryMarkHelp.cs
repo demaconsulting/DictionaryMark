@@ -104,8 +104,8 @@ public static class DictionaryMarkHelp
     ///     Gets the source of the library cards: the cards embedded in this assembly.
     /// </summary>
     /// <remarks>
-    ///     Creating the source reads nothing; the cards are read when a catalog is created from it. A host imports this
-    ///     source into its own (<c>HelpSource.Imports</c>) to extend or link to the library cards.
+    ///     The cards are read when a catalog is created from it. A host imports this source into its own
+    ///     (<c>HelpSource.Imports</c>) to extend or link to the library cards.
     /// </remarks>
     public static HelpSource Source { get; } = HelpSource.FromAssembly(typeof(DictionaryMarkHelp).Assembly);
 
@@ -139,8 +139,8 @@ public static class DictionaryMarkHelp
     ///     This is the one place that says how the library cards are composed, so the library catalog, a host's
     ///     combined catalog, and the validation tests all compose them the same way. Call it before adding a host
     ///     source that imports <see cref="Source"/>, because an imported source must be added first. It sets no
-    ///     expected roots, so a host can expect its own list (<see cref="RootIds"/> followed by its roots). Performs
-    ///     no I/O.
+    ///     expected roots, so a host can expect its own list (<see cref="RootIds"/> followed by its roots). It only
+    ///     configures the builder; the cards are read when the catalog is created.
     /// </remarks>
     /// <param name="builder">The builder to configure. Must not be null.</param>
     /// <returns>The same builder, for chaining.</returns>

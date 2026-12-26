@@ -23,8 +23,8 @@ these roots, so a root card cannot be added or removed without this list being u
 closed tag vocabulary. Every card, including a host card in the same catalog, carries one of these tags and no other
 tag.
 
-**Source**: `HelpSource` (static) — the cards embedded in the library assembly. Creating the source reads nothing; the
-cards are read when a catalog is created from it.
+**Source**: `HelpSource` (static) — the cards embedded in the library assembly. The cards are read when a catalog is
+created from it.
 
 **LibraryCatalog**: `Lazy<HelpCatalog>` (private, static) — the catalog of the library cards alone, built on first use
 with `LazyThreadSafetyMode.ExecutionAndPublication` from `Configure` and the expected roots `RootIds`. It is declared
@@ -45,7 +45,7 @@ Invariants: every member is immutable; the catalog is built at most once.
 
 - *Parameters*: `HelpCatalogBuilder builder` — the builder to configure; not null.
 - *Returns*: `HelpCatalogBuilder` — the same builder, for chaining.
-- *Preconditions*: None. Performs no I/O.
+- *Preconditions*: None. Only configures the builder.
 - *Postconditions*: The builder has `Source` added and the closed tag vocabulary `PurposeTags` as both the allowed and
   the required tags. No expected roots are set, so a host can expect `RootIds` followed by its own roots.
 
