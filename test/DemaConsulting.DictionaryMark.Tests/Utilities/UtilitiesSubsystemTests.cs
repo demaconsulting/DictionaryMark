@@ -24,8 +24,8 @@ namespace DemaConsulting.DictionaryMark.Tests.Utilities;
 
 /// <summary>
 ///     Subsystem tests for the Utilities subsystem covering
-///     PathHelpers path-combination and traversal-prevention workflows, and TemporaryDirectory
-///     directory-creation integration.
+///     PathHelpers path-combination and traversal-prevention workflows, and the TemporaryDirectory
+///     creation, file-path resolution, traversal rejection and disposal workflows.
 /// </summary>
 [Collection("Sequential")]
 public class UtilitiesSubsystemTests
@@ -159,5 +159,65 @@ public class UtilitiesSubsystemTests
                 Directory.Delete(rootDir, true);
             }
         }
+    }
+
+    /// <summary>
+    ///     Test that a temporary directory resolves a nested relative path inside itself and creates the intermediate
+    ///     folders, so a file can be written there at once.
+    /// </summary>
+    [Fact]
+    public void UtilitiesSubsystem_TemporaryDirectory_GetFilePath_ResolvesInsideAndCreatesFolders()
+    {
+        // Arrange: a temporary directory
+        using var tmpDir = new TemporaryDirectory();
+
+        // Act: resolve a nested path and write a file to it
+        var filePath = tmpDir.GetFilePath(Path.Combine("reports", "daily", "result.txt"));
+        File.WriteAllText(filePath, "result");
+
+        // Assert: the path lies inside the temporary directory and the file was written
+        var relative = Path.GetRelativePath(tmpDir.DirectoryPath, filePath);
+        Assert.Equal(Path.Combine("reports", "daily", "result.txt"), relative);
+        Assert.True(Directory.Exists(Path.Combine(tmpDir.DirectoryPath, "reports", "daily")));
+        Assert.Equal("result", File.ReadAllText(filePath));
+    }
+
+    /// <summary>
+    ///     Test that a temporary directory rejects a relative path that escapes it, and a rooted path, with an
+    ///     ArgumentException, and creates nothing outside itself.
+    /// </summary>
+    [Fact]
+    public void UtilitiesSubsystem_TemporaryDirectory_TraversalPath_ThrowsArgumentException()
+    {
+        // Arrange: a temporary directory inside an outer temporary directory, so an escape would be visible
+        using var outer = new TemporaryDirectory();
+        using var tmpDir = new TemporaryDirectory(outer.DirectoryPath);
+        var rooted = Path.Combine(outer.DirectoryPath, "rooted.txt");
+
+        // Act / Assert: escaping and rooted paths are rejected
+        Assert.Throws<ArgumentException>(() => tmpDir.GetFilePath(Path.Combine("..", "escape", "file.txt")));
+        Assert.Throws<ArgumentException>(() => tmpDir.GetFilePath(rooted));
+
+        // Assert: nothing was created beside the temporary directory
+        Assert.Equal([tmpDir.DirectoryPath], Directory.GetFileSystemEntries(outer.DirectoryPath));
+    }
+
+    /// <summary>
+    ///     Test that disposing a temporary directory deletes the folder together with its files and sub-folders.
+    /// </summary>
+    [Fact]
+    public void UtilitiesSubsystem_TemporaryDirectory_Dispose_DeletesFolderAndContents()
+    {
+        // Arrange: a temporary directory holding a file and a nested file
+        var tmpDir = new TemporaryDirectory();
+        var directory = tmpDir.DirectoryPath;
+        File.WriteAllText(tmpDir.GetFilePath("top.txt"), "top");
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("nested", "inner.txt")), "inner");
+
+        // Act
+        tmpDir.Dispose();
+
+        // Assert: the folder and its contents are gone
+        Assert.False(Directory.Exists(directory));
     }
 }

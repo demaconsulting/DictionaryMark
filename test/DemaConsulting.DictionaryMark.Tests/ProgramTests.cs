@@ -185,10 +185,10 @@ public class ProgramTests
     }
 
     /// <summary>
-    ///     Test that Run with no arguments displays default behavior.
+    ///     Test that Run with no arguments displays the banner and the usage hint.
     /// </summary>
     [Fact]
-    public void Program_Run_NoArguments_DisplaysDefaultBehavior()
+    public void Program_Run_NoArguments_DisplaysUsageHint()
     {
         // Arrange: setup test conditions
         var originalOut = Console.Out;
@@ -201,11 +201,12 @@ public class ProgramTests
             // Act: execute the operation being tested
             Program.Run(context);
 
-            // Assert: verify expected behavior
+            // Assert: the banner, then both lines of the usage hint, with exit code 0
             var output = outWriter.ToString();
             Assert.Contains("DictionaryMark version", output);
             Assert.Contains("Copyright", output);
-            Assert.Contains("No input files", output);
+            Assert.Contains("No input files specified. Use --input (-i) to specify input YAML files.", output);
+            Assert.Contains("Run with --help for usage information.", output);
             Assert.Equal(0, context.ExitCode);
         }
         finally
@@ -477,6 +478,155 @@ public class ProgramTests
 
         // Act & Assert: each is classed as an expected error
         Assert.All(failures, failure => Assert.True(Program.IsExpectedError(failure), failure.GetType().Name));
+    }
+
+    /// <summary>
+    ///     Test that Run reports the errors of several table jobs in job order, followed by the run-level summary, and
+    ///     still generates the job that succeeded.
+    /// </summary>
+    [Fact]
+    public void Program_Run_MultipleTableJobs_ReportsErrorsInJobOrderThenRunErrors()
+    {
+        // Arrange: three table jobs; the first and the third name inputs that do not exist
+        using var tmpDir = new TemporaryDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "API: Application Programming Interface\n");
+        var config = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(
+            config,
+            "tables:\n  - input: first.yaml\n    output: a.md\n  - input: terms.yaml\n    output: b.md\n"
+            + "  - input: third.yaml\n    output: c.md\n");
+        using var context = Context.Create(["--config", config]);
+
+        // Act
+        var (output, error) = CaptureRun(context);
+
+        // Assert: job 1, then job 3, then the summary; job 2 written; exit code 1
+        var first = error.IndexOf("Error: table job 1 ('a.md'): Input file 'first.yaml' was not found.", StringComparison.Ordinal);
+        var third = error.IndexOf("Error: table job 3 ('c.md'): Input file 'third.yaml' was not found.", StringComparison.Ordinal);
+        var summary = error.IndexOf("Error: 2 of 3 table jobs failed.", StringComparison.Ordinal);
+        Assert.True(first >= 0, error);
+        Assert.True(third > first, error);
+        Assert.True(summary > third, error);
+        Assert.DoesNotContain("table job 2", error);
+        Assert.DoesNotContain("API", output);
+        Assert.Contains("API", File.ReadAllText(tmpDir.GetFilePath("b.md")));
+        Assert.Equal(1, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test that Run writes the Markdown of a successful job without an output file to standard output, after the
+    ///     banner, and writes nothing to standard error.
+    /// </summary>
+    [Fact]
+    public void Program_Run_SuccessfulJobWithoutOutput_MarkdownWritten()
+    {
+        // Arrange: a command-line job without --output
+        using var tmpDir = new TemporaryDirectory();
+        var input = tmpDir.GetFilePath("terms.yaml");
+        File.WriteAllText(input, "API: Application Programming Interface\n");
+        using var context = Context.Create(["--input", input]);
+
+        // Act
+        var (output, error) = CaptureRun(context);
+
+        // Assert: the Markdown follows the banner on stdout; stderr is empty; exit code 0
+        var banner = output.IndexOf("DictionaryMark version", StringComparison.Ordinal);
+        var markdown = output.IndexOf("- **API**: Application Programming Interface", StringComparison.Ordinal);
+        Assert.True(banner >= 0, output);
+        Assert.True(markdown > banner, output);
+        Assert.True(string.IsNullOrWhiteSpace(error), error);
+        Assert.Equal(0, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test that an action flag given together with inputs and an output runs only that action and skips
+    ///     generation, so no output file is written.
+    /// </summary>
+    /// <param name="action">The action flag.</param>
+    /// <param name="expected">Text that only the action writes.</param>
+    [Theory]
+    [InlineData("--version", null)]
+    [InlineData("--help", "Usage:")]
+    [InlineData("--validate", "Total Tests:")]
+    public void Program_Run_ActionFlagWithInputs_SkipsGeneration(string action, string? expected)
+    {
+        // Arrange: a valid command-line job that would write out.md
+        using var tmpDir = new TemporaryDirectory();
+        var input = tmpDir.GetFilePath("terms.yaml");
+        File.WriteAllText(input, "API: Application Programming Interface\n");
+        var outputFile = Path.Combine(tmpDir.DirectoryPath, "out.md");
+        using var context = Context.Create([action, "--input", input, "--output", outputFile]);
+
+        // Act
+        var (output, _) = CaptureRun(context);
+
+        // Assert: the action ran, generation did not, and the exit code is 0
+        Assert.Contains(expected ?? Program.Version, output);
+        Assert.False(File.Exists(outputFile), "Generation must be skipped when an action flag is given");
+        Assert.DoesNotContain("- **API**:", output);
+        Assert.Equal(0, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test that an invalid dictionary input, run end to end through Main, is reported as an 'Error:' line naming
+    ///     the file on stderr, writes no Markdown to stdout, and returns exit code 1.
+    /// </summary>
+    [Fact]
+    public void Program_Run_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne()
+    {
+        // Arrange: a malformed YAML dictionary; capture stdout and stderr
+        using var tmpDir = new TemporaryDirectory();
+        var input = tmpDir.GetFilePath("bad.yaml");
+        File.WriteAllText(input, "API: [Application Programming Interface\n");
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var outWriter = new StringWriter();
+            using var errWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            Console.SetError(errWriter);
+
+            // Act
+            var exitCode = Program.Main(["--input", input]);
+
+            // Assert: one error line naming the file on stderr, no Markdown on stdout, exit code 1
+            var error = errWriter.ToString();
+            Assert.Equal(1, exitCode);
+            Assert.StartsWith("Error: ", error.TrimStart());
+            Assert.Contains(input, error);
+            Assert.DoesNotContain("Unexpected error", error);
+            Assert.DoesNotContain("- **", outWriter.ToString());
+            Assert.DoesNotContain("API", outWriter.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>Runs <see cref="Program.Run"/> with captured standard output and standard error.</summary>
+    /// <param name="context">The context to run.</param>
+    /// <returns>The captured standard output and standard error.</returns>
+    private static (string Output, string Error) CaptureRun(Context context)
+    {
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var outWriter = new StringWriter();
+            using var errWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            Console.SetError(errWriter);
+            Program.Run(context);
+            return (outWriter.ToString(), errWriter.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
     }
 
     /// <summary>

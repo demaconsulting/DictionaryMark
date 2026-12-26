@@ -407,8 +407,8 @@ public class CliSubsystemTests
 
     /// <summary>
     ///     Test that the CLI subsystem refuses a ${VAR} reference in any path of a config file under every
-    ///     restrictive file-access spelling: the run exits 1 with an error naming the key, the variable's value is not
-    ///     revealed, and nothing is created.
+    ///     restrictive file-access spelling: the run exits 1 with an error naming the configuration file, the table
+    ///     job and the key, the variable's value is not revealed, and nothing is created.
     /// </summary>
     [Theory]
     [InlineData("--file-access", "roots")]
@@ -428,11 +428,54 @@ public class CliSubsystemTests
             // Act
             var (exitCode, error) = RunMain("--config", config, option, value);
 
-            // Assert: refused with the key named, the secret not revealed, and no file created for it
+            // Assert: refused naming the file, the job and the key, the secret not revealed, and no file created
             Assert.Equal(1, exitCode);
-            Assert.Contains("key 'output' must not contain environment variable references", error);
+            Assert.Contains(
+                $"Error: Config file '{config}': table job 1: key 'output' must not contain environment variable references",
+                error);
             Assert.DoesNotContain(secret, error);
+            Assert.DoesNotContain(EnvironmentVariableName, error);
             Assert.Empty(Directory.GetFiles(tmpDir.DirectoryPath, secret + "*", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(EnvironmentVariableName, null);
+        }
+    }
+
+    /// <summary>
+    ///     Test that the CLI subsystem refuses a ${VAR} reference in a config file's root key under every restrictive
+    ///     file-access spelling: the run exits 1 with an error naming the configuration file and the 'root' key, the
+    ///     variable's value is not revealed, and nothing is created.
+    /// </summary>
+    [Theory]
+    [InlineData("--file-access", "roots")]
+    [InlineData("--file-access", "no-symlinks")]
+    [InlineData("--file-access", "roots,no-symlinks")]
+    [InlineData("--allow-root", ".")]
+    public void CliSubsystem_RestrictiveModeConfigRootEnvironment_RefusedNamingFileAndRoot(string option, string value)
+    {
+        // Arrange: a config whose root key is named by a defined variable holding a secret-looking name
+        using var tmpDir = new TemporaryDirectory();
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "terms.yaml")), "API: Application Programming Interface\n");
+        var secret = "DM_SECRET_" + Guid.NewGuid().ToString("N");
+        var config = WriteConfig(
+            tmpDir, "root: ${" + EnvironmentVariableName + "}\ntables:\n  - input: terms.yaml\n    output: out.md\n");
+        Environment.SetEnvironmentVariable(EnvironmentVariableName, secret);
+        try
+        {
+            // Act
+            var (exitCode, error) = RunMain("--config", config, option, value);
+
+            // Assert: refused naming the file and the root key, the secret not revealed, and no output created
+            Assert.Equal(1, exitCode);
+            Assert.Contains(
+                $"Error: Config file '{config}': key 'root' must not contain environment variable references",
+                error);
+            Assert.DoesNotContain("table job", error);
+            Assert.DoesNotContain(secret, error);
+            Assert.DoesNotContain(EnvironmentVariableName, error);
+            Assert.Empty(Directory.GetFiles(tmpDir.DirectoryPath, "out.md", SearchOption.AllDirectories));
         }
         finally
         {
