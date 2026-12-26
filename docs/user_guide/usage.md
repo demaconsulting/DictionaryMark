@@ -459,8 +459,8 @@ created. The run stops with exit code 1 and an error that names the file, the jo
 
 ```text
 Error: Config file 'C:\repo\docs\glossary\dictionarymark.yaml': table job 1: key 'output' must not contain environment
-variable references such as '${NAME}' while a restrictive file-access mode is in effect (--file-access roots or
-no-symlinks, or --allow-root); write the path literally or run with --file-access any
+variable references such as '${NAME}' while environment-variable expansion is disabled for this configuration file;
+write the path literally
 ```
 
 The error never shows the name or the value of the variable, nor whether it is defined, so it cannot be used to probe
