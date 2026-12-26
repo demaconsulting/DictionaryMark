@@ -22,7 +22,7 @@ using System.Text;
 using DemaConsulting.DictionaryMark.Files;
 using Microsoft.Win32.SafeHandles;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Unit tests for <see cref="FileReferenceResolver"/>: the lookup, the text rules that hold under every policy,
@@ -142,22 +142,25 @@ public class FileReferenceResolverTests
     ///     Validates that a reference text that is never allowed is refused with the matching kind before any open.
     /// </summary>
     /// <param name="reference">The reference.</param>
-    /// <param name="kind">The expected failure kind.</param>
+    /// <param name="kindName">The name of the expected failure kind.</param>
     [Theory]
-    [InlineData("", FileReferenceFailureKind.EmptyPath)]
-    [InlineData("   ", FileReferenceFailureKind.EmptyPath)]
-    [InlineData("a\0b.txt", FileReferenceFailureKind.ControlCharacter)]
-    [InlineData("a\nb.txt", FileReferenceFailureKind.ControlCharacter)]
-    [InlineData("a\u007Fb.txt", FileReferenceFailureKind.ControlCharacter)]
-    [InlineData("a\u0085b.txt", FileReferenceFailureKind.ControlCharacter)]
-    [InlineData("a.txt:stream", FileReferenceFailureKind.InvalidPath)]
-    [InlineData("C:a.txt", FileReferenceFailureKind.InvalidPath)]
-    [InlineData("\\\\server\\share\\a.txt", FileReferenceFailureKind.NetworkPath)]
-    [InlineData("//server/share/a.txt", FileReferenceFailureKind.NetworkPath)]
-    [InlineData("\\\\?\\C:\\a.txt", FileReferenceFailureKind.InvalidPath)]
-    [InlineData("\\\\.\\pipe\\x", FileReferenceFailureKind.InvalidPath)]
-    public void FileReferenceResolver_Resolve_HostilePathText_IsRejectedWithoutAnyAccess(string reference, FileReferenceFailureKind kind)
+    [InlineData("", nameof(FileReferenceFailureKind.EmptyPath))]
+    [InlineData("   ", nameof(FileReferenceFailureKind.EmptyPath))]
+    [InlineData("a\0b.txt", nameof(FileReferenceFailureKind.ControlCharacter))]
+    [InlineData("a\nb.txt", nameof(FileReferenceFailureKind.ControlCharacter))]
+    [InlineData("a\u007Fb.txt", nameof(FileReferenceFailureKind.ControlCharacter))]
+    [InlineData("a\u0085b.txt", nameof(FileReferenceFailureKind.ControlCharacter))]
+    [InlineData("a.txt:stream", nameof(FileReferenceFailureKind.InvalidPath))]
+    [InlineData("C:a.txt", nameof(FileReferenceFailureKind.InvalidPath))]
+    [InlineData("\\\\server\\share\\a.txt", nameof(FileReferenceFailureKind.NetworkPath))]
+    [InlineData("//server/share/a.txt", nameof(FileReferenceFailureKind.NetworkPath))]
+    [InlineData("\\\\?\\C:\\a.txt", nameof(FileReferenceFailureKind.InvalidPath))]
+    [InlineData("\\\\.\\pipe\\x", nameof(FileReferenceFailureKind.InvalidPath))]
+    public void FileReferenceResolver_Resolve_HostilePathText_IsRejectedWithoutAnyAccess(string reference, string kindName)
     {
+        // The kind is passed by name, because the enumeration is internal to the library
+        var kind = Enum.Parse<FileReferenceFailureKind>(kindName);
+
         // Arrange: a file-system resolver that records opens
         using var directory = new FileTestDirectory();
         var opened = new List<string>();

@@ -18,11 +18,11 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.DictionaryMark.Cli;
+using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Dictionary;
-using DemaConsulting.DictionaryMark.Utilities;
+using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
 
-namespace DemaConsulting.DictionaryMark.Tests.Cli;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Configuration;
 
 /// <summary>
 ///     Unit tests for the ConfigFile class.
@@ -40,7 +40,7 @@ public class ConfigFileTests
     /// <param name="tmpDir">The temporary directory.</param>
     /// <param name="content">The YAML content.</param>
     /// <returns>The full path of the config file.</returns>
-    private static string WriteConfig(TemporaryDirectory tmpDir, string content)
+    private static string WriteConfig(TestDirectory tmpDir, string content)
     {
         var path = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
         File.WriteAllText(path, content);
@@ -52,7 +52,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_DefaultsAndTables_ParsesAllKeys()
     {
         // Arrange: a config using every top-level formatting key and one job overriding some
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir,
             "format: TABLE\nsection: Glossary\ndepth: 2\nsort: alpha\nterm-header: Word\ndef-header: Meaning\n" +
             "kind: deprecated\nuse-header: Prefer\nwhere-header: Seen in\ncolumn-widths: [20, 50, 30]\n" +
@@ -89,7 +89,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_InputAsString_ReturnsSinglePattern()
     {
         // Arrange: a job with a string input
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "tables:\n  - input: ../shared/*.yaml\n    output: a.md\n");
 
         // Act: load the config
@@ -104,7 +104,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_InputAsSequence_ReturnsAllPatterns()
     {
         // Arrange: a job with a sequence input, and a second job
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir,
             "tables:\n  - input: [a.yaml, b/*.yaml]\n    output: a.md\n  - input: c.yaml\n    output: c.md\n");
 
@@ -121,7 +121,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_DefinitionHeaderAlias_IsAccepted()
     {
         // Arrange: the long alias of def-header
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "definition-header: Meaning\n");
 
         // Act: load the config
@@ -137,7 +137,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_BothDefHeaderAliases_Throws()
     {
         // Arrange: both aliases in one mapping
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "def-header: A\ndefinition-header: B\n");
 
         // Act / Assert: the error names both keys
@@ -150,7 +150,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_MissingFile_ThrowsNamingFile()
     {
         // Arrange: a path that does not exist
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = Path.Combine(tmpDir.DirectoryPath, "missing.yaml");
 
         // Act / Assert: the error names the file
@@ -163,7 +163,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_InvalidYaml_ThrowsNamingFile()
     {
         // Arrange: malformed YAML
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "format: [table\n");
 
         // Act / Assert: the error names the file and says the YAML is invalid
@@ -176,7 +176,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_NonMappingRoot_Throws()
     {
         // Arrange: a sequence at the root
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "- a\n- b\n");
 
         // Act / Assert: the error says the root must be a mapping
@@ -189,7 +189,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_EmptyFile_Throws()
     {
         // Arrange: an empty file
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, string.Empty);
 
         // Act / Assert: the error says the file is empty
@@ -202,7 +202,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_TablesNotSequence_Throws()
     {
         // Arrange: tables as a mapping
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "tables:\n  input: a.yaml\n");
 
         // Act / Assert: the error names the key
@@ -215,7 +215,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_TablesEmpty_Throws()
     {
         // Arrange: an empty tables sequence
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "tables: []\n");
 
         // Act / Assert: the error names the key
@@ -228,7 +228,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_JobNotMapping_ThrowsNamingJob()
     {
         // Arrange: a scalar job
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "tables:\n  - a.yaml\n");
 
         // Act / Assert: the error names the file and the job
@@ -241,7 +241,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_JobMissingInput_ThrowsNamingJob()
     {
         // Arrange: the second job lacks input
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, MinimalTables + "  - output: b.md\n");
 
         // Act / Assert: the error names the job and the key
@@ -254,7 +254,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_JobMissingOutput_ThrowsNamingJob()
     {
         // Arrange: a job without output
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "tables:\n  - input: a.yaml\n");
 
         // Act / Assert: the error names the job and the key
@@ -276,7 +276,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_DisallowedTopLevelKey_ThrowsNamingKey(string key)
     {
         // Arrange: the disallowed key at the top level
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, $"{key}: x\n");
 
         // Act / Assert: the error names the file and the key
@@ -289,7 +289,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_UnknownTopLevelKey_ThrowsNamingKey()
     {
         // Arrange: a key that is not part of the schema
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "style: table\n");
 
         // Act / Assert: the error names the file and the key
@@ -302,7 +302,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_UnknownJobKey_ThrowsNamingKeyAndJob()
     {
         // Arrange: a job with an unknown key
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "tables:\n  - input: a.yaml\n    output: a.md\n    log: x.log\n");
 
         // Act / Assert: the error names the file, the job and the key
@@ -319,7 +319,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_InvalidDepth_Throws(string value)
     {
         // Arrange: an out-of-range or non-integer depth
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, $"depth: {value}\n");
 
         // Act / Assert: the error names the key
@@ -337,7 +337,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_InvalidFormatSortKind_Throws(string key, string value)
     {
         // Arrange: an unsupported choice
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, $"{key}: {value}\n");
 
         // Act / Assert: the error names the key
@@ -350,7 +350,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_ColumnWidthsNotSequence_Throws()
     {
         // Arrange: column widths written as a comma-separated string
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "column-widths: 25,75\n");
 
         // Act / Assert: the error names the key
@@ -370,7 +370,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_ColumnWidthsInvalidValues_Throws(string value)
     {
         // Arrange: an invalid column-widths sequence
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, $"column-widths: {value}\n");
 
         // Act / Assert: the error names the key
@@ -383,7 +383,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_Root_ResolvedRelativeToConfigDirectory()
     {
         // Arrange: a root sub-directory next to the config file
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "root: docs\n");
         var docs = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(path)!, "docs")).FullName;
 
@@ -399,7 +399,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_RootWithParentSegments_Normalized()
     {
         // Arrange: a config two levels below the intended root
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = tmpDir.GetFilePath(Path.Combine("a", "b", "dictionarymark.yaml"));
         File.WriteAllText(path, "root: ../..\n");
 
@@ -415,8 +415,8 @@ public class ConfigFileTests
     public void ConfigFile_Load_RootEnvironmentVariable_Expanded()
     {
         // Arrange: a variable naming the root directory
-        using var tmpDir = new TemporaryDirectory();
-        using var rootDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
+        using var rootDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "root: ${" + VariableName + "}\n");
         Environment.SetEnvironmentVariable(VariableName, rootDir.DirectoryPath);
         try
@@ -438,7 +438,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_RootUndefinedVariable_ThrowsNamingFile()
     {
         // Arrange: a root referencing an undefined variable
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         Environment.SetEnvironmentVariable(VariableName, null);
         var path = WriteConfig(tmpDir, "root: ${" + VariableName + "}/docs\n");
 
@@ -456,7 +456,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_EnvironmentReferencesNotAllowed_RootReference_ThrowsNamingFileAndKeyWithoutLeak()
     {
         // Arrange: one config that references the variable, loaded once with it defined and once without
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "root: ${" + VariableName + "}/docs\n");
         var secret = "DM_SECRET_" + Guid.NewGuid().ToString("N");
 
@@ -492,7 +492,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_EnvironmentReferencesNotAllowed_InputReference_ThrowsNamingJobAndKey(string content)
     {
         // Arrange: the second table job references a variable in its input
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, content);
 
         // Act
@@ -511,7 +511,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_EnvironmentReferencesNotAllowed_OutputReference_ThrowsNamingJobAndKey()
     {
         // Arrange: the second table job references an undefined variable in its output
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         Environment.SetEnvironmentVariable(VariableName, null);
         var path = WriteConfig(tmpDir,
             "tables:\n  - input: a.yaml\n    output: a.md\n  - input: b.yaml\n    output: ${" + VariableName + "}.md\n");
@@ -533,7 +533,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_EnvironmentReferencesNotAllowed_NoReferences_Loads()
     {
         // Arrange: literal paths, with $NAME and %NAME% text that is never expanded
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir,
             "root: docs\ntables:\n  - input: [a.yaml, '$NAME/b.yaml']\n    output: '%NAME%.md'\n");
 
@@ -552,8 +552,8 @@ public class ConfigFileTests
     public void ConfigFile_Load_EnvironmentReferencesAllowed_RootReferenceExpanded()
     {
         // Arrange: a root that references a defined variable
-        using var tmpDir = new TemporaryDirectory();
-        using var rootDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
+        using var rootDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "root: ${" + VariableName + "}\ntables:\n  - input: ${" + VariableName + "}/a.yaml\n    output: a.md\n");
         Environment.SetEnvironmentVariable(VariableName, rootDir.DirectoryPath);
         try
@@ -579,7 +579,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_RootMissingDirectory_ResolvedAsTextWithoutError()
     {
         // Arrange: a root that does not exist
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "root: missing\n");
         var full = Path.Combine(Path.GetDirectoryName(path)!, "missing");
 
@@ -599,7 +599,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_RootNetworkShare_ResolvedAsTextWithoutError()
     {
         // Arrange: a root naming a share on a host that cannot exist (the .invalid top-level domain)
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "root: //dictionarymark-test.invalid/share\n");
 
         // Act: load the config
@@ -620,7 +620,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_RootInvalidCharacter_ThrowsNamingFile()
     {
         // Arrange: a root containing a null character (YAML "\0" escape in a double-quoted scalar)
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "root: \"bad\\0dir\"\n");
 
         // Act / Assert: the malformed path is reported with the file's context rather than escaping
@@ -649,7 +649,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_RootInvalidValue_Throws(string value)
     {
         // Arrange: a sequence, mapping or empty root
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, $"root: {value}\n");
 
         // Act / Assert: the error names the key
@@ -662,7 +662,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_RootInTableJob_ThrowsNamingJob()
     {
         // Arrange: a job with a root key
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, "tables:\n  - input: a.yaml\n    output: a.md\n    root: ..\n");
 
         // Act / Assert: the error names the file, the job and the key
@@ -675,7 +675,7 @@ public class ConfigFileTests
     public void ConfigFile_Load_NoRoot_RootDirectoryIsNull()
     {
         // Arrange: a config without a root key
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var path = WriteConfig(tmpDir, MinimalTables);
 
         // Act: load the config

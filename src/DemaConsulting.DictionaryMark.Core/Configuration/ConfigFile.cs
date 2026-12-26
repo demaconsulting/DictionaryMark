@@ -20,25 +20,50 @@
 
 using System.Globalization;
 using DemaConsulting.DictionaryMark.Dictionary;
-using DemaConsulting.DictionaryMark.Utilities;
+using DemaConsulting.DictionaryMark.Paths;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
-namespace DemaConsulting.DictionaryMark.Cli;
+namespace DemaConsulting.DictionaryMark.Configuration;
 
 /// <summary>
-///     A validated YAML configuration file: formatting defaults, an optional root directory, and
+///     A validated DictionaryMark YAML configuration file: formatting defaults, an optional root directory, and
 ///     optional table jobs.
 /// </summary>
 /// <remarks>
-///     This is the only code that knows the configuration file schema. Loading is fail-fast: the
-///     first problem stops loading with an <see cref="InvalidOperationException"/> whose message
-///     starts with <c>Config file '{full path}': </c> and, for problems inside a job,
-///     <c>table job {n}: </c>, and names the offending key. Input and output strings are kept as
-///     written, because they are resolved when the job runs so that a failure in one job does not
-///     stop the others. Instances are immutable and therefore thread-safe.
+///     <para>
+///         A configuration file describes several dictionary tables to generate in one run. Its top-level keys are
+///         formatting defaults (<c>format</c>, <c>section</c>, <c>depth</c>, <c>sort</c>, <c>term-header</c>,
+///         <c>def-header</c> or <c>definition-header</c>, <c>kind</c>, <c>use-header</c>, <c>where-header</c>,
+///         <c>column-widths</c>), an optional <c>root</c> folder that relative job paths are taken from, and an
+///         optional <c>tables</c> sequence whose items each have an <c>input</c> (a path or glob pattern, or a list of
+///         them), an <c>output</c> path and any formatting keys of their own. For example:
+///     </para>
+///     <code>
+///     format: table
+///     sort: alpha
+///     tables:
+///       - input: glossary/*.yaml
+///         output: docs/glossary.md
+///       - input: retired.yaml
+///         output: docs/retired.md
+///         kind: deprecated
+///     </code>
+///     <para>
+///         <see cref="Load"/> is the only way to get an instance. Loading is fail-fast: the first problem stops it
+///         with an <see cref="InvalidOperationException"/> whose message starts with <c>Config file '{full path}': </c>
+///         (and <c>table job {n}: </c> for a problem inside a table) and names the offending key. Input and output
+///         strings are kept as written, because they are resolved only when a job runs, so a failure in one job does
+///         not stop the others; <see cref="TableJob.FromConfigFile"/> turns the tables into runnable jobs.
+///     </para>
+///     <para>
+///         The content of a configuration file is treated as untrusted: the <c>root</c> key is resolved as text and
+///         never probed, and the files the tables read and write are judged by the
+///         <see cref="Files.FileAccessPolicy"/> passed to <see cref="DictionaryGenerator.Generate"/>.
+///     </para>
+///     <para>Instances are immutable and therefore thread-safe.</para>
 /// </remarks>
-internal sealed class ConfigFile
+public sealed class ConfigFile
 {
     /// <summary>Description of the root key used in path-resolution error messages.</summary>
     private const string RootKeyDescription = "root key";
@@ -46,35 +71,32 @@ internal sealed class ConfigFile
     /// <summary>
     ///     Tail of the message for a path key that uses a <c>${VAR}</c> reference while that is not allowed. It
     ///     never contains a variable name or value, so the same text is produced whether or not the variable is
-    ///     defined.
+    ///     defined. It names no caller option, because the caller decides why expansion is disabled.
     /// </summary>
     private const string EnvironmentReferenceRefusal =
-        "must not contain environment variable references such as '${NAME}' while a restrictive file-access mode " +
-        "is in effect (--file-access roots or no-symlinks, or --allow-root); write the path literally or run " +
-        "with --file-access any";
+        "must not contain environment variable references such as '${NAME}' while environment-variable expansion " +
+        "is disabled for this configuration file; write the path literally";
 
     /// <summary>Command-line-only options that may not appear as configuration keys.</summary>
     private static readonly string[] CommandLineOnlyKeys = ["log", "results", "validate", "silent", "version", "help"];
 
-    /// <summary>
-    ///     One table job as written in the configuration file.
-    /// </summary>
-    /// <param name="Index">The 1-based position of the job in the <c>tables</c> sequence.</param>
-    /// <param name="Inputs">The input patterns as written (at least one, each non-empty).</param>
-    /// <param name="Output">The output path as written (non-empty).</param>
-    /// <param name="Settings">The formatting keys given in the job.</param>
-    public sealed record ConfigTable(int Index, IReadOnlyList<string> Inputs, string Output, FormattingSettings Settings);
-
     /// <summary>Gets the full path of the configuration file.</summary>
     public string FilePath { get; }
 
-    /// <summary>Gets the directory that contains the configuration file.</summary>
+    /// <summary>
+    ///     Gets the full path of the folder that contains the configuration file: the default base of relative table
+    ///     paths, and the trusted folder the file-access policy starts from for the jobs of this file.
+    /// </summary>
     public string BaseDirectory { get; }
 
     /// <summary>
-    ///     Gets the full path of the top-level <c>root</c> key, resolved as text only, or null when the key
-    ///     is absent. The folder is never probed, so it may not exist.
+    ///     Gets the full path of the top-level <c>root</c> key, resolved as text only against
+    ///     <see cref="BaseDirectory"/>, or null when the key is absent.
     /// </summary>
+    /// <remarks>
+    ///     When present, relative table inputs and outputs are taken from this folder instead of
+    ///     <see cref="BaseDirectory"/>. The folder is never probed, so it may not exist.
+    /// </remarks>
     public string? RootDirectory { get; }
 
     /// <summary>
@@ -83,12 +105,12 @@ internal sealed class ConfigFile
     /// </summary>
     /// <remarks>
     ///     Normalization can change what the text names (on Linux and macOS a leading <c>//</c> collapses to
-    ///     <c>/</c>), so the file-access resolver's text rules are given the paths built on this text rather than on
-    ///     <see cref="RootDirectory"/>.
+    ///     <c>/</c>), so the never-list rules of the file-access checks are applied to paths built on this text rather
+    ///     than on <see cref="RootDirectory"/>. Pass it as the <c>baseDirectoryText</c> of
+    ///     <see cref="TableJob.Create"/> when building a job on the root yourself.
     /// </remarks>
     public string? RootText { get; }
-
-    /// <summary>Gets the top-level formatting defaults.</summary>
+    /// <summary>Gets the top-level formatting defaults; <see cref="FormattingSettings.Empty"/> when the file gives none.</summary>
     public FormattingSettings Defaults { get; }
 
     /// <summary>Gets the table jobs in file order; empty when the file has no <c>tables</c> key.</summary>
@@ -119,32 +141,45 @@ internal sealed class ConfigFile
     ///     Loads and validates a configuration file.
     /// </summary>
     /// <remarks>
-    ///     Reads the first YAML document of the file. Its root must be a mapping. Allowed top-level
-    ///     keys are the formatting keys (<c>format</c>, <c>section</c>, <c>depth</c>, <c>sort</c>,
-    ///     <c>term-header</c>, <c>def-header</c> or <c>definition-header</c>, <c>kind</c>,
-    ///     <c>use-header</c>, <c>where-header</c>, <c>column-widths</c>), <c>root</c> and
-    ///     <c>tables</c>. The <c>root</c> value is untrusted content whose only role is the base that relative
-    ///     job paths are combined with: it is resolved as text relative to the file's directory, with
-    ///     <c>${VAR}</c> expansion and <c>..</c> normalization, and is never probed, so a folder that does not
-    ///     exist (or a network location) is left to the file-access resolver when the jobs run. When
-    ///     <paramref name="allowEnvironmentVariables"/> is false (a restrictive file-access mode), a <c>${VAR}</c>
-    ///     reference in <c>root</c>, a table <c>input</c> or a table <c>output</c> is refused before anything is
-    ///     expanded: the file's content is untrusted, and expanding it would let a configuration read the process
-    ///     environment. Reads the configuration file itself; stateless and thread-safe.
+    ///     <para>
+    ///         Reads the first YAML document of the file. Its root must be a mapping of the keys listed on
+    ///         <see cref="ConfigFile"/>; the command-line-only names <c>log</c>, <c>results</c>, <c>validate</c>,
+    ///         <c>silent</c>, <c>version</c> and <c>help</c>, and <c>input</c>/<c>output</c> outside a table, are
+    ///         refused. The <c>root</c> value is untrusted content whose only role is the base that relative job paths
+    ///         are combined with: it is resolved as text relative to the file's folder, with <c>${VAR}</c> expansion and
+    ///         <c>..</c> normalization, and is never probed, so a folder that does not exist (or a network location) is
+    ///         left to the file-access checks when the jobs run.
+    ///     </para>
+    ///     <para>
+    ///         Pass <paramref name="allowEnvironmentVariables"/> as <see langword="false"/> whenever the file may come
+    ///         from someone you do not fully trust (typically whenever a restrictive
+    ///         <see cref="Files.FileAccessPolicy"/> is used): a <c>${VAR}</c> reference in <c>root</c>, a table
+    ///         <c>input</c> or a table <c>output</c> is then refused before anything is expanded, because expanding it
+    ///         would let the configuration read the process environment. The refusal message never names the variable
+    ///         or reveals whether it is defined.
+    ///     </para>
+    ///     <para>
+    ///         Side effects: reads the configuration file and the process environment (only when expansion is
+    ///         allowed); writes nothing. Stateless and thread-safe.
+    ///     </para>
     /// </remarks>
-    /// <param name="path">Path of the configuration file; normally already a full path. Must not be null.</param>
+    /// <param name="path">
+    ///     Path of the configuration file; a relative path is taken from the current directory. Must not be null.
+    /// </param>
     /// <param name="allowEnvironmentVariables">
-    ///     True (the default) when <c>${VAR}</c> references in the file's paths may be expanded; false to refuse
-    ///     them. The only production caller always passes the value explicitly.
+    ///     True (the default) when <c>${VAR}</c> references in the file's path keys may be expanded; false to refuse
+    ///     them.
     /// </param>
     /// <returns>The validated configuration.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when the path is malformed, the file is missing or unreadable, is not valid YAML, is empty, does not have a
-    ///     mapping root, or contains an unknown, disallowed, missing or invalid key (including a malformed root, one with
-    ///     an undefined variable or one with wildcard characters), or when <paramref name="allowEnvironmentVariables"/>
-    ///     is false and a path key contains a <c>${VAR}</c> reference; the message names the file, the key, and the
-    ///     job when the problem is inside one.
+    ///     Thrown when the path is malformed, the file is missing or unreadable, is not valid YAML, is empty, does not
+    ///     have a mapping root, or contains an unknown, disallowed, missing or invalid key (including a malformed root,
+    ///     one with an undefined variable or one with wildcard characters), or when
+    ///     <paramref name="allowEnvironmentVariables"/> is false and a path key contains a <c>${VAR}</c> reference. The
+    ///     message starts with <c>Config file '{full path}': </c> and names the key, and the table when the problem is
+    ///     inside one; it is suitable to show to the user as is. YAML syntax errors are reported this way too (the
+    ///     parser's exception is the inner exception).
     /// </exception>
     public static ConfigFile Load(string path, bool allowEnvironmentVariables = true)
     {

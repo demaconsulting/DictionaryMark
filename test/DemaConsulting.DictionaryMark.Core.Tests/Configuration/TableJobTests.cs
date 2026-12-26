@@ -18,10 +18,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.DictionaryMark.Cli;
+using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Dictionary;
 
-namespace DemaConsulting.DictionaryMark.Tests.Cli;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Configuration;
 
 /// <summary>
 ///     Unit tests for the TableJob class and its FormattingSettings layers.
@@ -30,6 +30,87 @@ public class TableJobTests
 {
     /// <summary>Base directory used by the tests; never accessed on disk.</summary>
     private static readonly string BaseDirectory = Path.GetTempPath();
+
+    /// <summary>Test that ForInputs creates a trusted job without an index, label or configuration folder.</summary>
+    [Fact]
+    public void TableJob_ForInputs_SettingsAndOutput_CreatesTrustedJob()
+    {
+        // Arrange: table settings and an output file
+        var settings = new FormattingSettings { Format = OutputFormat.Table, SortBy = SortOrder.Alphabetical };
+
+        // Act
+        var job = TableJob.ForInputs(["a.yaml", "b/*.yaml"], BaseDirectory, settings, "out.md");
+
+        // Assert: the paths are kept as written and nothing is judged
+        Assert.Null(job.Index);
+        Assert.Null(job.Label);
+        Assert.Null(job.ConfigDirectory);
+        Assert.Equal(["a.yaml", "b/*.yaml"], job.InputPatterns);
+        Assert.Equal("out.md", job.OutputFile);
+        Assert.Equal(BaseDirectory, job.BaseDirectory);
+        Assert.Equal(BaseDirectory, job.BaseDirectoryText);
+        Assert.False(job.HasJudgedPaths);
+        Assert.Equal(OutputFormat.Table, job.Options.Format);
+        Assert.Equal(SortOrder.Alphabetical, job.Options.SortOrder);
+    }
+
+    /// <summary>Test that ForInputs without settings and output uses the built-in defaults and returns the Markdown only.</summary>
+    [Fact]
+    public void TableJob_ForInputs_NoSettings_UsesBuiltInDefaults()
+    {
+        // Act
+        var job = TableJob.ForInputs(["a.yaml"], BaseDirectory);
+
+        // Assert
+        Assert.Null(job.OutputFile);
+        Assert.Equal(OutputFormat.Bullets, job.Options.Format);
+        Assert.Equal("Term", job.Options.TermHeader);
+    }
+
+    /// <summary>Test that ForInputs rejects an empty input list.</summary>
+    [Fact]
+    public void TableJob_ForInputs_NoInputs_Throws()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentException>(() => TableJob.ForInputs([], BaseDirectory));
+    }
+
+    /// <summary>Test that Create keeps the trusted configuration folder of the job.</summary>
+    [Fact]
+    public void TableJob_Create_ConfigDirectory_IsKept()
+    {
+        // Arrange
+        var configDirectory = Path.Combine(BaseDirectory, "config");
+
+        // Act
+        var job = TableJob.Create(1, ["a.yaml"], "out.md", BaseDirectory, [], configDirectory: configDirectory);
+
+        // Assert
+        Assert.Equal(configDirectory, job.ConfigDirectory);
+    }
+
+    /// <summary>Test that Create copies the input list, so a later change of the caller's list does not change the job.</summary>
+    [Fact]
+    public void TableJob_Create_InputList_IsCopied()
+    {
+        // Arrange
+        var inputs = new List<string> { "a.yaml" };
+
+        // Act
+        var job = TableJob.Create(null, inputs, null, BaseDirectory, []);
+        inputs.Add("b.yaml");
+
+        // Assert
+        Assert.Equal(["a.yaml"], job.InputPatterns);
+    }
+
+    /// <summary>Test that FromConfigFile rejects a null configuration.</summary>
+    [Fact]
+    public void TableJob_FromConfigFile_NullConfig_ThrowsArgumentNullException()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => TableJob.FromConfigFile(null!));
+    }
 
     /// <summary>Test that the command-line layer overrides the job and default layers.</summary>
     [Fact]

@@ -18,9 +18,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.DictionaryMark.Utilities;
+using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
+using DemaConsulting.DictionaryMark.Paths;
 
-namespace DemaConsulting.DictionaryMark.Tests.Utilities;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Paths;
 
 /// <summary>
 ///     Unit tests for the PathResolver class.
@@ -36,7 +37,7 @@ public class PathResolverTests
     public void PathResolver_ResolvePath_RelativePath_RootedAtBaseDirectory()
     {
         // Arrange: a base directory and a relative path
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
 
         // Act: resolve the relative path
         var result = PathResolver.ResolvePath(Path.Combine("sub", "file.md"), tmpDir.DirectoryPath, "output path");
@@ -50,7 +51,7 @@ public class PathResolverTests
     public void PathResolver_ResolvePath_ParentSegments_Normalized()
     {
         // Arrange: a base directory two levels deep
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var baseDirectory = Path.Combine(tmpDir.DirectoryPath, "a", "b");
 
         // Act: resolve a path that climbs two levels and descends again
@@ -65,8 +66,8 @@ public class PathResolverTests
     public void PathResolver_ResolvePath_AbsolutePath_IgnoresBaseDirectory()
     {
         // Arrange: an absolute path in one directory and a different base directory
-        using var tmpDir = new TemporaryDirectory();
-        using var otherDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
+        using var otherDir = new TestDirectory();
         var absolute = Path.Combine(tmpDir.DirectoryPath, "file.md");
 
         // Act: resolve the absolute path against the other directory
@@ -81,8 +82,8 @@ public class PathResolverTests
     public void PathResolver_ResolvePath_EnvironmentVariable_Expanded()
     {
         // Arrange: a variable naming a directory
-        using var tmpDir = new TemporaryDirectory();
-        using var otherDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
+        using var otherDir = new TestDirectory();
         Environment.SetEnvironmentVariable(VariableName, tmpDir.DirectoryPath);
         try
         {
@@ -167,7 +168,7 @@ public class PathResolverTests
     public void PathResolver_Combine_GlobPattern_NotNormalized()
     {
         // Arrange: a base directory and a glob containing '..'
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
 
         // Act: combine the glob with the base directory
         var result = PathResolver.Combine("../shared/**/*.yaml", tmpDir.DirectoryPath, "glossary path");
@@ -217,7 +218,7 @@ public class PathResolverTests
     public void PathResolver_ResolveExistingDirectory_RelativeDirectory_ReturnsFullPath()
     {
         // Arrange: a sub-directory of a base directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var sub = Directory.CreateDirectory(Path.Combine(tmpDir.DirectoryPath, "root")).FullName;
 
         // Act: resolve the relative directory
@@ -232,7 +233,7 @@ public class PathResolverTests
     public void PathResolver_ResolveExistingDirectory_ParentSegments_Normalized()
     {
         // Arrange: two sibling directories
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var a = Directory.CreateDirectory(Path.Combine(tmpDir.DirectoryPath, "a")).FullName;
         var b = Directory.CreateDirectory(Path.Combine(tmpDir.DirectoryPath, "b")).FullName;
 
@@ -248,8 +249,8 @@ public class PathResolverTests
     public void PathResolver_ResolveExistingDirectory_EnvironmentVariable_Expanded()
     {
         // Arrange: a variable naming an existing directory
-        using var tmpDir = new TemporaryDirectory();
-        using var otherDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
+        using var otherDir = new TestDirectory();
         Environment.SetEnvironmentVariable(VariableName, tmpDir.DirectoryPath);
         try
         {
@@ -270,7 +271,7 @@ public class PathResolverTests
     public void PathResolver_ResolveExistingDirectory_MissingDirectory_ThrowsNamingDirectory()
     {
         // Arrange: a base directory without the requested sub-directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var full = Path.Combine(tmpDir.DirectoryPath, "missing");
 
         // Act: resolve the missing directory
@@ -286,7 +287,7 @@ public class PathResolverTests
     public void PathResolver_ResolveExistingDirectory_PathIsFile_Throws()
     {
         // Arrange: a file rather than a directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         File.WriteAllText(tmpDir.GetFilePath("file.txt"), "x");
 
         // Act / Assert: the file is rejected
@@ -299,7 +300,7 @@ public class PathResolverTests
     public void PathResolver_ResolveExistingDirectory_Wildcard_Throws()
     {
         // Arrange: a base directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
 
         // Act: resolve a wildcard directory
         var ex = Assert.Throws<InvalidOperationException>(
@@ -314,7 +315,7 @@ public class PathResolverTests
     public void PathResolver_ResolvePath_NullCharacter_ThrowsInvalidOperationExceptionNamingPath()
     {
         // Arrange: a path containing a null character, which is invalid on every platform
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         const string path = "bad\0name.md";
 
         // Act: resolve the malformed path
@@ -331,7 +332,7 @@ public class PathResolverTests
     public void PathResolver_ResolveExistingDirectory_NullCharacter_ThrowsInvalidOperationExceptionNamingPath()
     {
         // Arrange: a directory path containing a null character, which is invalid on every platform
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         const string path = "bad\0dir";
 
         // Act: resolve the malformed directory
@@ -349,7 +350,7 @@ public class PathResolverTests
     public void PathResolver_ResolveDirectory_MissingDirectory_ReturnsNormalizedFullPath()
     {
         // Arrange: a base directory without the requested sub-directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var expected = Path.Combine(tmpDir.DirectoryPath, "missing");
 
         // Act: resolve a missing directory reached through '..' segments
@@ -365,7 +366,7 @@ public class PathResolverTests
     public void PathResolver_ResolveDirectory_EnvironmentVariable_Expanded()
     {
         // Arrange: a variable naming a folder below the base directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         Environment.SetEnvironmentVariable(VariableName, "shared");
         try
         {
@@ -386,7 +387,7 @@ public class PathResolverTests
     public void PathResolver_ResolveDirectory_Wildcard_Throws()
     {
         // Arrange: a base directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
 
         // Act: resolve a wildcard directory
         var ex = Assert.Throws<InvalidOperationException>(

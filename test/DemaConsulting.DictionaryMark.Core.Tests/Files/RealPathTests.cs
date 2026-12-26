@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Files;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Unit tests for the real-path unit (<see cref="RealPath"/> and its native calls): the final path and the type of

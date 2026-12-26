@@ -29,7 +29,7 @@ namespace DemaConsulting.DictionaryMark.Files;
 ///     reference itself and are refused under every policy; all of them except a Windows link from a local path to a
 ///     network share (<see cref="NetworkPath"/>) are detected before any file is touched.
 /// </remarks>
-public enum FileReferenceFailureKind
+internal enum FileReferenceFailureKind
 {
     /// <summary>The reference is empty or consists only of white space.</summary>
     EmptyPath,

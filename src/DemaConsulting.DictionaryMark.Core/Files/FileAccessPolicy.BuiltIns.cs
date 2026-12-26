@@ -25,7 +25,7 @@ namespace DemaConsulting.DictionaryMark.Files;
 ///     plus the link match that no-symlinks uses. The policies are private so that callers depend only on the factory
 ///     members and the abstract contract.
 /// </summary>
-internal abstract partial class FileAccessPolicy
+public abstract partial class FileAccessPolicy
 {
     /// <summary>The separators a path is split at when its components are counted.</summary>
     private static readonly char[] ComponentSeparators = ['/', '\\'];
@@ -118,7 +118,7 @@ internal abstract partial class FileAccessPolicy
         internal override bool RequiresRealPath => false;
 
         /// <inheritdoc/>
-        public override FileAccessDecision Check(FileAccessRequest request) => FileAccessDecision.Allow;
+        internal override FileAccessDecision Check(FileAccessRequest request) => FileAccessDecision.Allow;
     }
 
     /// <summary>
@@ -193,7 +193,7 @@ internal abstract partial class FileAccessPolicy
                 : FileAccessDecision.Deny("the path as written is outside the allowed roots", RootsHint);
 
         /// <inheritdoc/>
-        public override FileAccessDecision Check(FileAccessRequest request)
+        internal override FileAccessDecision Check(FileAccessRequest request)
         {
             ArgumentNullException.ThrowIfNull(request);
 
@@ -336,7 +336,7 @@ internal abstract partial class FileAccessPolicy
             [AnchorOf(requestedPath, baseDirectory)];
 
         /// <inheritdoc/>
-        public override FileAccessDecision Check(FileAccessRequest request)
+        internal override FileAccessDecision Check(FileAccessRequest request)
         {
             ArgumentNullException.ThrowIfNull(request);
 
@@ -409,7 +409,7 @@ internal abstract partial class FileAccessPolicy
             Parts.SelectMany(part => part.AnchorsOf(requestedPath, baseDirectory));
 
         /// <inheritdoc/>
-        public override FileAccessDecision Check(FileAccessRequest request)
+        internal override FileAccessDecision Check(FileAccessRequest request)
         {
             // The first denial wins; a part that answers nothing is a failure of the policy, which the resolver denies
             foreach (var part in Parts)

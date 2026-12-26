@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Files;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Unit tests for <see cref="FileReferenceException"/>: it keeps its facts and its message never names a host
@@ -32,11 +32,14 @@ public class FileReferenceExceptionTests
     ///     Validates, for every failure kind, that the exception keeps its facts and that the message is a sentence that
     ///     never contains a host path, and contains the reason only for a rule of the path text.
     /// </summary>
-    /// <param name="kind">The failure kind.</param>
+    /// <param name="kindName">The name of the failure kind.</param>
     [Theory]
     [MemberData(nameof(Kinds))]
-    public void FileReferenceException_Constructor_EveryKind_KeepsFactsAndHidesHostPath(FileReferenceFailureKind kind)
+    public void FileReferenceException_Constructor_EveryKind_KeepsFactsAndHidesHostPath(string kindName)
     {
+        // The kind is passed by name, because the enumeration is internal to the library
+        var kind = Enum.Parse<FileReferenceFailureKind>(kindName);
+
         // Arrange: a path-text failure carries a rule; every other failure carries a reason that names a host path
         var host = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "secret-host-folder"));
         var textKind = kind is FileReferenceFailureKind.EmptyPath or FileReferenceFailureKind.ControlCharacter
@@ -96,8 +99,8 @@ public class FileReferenceExceptionTests
     }
 
     /// <summary>
-    ///     Gets every failure kind.
+    ///     Gets the name of every failure kind.
     /// </summary>
     /// <returns>The kinds.</returns>
-    public static TheoryData<FileReferenceFailureKind> Kinds() => [.. Enum.GetValues<FileReferenceFailureKind>()];
+    public static TheoryData<string> Kinds() => [.. Enum.GetNames<FileReferenceFailureKind>()];
 }

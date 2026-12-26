@@ -26,16 +26,38 @@ using YamlDotNet.RepresentationModel;
 namespace DemaConsulting.DictionaryMark.Dictionary;
 
 /// <summary>
-///     Loads dictionary entries from YAML files.
+///     Loads and validates dictionary entries from YAML files.
 /// </summary>
 /// <remarks>
-///     Static utility class with no instance state. <see cref="Load(string)"/> reads approved-term files
-///     (a term maps to a definition string or to an object with <c>definition</c>, <c>pos</c>,
-///     <c>variants</c> and <c>visible</c>); <see cref="LoadDeprecated(string)"/> reads deprecated-term files
-///     (a term maps to an object with <c>use</c> and optional <c>where</c>). Validation happens at
-///     load time so downstream consumers always receive validated, unambiguous data.
+///     <para>
+///         Two file kinds exist. An <b>approved-terms</b> file (<see cref="Load(string)"/>) maps each term to a
+///         definition string, or to an object with <c>definition</c> (required), <c>pos</c> (part of speech: a string
+///         or list of <c>noun</c>, <c>verb</c>, <c>adjective</c>, <c>adverb</c>, <c>proper-noun</c>), <c>variants</c>
+///         (other spellings) and <c>visible</c> (<c>false</c> keeps a term out of the Markdown):
+///     </para>
+///     <code>
+///     API: Application Programming Interface
+///     prime:
+///       definition: To prepare a pump for operation
+///       pos: verb
+///       variants: [priming]
+///     </code>
+///     <para>
+///         A <b>deprecated-terms</b> file (<see cref="LoadDeprecated(string)"/>) maps each term that should no longer
+///         be used to an object with a required <c>use</c> (the replacement) and an optional <c>where</c>:
+///     </para>
+///     <code>
+///     bench mode: { use: Test Mode, where: Product A }
+///     </code>
+///     <para>
+///         Validation happens at load time, so consumers always receive validated, unambiguous data: terms are
+///         whitespace-normalized, a duplicate term in one file (compared case-insensitively) is an error, and an empty
+///         file gives no entries. Every content problem is a <see cref="DictionaryFormatException"/>. The returned
+///         entries keep document order and carry the file's full path in their <c>Source</c>, which
+///         <see cref="ConflictDetector"/> names in its messages. All members are static, stateless and thread-safe.
+///     </para>
 /// </remarks>
-internal static partial class YamlDictionaryLoader
+public static partial class YamlDictionaryLoader
 {
     /// <summary>Parts of speech accepted in the <c>pos</c> field.</summary>
     private static readonly string[] AllowedPos = ["noun", "verb", "adjective", "adverb", "proper-noun"];
@@ -50,23 +72,30 @@ internal static partial class YamlDictionaryLoader
     ///     Loads approved-term entries from a YAML file.
     /// </summary>
     /// <remarks>
-    ///     Reads the entire file into memory before parsing so that I/O errors are reported
-    ///     immediately. The root must be a mapping of scalar term to either a non-empty definition
-    ///     string or an object. A definition is required for every entry, regardless of
-    ///     <c>visible</c>; null and empty values are errors. Terms are whitespace-normalized and
-    ///     duplicate detection is case-insensitive. Stateless and thread-safe.
+    ///     Reads the entire file (decoded as UTF-8 unless a byte order mark names another encoding) before parsing, so
+    ///     I/O errors are reported before any parsing. Only the first YAML document is read. The root must be a mapping
+    ///     of scalar term to either a non-empty definition string or an object. A definition is required for every
+    ///     entry, regardless of <c>visible</c>; null and empty values are errors. Reads the file; writes nothing.
+    ///     Stateless and thread-safe.
     /// </remarks>
-    /// <param name="filePath">Absolute or relative path to the YAML file. Must not be null.</param>
+    /// <param name="filePath">
+    ///     Absolute or relative path to the YAML file (a relative path is taken from the current directory). Must not
+    ///     be null.
+    /// </param>
     /// <returns>
-    ///     Ordered list of <see cref="DictionaryEntry"/> objects in document order, with
-    ///     <see cref="DictionaryEntry.Source"/> set to the full path; empty when the file has no entries.
+    ///     The entries in document order, with <see cref="DictionaryEntry.Source"/> set to the full path; empty when
+    ///     the file has no entries.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
-    /// <exception cref="IOException">Thrown when the file cannot be read.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="filePath"/> is empty or not a valid path.</exception>
+    /// <exception cref="IOException">
+    ///     Thrown when the file cannot be read (including <see cref="FileNotFoundException"/> and
+    ///     <see cref="DirectoryNotFoundException"/>).
+    /// </exception>
     /// <exception cref="UnauthorizedAccessException">Thrown when access to the file is denied.</exception>
-    /// <exception cref="YamlException">Thrown when the file is not syntactically valid YAML.</exception>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
+    /// <exception cref="DictionaryFormatException">
+    ///     Thrown when the file is not syntactically valid YAML, or its structure or an entry is invalid; the message
+    ///     names the file and, for an entry problem, the term.
     /// </exception>
     public static IReadOnlyList<DictionaryEntry> Load(string filePath)
     {
@@ -82,19 +111,22 @@ internal static partial class YamlDictionaryLoader
     ///     Loads approved-term entries from the bytes of a YAML file that were already read.
     /// </summary>
     /// <remarks>
-    ///     Exists so that a caller which read and approved the bytes of a file (through the file-access
-    ///     resolver) parses exactly those bytes, rather than reading the file again by name. The bytes are
-    ///     decoded as <see cref="File.ReadAllText(string)"/> decodes a file: UTF-8 unless a byte order mark
-    ///     names another encoding. Parsing and validation are those of <see cref="Load(string)"/>. Stateless
-    ///     and thread-safe.
+    ///     Exists so that a caller which read and approved the bytes of a file (for example after a security check)
+    ///     parses exactly those bytes, rather than reading the file again by name. The bytes are decoded as
+    ///     <see cref="Load(string)"/> decodes a file: UTF-8 unless a byte order mark names another encoding. Parsing
+    ///     and validation are those of <see cref="Load(string)"/>. Touches no file. Stateless and thread-safe.
     /// </remarks>
-    /// <param name="filePath">The path of the file the bytes came from, used as the entry source. Must not be null.</param>
+    /// <param name="filePath">
+    ///     The path of the file the bytes came from, made full and used as the entry source and in messages; the file
+    ///     itself is not read. Must not be null.
+    /// </param>
     /// <param name="content">The bytes of the file.</param>
     /// <returns>The entries, as for <see cref="Load(string)"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the content is not syntactically valid YAML.</exception>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
+    /// <exception cref="ArgumentException">Thrown when <paramref name="filePath"/> is empty or not a valid path.</exception>
+    /// <exception cref="DictionaryFormatException">
+    ///     Thrown when the content is not syntactically valid YAML, or its structure or an entry is invalid; the
+    ///     message names the file and, for an entry problem, the term.
     /// </exception>
     public static IReadOnlyList<DictionaryEntry> Load(string filePath, ReadOnlyMemory<byte> content)
     {
@@ -123,7 +155,7 @@ internal static partial class YamlDictionaryLoader
             var term = ReadTerm(child.Key, source, "Glossary");
             if (!seenTerms.Add(term))
             {
-                throw new InvalidOperationException($"File '{source}' contains duplicate key '{term}'.");
+                throw new DictionaryFormatException($"File '{source}' contains duplicate key '{term}'.", source);
             }
 
             entries.Add(ParseEntry(term, child.Value, source));
@@ -136,18 +168,29 @@ internal static partial class YamlDictionaryLoader
     ///     Loads deprecated-term entries from a YAML file.
     /// </summary>
     /// <remarks>
-    ///     The root must be a mapping of scalar term to an object with a required non-empty
-    ///     <c>use</c> string and an optional <c>where</c> string. Deprecated entries never carry a
-    ///     definition. Stateless and thread-safe.
+    ///     The root must be a mapping of scalar term to an object with a required non-empty <c>use</c> string (the
+    ///     replacement) and an optional <c>where</c> string. Deprecated entries never carry a definition. Reading,
+    ///     decoding and the first-document rule are those of <see cref="Load(string)"/>. Reads the file; writes
+    ///     nothing. Stateless and thread-safe.
     /// </remarks>
-    /// <param name="filePath">Absolute or relative path to the YAML file. Must not be null.</param>
-    /// <returns>Ordered list of <see cref="DeprecatedEntry"/> objects in document order.</returns>
+    /// <param name="filePath">
+    ///     Absolute or relative path to the YAML file (a relative path is taken from the current directory). Must not
+    ///     be null.
+    /// </param>
+    /// <returns>
+    ///     The entries in document order, with <see cref="DeprecatedEntry.Source"/> set to the full path; empty when
+    ///     the file has no entries.
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
-    /// <exception cref="IOException">Thrown when the file cannot be read.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="filePath"/> is empty or not a valid path.</exception>
+    /// <exception cref="IOException">
+    ///     Thrown when the file cannot be read (including <see cref="FileNotFoundException"/> and
+    ///     <see cref="DirectoryNotFoundException"/>).
+    /// </exception>
     /// <exception cref="UnauthorizedAccessException">Thrown when access to the file is denied.</exception>
-    /// <exception cref="YamlException">Thrown when the file is not syntactically valid YAML.</exception>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
+    /// <exception cref="DictionaryFormatException">
+    ///     Thrown when the file is not syntactically valid YAML, or its structure or an entry is invalid; the message
+    ///     names the file and, for an entry problem, the term.
     /// </exception>
     public static IReadOnlyList<DeprecatedEntry> LoadDeprecated(string filePath)
     {
@@ -163,18 +206,21 @@ internal static partial class YamlDictionaryLoader
     ///     Loads deprecated-term entries from the bytes of a YAML file that were already read.
     /// </summary>
     /// <remarks>
-    ///     Exists so that a caller which read and approved the bytes of a file (through the file-access
-    ///     resolver) parses exactly those bytes. The bytes are decoded as <see cref="File.ReadAllText(string)"/>
-    ///     decodes a file. Parsing and validation are those of <see cref="LoadDeprecated(string)"/>. Stateless
-    ///     and thread-safe.
+    ///     Exists so that a caller which read and approved the bytes of a file parses exactly those bytes. The bytes
+    ///     are decoded as <see cref="LoadDeprecated(string)"/> decodes a file. Parsing and validation are those of
+    ///     <see cref="LoadDeprecated(string)"/>. Touches no file. Stateless and thread-safe.
     /// </remarks>
-    /// <param name="filePath">The path of the file the bytes came from, used as the entry source. Must not be null.</param>
+    /// <param name="filePath">
+    ///     The path of the file the bytes came from, made full and used as the entry source and in messages; the file
+    ///     itself is not read. Must not be null.
+    /// </param>
     /// <param name="content">The bytes of the file.</param>
     /// <returns>The entries, as for <see cref="LoadDeprecated(string)"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the content is not syntactically valid YAML.</exception>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
+    /// <exception cref="ArgumentException">Thrown when <paramref name="filePath"/> is empty or not a valid path.</exception>
+    /// <exception cref="DictionaryFormatException">
+    ///     Thrown when the content is not syntactically valid YAML, or its structure or an entry is invalid; the
+    ///     message names the file and, for an entry problem, the term.
     /// </exception>
     public static IReadOnlyList<DeprecatedEntry> LoadDeprecated(string filePath, ReadOnlyMemory<byte> content)
     {
@@ -203,7 +249,7 @@ internal static partial class YamlDictionaryLoader
             var term = ReadTerm(child.Key, source, "Deprecated-terms file");
             if (!seenTerms.Add(term))
             {
-                throw new InvalidOperationException($"File '{source}' contains duplicate key '{term}'.");
+                throw new DictionaryFormatException($"File '{source}' contains duplicate key '{term}'.", source);
             }
 
             entries.Add(ParseDeprecated(term, child.Value, source));
@@ -227,9 +273,18 @@ internal static partial class YamlDictionaryLoader
     /// </summary>
     private static YamlMappingNode? ReadRootMapping(string content, string source)
     {
+        // Parse the text; a syntax error is reported as a dictionary format problem of the file, keeping the
+        // parser's message (with its line and column) and the parser's exception as the inner exception
         var yaml = new YamlStream();
-        using var reader = new StringReader(content);
-        yaml.Load(reader);
+        try
+        {
+            using var reader = new StringReader(content);
+            yaml.Load(reader);
+        }
+        catch (YamlException ex)
+        {
+            throw new DictionaryFormatException(ex.Message, source, ex);
+        }
 
         if (yaml.Documents.Count == 0)
         {
@@ -248,7 +303,7 @@ internal static partial class YamlDictionaryLoader
             return null;
         }
 
-        throw new InvalidOperationException($"File '{source}' must contain a YAML mapping of terms, but found {root.NodeType}.");
+        throw new DictionaryFormatException($"File '{source}' must contain a YAML mapping of terms, but found {root.NodeType}.", source);
     }
 
     /// <summary>
@@ -258,13 +313,13 @@ internal static partial class YamlDictionaryLoader
     {
         if (key is not YamlScalarNode keyNode)
         {
-            throw new InvalidOperationException($"File '{source}' contains a non-scalar key.");
+            throw new DictionaryFormatException($"File '{source}' contains a non-scalar key.", source);
         }
 
         var term = Normalize(keyNode.Value);
         if (term.Length == 0)
         {
-            throw new InvalidOperationException($"{fileDescription} in '{source}' contains an empty term.");
+            throw new DictionaryFormatException($"{fileDescription} in '{source}' contains an empty term.", source);
         }
 
         return term;
@@ -307,8 +362,8 @@ internal static partial class YamlDictionaryLoader
             var key = (field.Key as YamlScalarNode)?.Value ?? string.Empty;
             if (!TermKeys.Contains(key) || !seenKeys.Add(key))
             {
-                throw new InvalidOperationException(
-                    $"Term '{term}' in '{source}' has unknown key '{key}'; allowed keys are {string.Join(", ", TermKeys)}.");
+                throw new DictionaryFormatException(
+                    $"Term '{term}' in '{source}' has unknown key '{key}'; allowed keys are {string.Join(", ", TermKeys)}.", source);
             }
 
             switch (key)
@@ -460,8 +515,8 @@ internal static partial class YamlDictionaryLoader
     {
         if (value is not YamlMappingNode map)
         {
-            throw new InvalidOperationException(
-                $"Deprecated term '{term}' in '{source}' is invalid: a deprecated entry must be an object with 'use' and optional 'where'.");
+            throw new DictionaryFormatException(
+                $"Deprecated term '{term}' in '{source}' is invalid: a deprecated entry must be an object with 'use' and optional 'where'.", source);
         }
 
         string? use = null;
@@ -473,8 +528,8 @@ internal static partial class YamlDictionaryLoader
             var key = (field.Key as YamlScalarNode)?.Value ?? string.Empty;
             if (!DeprecatedKeys.Contains(key) || !seenKeys.Add(key))
             {
-                throw new InvalidOperationException(
-                    $"Deprecated term '{term}' in '{source}' has unknown key '{key}'; allowed keys are {string.Join(", ", DeprecatedKeys)}.");
+                throw new DictionaryFormatException(
+                    $"Deprecated term '{term}' in '{source}' has unknown key '{key}'; allowed keys are {string.Join(", ", DeprecatedKeys)}.", source);
             }
 
             if (field.Value is not YamlScalarNode scalar || IsNull(scalar))
@@ -484,7 +539,7 @@ internal static partial class YamlDictionaryLoader
                     continue;
                 }
 
-                throw new InvalidOperationException($"Deprecated term '{term}' in '{source}' must have a non-empty 'use' value.");
+                throw new DictionaryFormatException($"Deprecated term '{term}' in '{source}' must have a non-empty 'use' value.", source);
             }
 
             if (key == "use")
@@ -499,7 +554,7 @@ internal static partial class YamlDictionaryLoader
 
         if (string.IsNullOrWhiteSpace(use))
         {
-            throw new InvalidOperationException($"Deprecated term '{term}' in '{source}' must have a non-empty 'use' value.");
+            throw new DictionaryFormatException($"Deprecated term '{term}' in '{source}' must have a non-empty 'use' value.", source);
         }
 
         return new DeprecatedEntry(term, use, string.IsNullOrWhiteSpace(where) ? null : where, source);
@@ -528,8 +583,8 @@ internal static partial class YamlDictionaryLoader
     /// <summary>
     ///     Creates the standard field-error exception.
     /// </summary>
-    private static InvalidOperationException Invalid(string term, string source, string problem) =>
-        new($"Term '{term}' in '{source}' is invalid: {problem}.");
+    private static DictionaryFormatException Invalid(string term, string source, string problem) =>
+        new($"Term '{term}' in '{source}' is invalid: {problem}.", source);
 
     /// <summary>Matches runs of whitespace.</summary>
     [GeneratedRegex(@"\s+")]

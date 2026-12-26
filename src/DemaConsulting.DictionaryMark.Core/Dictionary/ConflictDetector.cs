@@ -21,9 +21,14 @@
 namespace DemaConsulting.DictionaryMark.Dictionary;
 
 /// <summary>
-///     Detects conflicts among approved or deprecated dictionary entries.
+///     Detects conflicting definitions of the same term among dictionary entries loaded from several files.
 /// </summary>
-internal static class ConflictDetector
+/// <remarks>
+///     Several glossary files are often merged into one dictionary; this class finds the terms they disagree on before
+///     the Markdown is written, so a reader never sees two meanings. All members are static, stateless and
+///     thread-safe.
+/// </remarks>
+public static class ConflictDetector
 {
     /// <summary>
     ///     Detects conflicts among dictionary entries and, optionally, deprecated entries.
@@ -32,14 +37,16 @@ internal static class ConflictDetector
     ///     Terms are compared case-insensitively. The same term in several places is not a conflict
     ///     when the entries are identical; it is a conflict when any of definition, pos, variants or
     ///     visible differs (definition by ordinal comparison; pos and variants as case-insensitive sets).
-    ///     Deprecated entries conflict when use or where differ. Approved-versus-deprecated
-    ///     conflicts are not checked here (Ste100Mark enforces them). Entries are ordered
-    ///     by source before comparison so the result does not depend on input order, and the returned
-    ///     messages are sorted by ordinal comparison. Thread-safe; all state is method-local.
+    ///     Deprecated entries conflict when use or where differ. A term that is both approved and deprecated is not
+    ///     checked here. Entries are ordered by source before comparison so the result does not depend on input
+    ///     order, and the returned messages are sorted by ordinal comparison. Each message is a complete sentence
+    ///     that names the term, the fields that differ and both source files, for example
+    ///     <c>Conflict: term 'API' differs in definition between /repo/a.yaml and /repo/b.yaml.</c>
+    ///     Pure and thread-safe; all state is method-local.
     /// </remarks>
-    /// <param name="entries">The approved entries to check. Must not be null.</param>
-    /// <param name="deprecated">Optional deprecated entries to check.</param>
-    /// <returns>Sorted list of conflict messages (empty if no conflicts).</returns>
+    /// <param name="entries">The approved entries to check, typically the concatenated results of several <see cref="YamlDictionaryLoader.Load(string)"/> calls. Must not be null.</param>
+    /// <param name="deprecated">Optional deprecated entries to check among themselves; null means none.</param>
+    /// <returns>The sorted conflict messages; empty when there are no conflicts.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="entries"/> is null.</exception>
     public static IReadOnlyList<string> Detect(
         IEnumerable<DictionaryEntry> entries,

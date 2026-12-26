@@ -18,9 +18,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.DictionaryMark.Utilities;
+using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
+using DemaConsulting.DictionaryMark.Paths;
 
-namespace DemaConsulting.DictionaryMark.Tests.Utilities;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Paths;
 
 /// <summary>
 ///     Unit tests for the GlobMatcher class.
@@ -65,7 +66,7 @@ public class GlobMatcherTests
     public void GlobMatcher_GetFiles_RootedPathWithDotSegments_ReturnsFullyQualifiedPath()
     {
         // Arrange:
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var nestedDirectory = Path.Combine(tmpDir.DirectoryPath, "a", "b");
         Directory.CreateDirectory(nestedDirectory);
         var filePath = Path.Combine(nestedDirectory, "test.yaml");
@@ -141,7 +142,7 @@ public class GlobMatcherTests
     public void GlobMatcher_GetFiles_AbsolutePathGlobPattern_ReturnsMatchingFiles()
     {
         // Arrange:
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var tmpFile = tmpDir.GetFilePath("test.yaml");
         File.WriteAllText(tmpFile, "key: value");
         var pattern = Path.Combine(tmpDir.DirectoryPath, "*.yaml");
@@ -174,8 +175,8 @@ public class GlobMatcherTests
     [Fact]
     public void GlobMatcher_GetFiles_RelativeGlobPattern_ReturnsMatchingFiles()
     {
-        // Arrange: use TemporaryDirectory to avoid OS symlink issues (e.g. /tmp -> /private/tmp on macOS)
-        using var tmpDir = new TemporaryDirectory();
+        // Arrange: use TestDirectory to avoid OS symlink issues (e.g. /tmp -> /private/tmp on macOS)
+        using var tmpDir = new TestDirectory();
         var testFile = tmpDir.GetFilePath("test.yaml");
         File.WriteAllText(testFile, "key: value");
         var savedDir = Environment.CurrentDirectory;
@@ -200,7 +201,7 @@ public class GlobMatcherTests
     public void GlobMatcher_Resolve_LiteralAndGlob_ReturnsFiles()
     {
         // Arrange
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var file = tmpDir.GetFilePath("a.yaml");
         File.WriteAllText(file, "A: a\n");
 
@@ -216,7 +217,7 @@ public class GlobMatcherTests
     public void GlobMatcher_Resolve_GlobWithNoMatch_ThrowsNamingPattern()
     {
         // Arrange
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var pattern = Path.Combine(tmpDir.DirectoryPath, "*.yaml");
 
         // Act / Assert
@@ -229,7 +230,7 @@ public class GlobMatcherTests
     public void GlobMatcher_Resolve_MissingFileOrDirectory_ThrowsDistinctErrors()
     {
         // Arrange
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var missingFile = tmpDir.GetFilePath("missing.yaml");
         var missingDir = Path.Combine(tmpDir.DirectoryPath, "missing-dir", "x.yaml");
 
@@ -247,7 +248,7 @@ public class GlobMatcherTests
     public void GlobMatcher_Resolve_RelativeLiteral_ResolvesFullPath()
     {
         // Arrange
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var file = tmpDir.GetFilePath("a.yaml");
         File.WriteAllText(file, "A: a\n");
         var savedDir = Environment.CurrentDirectory;
@@ -272,7 +273,7 @@ public class GlobMatcherTests
     public void GlobMatcher_Resolve_EnvironmentVariable_IsExpandedOrFails()
     {
         // Arrange
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var file = tmpDir.GetFilePath("a.yaml");
         File.WriteAllText(file, "A: a\n");
         const string Name = "DICTIONARYMARK_TEST_DIR";
@@ -307,7 +308,7 @@ public class GlobMatcherTests
         }
 
         // Arrange: express a temporary file through \\localhost\X$ if that share is reachable
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var file = tmpDir.GetFilePath("a.yaml");
         File.WriteAllText(file, "A: a\n");
         var drive = Path.GetPathRoot(file)![0];
@@ -332,7 +333,7 @@ public class GlobMatcherTests
     public void GlobMatcher_Resolve_BaseDirectory_ResolvesRelativePatterns()
     {
         // Arrange: files in a base directory that is not the working directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var a = tmpDir.GetFilePath("a.yaml");
         var b = tmpDir.GetFilePath(Path.Combine("sub", "b.yaml"));
         File.WriteAllText(a, "A: a\n");
@@ -350,7 +351,7 @@ public class GlobMatcherTests
     public void GlobMatcher_Resolve_LeadingParentSegmentGlob_ReturnsFiles()
     {
         // Arrange: a shared directory beside the base directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var shared = tmpDir.GetFilePath(Path.Combine("shared", "terms.yaml"));
         File.WriteAllText(shared, "A: a\n");
         var baseDirectory = Directory.CreateDirectory(Path.Combine(tmpDir.DirectoryPath, "config")).FullName;
@@ -367,7 +368,7 @@ public class GlobMatcherTests
     public void GlobMatcher_Resolve_NestedParentSegmentGlob_ReturnsFiles()
     {
         // Arrange: a nested dictionary tree two levels above the base directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var deep = tmpDir.GetFilePath(Path.Combine("a", "x", "deep.yaml"));
         var shared = tmpDir.GetFilePath(Path.Combine("shared", "terms.yaml"));
         File.WriteAllText(deep, "D: d\n");
@@ -388,7 +389,7 @@ public class GlobMatcherTests
     public void GlobMatcher_Resolve_ParentSegmentLiteral_ReturnsFile()
     {
         // Arrange: a file beside the base directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var shared = tmpDir.GetFilePath(Path.Combine("shared", "terms.yaml"));
         File.WriteAllText(shared, "A: a\n");
         var baseDirectory = Directory.CreateDirectory(Path.Combine(tmpDir.DirectoryPath, "config")).FullName;

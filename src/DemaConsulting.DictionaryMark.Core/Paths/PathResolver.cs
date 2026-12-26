@@ -20,36 +20,73 @@
 
 using System.Text.RegularExpressions;
 
-namespace DemaConsulting.DictionaryMark.Utilities;
+namespace DemaConsulting.DictionaryMark.Paths;
 
 /// <summary>
-///     Resolves user-supplied paths against a base directory, expanding <c>${VAR}</c> references.
+///     Resolves paths that a user wrote (in a configuration file, on a command line) against a base directory,
+///     expanding <c>${NAME}</c> environment-variable references.
 /// </summary>
 /// <remarks>
-///     This unit is the single place where the tool turns a path written by a user (on the command
-///     line or in a configuration file) into a path the file system can use. It deliberately
-///     allows <c>..</c> segments, because users reference shared files outside the directory that
-///     holds their configuration. It is therefore kept separate from <see cref="PathHelpers"/>,
-///     which is a path-traversal security boundary that rejects <c>..</c>. All members are static,
-///     stateless and thread-safe; they read environment variables but never modify them.
+///     <para>
+///         This is the one place where DictionaryMark turns a path a person wrote into a path the file system can use,
+///         so every caller expands and roots paths exactly as the table jobs do when they run. The rules are:
+///     </para>
+///     <list type="bullet">
+///         <item>
+///             <description>
+///                 <c>${NAME}</c>, where NAME matches <c>[A-Za-z_][A-Za-z0-9_]*</c>, is replaced by the value of that
+///                 process environment variable, read at call time. Any other <c>$</c> text is left as written.
+///                 Expansion runs exactly once: a value that itself contains <c>${...}</c> is not expanded again. An
+///                 undefined or empty variable is an error. This is not
+///                 <see cref="Environment.ExpandEnvironmentVariables(string)"/> (which expands <c>%NAME%</c>).
+///             </description>
+///         </item>
+///         <item>
+///             <description>
+///                 Only the path is expanded; the base directory is used literally. A path that is absolute after
+///                 expansion ignores the base directory.
+///             </description>
+///         </item>
+///         <item>
+///             <description>
+///                 <c>..</c> segments are allowed on purpose, because users reference shared files outside the folder
+///                 that holds their configuration. This is therefore <b>not</b> a path-traversal guard: confine the
+///                 files that untrusted content may read or write with a <see cref="Files.FileAccessPolicy"/> instead.
+///             </description>
+///         </item>
+///     </list>
+///     <para>
+///         Every problem with a path the user wrote (an undefined variable, a wildcard where none is allowed, a
+///         malformed or too long path, a missing directory) is reported as an <see cref="InvalidOperationException"/>
+///         whose message quotes the path as written and the caller's <c>description</c>, so a caller can show it to the
+///         user as is. The message formats are:
+///         <c>Environment variable '{name}' referenced by {description} '{path}' is not defined.</c>,
+///         <c>Invalid {description} '{path}': {reason}</c>,
+///         <c>{Description} '{path}' must not contain wildcard characters.</c> and
+///         <c>Directory '{full path}' specified by {description} '{path}' does not exist.</c>
+///     </para>
+///     <para>
+///         Thread safety: all members are static and stateless and safe to call concurrently. They read environment
+///         variables but never modify them, and only <see cref="ResolveExistingDirectory"/> touches the file system.
+///     </para>
 /// </remarks>
-internal static partial class PathResolver
+public static partial class PathResolver
 {
     /// <summary>
-    ///     Expands <c>${VAR}</c> environment-variable references in a path.
+    ///     Expands <c>${NAME}</c> environment-variable references in a path.
     /// </summary>
     /// <remarks>
     ///     Only the <c>${NAME}</c> form is recognized, where NAME starts with a letter or underscore
     ///     followed by letters, digits or underscores. Any other text, including a bare <c>$</c>, is
     ///     left unchanged. Expansion happens exactly once; a variable value that itself contains
-    ///     <c>${...}</c> is not expanded again.
+    ///     <c>${...}</c> is not expanded again. Reads the process environment; touches no file. Thread-safe.
     /// </remarks>
     /// <param name="path">The path to expand. Must not be null.</param>
     /// <param name="description">
     ///     Short description of where the path came from (for example <c>glossary path</c>), used in
     ///     the error message. Must not be null.
     /// </param>
-    /// <returns>The path with every reference replaced by the variable value.</returns>
+    /// <returns>The path with every reference replaced by the variable value; the path itself when it has none.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when a referenced variable is undefined or empty; the message names the variable,
@@ -77,15 +114,16 @@ internal static partial class PathResolver
     }
 
     /// <summary>
-    ///     Reports whether a path contains a <c>${VAR}</c> reference that
+    ///     Reports whether a path contains a <c>${NAME}</c> reference that
     ///     <see cref="ExpandEnvironmentVariables"/> would expand.
     /// </summary>
     /// <remarks>
-    ///     Exists so that a caller which must not let a path read the process environment can refuse the path
-    ///     without expanding it. It uses the same pattern as <see cref="ExpandEnvironmentVariables"/>, so what
-    ///     counts as a reference can never diverge from what would be expanded, and it never reads the
-    ///     environment: the answer is the same whether or not the variable is defined, which keeps it from
-    ///     becoming a way to probe the environment. Pure and thread-safe.
+    ///     Exists so that a caller which must not let untrusted text read the process environment can refuse the path
+    ///     without expanding it (as <see cref="Configuration.ConfigFile.Load"/> does when environment variables are
+    ///     disallowed). It uses the same pattern as <see cref="ExpandEnvironmentVariables"/>, so what counts as a
+    ///     reference can never diverge from what would be expanded, and it never reads the environment: the answer is
+    ///     the same whether or not the variable is defined, which keeps it from becoming a way to probe the
+    ///     environment. Pure and thread-safe.
     /// </remarks>
     /// <param name="path">The path text to inspect. Must not be null.</param>
     /// <returns>True when the text contains at least one <c>${NAME}</c> reference; otherwise false.</returns>
@@ -115,7 +153,7 @@ internal static partial class PathResolver
     /// <returns>The expanded path, rooted at <paramref name="baseDirectory"/> when it was relative.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     /// <exception cref="InvalidOperationException">Thrown when a referenced variable is undefined or empty.</exception>
-    public static string Combine(string path, string baseDirectory, string description)
+    internal static string Combine(string path, string baseDirectory, string description)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(path);
@@ -128,18 +166,26 @@ internal static partial class PathResolver
     }
 
     /// <summary>
-    ///     Expands variables in a literal path, roots it against a base directory and normalizes it.
+    ///     Expands variables in a literal file path, roots it against a base directory and normalizes it.
     /// </summary>
     /// <remarks>
-    ///     Used for literal (non-glob) paths such as output files and the configuration file. The
-    ///     result is a full path with <c>.</c> and <c>..</c> segments collapsed. No file-system access
-    ///     is performed. A path that the platform rejects as malformed (for example one containing a
-    ///     null character) or too long is reported as an <see cref="InvalidOperationException"/>, so
-    ///     callers handle every user-path problem through a single exception type.
+    ///     Use it for literal (non-glob) paths such as output files and configuration files. The path is expanded
+    ///     (see <see cref="ExpandEnvironmentVariables"/>), combined with <paramref name="baseDirectory"/> unless it is
+    ///     absolute, and normalized: the result is a full path with <c>.</c> and <c>..</c> segments collapsed. No
+    ///     file-system access is performed, so the file may or may not exist. A path that the platform rejects as
+    ///     malformed (for example one containing a null character) or too long is reported as an
+    ///     <see cref="InvalidOperationException"/>, so callers handle every user-path problem through a single
+    ///     exception type. Thread-safe.
     /// </remarks>
     /// <param name="path">The literal path to resolve. Must not be null.</param>
-    /// <param name="baseDirectory">The directory that relative paths are rooted at. Must not be null.</param>
-    /// <param name="description">Description of the path used in error messages. Must not be null.</param>
+    /// <param name="baseDirectory">
+    ///     The directory that a relative path is rooted at, used literally (normally a full path; a relative one is
+    ///     taken from the current directory). Must not be null.
+    /// </param>
+    /// <param name="description">
+    ///     Description of where the path came from (for example <c>config file path</c>), used in error messages.
+    ///     Must not be null.
+    /// </param>
     /// <returns>The normalized full path.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     /// <exception cref="InvalidOperationException">
@@ -163,22 +209,25 @@ internal static partial class PathResolver
     ///     True for <see cref="ArgumentException"/> (other than <see cref="ArgumentNullException"/>),
     ///     <see cref="NotSupportedException"/> and <see cref="PathTooLongException"/>; otherwise false.
     /// </returns>
-    public static bool IsInvalidPathException(Exception exception) =>
+    internal static bool IsInvalidPathException(Exception exception) =>
         exception is (ArgumentException and not ArgumentNullException) or NotSupportedException or PathTooLongException;
 
     /// <summary>
     ///     Resolves a directory path against a base directory as text only, without accessing the file system.
     /// </summary>
     /// <remarks>
-    ///     Used for the <c>root</c> key of a configuration file, which is untrusted content: its only role is
-    ///     the base that relative job paths are combined with, so it is never probed. Whether the files a job
-    ///     reaches through it exist, and whether they may be read or written, is decided later by the
-    ///     file-access resolver. A root becomes the literal prefix of every rooted glob pattern, so a wildcard
-    ///     in it would corrupt the split between the literal base directory and the wildcard remainder;
-    ///     wildcards are therefore rejected. Stateless and thread-safe; reads environment variables only.
+    ///     Use it for a directory taken from untrusted content (such as the <c>root</c> key of a configuration file):
+    ///     its only role is the base that relative paths are combined with, so it is never probed, and whether the
+    ///     files reached through it exist, and may be read or written, is decided later by the file-access checks. A
+    ///     directory used as a base becomes the literal prefix of every rooted glob pattern, so a wildcard in it would
+    ///     corrupt the split between the literal folder and the wildcard remainder; wildcards are therefore rejected
+    ///     after expansion. The result is normalized like <see cref="ResolvePath"/>. Reads environment variables only;
+    ///     thread-safe.
     /// </remarks>
     /// <param name="path">The directory path to resolve. Must not be null.</param>
-    /// <param name="baseDirectory">The directory that a relative path is rooted at. Must not be null.</param>
+    /// <param name="baseDirectory">
+    ///     The directory that a relative path is rooted at, used literally. Must not be null.
+    /// </param>
     /// <param name="description">
     ///     Description of where the path came from (for example <c>root key</c>), used in error messages.
     ///     Must not be null.
@@ -212,12 +261,16 @@ internal static partial class PathResolver
     ///     Resolves a directory path against a base directory and requires the directory to exist.
     /// </summary>
     /// <remarks>
-    ///     Used for the trusted <c>--root</c> command-line option. The path is first resolved as text by
-    ///     <see cref="ResolveDirectory"/> (which rejects wildcards); the check for existence then performs
-    ///     file-system access; an existing file is not accepted as a directory.
+    ///     Use it for a trusted directory option (for example a command-line root folder) where a typing mistake should
+    ///     be reported at once. The path is first resolved as text by <see cref="ResolveDirectory"/> (which rejects
+    ///     wildcards); the check for existence then accesses the file system. An existing file is not accepted as a
+    ///     directory. The check is a snapshot, not a security decision: the directory can change afterwards.
+    ///     Thread-safe.
     /// </remarks>
     /// <param name="path">The directory path to resolve. Must not be null.</param>
-    /// <param name="baseDirectory">The directory that a relative path is rooted at. Must not be null.</param>
+    /// <param name="baseDirectory">
+    ///     The directory that a relative path is rooted at, used literally. Must not be null.
+    /// </param>
     /// <param name="description">
     ///     Description of where the path came from (for example <c>--root option</c>), used in error
     ///     messages. Must not be null.

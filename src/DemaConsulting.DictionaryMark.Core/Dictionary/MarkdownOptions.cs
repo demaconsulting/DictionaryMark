@@ -21,17 +21,24 @@
 namespace DemaConsulting.DictionaryMark.Dictionary;
 
 /// <summary>
-///     Options for Markdown output generation.
+///     The layout of the Markdown that <see cref="MarkdownFormatter"/> produces: bullets or a table, headers, heading,
+///     sort order and column widths.
 /// </summary>
+/// <remarks>
+///     Every property has a default, so <c>new MarkdownOptions()</c> gives an unsorted bullet list without a heading.
+///     When generating through <see cref="DictionaryGenerator"/>, the options come from
+///     <see cref="Configuration.TableJob.Options"/>, which merges <see cref="Configuration.FormattingSettings"/> layers.
+///     Instances are immutable once initialized and therefore thread-safe.
+/// </remarks>
 public sealed class MarkdownOptions
 {
-    /// <summary>Gets or initializes the output format.</summary>
+    /// <summary>Gets or initializes the output format; the default is <see cref="OutputFormat.Bullets"/>.</summary>
     public OutputFormat Format { get; init; } = OutputFormat.Bullets;
 
-    /// <summary>Gets or initializes the optional section heading text.</summary>
+    /// <summary>Gets or initializes the optional section heading text; null or empty writes no heading.</summary>
     public string? SectionHeading { get; init; }
 
-    /// <summary>Gets or initializes the heading depth for section headings (1-6, default: 1).</summary>
+    /// <summary>Gets or initializes the Markdown heading level of the section heading (1-6, default: 1; other values are clamped).</summary>
     public int HeadingDepth { get; init; } = 1;
 
     /// <summary>Gets or initializes the term column header (table format only).</summary>
@@ -40,7 +47,7 @@ public sealed class MarkdownOptions
     /// <summary>Gets or initializes the definition column header (table format only).</summary>
     public string DefinitionHeader { get; init; } = "Definition";
 
-    /// <summary>Gets or initializes the kind of entries being formatted.</summary>
+    /// <summary>Gets or initializes the kind of entries being formatted; the default is <see cref="InputKind.Terms"/>.</summary>
     public InputKind Kind { get; init; } = InputKind.Terms;
 
     /// <summary>Gets or initializes the "use instead" column header (deprecated kind, table format only).</summary>
@@ -49,7 +56,7 @@ public sealed class MarkdownOptions
     /// <summary>Gets or initializes the "where used" column header (deprecated kind, table format only).</summary>
     public string WhereHeader { get; init; } = "Where it was used";
 
-    /// <summary>Gets or initializes the sort order.</summary>
+    /// <summary>Gets or initializes the sort order; the default keeps the order the entries were given in.</summary>
     public SortOrder SortOrder { get; init; } = SortOrder.FileOrder;
 
     /// <summary>

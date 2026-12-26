@@ -21,7 +21,7 @@
 using System.Text;
 using DemaConsulting.DictionaryMark.Files;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Unit tests that prove the check of <see cref="FileReferenceResolver"/> is free of races: the decision is made

@@ -40,7 +40,9 @@ namespace DemaConsulting.DictionaryMark.Files;
 ///     </para>
 ///     <para>Instances are immutable and safe to use from any thread.</para>
 /// </remarks>
-public sealed class FileReferenceException : Exception
+#pragma warning disable S3871 // Internal on purpose: the generator turns every refusal into a GenerationError, so it never leaves the library
+internal sealed class FileReferenceException : Exception
+#pragma warning restore S3871
 {
     /// <summary>
     ///     Initializes a new instance of the <see cref="FileReferenceException"/> class.

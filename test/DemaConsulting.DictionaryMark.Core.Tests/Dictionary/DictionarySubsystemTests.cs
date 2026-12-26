@@ -18,11 +18,12 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.DictionaryMark.Cli;
+using DemaConsulting.DictionaryMark.Configuration;
+using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
 using DemaConsulting.DictionaryMark.Dictionary;
-using DemaConsulting.DictionaryMark.Utilities;
+using DemaConsulting.DictionaryMark.Files;
 
-namespace DemaConsulting.DictionaryMark.Tests.Dictionary;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Dictionary;
 
 /// <summary>
 ///     Subsystem tests for the Dictionary subsystem covering YAML loading, conflict detection,
@@ -38,7 +39,7 @@ public class DictionarySubsystemTests
     public void DictionarySubsystem_BulletGeneration_ValidYaml_GeneratesBulletMarkdown()
     {
         // Arrange: YAML file with two entries; bullet-list output format
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var tmpFile = tmpDir.GetFilePath("input.yaml");
         File.WriteAllText(tmpFile, "API: Application Programming Interface\nCI: Continuous Integration\n");
         var options = new MarkdownOptions
@@ -62,7 +63,7 @@ public class DictionarySubsystemTests
     public void DictionarySubsystem_TableGeneration_ValidYaml_GeneratesTableMarkdown()
     {
         // Arrange: YAML file with one entry; table output format
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var tmpFile = tmpDir.GetFilePath("input.yaml");
         File.WriteAllText(tmpFile, "API: Application Programming Interface\n");
         var options = new MarkdownOptions
@@ -87,7 +88,7 @@ public class DictionarySubsystemTests
     public void DictionarySubsystem_ConflictDetection_ConflictingEntries_ReturnsConflicts()
     {
         // Arrange: two YAML files each defining the same term with different definitions
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var tmpFile1 = tmpDir.GetFilePath("first.yaml");
         var tmpFile2 = tmpDir.GetFilePath("second.yaml");
         File.WriteAllText(tmpFile1, "API: Application Programming Interface\n");
@@ -111,31 +112,20 @@ public class DictionarySubsystemTests
     [Fact]
     public void DictionarySubsystem_Generation_ValidYaml_GeneratesMarkdown()
     {
-        // Arrange: YAML file with two entries; redirect stdout to capture generated output
-        using var tmpDir = new TemporaryDirectory();
+        // Arrange: YAML file with two entries in a job without an output file
+        using var tmpDir = new TestDirectory();
         var tmpFile = tmpDir.GetFilePath("input.yaml");
         File.WriteAllText(tmpFile, "API: Application Programming Interface\nCI: Continuous Integration\n");
-        var originalOut = Console.Out;
-        try
-        {
-            using var outWriter = new StringWriter();
-            Console.SetOut(outWriter);
-            using var context = Context.Create(["--input", tmpFile]);
+        var job = TableJob.ForInputs([tmpFile], tmpDir.DirectoryPath);
 
-            // Act: invoke the full generation pipeline end-to-end
-            DictionaryGenerator.Generate(context);
+        // Act: invoke the full generation pipeline end-to-end
+        var result = DictionaryGenerator.Generate([job], FileAccessPolicy.AllowAll);
 
-            // Assert: generated output contains both entries; exit code indicates success
-            var output = outWriter.ToString();
-            Assert.Contains("API", output);
-            Assert.Contains("CI", output);
-            Assert.Equal(0, context.ExitCode);
-        }
-        finally
-        {
-            // Restore original stdout regardless of test outcome
-            Console.SetOut(originalOut);
-        }
+        // Assert: the returned Markdown contains both entries; the run succeeded
+        var output = result.Jobs[0].Markdown;
+        Assert.Contains("API", output);
+        Assert.Contains("CI", output);
+        Assert.True(result.Succeeded);
     }
 
     /// <summary>
@@ -145,7 +135,7 @@ public class DictionarySubsystemTests
     public void DictionarySubsystem_TableGeneration_ColumnWidths_GeneratesProportionalSeparator()
     {
         // Arrange: YAML file with one entry; table output with column widths 1:3
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var tmpFile = tmpDir.GetFilePath("input.yaml");
         File.WriteAllText(tmpFile, "API: Application Programming Interface\n");
         var options = new MarkdownOptions { Format = OutputFormat.Table, ColumnWidths = [1, 3] };
@@ -166,19 +156,19 @@ public class DictionarySubsystemTests
     public void DictionarySubsystem_Generation_MultipleJobs_GeneratesEachOutput()
     {
         // Arrange: a dictionary and a config with two jobs writing into a missing directory
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "API: Application Programming Interface\n");
         var config = tmpDir.GetFilePath("dictionarymark.yaml");
         File.WriteAllText(config,
             "tables:\n  - input: terms.yaml\n    output: out/table.md\n    format: table\n" +
             "  - input: terms.yaml\n    output: out/bullets.md\n");
-        using var context = Context.Create(["--silent", "--config", config]);
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
 
         // Act: invoke the full generation pipeline for every job
-        DictionaryGenerator.Generate(context);
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
 
-        // Assert: both outputs exist with their own format; exit code indicates success
-        Assert.Equal(0, context.ExitCode);
+        // Assert: both outputs exist with their own format; the run succeeded
+        Assert.True(result.Succeeded);
         Assert.Contains("| API |", File.ReadAllText(Path.Combine(tmpDir.DirectoryPath, "out", "table.md")));
         Assert.Contains("- **API**:", File.ReadAllText(Path.Combine(tmpDir.DirectoryPath, "out", "bullets.md")));
     }
@@ -192,20 +182,21 @@ public class DictionarySubsystemTests
     public void DictionarySubsystem_FileAccess_ConfigJobOutsideRoots_DeniedAndOtherJobsRun()
     {
         // Arrange: the config folder is the only allowed root; one table reads a dictionary outside it
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "terms.yaml")), "API: Application Programming Interface\n");
         File.WriteAllText(tmpDir.GetFilePath(Path.Combine("other", "secret.yaml")), "Secret: Hidden\n");
         var config = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
         File.WriteAllText(config,
             "tables:\n  - input: ../other/secret.yaml\n    output: secret.md\n  - input: terms.yaml\n    output: terms.md\n");
         var root = Path.GetDirectoryName(config)!;
-        using var context = Context.Create(["--silent", "--config", config, "--allow-root", root]);
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
 
         // Act
-        DictionaryGenerator.Generate(context);
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(root));
 
-        // Assert: the denied table wrote nothing; the other table ran; the exit code reports the failure
-        Assert.Equal(1, context.ExitCode);
+        // Assert: the denied table wrote nothing; the other table ran; the run reports the failure
+        Assert.False(result.Succeeded);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, Assert.Single(result.Jobs[0].Errors).Kind);
         Assert.False(File.Exists(Path.Combine(root, "secret.md")));
         Assert.Contains("- **API**:", File.ReadAllText(Path.Combine(root, "terms.md")));
     }
@@ -218,20 +209,21 @@ public class DictionarySubsystemTests
     public void DictionarySubsystem_FileAccess_NetworkPattern_RefusedAndOtherJobsRun()
     {
         // Arrange: one table names a share; the other reads a local dictionary
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "terms.yaml")), "API: Application Programming Interface\n");
         var config = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
         File.WriteAllText(config,
             "tables:\n  - input: \"//dictionarymark-test.invalid/share/*.yaml\"\n    output: share.md\n" +
             "  - input: terms.yaml\n    output: terms.md\n");
         var root = Path.GetDirectoryName(config)!;
-        using var context = Context.Create(["--silent", "--config", config]);
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config));
 
         // Act
-        DictionaryGenerator.Generate(context);
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.AllowAll);
 
-        // Assert: the refused table wrote nothing; the other table ran; the exit code reports the failure
-        Assert.Equal(1, context.ExitCode);
+        // Assert: the refused table wrote nothing; the other table ran; the run reports the failure
+        Assert.False(result.Succeeded);
+        Assert.Equal(GenerationErrorKind.InvalidPattern, Assert.Single(result.Jobs[0].Errors).Kind);
         Assert.False(File.Exists(Path.Combine(root, "share.md")));
         Assert.Contains("- **API**:", File.ReadAllText(Path.Combine(root, "terms.md")));
     }
@@ -244,35 +236,27 @@ public class DictionarySubsystemTests
     public void DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup()
     {
         // Arrange: the config folder is the only allowed root; two tables name missing files, one outside and one inside
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "terms.yaml")), "API: Application Programming Interface\n");
         var config = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
         File.WriteAllText(config,
             "tables:\n  - input: ../other/missing.yaml\n    output: outside.md\n"
             + "  - input: missing.yaml\n    output: inside.md\n  - input: terms.yaml\n    output: terms.md\n");
         var root = Path.GetDirectoryName(config)!;
-        var originalError = Console.Error;
-        using var errWriter = new StringWriter();
-        Console.SetError(errWriter);
-        try
-        {
-            using var context = Context.Create(["--config", config, "--allow-root", root]);
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
 
-            // Act
-            DictionaryGenerator.Generate(context);
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(root));
 
-            // Assert: denied outside, not found inside, and the valid table ran
-            var err = errWriter.ToString();
-            Assert.Equal(1, context.ExitCode);
-            Assert.Contains("Error: table job 1 ('outside.md'): file-access-denied:", err);
-            Assert.Contains("Error: table job 2 ('inside.md'): Input file 'missing.yaml' was not found.", err);
-            Assert.DoesNotContain(root, err);
-            Assert.Contains("- **API**:", File.ReadAllText(Path.Combine(root, "terms.md")));
-        }
-        finally
-        {
-            Console.SetError(originalError);
-        }
+        // Assert: denied outside, not found inside, and the valid table ran
+        var err = ErrorText(result);
+        Assert.False(result.Succeeded);
+        Assert.Contains("Error: table job 1 ('outside.md'): file-access-denied:", err);
+        Assert.Contains("Error: table job 2 ('inside.md'): Input file 'missing.yaml' was not found.", err);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, Assert.Single(result.Jobs[0].Errors).Kind);
+        Assert.Equal(GenerationErrorKind.InputNotFound, Assert.Single(result.Jobs[1].Errors).Kind);
+        Assert.DoesNotContain(root, err);
+        Assert.Contains("- **API**:", File.ReadAllText(Path.Combine(root, "terms.md")));
     }
 
     /// <summary>
@@ -283,7 +267,7 @@ public class DictionarySubsystemTests
     public void DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths()
     {
         // Arrange: the config folder is the only allowed root; one table per kind of denied path
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "terms.yaml")), "API: Application Programming Interface\n");
         File.WriteAllText(tmpDir.GetFilePath(Path.Combine("other", "more.yaml")), "CLI: Command Line Interface\n");
         var config = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
@@ -292,59 +276,59 @@ public class DictionarySubsystemTests
             + "  - input: ../other/*.yaml\n    output: b.md\n"
             + "  - input: terms.yaml\n    output: ../out/c.md\n");
         var root = Path.GetDirectoryName(config)!;
-        var originalError = Console.Error;
-        using var errWriter = new StringWriter();
-        Console.SetError(errWriter);
-        try
-        {
-            using var context = Context.Create(["--config", config, "--allow-root", root]);
+        var jobs = TableJob.FromConfigFile(ConfigFile.Load(config, allowEnvironmentVariables: false));
 
-            // Act
-            DictionaryGenerator.Generate(context);
+        // Act
+        var result = DictionaryGenerator.Generate(jobs, FileAccessPolicy.UnderRoots(root));
 
-            // Assert: every denial names the path as written and nothing of the host layout
-            var err = errWriter.ToString();
-            Assert.Equal(1, context.ExitCode);
-            Assert.Contains("table job 1 ('a.md'): file-access-denied: The file '../other/more.yaml' was denied", err);
-            Assert.Contains("table job 2 ('b.md'): file-access-denied: The file '../other/more.yaml' was denied", err);
-            Assert.Contains("table job 3 ('../out/c.md'): file-access-denied: The file '../out/c.md' was denied", err);
-            Assert.DoesNotContain(tmpDir.DirectoryPath, err);
-            Assert.False(Directory.Exists(tmpDir.GetFilePath("out")));
-        }
-        finally
-        {
-            Console.SetError(originalError);
-        }
+        // Assert: every denial names the path as written and nothing of the host layout
+        var err = ErrorText(result);
+        Assert.False(result.Succeeded);
+        Assert.Contains("table job 1 ('a.md'): file-access-denied: The file '../other/more.yaml' was denied", err);
+        Assert.Contains("table job 2 ('b.md'): file-access-denied: The file '../other/more.yaml' was denied", err);
+        Assert.Contains("table job 3 ('../out/c.md'): file-access-denied: The file '../out/c.md' was denied", err);
+        Assert.DoesNotContain(tmpDir.DirectoryPath, err);
+        Assert.False(Directory.Exists(tmpDir.GetFilePath("out")));
     }
 
     /// <summary>
-    ///     Test that the dictionary subsystem judges the relative command-line paths that a config root key relocates:
-    ///     an input and an output moved outside the allowed folder fail with a non-zero exit code and write nothing.
+    ///     Test that the dictionary subsystem judges the relative paths of a job whose base directory a config root key
+    ///     relocates: an input and an output moved outside the allowed folder fail the job and write nothing.
     /// </summary>
     [Fact]
     public void DictionarySubsystem_FileAccess_ConfigRootRelocatedCommandLineJob_DeniedOutsideRoots()
     {
         // Arrange: the config folder is the only allowed root; its root key (no tables) names a folder outside it
-        using var tmpDir = new TemporaryDirectory();
+        using var tmpDir = new TestDirectory();
         var inside = tmpDir.GetFilePath(Path.Combine("config", "terms.yaml"));
         File.WriteAllText(inside, "API: Application Programming Interface\n");
         File.WriteAllText(tmpDir.GetFilePath(Path.Combine("other", "secret.yaml")), "Secret: Hidden\n");
         var config = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
         File.WriteAllText(config, "root: ../other\n");
         var root = Path.GetDirectoryName(config)!;
-        using var inputContext = Context.Create(
-            ["--silent", "--config", config, "--allow-root", root, "--input", "secret.yaml", "--output", inside + ".md"]);
-        using var outputContext = Context.Create(
-            ["--silent", "--config", config, "--allow-root", root, "--input", inside, "--output", "result.md"]);
+        var file = ConfigFile.Load(config, allowEnvironmentVariables: false);
+        var inputJob = TableJob.Create(
+            null, ["secret.yaml"], inside + ".md", file.RootDirectory!, [file.Defaults], file.RootText, true, file.BaseDirectory);
+        var outputJob = TableJob.Create(
+            null, [inside], "result.md", file.RootDirectory!, [file.Defaults], file.RootText, true, file.BaseDirectory);
+        var policy = FileAccessPolicy.UnderRoots(root);
 
         // Act
-        DictionaryGenerator.Generate(inputContext);
-        DictionaryGenerator.Generate(outputContext);
+        var inputResult = DictionaryGenerator.Generate([inputJob], policy);
+        var outputResult = DictionaryGenerator.Generate([outputJob], policy);
 
         // Assert: both are denied and nothing is written
-        Assert.Equal(1, inputContext.ExitCode);
-        Assert.Equal(1, outputContext.ExitCode);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, Assert.Single(inputResult.AllErrors).Kind);
+        Assert.Equal(GenerationErrorKind.FileAccessDenied, Assert.Single(outputResult.AllErrors).Kind);
         Assert.False(File.Exists(inside + ".md"));
         Assert.False(File.Exists(tmpDir.GetFilePath(Path.Combine("other", "result.md"))));
     }
+
+    /// <summary>
+    ///     Gets every error line of a run, as <see cref="GenerationError.ToString"/> writes them, one per line.
+    /// </summary>
+    /// <param name="result">The generation result.</param>
+    /// <returns>The error lines.</returns>
+    private static string ErrorText(GenerationResult result) =>
+        string.Join(Environment.NewLine, result.AllErrors.Select(error => error.ToString()));
 }

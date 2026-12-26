@@ -20,54 +20,90 @@
 
 using DemaConsulting.DictionaryMark.Dictionary;
 
-namespace DemaConsulting.DictionaryMark.Cli;
+namespace DemaConsulting.DictionaryMark.Configuration;
 
 /// <summary>
 ///     One precedence layer of formatting settings, in which every member is optional.
 /// </summary>
 /// <remarks>
-///     Formatting settings can come from the command line, from a table job in a configuration
-///     file, from the configuration file's top-level defaults, or from the built-in defaults. Each
-///     of the first three sources is represented by one instance of this record, where a
-///     <c>null</c> member means "not specified at this layer". <see cref="Over"/> merges two layers
-///     so that the higher-precedence layer wins wherever it specifies a value. Instances are
-///     immutable and therefore thread-safe.
+///     <para>
+///         The formatting of a table job is assembled from layers: settings the caller supplies (for example from a
+///         command line), the keys of one table in a configuration file (<see cref="ConfigTable.Settings"/>), the
+///         configuration file's top-level defaults (<see cref="ConfigFile.Defaults"/>), and finally the built-in
+///         defaults that <see cref="TableJob.Create"/> fills in. Each of the first three sources is one instance of
+///         this record, where a <see langword="null"/> member means "not specified at this layer".
+///     </para>
+///     <para>
+///         <see cref="Over"/> merges two layers so that the higher-precedence layer wins wherever it specifies a
+///         value. Build a layer with an object initializer, for example
+///         <c>new FormattingSettings { Format = OutputFormat.Table, SortBy = SortOrder.Alphabetical }</c>.
+///         Values are not validated here: <see cref="TableJob.Create"/> checks the column-width count against the
+///         effective table shape, and <see cref="MarkdownFormatter"/> clamps the heading depth to 1-6.
+///     </para>
+///     <para>
+///         Instances are immutable and therefore thread-safe. Record equality compares
+///         <see cref="ColumnWidths"/> by reference, not by content.
+///     </para>
 /// </remarks>
-internal sealed record FormattingSettings
+public sealed record FormattingSettings
 {
-    /// <summary>Gets an empty layer that specifies no settings.</summary>
+    /// <summary>Gets an empty layer that specifies no settings; merging it changes nothing.</summary>
     public static FormattingSettings Empty { get; } = new();
 
-    /// <summary>Gets the output format, or null when not specified.</summary>
+    /// <summary>Gets the output format (bullet list or table), or null when not specified.</summary>
     public OutputFormat? Format { get; init; }
 
-    /// <summary>Gets the section heading text, or null when not specified.</summary>
+    /// <summary>
+    ///     Gets the section heading text written above the dictionary, or null when not specified (no heading).
+    /// </summary>
     public string? SectionHeading { get; init; }
 
-    /// <summary>Gets the section heading depth (1-6), or null when not specified.</summary>
+    /// <summary>
+    ///     Gets the Markdown heading level of the section heading (1-6; the built-in default is 1), or null when not
+    ///     specified.
+    /// </summary>
     public int? HeadingDepth { get; init; }
 
-    /// <summary>Gets the sort order, or null when not specified.</summary>
+    /// <summary>Gets the sort order of the entries, or null when not specified (the built-in default is file order).</summary>
     public SortOrder? SortBy { get; init; }
 
-    /// <summary>Gets the term column header, or null when not specified.</summary>
+    /// <summary>
+    ///     Gets the term column header of a table, or null when not specified (the built-in default is <c>Term</c>, or
+    ///     <c>Not used</c> for deprecated terms).
+    /// </summary>
     public string? TermHeader { get; init; }
 
-    /// <summary>Gets the definition column header, or null when not specified.</summary>
+    /// <summary>
+    ///     Gets the definition column header of an approved-terms table, or null when not specified (the built-in
+    ///     default is <c>Definition</c>).
+    /// </summary>
     public string? DefinitionHeader { get; init; }
 
-    /// <summary>Gets the input kind, or null when not specified.</summary>
+    /// <summary>
+    ///     Gets the kind of dictionary the inputs hold (approved or deprecated terms), or null when not specified (the
+    ///     built-in default is approved terms).
+    /// </summary>
     public InputKind? Kind { get; init; }
 
-    /// <summary>Gets the "use instead" column header, or null when not specified.</summary>
+    /// <summary>
+    ///     Gets the "use instead" column header of a deprecated-terms table, or null when not specified (the built-in
+    ///     default is <c>Use instead</c>).
+    /// </summary>
     public string? UseHeader { get; init; }
 
-    /// <summary>Gets the "where used" column header, or null when not specified.</summary>
+    /// <summary>
+    ///     Gets the "where used" column header of a deprecated-terms table, or null when not specified (the built-in
+    ///     default is <c>Where it was used</c>).
+    /// </summary>
     public string? WhereHeader { get; init; }
 
     /// <summary>
-    ///     Gets the relative table column widths (2 or 3 positive integers), or null when not specified.
+    ///     Gets the relative table column widths, or null when not specified.
     /// </summary>
+    /// <remarks>
+    ///     Positive weights, one per table column: 2 for an approved-terms table, 3 for a deprecated-terms table. They
+    ///     set the proportions of the dashes in the table's separator row. Bullet lists ignore them.
+    /// </remarks>
     public IReadOnlyList<int>? ColumnWidths { get; init; }
 
     /// <summary>
@@ -75,7 +111,7 @@ internal sealed record FormattingSettings
     /// </summary>
     /// <remarks>
     ///     Each member of the result is this layer's value when it is not null, and otherwise the
-    ///     lower layer's value. Neither input is modified.
+    ///     lower layer's value. Neither input is modified. Pure and thread-safe.
     /// </remarks>
     /// <param name="lower">The lower-precedence layer. Must not be null.</param>
     /// <returns>A new layer in which this layer's non-null values win.</returns>

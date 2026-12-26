@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Dictionary;
 
-namespace DemaConsulting.DictionaryMark.Tests.Dictionary;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Dictionary;
 
 /// <summary>
 ///     Unit tests for the YamlDictionaryLoader class.
@@ -93,10 +93,10 @@ public class YamlDictionaryLoaderTests
     }
 
     /// <summary>
-    ///     Test that nested YAML throws InvalidOperationException.
+    ///     Test that nested YAML throws DictionaryFormatException.
     /// </summary>
     [Fact]
-    public void YamlDictionaryLoader_Load_NestedYaml_ThrowsInvalidOperationException()
+    public void YamlDictionaryLoader_Load_NestedYaml_ThrowsDictionaryFormatException()
     {
         // Arrange: create a temporary YAML file with a nested structure
         var tmpFile = Path.GetTempFileName();
@@ -104,8 +104,8 @@ public class YamlDictionaryLoaderTests
         {
             File.WriteAllText(tmpFile, "Term1:\n  nested: value\n");
 
-            // Act / Assert: loading nested YAML throws InvalidOperationException
-            Assert.Throws<InvalidOperationException>(() => YamlDictionaryLoader.Load(tmpFile));
+            // Act / Assert: loading nested YAML throws DictionaryFormatException
+            Assert.Throws<DictionaryFormatException>(() => YamlDictionaryLoader.Load(tmpFile));
         }
         finally
         {
@@ -114,10 +114,10 @@ public class YamlDictionaryLoaderTests
     }
 
     /// <summary>
-    ///     Test that a YAML list (sequence) throws InvalidOperationException.
+    ///     Test that a YAML list (sequence) throws DictionaryFormatException.
     /// </summary>
     [Fact]
-    public void YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException()
+    public void YamlDictionaryLoader_Load_ListYaml_ThrowsDictionaryFormatException()
     {
         // Arrange: create a temporary YAML file with a sequence (list) root node
         var tmpFile = Path.GetTempFileName();
@@ -125,8 +125,8 @@ public class YamlDictionaryLoaderTests
         {
             File.WriteAllText(tmpFile, "- item1\n- item2\n");
 
-            // Act / Assert: loading a YAML list throws InvalidOperationException
-            Assert.Throws<InvalidOperationException>(() => YamlDictionaryLoader.Load(tmpFile));
+            // Act / Assert: loading a YAML list throws DictionaryFormatException
+            Assert.Throws<DictionaryFormatException>(() => YamlDictionaryLoader.Load(tmpFile));
         }
         finally
         {
@@ -173,10 +173,10 @@ public class YamlDictionaryLoaderTests
     }
 
     /// <summary>
-    ///     Test that a YAML file with a duplicate key throws InvalidOperationException.
+    ///     Test that a YAML file with a duplicate key throws DictionaryFormatException.
     /// </summary>
     [Fact]
-    public void YamlDictionaryLoader_Load_DuplicateKey_ThrowsInvalidOperationException()
+    public void YamlDictionaryLoader_Load_DuplicateKey_ThrowsDictionaryFormatException()
     {
         // Arrange: create a temporary YAML file with a duplicate key (case-insensitive)
         var tmpFile = Path.GetTempFileName();
@@ -184,8 +184,8 @@ public class YamlDictionaryLoaderTests
         {
             File.WriteAllText(tmpFile, "Term1: Definition1\nterm1: AnotherDefinition\n");
 
-            // Act / Assert: loading YAML with duplicate keys throws InvalidOperationException
-            Assert.Throws<InvalidOperationException>(() => YamlDictionaryLoader.Load(tmpFile));
+            // Act / Assert: loading YAML with duplicate keys throws DictionaryFormatException
+            Assert.Throws<DictionaryFormatException>(() => YamlDictionaryLoader.Load(tmpFile));
         }
         finally
         {
@@ -281,7 +281,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_EmptyDefinitionString_ThrowsNamingTermAndFile()
     {
         // Act / Assert: an empty plain-string definition is rejected naming the term
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText("Zorbix: \"\"\n"));
+        var ex = Assert.Throws<DictionaryFormatException>(() => LoadText("Zorbix: \"\"\n"));
         Assert.Contains("Term 'Zorbix'", ex.Message);
         Assert.Contains("'definition' is required", ex.Message);
     }
@@ -294,7 +294,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_NullValue_Throws(string yaml)
     {
         // Act / Assert: a null entry value is an error
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText(yaml));
+        var ex = Assert.Throws<DictionaryFormatException>(() => LoadText(yaml));
         Assert.Contains("Term 'Zorbix'", ex.Message);
     }
 
@@ -307,7 +307,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_ObjectWithoutDefinition_Throws(string yaml)
     {
         // Act / Assert: definition is required regardless of visibility
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText(yaml));
+        var ex = Assert.Throws<DictionaryFormatException>(() => LoadText(yaml));
         Assert.Contains("Term 'prime'", ex.Message);
         Assert.Contains("definition", ex.Message);
     }
@@ -317,7 +317,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_UnknownKey_Throws()
     {
         // Act / Assert: a typo'd key is rejected
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText("prime:\n  definition: x\n  visibility: false\n"));
+        var ex = Assert.Throws<DictionaryFormatException>(() => LoadText("prime:\n  definition: x\n  visibility: false\n"));
         Assert.Contains("unknown key 'visibility'", ex.Message);
         Assert.Contains("allowed keys are definition, pos, variants, visible", ex.Message);
     }
@@ -333,7 +333,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_InvalidFieldValue_Throws(string yaml, string expected)
     {
         // Act / Assert: the error names the field problem
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText(yaml));
+        var ex = Assert.Throws<DictionaryFormatException>(() => LoadText(yaml));
         Assert.Contains(expected, ex.Message);
     }
 
@@ -342,7 +342,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_EmptyTerm_Throws()
     {
         // Act / Assert
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText("\" \": x\n"));
+        var ex = Assert.Throws<DictionaryFormatException>(() => LoadText("\" \": x\n"));
         Assert.Contains("contains an empty term", ex.Message);
     }
 
@@ -351,7 +351,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_SequenceValue_Throws()
     {
         // Act / Assert
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText("a: [x, y]\n"));
+        var ex = Assert.Throws<DictionaryFormatException>(() => LoadText("a: [x, y]\n"));
         Assert.Contains("must be a definition string or an object", ex.Message);
     }
 
@@ -378,7 +378,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_LoadDeprecated_Invalid_Throws(string yaml, string expected)
     {
         // Act / Assert
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadDeprecatedText(yaml));
+        var ex = Assert.Throws<DictionaryFormatException>(() => LoadDeprecatedText(yaml));
         Assert.Contains("Deprecated term 'a'", ex.Message);
         Assert.Contains(expected, ex.Message);
     }
@@ -471,4 +471,61 @@ public class YamlDictionaryLoaderTests
             File.Delete(tmpFile);
         }
     }
-}
+
+    /// <summary>
+    ///     Test that a syntax error is reported as a dictionary format problem that names the file and keeps the parser's
+    ///     error as its cause.
+    /// </summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_MalformedYaml_ThrowsDictionaryFormatExceptionWithParserCause()
+    {
+        // Arrange: an unclosed flow sequence
+        var path = Path.Combine(Path.GetTempPath(), "dictionarymark-malformed.yaml");
+        var content = System.Text.Encoding.UTF8.GetBytes("Alpha: [unclosed\n");
+
+        // Act
+        var ex = Assert.Throws<DictionaryFormatException>(() => YamlDictionaryLoader.Load(path, content));
+
+        // Assert
+        Assert.Equal(Path.GetFullPath(path), ex.FilePath);
+        Assert.IsAssignableFrom<YamlDotNet.Core.YamlException>(ex.InnerException);
+        Assert.Equal(ex.InnerException!.Message, ex.Message);
+    }
+
+    /// <summary>Test that an entry problem in a deprecated-terms file names the file in the exception.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_LoadDeprecated_MissingUse_ExceptionNamesFile()
+    {
+        // Arrange
+        var path = Path.Combine(Path.GetTempPath(), "dictionarymark-deprecated.yaml");
+        var content = System.Text.Encoding.UTF8.GetBytes("old: { where: Product A }\n");
+
+        // Act
+        var ex = Assert.Throws<DictionaryFormatException>(() => YamlDictionaryLoader.LoadDeprecated(path, content));
+
+        // Assert
+        Assert.Equal(Path.GetFullPath(path), ex.FilePath);
+        Assert.Equal($"Deprecated term 'old' in '{Path.GetFullPath(path)}' must have a non-empty 'use' value.", ex.Message);
+    }
+
+    /// <summary>Test that the constructors of the exception keep the message, file and cause.</summary>
+    [Fact]
+    public void DictionaryFormatException_Constructors_KeepMessageFileAndCause()
+    {
+        // Arrange
+        var cause = new FormatException("cause");
+
+        // Act
+        var plain = new DictionaryFormatException();
+        var message = new DictionaryFormatException("message");
+        var wrapped = new DictionaryFormatException("message", cause);
+        var withFile = new DictionaryFormatException("message", "/repo/terms.yaml", cause);
+
+        // Assert
+        Assert.Null(plain.FilePath);
+        Assert.Equal("message", message.Message);
+        Assert.Same(cause, wrapped.InnerException);
+        Assert.Null(wrapped.FilePath);
+        Assert.Equal("/repo/terms.yaml", withFile.FilePath);
+        Assert.Same(cause, withFile.InnerException);
+    }}

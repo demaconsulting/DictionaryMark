@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Files;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Unit tests for the output-path check of <see cref="FileReferenceResolver"/>: an output gets the read checks in
@@ -122,15 +122,18 @@ public class FileReferenceResolverOutputTests
     ///     anything is opened.
     /// </summary>
     /// <param name="path">The output path.</param>
-    /// <param name="kind">The expected failure kind.</param>
+    /// <param name="kindName">The name of the expected failure kind.</param>
     [Theory]
-    [InlineData("\\\\server\\share\\out.md", FileReferenceFailureKind.NetworkPath)]
-    [InlineData("//server/share/out.md", FileReferenceFailureKind.NetworkPath)]
-    [InlineData("\\\\.\\pipe\\out", FileReferenceFailureKind.InvalidPath)]
-    [InlineData("out.md:stream", FileReferenceFailureKind.InvalidPath)]
-    [InlineData("out\u0001.md", FileReferenceFailureKind.ControlCharacter)]
-    public void FileReferenceResolver_CheckOutputPath_NeverListText_IsRefusedUnderAllowAll(string path, FileReferenceFailureKind kind)
+    [InlineData("\\\\server\\share\\out.md", nameof(FileReferenceFailureKind.NetworkPath))]
+    [InlineData("//server/share/out.md", nameof(FileReferenceFailureKind.NetworkPath))]
+    [InlineData("\\\\.\\pipe\\out", nameof(FileReferenceFailureKind.InvalidPath))]
+    [InlineData("out.md:stream", nameof(FileReferenceFailureKind.InvalidPath))]
+    [InlineData("out\u0001.md", nameof(FileReferenceFailureKind.ControlCharacter))]
+    public void FileReferenceResolver_CheckOutputPath_NeverListText_IsRefusedUnderAllowAll(string path, string kindName)
     {
+        // The kind is passed by name, because the enumeration is internal to the library
+        var kind = Enum.Parse<FileReferenceFailureKind>(kindName);
+
         // Arrange
         using var directory = new FileTestDirectory();
         var opened = new List<string>();

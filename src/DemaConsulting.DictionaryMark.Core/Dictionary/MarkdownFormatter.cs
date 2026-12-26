@@ -21,9 +21,14 @@
 namespace DemaConsulting.DictionaryMark.Dictionary;
 
 /// <summary>
-///     Formats dictionary entries as Markdown.
+///     Formats dictionary entries as Markdown: a bullet list or a table, with an optional section heading.
 /// </summary>
-internal static class MarkdownFormatter
+/// <remarks>
+///     The formatter takes already loaded and checked entries (see <see cref="YamlDictionaryLoader"/> and
+///     <see cref="ConflictDetector"/>) and returns the Markdown text; it never writes a file. The layout is chosen by
+///     <see cref="MarkdownOptions"/>. All members are static, stateless and thread-safe.
+/// </remarks>
+public static class MarkdownFormatter
 {
     /// <summary>
     ///     Approximate total number of separator dashes when column widths are given; chosen so a
@@ -38,22 +43,29 @@ internal static class MarkdownFormatter
     private const int MinimumDashes = 3;
 
     /// <summary>
-    ///     Formats dictionary entries as Markdown text.
+    ///     Formats approved dictionary entries as Markdown text.
     /// </summary>
-    /// <param name="entries">The dictionary entries to format.</param>
-    /// <param name="options">The formatting options.</param>
-    /// <returns>The formatted Markdown string.</returns>
+    /// <param name="entries">The approved entries to format, in the order to keep for file order. Must not be null.</param>
+    /// <param name="options">The formatting options. Must not be null.</param>
+    /// <returns>
+    ///     The Markdown text, every line ending with <see cref="Environment.NewLine"/>: the optional heading
+    ///     (<c>## {SectionHeading}</c> with <see cref="MarkdownOptions.HeadingDepth"/> hashes, then a blank line),
+    ///     then either one <c>- **{Term}**: {Definition}</c> line per entry, or a table with the
+    ///     <see cref="MarkdownOptions.TermHeader"/> and <see cref="MarkdownOptions.DefinitionHeader"/> columns
+    ///     (a single <c>| N/A | N/A |</c> row when there are no entries).
+    /// </returns>
     /// <remarks>
-    ///     Deduplication is performed first (first occurrence of each term wins, case-insensitive),
-    ///     followed by optional alphabetical sorting, optional section heading emission, and
-    ///     format dispatch to either bullet-list or table rendering.
-    ///     <c>HeadingDepth</c> values outside the range 1–6 are clamped to that range by
-    ///     <c>Math.Clamp</c> before use. When <see cref="MarkdownOptions.ColumnWidths"/> is set, the
-    ///     table separator uses proportional dash counts; bullet output ignores the widths.
-    ///     This method is thread-safe; all state is local to each invocation.
+    ///     Entries with <see cref="DictionaryEntry.Visible"/> false are omitted. Duplicates are removed first (the
+    ///     first occurrence of each term wins, compared case-insensitively), then the entries are sorted when
+    ///     <see cref="MarkdownOptions.SortOrder"/> is <see cref="SortOrder.Alphabetical"/>. Heading depths outside 1-6
+    ///     are clamped. Pipe characters in table cells are escaped as <c>\|</c>; bullet text is written as is. When
+    ///     <see cref="MarkdownOptions.ColumnWidths"/> is set, the table separator row uses dash counts proportional to
+    ///     the weights; bullet output ignores the widths. Pure and thread-safe.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="entries"/> or <paramref name="options"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when table format is used with a column-width count other than 2.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the table format is used with <see cref="MarkdownOptions.ColumnWidths"/> whose count is not 2.
+    /// </exception>
     public static string Format(IReadOnlyList<DictionaryEntry> entries, MarkdownOptions options)
     {
         // Validate input
@@ -85,22 +97,28 @@ internal static class MarkdownFormatter
     }
 
     /// <summary>
-    ///     Formats deprecated entries as Markdown text.
+    ///     Formats deprecated entries as Markdown text: the terms not to use, with their replacements.
     /// </summary>
-    /// <param name="entries">The deprecated entries to format.</param>
-    /// <param name="options">The formatting options.</param>
-    /// <returns>The formatted Markdown string.</returns>
+    /// <param name="entries">The deprecated entries to format, in the order to keep for file order. Must not be null.</param>
+    /// <param name="options">The formatting options. Must not be null.</param>
+    /// <returns>
+    ///     The Markdown text, every line ending with <see cref="Environment.NewLine"/>: the optional heading, then either
+    ///     one <c>- **{Term}**: {Use}</c> line per entry (followed by <c> (where: {Where})</c> when present), or a table
+    ///     with the <see cref="MarkdownOptions.TermHeader"/> and <see cref="MarkdownOptions.UseHeader"/> columns plus
+    ///     the <see cref="MarkdownOptions.WhereHeader"/> column only when any entry has a where value.
+    /// </returns>
     /// <remarks>
-    ///     Deduplicates (first occurrence wins, case-insensitive), optionally sorts, emits the
-    ///     optional section heading, then renders a table (<c>Not used | Use instead</c> plus
-    ///     <c>Where it was used</c> only when any entry has a non-empty where value) or bullets
-    ///     (<c>- **Term**: Use</c> followed by <c> (where: Where)</c> when present). Pipe characters
-    ///     are escaped in table cells. With <see cref="MarkdownOptions.ColumnWidths"/> set (3 values),
-    ///     the separator uses all 3 weights when the Where column is shown, and otherwise the first 2
-    ///     weights rescaled over their own total. This method is thread-safe.
+    ///     Duplicates are removed (first occurrence wins, case-insensitive), the entries are optionally sorted, and
+    ///     pipe characters are escaped in table cells, as for <see cref="Format"/>. The term header is taken from
+    ///     <see cref="MarkdownOptions.TermHeader"/> as given; <see cref="Configuration.TableJob"/> sets it to
+    ///     <c>Not used</c> for deprecated tables when no header was chosen. With
+    ///     <see cref="MarkdownOptions.ColumnWidths"/> set (3 values), the separator uses all 3 weights when the where
+    ///     column is shown, and otherwise the first 2 weights rescaled over their own total. Pure and thread-safe.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="entries"/> or <paramref name="options"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when table format is used with a column-width count other than 3.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the table format is used with <see cref="MarkdownOptions.ColumnWidths"/> whose count is not 3.
+    /// </exception>
     public static string FormatDeprecated(IReadOnlyList<DeprecatedEntry> entries, MarkdownOptions options)
     {
         // Validate input

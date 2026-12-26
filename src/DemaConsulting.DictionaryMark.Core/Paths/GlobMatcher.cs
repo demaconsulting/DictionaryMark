@@ -21,7 +21,7 @@
 using Microsoft.Extensions.FileSystemGlobbing;
 using Microsoft.Extensions.FileSystemGlobbing.Abstractions;
 
-namespace DemaConsulting.DictionaryMark.Utilities;
+namespace DemaConsulting.DictionaryMark.Paths;
 
 /// <summary>
 ///     Matches files using glob patterns.

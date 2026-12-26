@@ -22,7 +22,7 @@ using System.Diagnostics;
 using DemaConsulting.DictionaryMark.Files;
 using Microsoft.Win32.SafeHandles;
 
-namespace DemaConsulting.DictionaryMark.Tests.Files;
+namespace DemaConsulting.DictionaryMark.Core.Tests.Files;
 
 /// <summary>
 ///     Helpers for the tests of <see cref="FileReferenceResolver"/>, <see cref="FileAccessPolicy"/> and the real-path
@@ -250,7 +250,7 @@ internal sealed class RecordingPolicy(Func<FileAccessRequest, FileAccessDecision
     public static RecordingPolicy AllowingAll() => new(_ => FileAccessDecision.Allow);
 
     /// <inheritdoc/>
-    public override FileAccessDecision Check(FileAccessRequest request)
+    internal override FileAccessDecision Check(FileAccessRequest request)
     {
         _requests.Add(request);
         return answer(request);
@@ -279,7 +279,7 @@ internal sealed class AnchoredPolicy(IReadOnlyList<string> anchors) : FileAccess
     internal override IEnumerable<string> AnchorsOf(string requestedPath, string baseDirectory) => anchors;
 
     /// <inheritdoc/>
-    public override FileAccessDecision Check(FileAccessRequest request)
+    internal override FileAccessDecision Check(FileAccessRequest request)
     {
         _requests.Add(request);
         return FileAccessDecision.Allow;
