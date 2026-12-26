@@ -1,9 +1,10 @@
 ---
 # DemaConsulting.HelpCards OTS requirements
 #
-# The DemaConsulting.HelpCards features that the built-in help of the DictionaryMark tool relies on: cards embedded
-# by the package build targets, the command-line helper that answers 'dictionarymark help', and the catalog checks
-# and example runner that keep the shipped cards correct. DemaConsulting.HelpCards is verified through evidence that CI
+# The DemaConsulting.HelpCards features that the built-in help of the DictionaryMark tool and the help cards of the
+# DictionaryMark Core library rely on: cards embedded by the package build targets (in the tool and the library
+# assemblies), overlays that add the tool's command-line text to the library cards, the command-line helper that
+# answers 'dictionarymark help', and the catalog checks and example runner that keep the shipped cards correct. DemaConsulting.HelpCards is verified through evidence that CI
 # already produces: the integration tests of the tool, which run the built tool as a process with the cards that ship,
 # and, for the catalog checks used by the test suite of the tool, the test that applies them to the shipped catalog
 # (like a test framework, these helpers are verified by the test run that uses them).
@@ -28,8 +29,20 @@ sections:
               HelpCards shall read the help cards that its build targets embed from the Help folder of a project as
               resources of the assembly.
             justification: |
-              The tool package ships no loose files; the cards travel inside the tool assembly, so the help works
-              wherever the tool is installed.
+              The tool and library packages ship no loose files; the cards travel inside the tool and library
+              assemblies, so the help works wherever the tool or the library is used.
+            tags: [ots]
+            tests:
+              - DictionaryMark_HelpTopics_HelpVerb_ListsTopics
+              - DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults
+
+          - id: DictionaryMark-OTS-HelpCards-Overlays
+            title: >-
+              HelpCards shall combine a source that imports another source with the cards of the imported source, so
+              that an overlay adds its text and examples to the imported card and a link names an imported card.
+            justification: |
+              The library help cards carry no command-line text. The tool imports them and adds its options and
+              command examples with overlays, so each topic shows the library text and the tool text together.
             tags: [ots]
             tests:
               - DictionaryMark_HelpTopics_HelpVerb_ListsTopics

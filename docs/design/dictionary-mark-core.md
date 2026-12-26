@@ -7,13 +7,13 @@ validates YAML dictionary files (approved terms and deprecated terms), detects t
 formats the entries as Markdown bullet lists or tables, and runs whole generation jobs, optionally from a YAML
 configuration file, with every file access decided through DemaConsulting.FileScope scope options that confine what an
 untrusted configuration may read and write. It exposes this through a documented public API, returns results and errors
-as data, and never writes to the console. The `dictionarymark` tool (the DictionaryMark system) is a thin front end over
-this API.
+as data, and never writes to the console. It also carries help cards that describe these formats and behaviors for a
+host application to show. The `dictionarymark` tool (the DictionaryMark system) is a thin front end over this API.
 
 ## Architecture
 
 DictionaryMarkCore is organized into three subsystems, each in its own namespace under `DemaConsulting.DictionaryMark`
-(the root namespace of the assembly, so the moved units kept their namespaces):
+(the root namespace of the assembly, so the moved units kept their namespaces), and one unit directly under the system:
 
 **Dictionary Subsystem** (`.Dictionary`) contains `YamlDictionaryLoader`, `ConflictDetector`, `MarkdownFormatter`,
 `DictionaryGenerator` and the internal `JobFileAccess`, the data types `DictionaryEntry`, `DeprecatedEntry`,
@@ -29,6 +29,11 @@ records `ConfigTable` and `FormattingSettings`. It describes what to generate.
 
 **Paths Subsystem** (`.Paths`) contains `PathResolver`, which expands `${NAME}` references in user-written paths and
 resolves them against a base directory, validating them with FileScope's `FsPath.Resolve`.
+
+**DictionaryMarkHelp Unit** (namespace `DemaConsulting.DictionaryMark`, the root namespace) provides the help cards of
+the library, embedded in the assembly from `src/DemaConsulting.DictionaryMark.Core/Help/`, as a DemaConsulting.HelpCards
+source and catalog. The cards describe the formats and behaviors in library terms and carry no command-line text; a host
+imports the source and adds its own text with overlays. It uses no other unit of the library.
 
 The decision which local files a job may read and write is made by the runtime OTS item DemaConsulting.FileScope (see
 *FileScope*): the caller passes `ScopeOptions` (link mode and roots), and `JobFileAccess` creates the scopes of each
@@ -67,13 +72,15 @@ only the library creates results. The library grants `InternalsVisibleTo` only t
 DictionaryMarkCore exposes one external interface, its public .NET API, and consumes three kinds of input: the
 dictionary files, the configuration file, and the file system and process environment.
 
-**Public .NET API**: The types of the three public namespaces, which use FileScope's `ScopeOptions` as a parameter
-type.
+**Public .NET API**: The types of the four public namespaces, which use FileScope's `ScopeOptions` as a parameter
+type and HelpCards' `HelpSource`, `HelpCatalog` and `HelpCatalogBuilder` in the help-card members.
 
 - *Type*: In-process .NET public API (assembly `DemaConsulting.DictionaryMark.Core`, targets `net10.0` and
   `net11.0`)
 - *Role*: Provider
 - *Contract*, by namespace:
+  - `DemaConsulting.DictionaryMark`: `DictionaryMarkHelp` (`SourceName`, `RootIds`, `PurposeTags`, `Source`,
+    `Catalog`, `Configure`), the embedded help cards of the library.
   - `DemaConsulting.DictionaryMark.Configuration`: `ConfigFile` (`Load(path, allowEnvironmentVariables = true)`,
     `FilePath`, `BaseDirectory`, `RootDirectory`, `RootText`, `Defaults`, `Tables`); `ConfigTable` (record `Index`,
     `Inputs`, `Output`, `Settings`); `FormattingSettings` (record with ten nullable formatting members, `Empty`,
@@ -160,9 +167,12 @@ writes output files atomically, all through FileScope scopes, and reads environm
   for every file access of the table jobs in `JobFileAccess` (scopes, glob listing, reads and atomic writes), for
   reading a named file in `YamlDictionaryLoader` and `ConfigFile` (`Scope.Trusted`), for path validation in
   `PathResolver` (`FsPath.Resolve`) and for the host letter-case rule (`PathIdentity`) — see *FileScope*
+- **DemaConsulting.HelpCards**: a **public** dependency, because `DictionaryMarkHelp` exposes its `HelpSource`,
+  `HelpCatalog` and `HelpCatalogBuilder`; its build targets embed the help cards in the assembly, and
+  `DictionaryMarkHelp` reads, validates and composes them through it — see *DemaConsulting.HelpCards*
 
-Both are runtime OTS items that ship with the library; a consumer of the library receives both transitively and
-references FileScope types directly. The SysML2 model records the DictionaryMark system as the only
+All three are runtime OTS items that ship with the library; a consumer of the library receives them transitively and
+references FileScope and HelpCards types directly. The SysML2 model records the DictionaryMark system as the only
 user of the DictionaryMarkCore system (a dependency from `DictionaryMarkSystem`); the library itself depends on no
 other local system.
 

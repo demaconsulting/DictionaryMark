@@ -35,6 +35,7 @@ that owns all dictionary logic behind a documented public API:
     - **TableJob**: resolved table generation job with merged formatting settings.
   - **Paths**: path resolution subsystem.
     - **PathResolver**: public path resolution against a base directory, with `..` and `${VAR}` support.
+  - **DictionaryMarkHelp**: the library help cards, without command-line text, as a HelpCards source and catalog.
 
 Local items of the **DictionaryMark** system, the `dictionarymark` command-line tool, a thin front end
 over the public API of the DictionaryMarkCore library:
@@ -52,7 +53,7 @@ over the public API of the DictionaryMarkCore library:
 
 Runtime OTS items:
 
-- **DemaConsulting.HelpCards**: built-in help library (used by the tool).
+- **DemaConsulting.HelpCards**: built-in help library (used by the library and the tool).
 - **DemaConsulting.TestResults**: TRX and JUnit XML test results library (used by the tool).
 - **DemaConsulting.FileScope**: confined file access, glob listing and atomic writes (used by the library, whose
   public API takes its `ScopeOptions`, and by the tool).

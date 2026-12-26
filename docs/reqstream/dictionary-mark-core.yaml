@@ -802,6 +802,23 @@ sections:
         tests:
           - DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
 
+      - id: DictionaryMarkCore-System-HelpCards
+        title: >-
+          The library shall provide help topics on its file formats, output, configuration file, and file access that
+          a host application can show to its users and extend with its own text.
+        justification: |
+          A host application, such as the dictionarymark tool, must be able to give its users and AI agents the
+          library's guidance without copying it, and add what only the host knows (its commands, options, and
+          settings) to the same topics.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-DictionaryMarkHelp-Source
+          - DictionaryMarkCore-DictionaryMarkHelp-ValidCards
+          - DictionaryMarkCore-DictionaryMarkHelp-NoCommandLineText
+          - DictionaryMarkCore-DictionaryMarkHelp-Configure
+        tests:
+          - DictionaryMarkCore_HelpCards_HostImportsAndExtendsLibraryCards
+
       - id: DictionaryMarkCore-System-CrossPlatform
         title: >-
           The library shall run on supported operating systems and .NET runtime versions.

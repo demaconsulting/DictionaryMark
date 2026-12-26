@@ -1,0 +1,61 @@
+---
+# DictionaryMarkCore DictionaryMarkHelp unit requirements
+#
+# The DictionaryMarkHelp unit, directly under the DictionaryMarkCore system, provides the help cards of the library
+# (file formats, output, configuration file, file access, troubleshooting) as a DemaConsulting.HelpCards source and
+# catalog that a host application shows to its users or extends with its own cards.
+
+sections:
+  - title: DictionaryMarkCore Requirements
+    sections:
+      - title: DictionaryMarkHelp Requirements
+        requirements:
+          - id: DictionaryMarkCore-DictionaryMarkHelp-Source
+            title: >-
+              The DictionaryMarkHelp unit shall provide the library help topics on dictionary files, deprecated terms,
+              output formats, the configuration file, file access, and troubleshooting, embedded in the library.
+            justification: |
+              A host application or an AI agent that has only the library must be able to learn its file formats and
+              behavior from the library itself. The cards travel inside the library assembly, so the help works
+              wherever the library is used.
+            children:
+              - DictionaryMark-OTS-HelpCards-EmbeddedCards
+            tests:
+              - DictionaryMarkHelp_Catalog_RootsAreRootIds
+
+          - id: DictionaryMarkCore-DictionaryMarkHelp-ValidCards
+            title: >-
+              The DictionaryMarkHelp unit shall serve only help cards that pass validation with the expected set of
+              topics and purpose tags.
+            justification: |
+              A defective card, a missing topic, or a card without a purpose would give hosts and their users wrong or
+              hard-to-find guidance. Validating the library catalog, with warnings treated as errors, keeps the help
+              correct before release.
+            children:
+              - DictionaryMark-OTS-HelpCards-Testing
+            tests:
+              - DictionaryMarkHelp_Catalog_PassesValidation
+
+          - id: DictionaryMarkCore-DictionaryMarkHelp-NoCommandLineText
+            title: >-
+              The DictionaryMarkHelp unit shall describe the library without command-line text: no help card names the
+              command-line tool or one of its options, and no example is a command line.
+            justification: |
+              The library help is for every host, not only the command-line tool. A host without a command line would
+              show its users commands they cannot run; the tool adds its options and commands to the library topics
+              itself.
+            tests:
+              - DictionaryMarkHelp_Cards_ContainNoCommandLineText
+
+          - id: DictionaryMarkCore-DictionaryMarkHelp-Configure
+            title: >-
+              The DictionaryMarkHelp unit shall let a host compose the library help cards and its own cards into one
+              catalog in which every card carries one of the library purpose tags.
+            justification: |
+              A host shows one help, not two. Applying the closed purpose-tag vocabulary to the host cards as well
+              keeps the combined help consistent, so a reader can filter it by purpose.
+            children:
+              - DictionaryMark-OTS-HelpCards-Overlays
+            tests:
+              - DictionaryMarkHelp_Configure_HostCardWithUnknownTag_FailsCatalog
+              - DictionaryMarkHelp_Configure_NullBuilder_ThrowsArgumentNullException

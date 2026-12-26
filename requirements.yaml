@@ -16,6 +16,7 @@ includes:
   - docs/reqstream/dictionary-mark-core/configuration/table-job.yaml
   - docs/reqstream/dictionary-mark-core/paths.yaml
   - docs/reqstream/dictionary-mark-core/paths/path-resolver.yaml
+  - docs/reqstream/dictionary-mark-core/dictionary-mark-help.yaml
   - docs/reqstream/dictionary-mark-core/platform-requirements.yaml
   - docs/reqstream/dictionary-mark.yaml
   - docs/reqstream/quality.yaml

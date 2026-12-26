@@ -1,9 +1,10 @@
 package DictionaryMark_HelpCommand {
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
+    private import DictionaryMarkCore_DictionaryMarkHelp::*;
 
     part def HelpCommand {
-        doc /* Built-in help command: answers the help verb from embedded help cards before option parsing. */
+        doc /* Built-in help command: answers the help verb from the embedded tool cards and the library cards they import, before option parsing. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.DictionaryMark/Cli/HelpCommand.cs");
@@ -16,4 +17,7 @@ package DictionaryMark_HelpCommand {
 
     // Serves the help command from the cards embedded in the assembly
     dependency HelpCommand to HelpCards;
+
+    // Imports the library help cards, extends them with the tool's overlays, and lists their topics first
+    dependency HelpCommand to DictionaryMarkHelp;
 }

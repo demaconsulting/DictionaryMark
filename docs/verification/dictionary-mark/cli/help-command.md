@@ -4,13 +4,14 @@
 
 `HelpCommand` is verified with unit tests defined in `HelpCommandTests.cs`. Each test creates a
 help command with `HelpCommand.Create`, which writes to in-memory writers instead of the console.
-No mocking is applied: the tests use the real help cards embedded in the tool assembly and the
-real HelpCards library, a documented dependency of the unit.
+No mocking is applied: the tests use the real help cards embedded in the tool and Core assemblies
+(the tool cards and overlays, and the library cards of `DictionaryMarkHelp` they import) and the
+real HelpCards library, documented dependencies of the unit.
 
 #### Test Environment
 
 Standard xUnit v3 test runner with `dotnet test`. No files, external services, or network access
-are required; the cards are read from the tool assembly.
+are required; the cards are read from the tool and Core assemblies.
 
 #### Acceptance Criteria
 
@@ -30,8 +31,8 @@ This scenario is tested by `HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndRetur
 
 **HelpCommand_CreateOptions_ShippedCatalog_PassesValidation**: Validate the catalog configuration
 from `CreateOptions` with warnings treated as errors; no defect may be reported, which proves that
-the root cards are exactly `RootCardIds`, that every card carries one purpose tag, and that every
-command example parses as a command line of the tool.
+the root cards are exactly `RootCardIds`, that every card carries one purpose tag, that every
+overlay extends a library card, and that every command example parses as a command line of the tool.
 This scenario is tested by `HelpCommand_CreateOptions_ShippedCatalog_PassesValidation`.
 
 **HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth**: Print every card of the shipped catalog with

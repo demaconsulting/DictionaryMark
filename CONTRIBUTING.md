@@ -199,9 +199,21 @@ spell-checking failure. Doing so defeats the purpose of spell-checking and reduc
 
 ### Help Cards
 
-The built-in help (`dictionarymark help`) is served from Markdown help cards in
-`src/DemaConsulting.DictionaryMark/Help/`, which the DemaConsulting.HelpCards package embeds in the tool assembly.
-`Cli/HelpCommand.cs` is the only code that uses the package.
+The built-in help (`dictionarymark help`) is served from Markdown help cards in two places, each embedded in its
+assembly by the DemaConsulting.HelpCards package:
+
+- `src/DemaConsulting.DictionaryMark.Core/Help/`: the library cards (dictionary files, deprecated terms, output
+  formats, configuration, file access, troubleshooting), served by `DictionaryMarkHelp.cs` to any host. They describe
+  the library in library terms (configuration keys and API types) and contain no command-line text: no
+  `dictionarymark` command, no `--option`, and no `command` example. The Core test rule `NoCommandLineTextRule`
+  enforces this.
+- `src/DemaConsulting.DictionaryMark/Help/`: the tool topics (getting-started, command-line, self-validation) and one
+  overlay per library card (`extends: <id>`, a body that starts with `## Command line`, and the command examples).
+  The tool source imports the library source, so `dictionarymark help <topic>` shows the library card followed by its
+  overlay. `Cli/HelpCommand.cs` is the only tool code that uses the package.
+
+A new topic about the library goes in Core, with its command-line text in a tool overlay; a topic about the tool alone
+goes in the tool.
 
 - **Writing style.** Follow "Write for the Terminal" in the HelpCards guide (`docs/user_guide/writing-cards.md` of
   demaconsulting/HelpCards): no tables (write `- TERM: description` lists), light markup without bold lead-ins, the
@@ -214,8 +226,9 @@ The built-in help (`dictionarymark help`) is served from Markdown help cards in
 - **Front matter.** Every card has a `title`, a `summary` (at most 80 characters for a topic, 100 otherwise), and
   exactly one purpose tag: `tutorial`, `reference`, or `troubleshooting`. Add `aliases` for topic names that users
   commonly guess, such as `examples`, so `help <name>` finds the card.
-- **New topics.** Add the id of every new top-level card to `HelpCommand.RootCardIds`, the one list of topics; a
-  missing or extra topic fails the tests.
+- **New topics.** Add the id of every new top-level library card to `DictionaryMarkHelp.RootIds`, and of every new
+  top-level tool card to `HelpCommand.RootCardIds`, which lists the library roots first; a missing or extra topic
+  fails the tests.
 - **Examples.** Give every task a runnable `command` example, one command per example: no pipes, redirection, or
   `&&`. Wrap `content` in single quotes and use double quotes inside the command, which bash, PowerShell, and cmd
   read alike. State the result when it matters with `exit:` (default 0) and `expect:`, a short fragment that must
@@ -241,7 +254,8 @@ The built-in help (`dictionarymark help`) is served from Markdown help cards in
   top-level heading (the title is the top-level heading), and a card may not use the headings that HelpCards
   generates (`## Cards`, `## Examples`, and `## See also`).
 
-Run `pwsh ./build.ps1 -Changed` after changing a card. The `HelpCommand` unit tests validate every card, with
+Run `pwsh ./build.ps1 -Changed` after changing a card. The `DictionaryMarkHelp` unit tests validate the library cards
+and check them for command-line text; the `HelpCommand` unit tests validate every card of the combined catalog, with
 warnings treated as errors, check its printed width, and check that its prose fits 80 columns at `--width 80`; an
 integration test runs every command example against the built tool and compares the result with the card.
 

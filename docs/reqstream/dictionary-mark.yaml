@@ -42,6 +42,7 @@ sections:
           - DictionaryMark-Program-HelpCommand
           - DictionaryMark-Program-HelpFooter
           - DictionaryMark-Cli-HelpTopics
+          - DictionaryMarkCore-System-HelpCards
         tests:
           - DictionaryMark_HelpTopics_HelpVerb_ListsTopics
 

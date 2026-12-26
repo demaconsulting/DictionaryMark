@@ -1,9 +1,10 @@
 # OTS Dependencies
 
 The two local systems depend on four runtime OTS packages. The DictionaryMarkCore library uses
-YamlDotNet and DemaConsulting.FileScope (a public dependency, because its `ScopeOptions` appears in
-the library's API); the DictionaryMark tool uses DemaConsulting.TestResults and DemaConsulting.HelpCards,
-and receives the two library dependencies transitively through DictionaryMarkCore (it also uses
+YamlDotNet, DemaConsulting.FileScope (a public dependency, because its `ScopeOptions` appears in
+the library's API), and DemaConsulting.HelpCards (a public dependency, because the library help cards are
+exposed as its `HelpSource` and `HelpCatalog`); the DictionaryMark tool uses DemaConsulting.TestResults and
+DemaConsulting.HelpCards, and receives the library dependencies transitively through DictionaryMarkCore (it also uses
 FileScope's types directly to build its scope options). All four ship in the tool package. Each is covered by a
 dedicated integration design file in the `ots/` sub-folder. The OTS tools that build and document
 both systems are listed under *OTS Tools* below.
@@ -35,7 +36,8 @@ DictionaryMarkCore units `YamlDictionaryLoader` and `ConfigFile` (parsing); Dema
 DictionaryMarkCore units `JobFileAccess` (every file access of a table job), `DictionaryGenerator` (`ScopeOptions` in
 its public API), `YamlDictionaryLoader` and `ConfigFile` (trusted reads) and `PathResolver` (path validation), and in
 the tool unit `Context` (building and validating the scope options); DemaConsulting.TestResults in the tool unit
-`Validation`; and DemaConsulting.HelpCards in the tool unit `HelpCommand`. Each unit declares its dependency in the
+`Validation`; and DemaConsulting.HelpCards in the DictionaryMarkCore unit `DictionaryMarkHelp` (the library help cards)
+and the tool unit `HelpCommand` (which imports them and adds its overlays). Each unit declares its dependency in the
 SysML2 model, so a future replacement or upgrade affects only the units listed there. No YamlDotNet type crosses the
 public API of DictionaryMarkCore: its `YamlException` is wrapped in `DictionaryFormatException` by
 `YamlDictionaryLoader` and in `InvalidOperationException` by `ConfigFile`, with the parser's exception as the inner

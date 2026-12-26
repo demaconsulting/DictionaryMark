@@ -25,7 +25,8 @@ the library's `DictionaryGenerator.Generate(context.Jobs, context.FileAccess)` a
 file-access scope options (DemaConsulting.FileScope `ScopeOptions`) and the generation jobs of a run with the
 public DictionaryMarkCore API (`ConfigFile`, `TableJob` and `PathResolver`), owns the console and log output
 channels (`WriteLine` and `WriteError`), and carries the path of the results file (`ResultsFile`);
-and `HelpCommand`, which answers the built-in `help` command from embedded help cards.
+and `HelpCommand`, which answers the built-in `help` command from embedded help cards: the tool's own topics and
+overlays, which import the library help cards of DictionaryMarkCore's `DictionaryMarkHelp`.
 
 **SelfTest Subsystem** contains `Validation`, which runs in-process self-tests when the user
 invokes the tool with `--validate` and serializes the results file named by `--results` (TRX or
@@ -89,7 +90,8 @@ selection, output formatting, and operational mode.
   as `Error: {message}` like an argument error. A value option never takes another option of the
   tool as its value, so `--log --silent` is a missing-value error.
 
-**Help Command**: Built-in help, answered from help cards embedded in the tool assembly.
+**Help Command**: Built-in help, answered from the help cards embedded in the tool assembly and the library help
+cards they import from DictionaryMarkCore.
 
 - *Type*: CLI
 - *Role*: Provider (the tool answers the `help` command from the shell)
@@ -127,7 +129,8 @@ directory, and optional table jobs.
 - **DemaConsulting.TestResults**: used for structured test-result reporting in `Validation` —
   see *DemaConsulting.TestResults*
 - **DemaConsulting.HelpCards**: used for loading, validating, and serving the built-in help cards
-  in `HelpCommand` — see *DemaConsulting.HelpCards*
+  in `HelpCommand`, which imports the library cards of `DictionaryMarkHelp` and extends them with overlays — see
+  *DemaConsulting.HelpCards*
 
 YamlDotNet is used only inside DictionaryMarkCore. The tool has no direct package reference to
 YamlDotNet or FileScope and receives both transitively through the library; both ship in the tool

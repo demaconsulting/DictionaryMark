@@ -48,10 +48,11 @@ diagram or the prose below.
 The software consists of two local systems. **DictionaryMarkCore** is the library: its Dictionary, Configuration and
 Paths subsystems load and validate dictionary and configuration files, detect conflicts, format Markdown, run table jobs
 with every file access confined through DemaConsulting.FileScope scope options, and resolve paths, and it returns
-results and errors as data without writing to the console. **DictionaryMark** is the tool: its Program unit and its Cli,
-SelfTest and Utilities subsystems parse the command line, build the table jobs and the file-access scope options of a
-run with the public API of the library, and print the returned results. The tool depends on the library; the library
-does not depend on the tool and grants it no access to its internals.
+results and errors as data without writing to the console; its DictionaryMarkHelp unit provides the library help cards.
+**DictionaryMark** is the tool: its Program unit and its Cli, SelfTest and Utilities subsystems parse the command line,
+build the table jobs and the file-access scope options of a run with the public API of the library, and print the
+returned results. The tool depends on the library; the library does not depend on the tool and grants it no access to
+its internals.
 
 The diagram below complements the structure view by showing how data flows at run time:
 the `dictionarymark` command drives the tool, which parses the command line, builds table jobs and
@@ -80,19 +81,22 @@ paths](architecture.svg)
     - **Configuration/** - Configuration subsystem
     - **Dictionary/** - Dictionary subsystem
     - **Paths/** - Paths subsystem
+    - **Help/** - library help cards (Markdown with front matter, no command-line text), embedded in the assembly
+    - **DictionaryMarkHelp.cs** - DictionaryMarkHelp unit (the help cards as a HelpCards source and catalog)
     - **api-overview.md** - landing text of the generated API reference
     - **api-namespaces/** - descriptions of the public namespaces in the generated API reference
   - **DemaConsulting.DictionaryMark/** - DictionaryMark system source (the tool)
     - **Cli/** - Cli subsystem, including the built-in `help` command (`HelpCommand.cs`)
     - **SelfTest/** - SelfTest subsystem
     - **Utilities/** - Utilities subsystem
-    - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
+    - **Help/** - built-in help cards and the overlays of the library cards (Markdown with front matter), embedded in
+      the assembly
 - **test/** - test projects
   - **DemaConsulting.DictionaryMark.Core.Tests/** - DictionaryMarkCore test source
     - **Configuration/** - Configuration subsystem tests
     - **Dictionary/** - Dictionary subsystem tests
     - **Paths/** - Paths subsystem tests
-    - **TestSupport/** - test helpers (temporary folders, scope options, link and file fixtures)
+    - **TestSupport/** - test helpers (temporary folders, scope options, link and file fixtures, the help-card rule)
   - **DemaConsulting.DictionaryMark.Tests/** - DictionaryMark test source
     - **Cli/** - Cli subsystem tests
     - **Helpers/** - test helpers (running the tool, creating links)

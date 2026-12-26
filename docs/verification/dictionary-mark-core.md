@@ -7,14 +7,16 @@ Microsoft Testing Platform (MTP) in the test project `test/DemaConsulting.Dictio
 references only the library:
 
 - **System tests** in `DictionaryMarkCoreTests.cs` (namespace `DemaConsulting.DictionaryMark.Core.Tests`) are
-  written as a library consumer would write them: they use only the public API of the three public namespaces
-  (`Configuration`, `Dictionary` and `Paths`) and the FileScope `ScopeOptions` that API takes (through the test helper
-  `TestScopes`), and observe returned values, thrown exceptions and the files written. Each system requirement maps to
+  written as a library consumer would write them: they use only the public API of the four public namespaces (the root
+  namespace with `DictionaryMarkHelp`, `Configuration`, `Dictionary` and `Paths`), the FileScope `ScopeOptions` that
+  API takes (through the test helper `TestScopes`) and the HelpCards types of the help-card members, and observe
+  returned values, thrown exceptions and the files written. Each system requirement maps to
   one or more named system scenarios below.
 - **Subsystem tests** (`DictionarySubsystemTests.cs`, `ConfigurationSubsystemTests.cs` and `PathsSubsystemTests.cs`)
   exercise the units of each subsystem together; see the subsystem verification sections.
-- **Unit tests** (one or more `{Item}Tests.cs` files per unit, in the folder of its subsystem) verify each unit in
-  isolation; see the unit verification sections.
+- **Unit tests** (one or more `{Item}Tests.cs` files per unit, in the folder of its subsystem, or in the project root
+  for `DictionaryMarkHelp`, the unit directly under the system) verify each unit in isolation; see the unit
+  verification sections.
 
 The test project folders mirror the source folders: `Dictionary/`, `Configuration/` and `Paths/`, plus
 `TestSupport/` for the shared test helpers (see *DictionaryMarkCore Test Support Verification Design*). The library
@@ -43,10 +45,12 @@ compiled tool and are described in *DictionaryMark Verification Design*.
 - **Environment variables**: tests of `${VAR}` expansion set a uniquely named variable in the test process and remove
   it in a `finally` block. Test classes that change process state (environment variables, the console streams) run in
   the `Sequential` collection, which is not run in parallel.
-- **Runtime dependencies**: the runtime OTS packages YamlDotNet (YAML parsing) and DemaConsulting.FileScope (confined
-  file access, glob listing and atomic writes), which the library references; the tests exercise YamlDotNet only
-  through the library, and use FileScope directly only for the `ScopeOptions` the public API takes and for
-  `ScratchDirectory` hard-link fixtures. Their own verification is described in *OTS Verification*.
+- **Runtime dependencies**: the runtime OTS packages YamlDotNet (YAML parsing), DemaConsulting.FileScope (confined
+  file access, glob listing and atomic writes) and DemaConsulting.HelpCards (the help cards), which the library
+  references; the tests exercise YamlDotNet only
+  through the library, use FileScope directly only for the `ScopeOptions` the public API takes and for
+  `ScratchDirectory` hard-link fixtures, and use HelpCards directly for host sources and its catalog checks. Their own
+  verification is described in *OTS Verification*.
 - **External services**: none. The library needs no network service, database or other running process; network paths
   in the tests use the reserved `.invalid` host name and are refused before any connection is attempted.
 - **File-system capabilities**: the link scenarios create folder links (a symbolic link, or a junction on Windows)
@@ -334,6 +338,12 @@ must return the full path of the existing folder. An undefined variable must be 
 **EnvironmentReferenceDetection**: `PathResolver.ContainsEnvironmentReference` must detect the `${VAR}` reference in the
 path, and must also detect a reference to an undefined variable. This scenario is tested by
 `DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory`.
+
+**HelpCardsHostImportsAndExtends**: A host source held in memory imports `DictionaryMarkHelp.Source`, extends the
+library card `configuration` with an overlay, and has a card that links to the library card `file-access`. The
+catalog composed with `DictionaryMarkHelp.Configure` must build, the `configuration` card must hold both the library
+text and the host text, and the roots must be `DictionaryMarkHelp.RootIds` followed by the host card. This scenario is
+tested by `DictionaryMarkCore_HelpCards_HostImportsAndExtendsLibraryCards`.
 
 **CrossPlatform**: The system tests `DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading`,
 `DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown` and

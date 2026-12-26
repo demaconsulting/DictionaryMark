@@ -5,7 +5,8 @@
 #### Purpose
 
 `HelpCommand` answers the `dictionarymark help` command from the help cards that are embedded in the
-tool assembly. It is the only unit that references the HelpCards library.
+tool assembly and the library cards of `DictionaryMarkHelp` that they import. It is the only tool unit
+that references the HelpCards library.
 
 #### Data Model
 
@@ -13,14 +14,14 @@ tool assembly. It is the only unit that references the HelpCards library.
 usage lines, the index preamble, and the `{{tool}}` token of the cards are derived from it.
 
 **RootCardIds**: `string[]` — the ids of the root cards, which are the topics that
-`dictionarymark help` lists. It is the one list of topics; a missing or extra root card fails the
-catalog.
+`dictionarymark help` lists: `DictionaryMarkHelp.RootIds` followed by `getting-started`,
+`command-line`, and `self-validation`. It is the one list of topics; a missing or extra root card
+fails the catalog. The library roots come first because HelpCards lists the roots source by source
+and the imported library source must be added before the tool source.
 
-**PurposeTags**: `string[]` (private) — `tutorial`, `reference`, and `troubleshooting`; the closed
-tag vocabulary. Every card carries one of these tags and no other tag.
-
-**Cards**: `HelpSource` (private, static) — the cards embedded in the tool assembly. Creating the
-source reads nothing.
+**Cards**: `HelpSource` (private, static) — the cards embedded in the tool assembly, importing
+`DictionaryMarkHelp.Source` so that the tool's overlays can extend library cards and its links can
+name them. Creating the source reads nothing.
 
 **Default**: `HelpCommand` (static) — the instance used by the tool; it writes to the console.
 
@@ -28,8 +29,11 @@ source reads nothing.
 immutable and keeps no state between calls.
 
 **Help cards**: the Markdown files under `src/DemaConsulting.DictionaryMark/Help/`, embedded by the
-HelpCards build targets. The rules for writing them are in the *Help Cards* section of
-`CONTRIBUTING.md`.
+HelpCards build targets: the tool topics `getting-started`, `command-line`, and
+`self-validation`, and one overlay (`extends:`) for each library topic, which adds the options,
+command examples, and exit codes of the tool to the library card. The closed purpose-tag vocabulary
+comes from `DictionaryMarkHelp.Configure`. The rules for writing them are in the *Help Cards*
+section of `CONTRIBUTING.md`.
 
 #### Key Methods
 
@@ -51,8 +55,9 @@ building the catalog.
 
 - *Parameters*: optional `TextWriter` output and error writers (`null` for the console).
 - *Returns*: `HelpCliOptions` — the tool name, the version from `Program.Version`, the catalog
-  configuration (the embedded cards, `PurposeTags`, and `RootCardIds`), the usage lines, the
-  index preamble, and the writers.
+  configuration (`DictionaryMarkHelp.Configure`, which adds the library cards and the purpose-tag
+  vocabulary, then the tool cards and `RootCardIds`), the usage lines, the index preamble, and the
+  writers.
 - *Preconditions*: None.
 - *Postconditions*: `GetCatalogConfiguration` of the options gives the tests the composition that
   the tool ships.
@@ -75,6 +80,8 @@ parsing the options a second time just for help.
   `HelpCatalogBuilder`; see *DemaConsulting.HelpCards*.
 - **Program** — `Program.Version` supplies the version shown in the index and the `{{version}}`
   token.
+- **DictionaryMarkHelp** (DictionaryMarkCore) — `Source`, `RootIds`, and `Configure`; see
+  *DictionaryMarkHelp*.
 
 #### Callers
 

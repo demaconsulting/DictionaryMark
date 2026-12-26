@@ -32,7 +32,7 @@
 │   ├── user_guide/
 │   └── verification/
 ├── src/
-│   ├── DemaConsulting.DictionaryMark.Core/    # library: Dictionary, Configuration, Paths
+│   ├── DemaConsulting.DictionaryMark.Core/    # library: Dictionary, Configuration, Paths, DictionaryMarkHelp
 │   └── DemaConsulting.DictionaryMark/         # dotnet tool: Program, Cli, SelfTest, Utilities
 └── test/
     ├── DemaConsulting.DictionaryMark.Core.Tests/

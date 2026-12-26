@@ -21,6 +21,7 @@ input-files:
   - docs/design/dictionary-mark-core/configuration/table-job.md
   - docs/design/dictionary-mark-core/paths.md
   - docs/design/dictionary-mark-core/paths/path-resolver.md
+  - docs/design/dictionary-mark-core/dictionary-mark-help.md
   - docs/design/dictionary-mark.md
   - docs/design/dictionary-mark/program.md
   - docs/design/dictionary-mark/cli.md

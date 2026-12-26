@@ -27,6 +27,11 @@ verification. It consists of:
 - FileScope's `ScratchDirectory` (from the runtime OTS package, not a local helper): the tests that need a hard link
   create their fixture in a `ScratchDirectory` with `TryCreateLink(LinkKind.HardLink, ...)`, skipping with the reason
   where the file system cannot hold one; the folder is removed, links included, on disposal.
+- `test/DemaConsulting.DictionaryMark.Core.Tests/TestSupport/NoCommandLineTextRule.cs`: `NoCommandLineTextRule` is the
+  HelpCards card rule that reports a library card whose title, summary, body, example descriptions or example contents
+  name the `dictionarymark` tool or a command-line option, and every command example of a library card; `CheckLibrary`
+  applies it to every card of the library catalog. The scenario `DictionaryMarkHelp_Cards_ContainNoCommandLineText`
+  also checks that its patterns find the tool name and an option and do not match the product name or a table rule.
 - `test/DemaConsulting.DictionaryMark.Core.Tests/AssemblyInfo.cs`: defines the `Sequential` test collection with
   parallel execution disabled, so test classes that share process state (environment variables, the console streams,
   the working directory) never run at the same time.

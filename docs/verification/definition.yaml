@@ -28,6 +28,7 @@ input-files:
   - docs/verification/dictionary-mark-core/configuration/table-job.md
   - docs/verification/dictionary-mark-core/paths.md
   - docs/verification/dictionary-mark-core/paths/path-resolver.md
+  - docs/verification/dictionary-mark-core/dictionary-mark-help.md
   - docs/verification/dictionary-mark-core/test-support.md
   - docs/verification/dictionary-mark.md
   - docs/verification/dictionary-mark/program.md

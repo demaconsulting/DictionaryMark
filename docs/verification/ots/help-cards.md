@@ -2,9 +2,11 @@
 
 ### Verification Approach
 
-DemaConsulting.HelpCards is a runtime OTS item used by the `HelpCommand` unit of the DictionaryMark tool to answer the
-`dictionarymark help` command from cards embedded in the tool assembly; its catalog checks and example runner are used
-by the tests of the tool. It has no self-validation mode, so it is verified through evidence that CI already produces:
+DemaConsulting.HelpCards is a runtime OTS item used by the `DictionaryMarkHelp` unit of the DictionaryMarkCore library,
+which provides the library help cards, and by the `HelpCommand` unit of the DictionaryMark tool, which imports them,
+extends them with overlays, and answers the `dictionarymark help` command from the cards embedded in the library and
+tool assemblies; its catalog checks and example runner are used by the tests of the tool and the library. It has no
+self-validation mode, so it is verified through evidence that CI already produces:
 
 - **Integration tests of the tool**: tests in `IntegrationTests.cs` run the built tool as a process with the cards that
   ship. They ask for the topic index and an unknown topic, run every command example of the cards (including
@@ -35,6 +37,11 @@ package reads from the tool assembly. This scenario is tested by `DictionaryMark
 from the cards embedded in its assembly. This scenario is tested by `DictionaryMark_HelpTopics_HelpVerb_ListsTopics`
 and `DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults`.
 
+**Overlays**: the tool source imports the library source, and its overlays add the options and command examples of the
+tool to the library cards: the topic index lists the library topics and the tool topics, and every command example of
+an overlay runs with the source examples of the library card it extends. This scenario is tested by
+`DictionaryMark_HelpTopics_HelpVerb_ListsTopics` and `DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults`.
+
 **Topic card**: `help dictionary-files` is answered with exit code 0 and prints the card of the topic. This scenario is
 tested by `DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults`.
 
@@ -59,5 +66,7 @@ each exit code and output with what its card states. This scenario is tested by
 ### Supplemental Evidence
 
 These tests use the real package with the cards that ship and are verified as part of the tool:
-`HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero` (the `HelpCommand` unit) and
-`CliSubsystem_HelpCommand_TopicRequested_PrintsTopic` (the Cli subsystem).
+`HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero` (the `HelpCommand` unit),
+`CliSubsystem_HelpCommand_TopicRequested_PrintsTopic` (the Cli subsystem), and the tests of the
+`DictionaryMarkHelp` unit and the system scenario `DictionaryMarkCore_HelpCards_HostImportsAndExtendsLibraryCards`
+of the library.
