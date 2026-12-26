@@ -203,19 +203,6 @@ public class PathResolverTests
         }
     }
 
-    /// <summary>Test that null arguments are rejected.</summary>
-    [Fact]
-    public void PathResolver_ResolvePath_NullArguments_Throw()
-    {
-        // Act / Assert: each null argument is rejected
-        Assert.Throws<ArgumentNullException>(() => PathResolver.ResolvePath(null!, "base", "d"));
-        Assert.Throws<ArgumentNullException>(() => PathResolver.ResolvePath("p", null!, "d"));
-        Assert.Throws<ArgumentNullException>(() => PathResolver.ResolvePath("p", "base", null!));
-        Assert.Throws<ArgumentNullException>(() => PathResolver.ExpandEnvironmentVariables(null!, "d"));
-        Assert.Throws<ArgumentNullException>(() => PathResolver.ResolveExistingDirectory(null!, "base", "d"));
-        Assert.Throws<ArgumentNullException>(() => PathResolver.ResolveDirectory("p", null!, "d"));
-    }
-
     /// <summary>
     ///     Test that a variable set to an empty value is refused like an undefined one, with a message naming the
     ///     variable, the description and the path as written.

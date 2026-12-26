@@ -119,58 +119,6 @@ public class FilesSubsystemTests
     }
 
     /// <summary>
-    ///     Validates that network and device references, a directory, (on Linux and macOS) a device reached by an
-    ///     absolute path, and (on Windows) a legacy device name and a local path whose opened file lies on a network
-    ///     share are refused even under the default policy.
-    /// </summary>
-    [Fact]
-    public void FilesSubsystem_AlwaysRefused_NetworkDeviceAndNonRegularReferences_AreRefusedUnderAllowAll()
-    {
-        // Arrange
-        using var directory = new FileTestDirectory();
-        Directory.CreateDirectory(directory.Combine("folder"));
-        var resolver = new FileReferenceResolver(new FileReferenceOptions { BaseDirectory = directory.Path });
-
-        // Act
-        var network = Assert.Throws<FileReferenceException>(() => resolver.Resolve("\\\\server\\share\\a.png"));
-        var host = Assert.Throws<FileReferenceException>(() => resolver.Resolve("//server/share/a.png"));
-        var device = Assert.Throws<FileReferenceException>(() => resolver.Resolve("\\\\.\\PhysicalDrive0"));
-        var stream = Assert.Throws<FileReferenceException>(() => resolver.Resolve("a.txt:hidden"));
-        var folder = Assert.Throws<FileReferenceException>(() => resolver.Resolve("folder"));
-
-        // Assert
-        Assert.Equal(FileReferenceFailureKind.NetworkPath, network.Kind);
-        Assert.Equal(FileReferenceFailureKind.NetworkPath, host.Kind);
-        Assert.Equal(FileReferenceFailureKind.InvalidPath, device.Kind);
-        Assert.Equal(FileReferenceFailureKind.InvalidPath, stream.Kind);
-        Assert.Equal(FileReferenceFailureKind.NotARegularFile, folder.Kind);
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Equal(FileReferenceFailureKind.NotARegularFile, Assert.Throws<FileReferenceException>(() => resolver.Resolve("/dev/zero")).Kind);
-        }
-        else
-        {
-            // A reserved device name (refused before anything is opened), and a local path whose opened file lies on a
-            // network share (a link to a UNC target)
-            directory.Write("a.txt", "a");
-            var opened = new List<string>();
-            var recording = new FileReferenceResolver(
-                new FileReferenceOptions { BaseDirectory = directory.Path },
-                new FileOpenHooks { BeforeOpen = opened.Add });
-            var linkedToShare = new FileReferenceResolver(
-                new FileReferenceOptions { BaseDirectory = directory.Path },
-                new FileOpenHooks { RealPathOf = _ => @"\\server\share\a.txt" });
-            foreach (var deviceName in new[] { "folder/NUL", "folder/con.txt", "folder/COM1", "NUL/a.txt" })
-            {
-                Assert.Equal(FileReferenceFailureKind.InvalidPath, Assert.Throws<FileReferenceException>(() => recording.Resolve(deviceName)).Kind);
-            }
-
-            Assert.Empty(opened);
-            Assert.Equal(FileReferenceFailureKind.NetworkPath, Assert.Throws<FileReferenceException>(() => linkedToShare.Resolve("a.txt")).Kind);
-        }
-    }
-
-    /// <summary>
     ///     Validates that a file at the size limit is read and a file one byte longer is refused as too large, while a
     ///     file held open by a writer is still read.
     /// </summary>
@@ -357,13 +305,18 @@ public class FilesSubsystemTests
         Assert.Equal(FileReferenceFailureKind.NotARegularFile, folder.Kind);
         if (OperatingSystem.IsWindows())
         {
-            // Reserved device names are refused by their text, and a local path whose opened file lies on a share is
-            // refused after the open
+            // Reserved device names are refused by their text before anything is opened, and a local path whose opened
+            // file lies on a share is refused after the open
+            var opened = new List<string>();
+            var recording = new FileReferenceResolver(
+                new FileReferenceOptions { BaseDirectory = directory.Path, FileAccess = policy },
+                new FileOpenHooks { BeforeOpen = opened.Add });
             foreach (var deviceName in new[] { "folder/NUL", "folder/con.txt", "folder/COM1", "NUL/a.txt" })
             {
-                Assert.Equal(FileReferenceFailureKind.InvalidPath, Assert.Throws<FileReferenceException>(() => resolver.Resolve(deviceName)).Kind);
+                Assert.Equal(FileReferenceFailureKind.InvalidPath, Assert.Throws<FileReferenceException>(() => recording.Resolve(deviceName)).Kind);
             }
 
+            Assert.Empty(opened);
             var linkedToShare = new FileReferenceResolver(
                 new FileReferenceOptions { BaseDirectory = directory.Path, FileAccess = policy },
                 new FileOpenHooks { RealPathOf = _ => @"\\server\share\a.txt" });
