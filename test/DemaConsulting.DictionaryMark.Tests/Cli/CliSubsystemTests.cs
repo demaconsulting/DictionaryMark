@@ -515,6 +515,40 @@ public class CliSubsystemTests
         }
     }
 
+    /// <summary>
+    ///     Test that the CLI subsystem still expands ${VAR} in the paths named on the command line when a restrictive
+    ///     file-access mode is in effect, because only the configuration file's content is untrusted.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_RestrictiveModeCommandLineEnvironment_StillExpanded()
+    {
+        // Arrange: a variable naming the folder used by every command-line path, and a config without a root key
+        using var tmpDir = new TemporaryDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "API: Application Programming Interface\n");
+        WriteConfig(tmpDir, "format: table\n");
+        var reference = "${" + EnvironmentVariableName + "}";
+        Environment.SetEnvironmentVariable(EnvironmentVariableName, tmpDir.DirectoryPath);
+        try
+        {
+            // Act: the config, root, input and output paths all use the variable under the roots mode
+            var (exitCode, error) = RunMain(
+                "--config", reference + "/config/dictionarymark.yaml",
+                "--file-access", "roots",
+                "--root", reference,
+                "--input", "terms.yaml",
+                "--output", reference + "/out.md");
+
+            // Assert: every reference was expanded, so the config's table format applied and the output was written
+            Assert.Equal(0, exitCode);
+            Assert.Empty(error);
+            Assert.Contains("| API |", File.ReadAllText(Path.Combine(tmpDir.DirectoryPath, "out.md")));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(EnvironmentVariableName, null);
+        }
+    }
+
     /// <summary>Name of the environment variable used by the file-access tests of this class.</summary>
     private const string EnvironmentVariableName = "DICTIONARYMARK_CLI_SUBSYSTEM_TEST";
 
