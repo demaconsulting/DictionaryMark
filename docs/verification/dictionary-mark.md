@@ -77,6 +77,10 @@ they reuse as children. These links record traceable reuse; they do not move Cor
     observed to be case-sensitive (Ubuntu by default), because the other spelling then names no folder. Its
     requirement links it only with the `windows@` and `macos@` source filters, so the Windows and macOS CI results are
     the evidence; a skip on Ubuntu leaves nothing unverified.
+  - `DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside` skips where the temporary folder is
+    observed to be case-insensitive (Windows and macOS by default), because the two spellings then name one folder.
+    Its requirement links it only with the `ubuntu@` source filter, so the Linux CI result is the evidence; a skip on
+    Windows or macOS leaves nothing unverified.
   - `DictionaryMark_FileAccess_NoSymlinksAsProcess_DeniesLinkedConfigInput` and
     `DictionaryMark_FileAccess_RootsAndNoSymlinksAsProcess_DeniesLinksAndOutsideFolders` skip only when the machine
     cannot create a directory link (`LinkSupport.CreateDirectoryLinkOrSkip`). Every CI machine can (a junction on
@@ -449,6 +453,13 @@ This scenario is tested by `DictionaryMark_FileAccess_RootsWithoutAllowRoot_Allo
 the table inside it (exit code 0, no `file-access-denied`) on a case-insensitive file system. The test is linked with
 the `windows@` and `macos@` source filters and carries the bounded case-sensitivity skip (see *Acceptance Criteria*).
 This scenario is tested by `DictionaryMark_FileAccess_AllowRootInOtherCase_AllowsConfigJobsInside`.
+
+**FileAccessLetterCaseDistinct**: On a case-sensitive file system, with `--allow-root` naming the folder `Site`, a
+sibling folder `site` must be outside it: a table whose input lies in `site` and a table whose output lies in `site`
+must each fail with `file-access-denied` and write nothing, while the table inside `Site` is generated (exit code 1).
+The test is linked with the `ubuntu@` source filter and carries the bounded case-insensitivity skip (see *Acceptance
+Criteria*).
+This scenario is tested by `DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside`.
 
 **FileAccessConfigPathsJudged**: Every input file of a table must be judged by the file actually opened: a literal
 input outside the allowed folder is denied; every match of a glob pattern is judged, so a match outside the folder

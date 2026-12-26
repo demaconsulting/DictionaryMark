@@ -1323,6 +1323,44 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that a folder whose name differs from the --allow-root folder only in letter case is outside it when run
+    ///     as a process on a case-sensitive file system: a config-file table whose input or output lies in it is denied
+    ///     with file-access-denied, while a table inside the allowed folder is generated. Skips where the temporary
+    ///     folder is observed to be case-insensitive, because the two names then name one folder.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside()
+    {
+        // Arrange: the allowed folder is stored as "Site"; "site" is a distinct sibling only where case matters
+        using var tmpDir = new TemporaryDirectory();
+        WriteFile(tmpDir, "Site/terms.yaml", "API: Application Programming Interface\n");
+        if (Directory.Exists(PathIn(tmpDir, "site")))
+        {
+            Assert.Skip("The temporary folder is case-insensitive, so \"site\" names the \"Site\" folder.");
+        }
+
+        WriteFile(tmpDir, "site/secret.yaml", "Secret: Hidden\n");
+        var config = WriteFile(
+            tmpDir,
+            "Site/dictionarymark.yaml",
+            "tables:\n"
+            + "  - input: terms.yaml\n    output: inside.md\n"
+            + "  - input: ../site/secret.yaml\n    output: secret.md\n"
+            + "  - input: terms.yaml\n    output: ../site/out.md\n");
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--config", config, "--allow-root", PathIn(tmpDir, "Site"));
+
+        // Assert: the table inside is generated; the input and the output in "site" are denied and nothing is written
+        Assert.Equal(1, exitCode);
+        Assert.Contains("API", File.ReadAllText(PathIn(tmpDir, "Site/inside.md")));
+        Assert.Contains("Error: table job 2 ('secret.md'): file-access-denied:", output);
+        Assert.Contains("Error: table job 3 ('../site/out.md'): file-access-denied:", output);
+        Assert.False(File.Exists(PathIn(tmpDir, "Site/secret.md")));
+        Assert.False(File.Exists(PathIn(tmpDir, "site/out.md")));
+    }
+
+    /// <summary>
     ///     Test that the mistakes of the file-access options are usage errors with their documented messages, reported
     ///     before any input is read.
     /// </summary>

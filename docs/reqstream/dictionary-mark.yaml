@@ -899,6 +899,7 @@ sections:
         tests:
           - "windows@DictionaryMark_FileAccess_AllowRootInOtherCase_AllowsConfigJobsInside"
           - "macos@DictionaryMark_FileAccess_AllowRootInOtherCase_AllowsConfigJobsInside"
+          - "ubuntu@DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside"
 
       - id: DictionaryMark-System-FileAccess-ConfigPathsJudged
         title: >-
