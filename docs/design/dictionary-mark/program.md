@@ -103,14 +103,13 @@ as data, so the tool decides how a run is shown.
 - *Returns*: `void`.
 - *Preconditions*: Arguments are non-null.
 - *Postconditions*: For each job in `result.Jobs`, in job order, when `job.ReducedGuarantees` is true the warning
-  `ReducedGuaranteesWarning(job.Job.Label)` was written with `context.WriteWarning` (the exit code is unchanged); then
-  every error was written with
-  `context.WriteError(error.ToString())` (`Error: {message}`, or `Error: {label}: {message}` for a
-  configuration job), and, for a successful job without an output file, its Markdown was written with
-  `context.WriteLine`; then every run-level error in `result.Errors` (no jobs, or the
-  `{failed} of {total} table jobs failed.` summary) was written with `context.WriteError`. Any error
-  sets the exit code to 1. Without reduced guarantees the order and text are byte-identical to the output of the tool
-  before the dictionary logic moved into the library.
+  `ReducedGuaranteesWarning(job.Job.Label)` was written with `context.WriteWarning` (the exit code reflects errors
+  only); then every error was written with `context.WriteError(error.ToString())` (`Error: {message}`, or
+  `Error: {label}: {message}` for a configuration job), and, for a successful job without an output file, its Markdown
+  was written with `context.WriteLine`; then every run-level error in `result.Errors` (no jobs, or the
+  `{failed} of {total} table jobs failed.` summary) was written with `context.WriteError`. Any error sets the exit code
+  to 1. Without reduced guarantees the order and text are byte-identical to the output of the tool before the dictionary
+  logic moved into the library.
 
 **ReducedGuaranteesWarning** *(internal static, pure)*: Builds the warning line for a job whose file access ran with
 reduced guarantees: `Warning: {label}: file access ran with reduced guarantees (--accept-reduced-guarantees): a file or

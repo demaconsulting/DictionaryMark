@@ -173,14 +173,14 @@ positive integers (e.g. 25,75)")`. The count is checked against the table shape 
 - *Postconditions*: `_hasErrors` is `true`; `ExitCode` will return `1`; message written to stderr
   and log.
 
-**WriteWarning**: Writes `message` (which carries its `Warning:` prefix) to `Console.Error` in yellow (unless
-`Silent`), and to `_logWriter` (if open). Unlike `WriteError` it leaves `_hasErrors` unchanged, because a warning
+**WriteWarning**: Writes `message` (which carries its `Warning:` prefix) to `Console.Error` in yellow (unless `Silent`),
+and to `_logWriter` (if open). `_hasErrors` stays reserved for errors (only `WriteError` sets it), because a warning
 reports something that worked but deserves attention, such as file access that ran with reduced guarantees.
 
 - *Parameters*: `string message` — warning line to write.
 - *Returns*: `void`.
 - *Preconditions*: None.
-- *Postconditions*: `ExitCode` is unchanged; message written to stderr (unless silent) and log.
+- *Postconditions*: message written to stderr (unless silent) and log; `ExitCode` continues to reflect errors only.
 
 **Dispose**: Disposes `_logWriter` and sets it to `null`.
 

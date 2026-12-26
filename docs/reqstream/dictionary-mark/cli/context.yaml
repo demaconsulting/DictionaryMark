@@ -510,7 +510,7 @@ sections:
               - id: DictionaryMark-Context-WriteWarning
                 title: >-
                   The Context class shall write a warning to the error output and the log file, suppress it on the
-                  console in silent mode while still logging it, and leave the exit code unchanged.
+                  console in silent mode while still logging it, and keep the exit code reflecting errors only.
                 justification: |
                   A warning reports something that worked but deserves attention, so it must reach the person running
                   the tool and the log without turning a successful run into a failed one.
