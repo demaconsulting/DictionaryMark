@@ -1,12 +1,14 @@
 # Introduction
 
-DictionaryMark is a .NET command-line application that reads YAML dictionary files and generates
-formatted Markdown output as bullet lists or tables.
+DictionaryMark reads YAML dictionary files and generates formatted Markdown output as bullet lists
+or tables. It consists of the `DemaConsulting.DictionaryMark.Core` .NET library, which owns all
+dictionary logic behind a documented public API, and the `dictionarymark` .NET command-line tool,
+a thin front end over that API.
 
 ## Purpose
 
 This document defines the software design of DictionaryMark. It covers architectural design for the
-system and its subsystems, and detailed design for each software unit, including data models,
+systems and their subsystems, and detailed design for each software unit, including data models,
 algorithms, key methods, and inter-unit interactions. For off-the-shelf (OTS) components it covers
 integration and usage design only. The document does not restate requirements; it explains how they
 are realized.
@@ -17,7 +19,10 @@ The intended audience is code reviewers, compliance auditors, and future maintai
 
 Local items:
 
-- **DictionaryMark**: system, subsystem, and unit design.
+- **DictionaryMarkCore**: the `DemaConsulting.DictionaryMark.Core` library; system, subsystem, and unit
+  design, including its public API.
+- **DictionaryMark**: the `dictionarymark` tool (package `DemaConsulting.DictionaryMark`); system,
+  subsystem, and unit design.
 
 OTS items:
 
@@ -26,10 +31,10 @@ OTS items:
 - **DemaConsulting.TestResults**: integration and usage design.
 - **DemaConsulting.HelpCards**: integration and usage design.
 - **OTS tools** (the `Toolchain`): integration and usage design of the build, test, lint, and documentation
-  tools, none of which ships.
+  tools, none of which ships, including ApiMark, which generates the API reference of the library.
 
-Out of scope: test projects, build pipeline configuration, deployment and packaging, and external
-library internals.
+Out of scope: test projects, build pipeline configuration, deployment and packaging, the generated API
+reference itself, and external library internals.
 
 ## Software Structure
 
@@ -40,41 +45,78 @@ diagram or the prose below.
 
 ![Software Structure](SoftwareStructureView.svg)
 
-The diagram below complements the structure view by showing how data flows at run time:
-`Program` dispatches the parsed command line, and the Dictionary subsystem loads the YAML files,
-checks for conflicts, and formats the Markdown output. An optional YAML configuration file, read by
-the Cli subsystem, can supply formatting defaults, a root directory and several table jobs. The Files subsystem reads
-the inputs of those table jobs for the loader only when the file-access policy allows them, and judges their outputs
-before they are written; inputs named with `--input` go to the loader directly.
+The software consists of two local systems. **DictionaryMarkCore** is the library: its Dictionary,
+Configuration, Files and Paths subsystems load and validate dictionary and configuration files,
+detect conflicts, format Markdown, run table jobs under a file-access policy, and resolve paths, and
+it returns results and errors as data without writing to the console. **DictionaryMark** is the
+tool: its Program unit and its Cli, SelfTest and Utilities subsystems parse the command line, build
+the table jobs and the file-access policy of a run with the public API of the library, and print the
+returned results. The tool depends on the library; the library does not depend on the tool and
+grants it no access to its internals.
 
-![DictionaryMark architecture: the dictionarymark command drives Program, which uses the Cli, SelfTest,
-Utilities, Dictionary and Files subsystems to turn YAML dictionary files, and an optional YAML configuration file of
-table jobs, into one or more Markdown bullet lists or tables written to files or stdout, with an optional log file;
-the FileReferenceResolver of the Files subsystem asks the FileAccessPolicy and uses RealPath to read config-job
-inputs and judge config-job outputs](architecture.svg)
+The diagram below complements the structure view by showing how data flows at run time:
+the `dictionarymark` command drives the tool, which parses the command line, builds table jobs and
+a file-access policy with the public API of the DictionaryMarkCore library, and prints the returned
+results to the console and an optional log file. Inside the library the Configuration subsystem
+loads an optional YAML configuration file into table jobs, the Dictionary subsystem loads the YAML
+dictionary files, detects conflicts and formats Markdown bullet lists or tables that it writes to
+files or returns, the Files subsystem reads and judges the inputs and outputs of configuration jobs
+through the `FileAccessPolicy`, and the Paths subsystem resolves paths and glob patterns.
+
+![DictionaryMark architecture: the dictionarymark command drives the DemaConsulting.DictionaryMark
+tool (Program, Cli, SelfTest and Utilities), which parses the command line, builds table jobs and a
+file-access policy with the public API of the DemaConsulting.DictionaryMark.Core library, and prints
+the returned results to the console and an optional log file; inside the library the Configuration
+subsystem loads an optional YAML configuration file into table jobs, the Dictionary subsystem loads
+YAML dictionary files, detects conflicts and formats Markdown bullet lists or tables that it writes
+to files or returns, the Files subsystem reads and judges the inputs and outputs of configuration
+jobs through the FileAccessPolicy, and the Paths subsystem resolves paths and glob
+patterns](architecture.svg)
 
 ## Folder Layout
 
 - **src/** - source files and projects
-  - **DemaConsulting.DictionaryMark/** - DictionaryMark system source
-    - **Cli/** - Cli subsystem, including the built-in `help` command (`HelpCommand.cs`)
+  - **DemaConsulting.DictionaryMark.Core/** - DictionaryMarkCore system source (the library)
+    - **Configuration/** - Configuration subsystem
     - **Dictionary/** - Dictionary subsystem
     - **Files/** - Files subsystem
+    - **Paths/** - Paths subsystem
+    - **api-overview.md** - landing text of the generated API reference
+    - **api-namespaces/** - descriptions of the public namespaces in the generated API reference
+  - **DemaConsulting.DictionaryMark/** - DictionaryMark system source (the tool)
+    - **Cli/** - Cli subsystem, including the built-in `help` command (`HelpCommand.cs`)
     - **SelfTest/** - SelfTest subsystem
     - **Utilities/** - Utilities subsystem
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
 - **test/** - test projects
-  - **DemaConsulting.DictionaryMark.Tests/** - DictionaryMark test source
-    - **Cli/** - Cli subsystem tests
+  - **DemaConsulting.DictionaryMark.Core.Tests/** - DictionaryMarkCore test source
+    - **Configuration/** - Configuration subsystem tests
     - **Dictionary/** - Dictionary subsystem tests
     - **Files/** - Files subsystem tests
+    - **Paths/** - Paths subsystem tests
+    - **TestSupport/** - test helpers (temporary folders)
+  - **DemaConsulting.DictionaryMark.Tests/** - DictionaryMark test source
+    - **Cli/** - Cli subsystem tests
+    - **Helpers/** - test helpers (running the tool, creating links)
     - **SelfTest/** - SelfTest subsystem tests
     - **Utilities/** - Utilities subsystem tests
     - **TestData/HelpExamples/** - input files that the help-card examples read
 
 ## Companion Artifact Structure
 
-Each local software item has corresponding artifacts in parallel directory trees:
+Each local software item has corresponding artifacts in parallel directory trees. For the
+DictionaryMarkCore library:
+
+- Requirements: `docs/reqstream/dictionary-mark-core.yaml`,
+  `docs/reqstream/dictionary-mark-core/{subsystem}/{item}.yaml`
+- Design: `docs/design/dictionary-mark-core.md`,
+  `docs/design/dictionary-mark-core/{subsystem}/{item}.md`
+- Verification design: `docs/verification/dictionary-mark-core.md`,
+  `docs/verification/dictionary-mark-core/{subsystem}/{item}.md`
+- Source code: `src/DemaConsulting.DictionaryMark.Core/{Subsystem}/{Item}.cs`
+- Tests: `test/DemaConsulting.DictionaryMark.Core.Tests/{Subsystem}/{Item}Tests.cs`
+
+For the DictionaryMark tool:
 
 - Requirements: `docs/reqstream/dictionary-mark.yaml`,
   `docs/reqstream/dictionary-mark/{subsystem}/{item}.yaml`

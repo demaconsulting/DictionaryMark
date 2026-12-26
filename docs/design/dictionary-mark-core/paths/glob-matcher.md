@@ -1,6 +1,6 @@
 ### GlobMatcher
 
-![Utilities Subsystem Structure](UtilitiesView.svg)
+![Paths Subsystem Structure](PathsView.svg)
 
 #### Purpose
 
@@ -8,7 +8,9 @@
 absolute file paths. It handles three path categories: absolute paths without wildcards (checked
 via `File.Exists`), absolute paths with wildcards (base directory extracted before the first
 wildcard character), and relative patterns (matched against `Environment.CurrentDirectory`).
-`GlobMatcher` is a static class.
+`GlobMatcher` is an internal static class of the library: its matching rules are part of how a
+`TableJob` runs, so library callers reach it only through `DictionaryGenerator` and never depend on
+it directly. Its members are stateless and thread-safe.
 
 #### Data Model
 
@@ -38,8 +40,8 @@ then sorted.
 `Resolve(patterns)` delegates to `Resolve(patterns, Environment.CurrentDirectory)`.
 
 - *Parameters*: `IEnumerable<string> patterns`; `string baseDirectory` — the directory relative
-  patterns resolve against (the working directory, the configuration file's directory, or a root
-  directory).
+  patterns resolve against (the job's base directory: a folder the caller chose, the configuration
+  file's directory, or a root directory).
 - *Returns*: `IReadOnlyList<string>` — sorted, deduplicated absolute paths.
 - *Postconditions*: Each pattern is first passed to `PathResolver.Combine(pattern, baseDirectory,
   "glossary path")`, which expands `${VAR}` references and roots a relative pattern at the base
@@ -57,7 +59,8 @@ then sorted.
 #### Error Handling
 
 - `InvalidOperationException` — thrown by `Resolve` as described above; `DictionaryGenerator`
-  reports it as `Error: {message}`.
+  returns it as an `InputNotFound` error of the job (an undefined variable is detected by the
+  generator first and returned as `InvalidPattern`).
 - `ArgumentNullException` — thrown when `patterns` is null.
 - `ArgumentException` — thrown when any individual pattern is null or empty; caller must validate
   pattern values before passing them. `Path.GetFullPath` also throws it (or `PathTooLongException`)
@@ -66,18 +69,19 @@ then sorted.
   is responsible for detecting and reporting the "no files found" condition.
 - File-system errors from `Matcher.Execute` propagate as-is. `DictionaryGenerator` catches
   path-validation exceptions (`PathResolver.IsInvalidPathException`), `IOException` and
-  `UnauthorizedAccessException` around `GlobMatcher.Resolve` and reports them as a failure of that
-  job only.
+  `UnauthorizedAccessException` around `GlobMatcher.Resolve` and returns them as an
+  `InvalidPattern` or `ReadFailed` error of that job only.
 
 #### Dependencies
 
 - **Microsoft.Extensions.FileSystemGlobbing** — OTS package; `Matcher` and `DirectoryInfoWrapper`
   APIs used to evaluate glob patterns against the file system.
-- **PathResolver** — Utilities unit; expands `${VAR}` references and roots patterns at the base
-  directory.
+- **PathResolver** — Paths unit; expands `${VAR}` references and roots patterns at the base
+  directory (internal `Combine`).
 
 #### Callers
 
-- **DictionaryGenerator.GenerateJob** — calls `GlobMatcher.Resolve(job.InputPatterns,
-  job.BaseDirectory)` as the first step of each job to resolve user-supplied glob patterns to a
-  sorted, deduplicated list of concrete file paths.
+- **DictionaryGenerator.GenerateJob** — calls `GlobMatcher.Resolve(trustedPatterns,
+  job.BaseDirectory)` for the trusted patterns of a job, and `GlobMatcher.Resolve([pattern],
+  job.BaseDirectory)` for each judged wildcard pattern, to resolve the patterns to a sorted,
+  deduplicated list of concrete file paths.

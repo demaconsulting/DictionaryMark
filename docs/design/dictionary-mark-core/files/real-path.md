@@ -2,8 +2,8 @@
 
 ![Files Subsystem Structure](FilesView.svg)
 
-The `RealPath` unit is the only place in DictionaryMark that asks the operating system directly about files. It is
-adapted from CanvasNet's `RealPath` unit and comprises five internal source files in the
+The `RealPath` unit is the only place in the DictionaryMarkCore library that asks the operating system directly
+about files. It is adapted from CanvasNet's `RealPath` unit and comprises five internal source files in the
 `DemaConsulting.DictionaryMark.Files` namespace:
 
 - `RealPath.cs` - `RealPath` (internal static partial class): the dispatch per operating system, the open, the handle
@@ -24,9 +24,9 @@ from the open handle rather than from the name. .NET has no API for this (`FileS
 system. It also opens files without blocking on Linux and macOS and tells a regular file from a directory, a device or
 a named pipe, which .NET cannot do for an open handle either.
 
-The unit's behavior is specified by the `DictionaryMark-RealPath-*` requirements (`FinalPath`, `Unavailable`,
+The unit's behavior is specified by the `DictionaryMarkCore-RealPath-*` requirements (`FinalPath`, `Unavailable`,
 `RegularFile`, `NonBlockingOpen`, `CanonicalDirectory`, `NetworkLocation`, `Comparison`, and `ExactCase`) in
-`docs/reqstream/dictionary-mark/files/real-path.yaml`.
+`docs/reqstream/dictionary-mark-core/files/real-path.yaml`.
 
 #### Data Model
 
@@ -143,4 +143,4 @@ names are kept); a policy that calls it is denied by the resolver when it throws
 
 `FileReferenceResolver` (open and handle facts, and the real location of the deepest existing folder of an output) and
 `FileAccessPolicy` (comparison, stored-case spelling, real folder locations, short names). The tests reach the unit
-through the assembly's `InternalsVisibleTo` grant to the test project.
+through the library's `InternalsVisibleTo` grant to its own test project (`DemaConsulting.DictionaryMark.Core.Tests`).

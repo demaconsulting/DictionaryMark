@@ -2,12 +2,13 @@
 
 ![Files Subsystem Structure](FilesView.svg)
 
-The `FileAccessPolicy` unit is the rule through which the person running DictionaryMark decides which files a
-configuration file's tables may read and write. It is adapted from CanvasNet's `FileAccessPolicy` and comprises four
-source files in the `DemaConsulting.DictionaryMark.Files` namespace:
+The `FileAccessPolicy` unit is the rule through which the caller of the library (for the DictionaryMark tool, the
+person running it) decides which files the judged paths of a job may read and write. It is adapted from CanvasNet's
+`FileAccessPolicy` and comprises four source files in the `DemaConsulting.DictionaryMark.Files` namespace:
 
-- `FileAccessPolicy.cs` - `FileAccessPolicy` (internal abstract partial class): the contract, the factories, and the
-  internal `RequiresRealPath`, `PreCheck` and `AnchorsOf` members
+- `FileAccessPolicy.cs` - `FileAccessPolicy` (public abstract partial class with a `private protected` constructor):
+  the public factories and `Name`, the internal `Check`, and the internal `RequiresRealPath`, `PreCheck` and
+  `AnchorsOf` members
 - `FileAccessPolicy.BuiltIns.cs` - the private built-in policies (`AllowAllPolicy`, `UnderRootsPolicy`,
   `NoSymlinksPolicy`, `CombinedPolicy`) and the internal link match `MatchesWithoutLinks`
 - `FileAccessRequest.cs` - `FileAccessRequest` (internal sealed record): the facts a policy decides about, and the
@@ -16,14 +17,21 @@ source files in the `DemaConsulting.DictionaryMark.Files` namespace:
 
 #### Purpose
 
-Which files a configuration file may reach depends on the run: a developer's own configuration file may read anything
-its user can, a build server that runs configuration files from pull requests confines them to the repository and may
-refuse links. `FileAccessPolicy` expresses that rule once, as an immutable, thread-safe object that
-`FileReferenceResolver` asks after it opened a file and before it reads it (or, for an output, before anything is
-written). The built-in policies cover the four modes of `--file-access` and compose.
+Which files a configuration file may reach depends on the host: a developer's own configuration file may read
+anything its user can, a build server that runs configuration files from pull requests confines them to the
+repository and may refuse links. `FileAccessPolicy` expresses that rule once, as an immutable, thread-safe object that
+the caller passes to `DictionaryGenerator.Generate` or `GenerateJob`, and that `FileReferenceResolver` asks after it
+opened a file and before it reads it (or, for an output, before anything is written). The built-in policies cover the
+four modes of the tool's `--file-access` option and compose. Paths a caller's own code chose (a job made with
+`TableJob.ForInputs`) are never judged.
 
-The unit's behavior is specified by the `DictionaryMark-FileAccessPolicy-*` requirements (`AllowAll`, `UnderRoots`,
-`NoSymlinks`, `Combine`, and `Decision`) in `docs/reqstream/dictionary-mark/files/file-access-policy.yaml`.
+The hierarchy is public but closed: the constructor is `private protected` and the decision method `Check` is
+internal, so a library caller can only use and combine the built-in policies, and the request and decision types stay
+internal. This keeps the security rules in one reviewed place and lets the internal contract change without breaking
+callers.
+
+The unit's behavior is specified by the `DictionaryMarkCore-FileAccessPolicy-*` requirements (`AllowAll`, `UnderRoots`,
+`NoSymlinks`, `Combine`, and `Decision`) in `docs/reqstream/dictionary-mark-core/files/file-access-policy.yaml`.
 
 #### Data Model
 
@@ -35,10 +43,13 @@ path of the open handle, or of the deepest existing folder of an output that doe
 **`FileAccessDecision`**: `IsAllowed`, `Reason` and `Hint` (sentence fragments without a trailing period). `Allow` is
 one shared instance; `Deny(reason, hint)` requires a non-empty reason and drops an empty hint.
 
-**`FileAccessPolicy`**: the abstract `Name` and `Check(request)`; the internal virtual `RequiresRealPath` (`true`
-except for `AllowAll`), `PreCheck(requestedPath)` (`null` except for `UnderRoots`), and `AnchorsOf(requestedPath,
-baseDirectory)`. The constructor is `protected`; the tests derive a recording policy from it to verify the resolver's
-fail-closed handling of a policy that throws or answers nothing.
+**`FileAccessPolicy`**: the public abstract `Name` and `ToString()` (which returns `Name`); the internal abstract
+`Check(request)`; the internal virtual `RequiresRealPath` (`true` except for `AllowAll`), `PreCheck(requestedPath)`
+(`null` except for `UnderRoots`), and `AnchorsOf(requestedPath, baseDirectory)`. The constructor is
+`private protected`, so only classes of the library (and of its own test assembly, which sees the library's
+internals) can derive
+from it; the tests derive a recording policy from it to verify the resolver's fail-closed handling of a policy that
+throws or answers nothing.
 
 **Built-in policies** (all immutable and thread-safe):
 
@@ -111,7 +122,7 @@ spelling cannot be looked up when the policy is created has no captured location
 (`RealPath.IsUnder`); the real path decides and is compared exactly in the letter case stored on disk, so no case
 sensitivity has to be detected. The anchor of `NoSymlinks` and the lookup of its captured location compare exactly.
 The server and share names of a UNC path are compared as spelled. **Known limit (roots fixed at
-creation)**: a root that does not exist when the policy is created (at startup, before any job runs) allows nothing
+creation)**: a root that does not exist when the policy is created (normally before any job runs) allows nothing
 for the whole run, even if a job creates it. **Known limit (hard links)**: a hard link cannot be told apart from the
 file itself and is not denied by `NoSymlinks`.
 
@@ -123,5 +134,6 @@ file itself and is not denied by `NoSymlinks`.
 
 #### Callers
 
-`FileReferenceResolver` asks the policy for every opened file and every output. `Context` (Cli subsystem) creates the
-run's policy through the factories from `--file-access` and `--allow-root`.
+`FileReferenceResolver` asks the policy for every opened file and every output. A library caller creates the policy of
+a run through the public factories and passes it to `DictionaryGenerator`; the DictionaryMark tool's `Context` builds
+it from `--file-access` and `--allow-root`.

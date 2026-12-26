@@ -1,9 +1,11 @@
 # OTS Dependencies
 
-DictionaryMark depends on four runtime OTS packages: YamlDotNet,
-Microsoft.Extensions.FileSystemGlobbing, DemaConsulting.TestResults, and DemaConsulting.HelpCards.
-Each is covered by a dedicated integration design file in the `ots/` sub-folder. The OTS tools
-that build and document DictionaryMark are listed under *OTS Tools* below.
+The two local systems depend on four runtime OTS packages. The DictionaryMarkCore library uses
+YamlDotNet and Microsoft.Extensions.FileSystemGlobbing; the DictionaryMark tool uses
+DemaConsulting.TestResults and DemaConsulting.HelpCards, and receives the two library dependencies
+only transitively through DictionaryMarkCore. All four ship in the tool package. Each is covered by a
+dedicated integration design file in the `ots/` sub-folder. The OTS tools that build and document
+both systems are listed under *OTS Tools* below.
 
 ## Selection Criteria
 
@@ -27,29 +29,34 @@ SBOM generated during each build is the authoritative source for currently pinne
 ## General Integration Approach
 
 All four OTS packages are consumed through their published NuGet APIs without wrapper or adapter layers, keeping
-integration code minimal and direct. Each integration point is contained within a few units: YamlDotNet in
-`YamlDictionaryLoader` and `ConfigFile` (parsing), with `DictionaryGenerator` and `Program` only catching its
-`YamlException`; Microsoft.Extensions.FileSystemGlobbing in `GlobMatcher`; DemaConsulting.TestResults in `Validation`;
-and DemaConsulting.HelpCards in `HelpCommand`. Each unit declares its dependency in the SysML2 model, so a future
-replacement or upgrade affects only the units listed there. Exceptions surfaced by OTS calls are either re-thrown as-is
-or wrapped in an `InvalidOperationException` with a descriptive message before propagating to the caller. The test
-project also uses the test helpers of DemaConsulting.HelpCards to validate the help cards and run their examples.
+integration code minimal and direct. Each integration point is contained within a few units: YamlDotNet in the
+DictionaryMarkCore units `YamlDictionaryLoader` and `ConfigFile` (parsing); Microsoft.Extensions.FileSystemGlobbing in
+the DictionaryMarkCore unit `GlobMatcher`; DemaConsulting.TestResults in the tool unit `Validation`; and
+DemaConsulting.HelpCards in the tool unit `HelpCommand`. Each unit declares its dependency in the SysML2 model, so a
+future replacement or upgrade affects only the units listed there. No YamlDotNet type crosses the public API of
+DictionaryMarkCore: its `YamlException` is wrapped in `DictionaryFormatException` by `YamlDictionaryLoader` and in
+`InvalidOperationException` by `ConfigFile`, with the parser's exception as the inner exception, and the tool
+neither references YamlDotNet nor treats `YamlException` as an expected error. The test project of the tool also uses
+the test helpers of DemaConsulting.HelpCards to validate the help cards and run their examples.
 
 ## Qualification Strategy
 
-OTS items are qualified through integration tests in the DictionaryMark test suite located in
-`test/DemaConsulting.DictionaryMark.Tests/`. These tests exercise each OTS item through the
+OTS items are qualified through integration tests in the test projects of the consuming systems:
+`test/DemaConsulting.DictionaryMark.Core.Tests/` for YamlDotNet and
+Microsoft.Extensions.FileSystemGlobbing, and `test/DemaConsulting.DictionaryMark.Tests/` for
+DemaConsulting.TestResults and DemaConsulting.HelpCards. These tests exercise each OTS item through the
 consuming unit and constitute the primary qualification evidence. The self-validation mode
 (`--validate`) further exercises each OTS item in the deployment environment at run time. No
 separate OTS qualification test project is maintained.
 
 ## OTS Tools
 
-OTS tools build, test, lint, and document DictionaryMark but never ship. They are parts of the
+OTS tools build, test, lint, and document DictionaryMark and DictionaryMarkCore but never ship. They are parts of the
 `Toolchain` in `docs/sysml2/model/tools.sysml`, and their design documents are in `ots/tools/`:
 
 ![OTS Tools](ToolchainView.svg)
 
+- ApiMark (*apimark.md*) — API reference generation tool for the DictionaryMarkCore library
 - BuildMark (*buildmark.md*) — build-notes documentation tool
 - CanvasNet (*canvasnet.md*) — diagram and image rendering tool
 - FileAssert (*fileassert.md*) — document assertion tool

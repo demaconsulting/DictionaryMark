@@ -4,201 +4,219 @@
 
 #### Purpose
 
-`DictionaryGenerator` is a static class that orchestrates the full dictionary generation pipeline.
-The `Generate` static method runs every job of the context. For each job, `GenerateJob` resolves
-input file paths (using `GlobMatcher` for wildcard patterns and every command-line pattern), loads entries from each
-file via `YamlDictionaryLoader`,
-detects conflicts with `ConflictDetector`, formats output with `MarkdownFormatter`, and writes the
-result to the output file or stdout. A configuration-table job is judged by the run's file-access
-policy: its input files are read, and its output path is checked, through one `FileReferenceResolver`
-per job.
+`DictionaryGenerator` is the public static entry point of the library for whole generation jobs. `Generate` runs
+a list of `TableJob` instances under one `FileAccessPolicy` and returns a `GenerationResult`; `GenerateJob` runs
+one job and returns a `JobResult`. For each job it resolves the input paths (using `GlobMatcher` for the trusted
+patterns and the judged wildcard patterns), loads the entries of each file with `YamlDictionaryLoader`, detects
+conflicts with `ConflictDetector`, formats the Markdown with `MarkdownFormatter`, and writes it to the job's
+output file when the job has one, creating missing parent folders itself. The paths that a job judges (every path
+of a configuration-table job, and the relative paths that a configuration `root` key moves) are read and checked
+through one `FileReferenceResolver` per job, which asks the policy.
+
+Expected failures are data, not exceptions: every problem of a job is returned as a `GenerationError` with a
+`GenerationErrorKind`, a failing job never stops the jobs that follow it, and a failed job writes no output file.
+The generator never writes to the console and has no dependency on the tool's `Context`; the caller decides how
+the result is shown.
 
 #### Data Model
 
-N/A - static class with no instance state.
+N/A - static class with no instance state. The unit returns these public, immutable result types (all
+constructors are internal, so only the generator creates them):
+
+**GenerationResult**: The outcome of `Generate`.
+
+- `Jobs`: `IReadOnlyList<JobResult>` — one result per job, in the order the jobs were given; every job ran.
+- `Errors`: `IReadOnlyList<GenerationError>` — the run-level errors (`NoJobs`, or the `JobsFailed` summary).
+- `AllErrors`: `IReadOnlyList<GenerationError>` — the errors of each job in job order, then the run-level errors;
+  computed once in the constructor.
+- `Succeeded`: `bool` — `true` when there is no run-level error and every job succeeded.
+
+**JobResult**: The outcome of one job.
+
+- `Job`: `TableJob` — the job that ran.
+- `Markdown`: `string?` — the generated Markdown, set whether or not the job has an output file; `null` when the
+  job failed.
+- `OutputWritten`: `bool` — `true` when the Markdown was written to `Job.OutputFile`; `false` for a job without
+  an output file and for a failed job.
+- `Errors`: `IReadOnlyList<GenerationError>` — the errors that stopped the job, in the order found; usually one,
+  but a `Conflict` failure reports every conflict.
+- `Succeeded`: `bool` — `Errors.Count == 0`.
+
+**GenerationError**: One problem of a job or of the run.
+
+- `Kind`: `GenerationErrorKind` — what went wrong; callers branch on it, never on the message text.
+- `Message`: `string` — a complete English sentence without any `Error:` or job prefix.
+- `JobLabel`: `string?` — the job's `TableJob.Label` (`table job {n} ('{output}')`), or `null` for a job without
+  a label and for a run-level error.
+- `ToString()` — `Error: {JobLabel}: {Message}`, or `Error: {Message}` without a label; exactly the line the
+  `dictionarymark` tool prints.
+
+**GenerationErrorKind**: `NoJobs` and `JobsFailed` (run-level), and `NoInputs`, `InvalidPattern`,
+`InputNotFound`, `FileAccessDenied`, `ReadFailed`, `InvalidDictionary`, `Conflict` and `OutputFailed` (job-level).
+New values may be added later, so callers treat an unknown value as a generic failure.
+
+**JobRun** *(private nested class)*: The job being run and the list of its errors; `Report(kind, text)` adds a
+`GenerationError` labeled with the job's label, so every step reports its errors the same way.
+
+**InvalidPatternException** *(private nested class)*: Derives from `InvalidOperationException`; marks an undefined
+or empty environment variable in an input pattern so that it is reported as `InvalidPattern` rather than as a
+missing input. It never leaves the generator.
 
 #### Key Methods
 
-**Generate**: Runs every job.
+**Generate**: Runs every job and returns the outcome of each.
 
-- *Parameters*: `Context context` — provides the jobs and the output channels.
-- *Returns*: `void`.
-- *Preconditions*: `context` is non-null.
-- *Postconditions*: Every job has run. When there are no jobs,
-  `Error: No input files found matching the specified patterns.` is reported. When
-  `context.UsesConfigTables` is true and at least one job failed,
-  `Error: {failed} of {total} table jobs failed.` is reported.
+- *Parameters*: `IReadOnlyList<TableJob> jobs` — the jobs, for example from `TableJob.FromConfigFile`;
+  `FileAccessPolicy fileAccess` — the policy that judges the judged paths (`FileAccessPolicy.AllowAll` applies
+  only the never-list refusals).
+- *Returns*: `GenerationResult`.
+- *Preconditions*: `jobs` and `fileAccess` are not null; `jobs` contains no null element.
+- *Postconditions*: Every job has run, in order, even after an earlier job failed. An empty job list gives the
+  run-level error `NoJobs` (`No input files found matching the specified patterns.`). When at least one job failed
+  and any job has an `Index` (it came from a configuration table), the run-level error `JobsFailed`
+  (`{failed} of {total} table jobs failed.`) follows the job errors.
 
-**GenerateJob** *(internal)*: Runs one job; returns `true` when the job produced its output.
+**GenerateJob**: Runs one job.
 
-- *Parameters*: `Context context`; `TableJob job`.
-- *Returns*: `bool` — `false` after reporting an error.
-- *Preconditions*: Arguments are non-null.
-- *Postconditions*: Output written to file or stdout, or an error reported and no output written.
+- *Parameters*: `TableJob job`; `FileAccessPolicy fileAccess`.
+- *Returns*: `JobResult` — the Markdown, or the errors that stopped the job.
+- *Preconditions*: Arguments are not null.
+- *Postconditions*: Either the job succeeded (`Markdown` set; the output file written when the job has one), or it
+  failed at its first problem with at least one error and no output file was created or changed.
 
-Processing steps: (0) For a job with judged paths (`job.HasJudgedPaths`: a configuration-table job, or a command-line
-job whose relative paths the configuration `root` key moves, see `TableJob.IsJudged`), create one
-`FileReferenceResolver` with `BaseDirectory` = the configuration file's folder (never `--root` or the
-configuration `root` key, so a configuration file cannot move its own trusted origin) and `FileAccess` =
-`context.FileAccess`; any other command-line job gets none and is not judged. (0a) For such a job, check
-each judged input pattern before anything is listed (`CheckPatterns`). (1) Resolve input file paths — call
-`ResolveInputs(job)`, which returns the files and a map from each file a judged pattern named to the text shown for it in
-messages;
-return early on `ArgumentException`, `InvalidOperationException`, `IOException`, `UnauthorizedAccessException` or empty
-result. (2) Load entries — with a resolver, read every
-judged literal input and every judged matched file with `resolver.Resolve(file)` (every judged file is judged;
-nothing is skipped) and call
-`YamlDictionaryLoader.Load(file, content)` (or `LoadDeprecated(file, content)`) on the bytes it returned; any other file
-is read by name with `YamlDictionaryLoader.Load(file)` (or `LoadDeprecated(file)`). Return early at the first failure:
-`FileReferenceException`, a literal input or match that is not found, `IOException`, `UnauthorizedAccessException`,
-`YamlException` or `InvalidOperationException`. (3) Detect
-conflicts — call
-`ConflictDetector.Detect(approved, deprecated)` for this job's files; if any conflicts found, report each and return.
-(4) Format output — call `MarkdownFormatter.Format` or `FormatDeprecated` with `job.Options` (already merged by
-`TableJob`, including the `Not used` deprecated term header and the column widths) using only entries from the primary
-input files. (5) Write output — if `job.OutputFile` is set, expand and root it as text with
-`PathResolver.Combine(job.OutputFile, job.BaseDirectoryText, "output path")` and normalize it with
-`PathResolver.ResolvePath(job.OutputFile, job.BaseDirectoryText, "output path")`, check the text (not the normalized
-path) with `resolver.CheckOutputPath(pathText)` when the job has a resolver and the output is judged
-(`job.IsJudged` of the expanded output path; before anything is created), because
-normalization can hide a never-list path (on Linux and macOS a leading `//` collapses to `/`), then use the
-normalized path to create missing parent directories with
-`PathHelpers.CreateParentDirectory`, and write via `File.WriteAllText`; otherwise write via `context.WriteLine`. The base
-directory may be a root directory, the configuration file's directory, or the working directory; the generator does
-not distinguish them.
+Processing steps (private `RunJob`, which stops at the first problem):
+
+1. For a job with judged paths (`job.HasJudgedPaths`), check each judged input pattern against the never list before
+   anything is listed (`CheckPatterns`).
+2. Resolve the input patterns (`ResolveInputs`), which returns the files and a map from each file a judged pattern
+   named to the text shown for it in messages. An empty list fails the job with `NoInputs`.
+3. For a job with judged paths, create one `FileReferenceResolver` with `BaseDirectory` = `job.ConfigDirectory`
+   (else `job.BaseDirectory`) and `FileAccess` = `fileAccess`. The configuration file's folder is the trusted
+   origin, never the configuration `root` key, so a configuration file cannot move its own trusted origin. A fully
+   trusted job gets no resolver and is not judged.
+4. Load the entries of the selected kind (`job.Options.Kind`) with `LoadFiles`: each judged file is read with
+   `resolver.Resolve(file)` (every judged file is judged; a refused match fails the job, it is never skipped) and the
+   loader parses the bytes the resolver returned (`YamlDictionaryLoader.Load(file, content)` or
+   `LoadDeprecated(file, content)`); any other file is read by name (`Load(file)` or `LoadDeprecated(file)`).
+5. Call `ConflictDetector.Detect(approved, deprecated)` for this job's entries; report each conflict and stop if any
+   are found. Different jobs may use different or overlapping dictionaries.
+6. Format with `MarkdownFormatter.Format` (approved terms) or `FormatDeprecated` (deprecated terms) with
+   `job.Options` (already merged by `TableJob`, including the `Not used` deprecated term header and the column
+   widths), using only entries from the job's own input files.
+7. Without an output file, return the Markdown. Otherwise write it with `WriteOutputFile`.
+
+**WriteOutputFile** *(private)*: Expands and roots the output path as text with
+`PathResolver.Combine(job.OutputFile, job.BaseDirectoryText, "output path")` and normalizes it with
+`PathResolver.ResolvePath(job.OutputFile, job.BaseDirectoryText, "output path")`. When the job has a resolver and
+the output is judged (`job.IsJudged` of the expanded output path), it checks the text (not the normalized path)
+with `resolver.CheckOutputPath(pathText)` before anything is created, because normalization can hide a never-list
+path (on Linux and macOS a leading `//` collapses to `/`). It then creates the missing parent folders of the
+normalized path with `Directory.CreateDirectory` and writes the file with `File.WriteAllText`. The base directory
+may be a root folder, the configuration file's folder, or a folder the caller chose; the generator does not
+distinguish them.
 
 **ResolveInputs** *(private)*: Resolves a job's input patterns to the sorted (ordinal, case-insensitive),
-deduplicated list of full file paths to read, and the map (case-insensitive) from each file that a judged pattern named
-to the text to show for it. A pattern is
-judged when `job.IsJudged(PathResolver.ExpandEnvironmentVariables(pattern, "glossary path"))`. A trusted pattern (every
-pattern of a command-line job without a configuration `root`, and an absolute pattern of one with it) goes to
-`GlobMatcher.Resolve`, which requires each literal file to exist. A judged pattern is untrusted content: it is expanded
-and rooted with
-`PathResolver.Combine(pattern, job.BaseDirectory, "glossary path")`; one without `*` or `?` is a literal input, which
-is only normalized with `Path.GetFullPath` (text arithmetic) and never looked up, because the resolver applies the
-policy before it looks for the file and reports a missing file as not found; its text is the pattern as written
-(`FileReferenceException.Printable`). The others are real wildcard patterns,
-which have already passed `CheckPatterns` and are each resolved on their own with `GlobMatcher.Resolve([pattern], base)`
-(the same strict semantics as the batch; one call per pattern so that the matches can be attributed to it); the text of
-a match is `ShownMatch`: the match relative to the job's base directory with `/` separators
-(`Path.GetRelativePath`), or the full match path when the expanded pattern is itself rooted (the author already wrote
-that prefix). When two judged patterns reach the same file the first one's text is kept (`TryAdd`). Listing
-the folders of a judged wildcard pattern is the one access made for untrusted content outside the resolver. A file
-reached by both a trusted and a judged pattern is judged.
-
-**Redact** *(private)*: Replaces each full path in a map by its shown text in a message (ordinal, case-insensitive,
-longest path first so a path that prefixes another cannot garble it). It is applied to the messages of the YAML loader
-(`Invalid YAML in file ...`, which quote the full path of the file), to each conflict string (which names two files by
-full path), to the text of an I/O exception for a judged input, and, with the single pair output full path to output
-as written, to the text of an I/O exception while writing a judged output. Operating-system text that names other paths
-(for example a missing parent folder) is not rewritten; that residual is documented, not claimed fixed.
+deduplicated list of full file paths to read, and the map (case-insensitive) from each file that a judged pattern
+named to the text to show for it. Each pattern is first expanded with
+`PathResolver.ExpandEnvironmentVariables(pattern, "glossary path")` (an undefined variable becomes
+`InvalidPatternException`); it is judged when `job.IsJudged(expanded)` is true. A trusted pattern goes to
+`GlobMatcher.Resolve`, which requires each literal file to exist. A judged pattern is untrusted content: it is
+rooted with `PathResolver.Combine(pattern, job.BaseDirectory, "glossary path")`; one without `*` or `?` is a
+literal input, which is only normalized with `Path.GetFullPath` (text arithmetic) and never looked up, because the
+resolver applies the policy before it looks for the file and reports a missing file as not found; its text is the
+pattern as written (`FileReferenceException.Printable`). The others are real wildcard patterns, which have already
+passed `CheckPatterns` and are each resolved on their own with `GlobMatcher.Resolve([pattern], base)` (one call
+per pattern, so the matches can be attributed to it); the text of a match is `ShownMatch`: the match relative to
+the job's base directory with `/` separators, or the full match path when the expanded pattern is itself rooted
+(the author already wrote that prefix). When two judged patterns reach the same file the first one's text is kept.
+Listing the folders of a judged wildcard pattern is the one access made for untrusted content outside the
+resolver. A file reached by both a trusted and a judged pattern is judged.
 
 **CheckPatterns** *(private)*: For a job with judged paths, roots each judged input pattern with
-`PathResolver.Combine(pattern, job.BaseDirectoryText, "glossary path")` (the path that would be listed, rooted at the
-base directory's text before normalization so a `root` key such as `//host/share` stays a network path on Linux and
-macOS) and passes it, and
-its `Path.GetFullPath` form with `.` and `..` collapsed, to `FileReferenceResolver.CheckPatternText`. A
-`FileReferenceException` fails the job with
-`DescribeRefusal(ex, pattern, "Failed to resolve input pattern '{pattern}'")`, naming the pattern as written, not the
-expanded and rooted text that was checked,
-before any folder is listed, so a network, device, reserved Windows device-name or URL-like pattern never contacts a
-host or device. An undefined `${VAR}` or a
-malformed path is left to `ResolveInputs`, which reports it as before. Trusted patterns are not checked.
+`PathResolver.Combine(pattern, job.BaseDirectoryText, "glossary path")` (rooted at the base directory's text
+before normalization, so a `root` key such as `//host/share` stays a network path on Linux and macOS) and passes
+it, and its `Path.GetFullPath` form, to `FileReferenceResolver.CheckPatternText`. A refusal fails the job before any
+folder is listed, naming the pattern as written, so a network, device, reserved Windows device-name or URL-like
+pattern never contacts a host or device. An undefined `${VAR}` or a malformed path is left to `ResolveInputs`.
+Trusted patterns are not checked.
 
-**DescribeRefusal** *(private)*: Turns a `FileReferenceException` and the path as written into the error text. The
-resolver reports the (absolute) path it was given, so the refusal is rebuilt as
-`new FileReferenceException(ex.Kind, written, ex.Reason) { PolicyName = ex.PolicyName }`, whose `Message` echoes the
-written text (control characters still replaced) and names the policy; a policy's own reason is never part of the
-message. Every handler is on a judged path, because the resolver exists only for jobs with judged paths, so no
-trusted/judged branching is needed. A policy denial or a policy
-that cannot be applied (`AccessDenied` or `RealPathUnavailable`) reads
-`file-access-denied: {message} Allow the file in the file-access policy, or reference a file it allows.` (CanvasNet's
-mapping and hint); any other refusal reads `Failed to read file '{file}': {message}` or
-`Failed to write output file '{file}': {message}`, where `{file}` is the written text.
+**DescribeRefusal** *(private)*: Turns an internal `FileReferenceException` and the path as written into an error
+kind and text. The resolver reports the absolute path it was given, so the refusal is rebuilt as
+`new FileReferenceException(ex.Kind, written, ex.Reason) { PolicyName = ex.PolicyName }`, whose `Message` echoes
+the written text (control characters replaced) and names the policy; a policy's own reason is never part of the
+message. A policy denial or a policy that cannot be applied (failure kind `AccessDenied` or `RealPathUnavailable`)
+becomes `FileAccessDenied` with the text
+`file-access-denied: {message} Allow the file in the file-access policy, or reference a file it allows.`; any
+other refusal becomes the caller-given kind (`InvalidPattern`, `ReadFailed` or `OutputFailed`) with the text
+`{prefix}: {message}`. This is where the internal failure kinds of the Files subsystem are mapped to the public
+`GenerationErrorKind`, so no Files exception type crosses the public API.
 
-**Report** *(private)*: Writes `Error: {text}` for the command-line job, or `Error: {label}: {text}` for a
-configuration job, through `context.WriteError`. Every job error goes through this method, so command-line messages are
-unchanged.
+**Redact** *(private)*: Replaces each full path of a judged file in a message by its shown text (ordinal,
+case-insensitive, longest path first so a path that prefixes another cannot garble it). It is applied to the
+`DictionaryFormatException` messages (which quote the full path of the file), to each conflict string (which names
+two files by full path), to the text of an I/O exception for a judged input, and, with the single pair output full
+path to output as written, to the text of an I/O exception while writing a judged output. Operating-system text
+that names other paths (for example a missing parent folder) is not rewritten; that residual is documented, not
+claimed fixed.
 
 #### Error Handling
 
-`GenerateJob` applies an early-return-on-error strategy within a job: each error condition calls
-`Report` (which calls `context.WriteError`, setting exit code to 1) and returns `false`. `Generate`
-continues with the next job, so one run reports the failures of every job. Every expected exception
-is caught inside `GenerateJob`, so no job failure escapes to stop the jobs that follow it; there is no
-catch-all for unexpected exceptions.
+`Generate` and `GenerateJob` throw only for programming errors: `ArgumentNullException` for a null argument, and
+`ArgumentException` when `jobs` contains a null job. Every expected exception is caught inside `RunJob` and
+reported to the job's `JobRun`; there is no catch-all for unexpected exceptions. The job stops at its first
+problem, and `Generate` continues with the next job, so one run reports the failures of every job.
 
-Error cases:
+Mapping of failures to error kinds (messages shown without the label):
 
-- **Invalid or unresolved input** — `InvalidOperationException` or a path-validation exception
-  (`PathResolver.IsInvalidPathException`: `ArgumentException`, `NotSupportedException` or
-  `PathTooLongException`) from `ResolveInputs` (`PathResolver.Combine`, `Path.GetFullPath` or
-  `GlobMatcher.Resolve`). An `InvalidOperationException` reports
-  `"Error: {message}"` (pattern matched no files, a command-line file or directory not found, undefined `${VAR}`).
-  A path-validation exception reports `"Error: Invalid input pattern: {message}"` (for example a
-  glob rejected by the globbing library, or a null character in a command-line pattern).
-- **Refused input pattern** — `FileReferenceException` from `CheckPatterns` (a configuration-table pattern that breaks
-  a never-list rule, including a control character); reports
-  `"Error: Failed to resolve input pattern '{pattern}': {message}"` (control characters shown as `?`) before any
-  folder is listed.
-- **I/O or access error resolving input** — `IOException` or `UnauthorizedAccessException` from
-  `GlobMatcher.Resolve` (directory enumeration); reports
-  `"Error: Failed to resolve input patterns: {message}"`.
-- **No files found** — no jobs, or an empty list from `GlobMatcher.Resolve`; reports
-  `"Error: No input files found matching the specified patterns."`.
-- **File-access denial** — `FileReferenceException` of kind `AccessDenied` or `RealPathUnavailable` from
-  `Resolve` or `CheckOutputPath`; reports `"Error: file-access-denied: {message} Allow the file in the file-access
-  policy, or reference a file it allows."`. Nothing is read, and for an output nothing is created.
-- **Other refusal of a judged path** — any other `FileReferenceException` (a never-list path, a file that is not a
-  regular file, a file larger than 16 MiB, a file that cannot be opened); reports
-  `"Error: Failed to read file '{file}': {message}"` or `"Error: Failed to write output file '{file}': {message}"`.
-- **Input not found** — `Resolve` returned no file for a configuration-table input: a literal input that does not
-  exist (in a folder the policy allows), or a glob match that vanished after the glob ran; reports
-  `"Error: Input file '{file}' was not found."` with the file as written for a judged path (a glob match relative to
-  the base directory), and the full path for a trusted path, the same message the command-line job gets for a
-  missing literal file.
-- **I/O or access error reading YAML** — `IOException`, `UnauthorizedAccessException` or a
-  path-validation exception from `YamlDictionaryLoader.Load`; reports
-  `"Error: Failed to read file '{file}': {message}"`.
-- **Malformed YAML** — `YamlException` from `YamlDictionaryLoader.Load` (syntax error); reports
-  `"Error: Invalid YAML in file '{file}': {message}"`, with a judged file shown as written (the message's own quotation
-  of its full path is redacted).
-- **Invalid YAML structure** — `InvalidOperationException` from `YamlDictionaryLoader.Load`;
-  reports `"Error: Invalid YAML in file '{file}': {message}"` with the same redaction.
-- **Unresolvable output path** — `InvalidOperationException` from `PathResolver.ResolvePath`, for
-  an undefined variable or a malformed or overlong path (for example a null character); reports
-  `"Error: {message}"`, which for a malformed path reads
-  `"Error: Invalid output path '{file}': {message}"` with the output path as written.
-- **I/O or access error writing output** — `IOException`, `UnauthorizedAccessException` or a
-  path-validation exception (`ArgumentException`, `NotSupportedException`, `PathTooLongException`) from
-  `PathHelpers.CreateParentDirectory` or `File.WriteAllText`. A path that
-  normalizes cleanly can still be rejected on write, for example a wildcard in a Windows file name.
-  Reports `"Error: Failed to write output file '{file}': {message}"` with the output path as
-  written (and, for a judged output, the operating system's quotation of its full path replaced by it).
+| Failure | Kind | Message |
+| :--- | :--- | :--- |
+| No jobs given to `Generate` (run-level) | `NoJobs` | `No input files found matching the specified patterns.` |
+| A judged pattern breaks a never-list rule | `InvalidPattern` | `Failed to resolve input pattern '{p}': {message}` |
+| Malformed pattern, or glob syntax the library rejects | `InvalidPattern` | `Invalid input pattern: {message}` |
+| Undefined or empty `${VAR}` in a pattern | `InvalidPattern` | the `PathResolver` message |
+| Glob without match, missing literal file or folder | `InputNotFound` | the `GlobMatcher` message |
+| Judged input not found by the resolver | `InputNotFound` | `Input file '{file}' was not found.` |
+| Folder listing fails (I/O or permission) | `ReadFailed` | `Failed to resolve input patterns: {message}` |
+| Patterns resolve to no files | `NoInputs` | `No input files found matching the specified patterns.` |
+| Policy denies a judged input or output | `FileAccessDenied` | `file-access-denied: {message} Allow the file ...` |
+| Other refusal of a judged input | `ReadFailed` | `Failed to read file '{file}': {message}` |
+| I/O, permission or path error reading an input | `ReadFailed` | `Failed to read file '{file}': {message}` |
+| `DictionaryFormatException` from the loader | `InvalidDictionary` | `Invalid YAML in file '{file}': {message}` |
+| Two inputs define a term differently (one per conflict) | `Conflict` | the `ConflictDetector` message |
+| Undefined variable, malformed or overlong output path | `OutputFailed` | the `PathResolver` message |
+| Other refusal of a judged output | `OutputFailed` | `Failed to write output file '{file}': {message}` |
+| Folder creation or write fails | `OutputFailed` | `Failed to write output file '{file}': {message}` |
+| A job failed and any job has an index (run-level) | `JobsFailed` | `{failed} of {total} table jobs failed.` |
 
-For configuration jobs, every message above is prefixed with the job label, for example
-`"Error: table job 2 ('docs/deprecated.md'): Input pattern 'x/*.yaml' matched no files."`. A conflict message names the
-two files by full path, redacted to the written text for judged files.
+"Other refusal" means a `FileReferenceException` whose failure kind is not a policy denial: a never-list path, a file
+that is not a regular file, a file larger than 16 MiB, or a file that cannot be opened. A path-validation exception is
+one for which the internal `PathResolver.IsInvalidPathException` is true (`ArgumentException`,
+`NotSupportedException` or `PathTooLongException`). A path that normalizes cleanly can still be rejected on write,
+for example a wildcard in a Windows file name; it is an `OutputFailed` error.
+
+Every message about a judged path names the path as written, never its absolute host path: a literal input as the
+pattern was written, a glob match relative to the job's base directory (in full when the pattern itself is
+absolute), an output as written, and a never-list pattern as written rather than expanded and rooted. Messages about
+trusted paths keep their full paths, exactly as before the library existed. For a configuration-table job,
+`GenerationError.ToString()` prefixes the label, for example
+`Error: table job 2 ('docs/deprecated.md'): Input pattern 'x/*.yaml' matched no files.`
 
 #### Dependencies
 
-- **Context** — CLI subsystem; provides the jobs, output channel, and exit code.
-- **TableJob** — CLI subsystem; one job's inputs, output, base directory, label and options.
-- **GlobMatcher** — Utilities subsystem; resolves the trusted patterns and the judged wildcard patterns to concrete
-  file paths.
+- **TableJob** — Configuration subsystem; one job's inputs, output, base directory, trust model, label and options.
+- **FileAccessPolicy** — Files subsystem; the policy given by the caller, passed to the resolver.
 - **FileReferenceResolver**, **FileReferenceOptions**, **FileReference**, **FileReferenceException** — Files
-  subsystem; read and judge the judged input files (of a configuration-table job, or moved by the configuration
-  `root` key) and check the judged output path.
-- **PathResolver** — Utilities subsystem; expands and roots the input patterns of a configuration-table job and
-  resolves the output path against the job's base directory.
-- **PathHelpers** — Utilities subsystem; `CreateParentDirectory` creates the folder of each output file.
-- **YamlDictionaryLoader** — Dictionary subsystem unit; loads approved-term and deprecated-term entries
-  from each YAML file.
-- **ConflictDetector** — Dictionary subsystem unit; detects term conflicts across loaded entries.
-- **MarkdownFormatter** — Dictionary subsystem unit; formats deduplicated entries as a Markdown
-  string.
+  subsystem (internal); read and judge the judged input files and check the judged output path.
+- **GlobMatcher** — Paths subsystem (internal); resolves the trusted patterns and the judged wildcard patterns to
+  file paths.
+- **PathResolver** — Paths subsystem; expands and roots the patterns and the output path, and classifies
+  path-validation exceptions (`Combine` and `IsInvalidPathException` are internal members).
+- **YamlDictionaryLoader** — Dictionary subsystem unit; loads the entries of each file.
+- **ConflictDetector** — Dictionary subsystem unit; detects term conflicts across the loaded entries.
+- **MarkdownFormatter** — Dictionary subsystem unit; formats the entries as a Markdown string.
 
 #### Callers
 
-- **Program.RunToolLogic** — calls `DictionaryGenerator.Generate(context)` when `context.Jobs` is
-  non-empty. `Generate` is the sole public entry point of the Dictionary subsystem pipeline.
+- **Library callers** — any caller of the public API runs jobs with `Generate` or `GenerateJob`.
+- **Program.RunToolLogic** (DictionaryMark tool) — calls `DictionaryGenerator.Generate(context.Jobs,
+  context.FileAccess)` when the tool has jobs, then prints the result (see *Program Design*).

@@ -9,34 +9,38 @@ embed-resources: true
 input-files:
   - docs/design/title.txt
   - docs/design/introduction.md
+  - docs/design/dictionary-mark-core.md
+  - docs/design/dictionary-mark-core/dictionary.md
+  - docs/design/dictionary-mark-core/dictionary/yaml-loader.md
+  - docs/design/dictionary-mark-core/dictionary/conflict-detector.md
+  - docs/design/dictionary-mark-core/dictionary/markdown-formatter.md
+  - docs/design/dictionary-mark-core/dictionary/dictionary-generator.md
+  - docs/design/dictionary-mark-core/configuration.md
+  - docs/design/dictionary-mark-core/configuration/config-file.md
+  - docs/design/dictionary-mark-core/configuration/table-job.md
+  - docs/design/dictionary-mark-core/files.md
+  - docs/design/dictionary-mark-core/files/file-reference-resolver.md
+  - docs/design/dictionary-mark-core/files/file-access-policy.md
+  - docs/design/dictionary-mark-core/files/real-path.md
+  - docs/design/dictionary-mark-core/paths.md
+  - docs/design/dictionary-mark-core/paths/glob-matcher.md
+  - docs/design/dictionary-mark-core/paths/path-resolver.md
   - docs/design/dictionary-mark.md
   - docs/design/dictionary-mark/program.md
   - docs/design/dictionary-mark/cli.md
   - docs/design/dictionary-mark/cli/context.md
-  - docs/design/dictionary-mark/cli/config-file.md
-  - docs/design/dictionary-mark/cli/table-job.md
   - docs/design/dictionary-mark/cli/help-command.md
-  - docs/design/dictionary-mark/dictionary.md
-  - docs/design/dictionary-mark/dictionary/yaml-loader.md
-  - docs/design/dictionary-mark/dictionary/conflict-detector.md
-  - docs/design/dictionary-mark/dictionary/markdown-formatter.md
-  - docs/design/dictionary-mark/dictionary/dictionary-generator.md
   - docs/design/dictionary-mark/self-test.md
   - docs/design/dictionary-mark/self-test/validation.md
   - docs/design/dictionary-mark/utilities.md
-  - docs/design/dictionary-mark/utilities/glob-matcher.md
-  - docs/design/dictionary-mark/utilities/path-resolver.md
   - docs/design/dictionary-mark/utilities/path-helpers.md
   - docs/design/dictionary-mark/utilities/temporary-directory.md
-  - docs/design/dictionary-mark/files.md
-  - docs/design/dictionary-mark/files/file-reference-resolver.md
-  - docs/design/dictionary-mark/files/file-access-policy.md
-  - docs/design/dictionary-mark/files/real-path.md
   - docs/design/ots.md
   - docs/design/ots/yaml-dot-net.md
   - docs/design/ots/file-system-globbing.md
   - docs/design/ots/test-results.md
   - docs/design/ots/help-cards.md
+  - docs/design/ots/tools/apimark.md
   - docs/design/ots/tools/buildmark.md
   - docs/design/ots/tools/canvasnet.md
   - docs/design/ots/tools/fileassert.md

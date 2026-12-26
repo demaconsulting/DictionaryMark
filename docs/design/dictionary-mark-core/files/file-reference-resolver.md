@@ -15,8 +15,8 @@ it names. It is adapted from CanvasNet's `FileReferenceResolver` and comprises s
 - `FileReferenceOptions.cs` - `FileReferenceOptions` (internal sealed record): base directory, file-access policy and
   byte limit
 - `FileReference.cs` - `FileReference` (internal sealed class): the result
-- `FileReferenceException.cs` - `FileReferenceException` (public sealed class): the failure
-- `FileReferenceFailureKind.cs` - `FileReferenceFailureKind` (public enum): the reasons for a failure
+- `FileReferenceException.cs` - `FileReferenceException` (internal sealed class): the failure
+- `FileReferenceFailureKind.cs` - `FileReferenceFailureKind` (internal enum): the reasons for a failure
 
 #### Purpose
 
@@ -30,10 +30,13 @@ path to a network share) and the byte limit, which hold under every policy. The 
 the open handle, so it cannot be raced by another process that changes the directory tree between a check and the
 open.
 
-The unit's behavior is specified by the `DictionaryMark-FileReferenceResolver-*` requirements (`Candidates`,
+The unit's behavior is specified by the `DictionaryMarkCore-FileReferenceResolver-*` requirements (`Candidates`,
 `PathText`, `MissingFiles`, `PolicyEvaluation`, `NetworkTarget`, `RaceFree`, `RealPathUnavailable`, `RegularFile`,
 `Reading`, `Limits`, `Cache`, `Failures`, and `OutputPath`) in
-`docs/reqstream/dictionary-mark/files/file-reference-resolver.yaml`.
+`docs/reqstream/dictionary-mark-core/files/file-reference-resolver.yaml`.
+
+The whole unit is internal to the library: a caller of the public API reaches it only through
+`DictionaryGenerator`, which creates the resolver, and sees its refusals only as `GenerationError` values.
 
 #### Data Model
 
@@ -48,14 +51,18 @@ and `MaxFileBytes` (default `DefaultMaxFileBytes`, 16 MiB; positive).
 **`FileReferenceException`** (immutable): `Kind`, `Reference` (as written, control characters replaced by `?`),
 `Reason` (the broken text rule or the policy's reason), `RequestedPath`, `RealPath`, `PolicyName`, `Hint`, and the
 cause as the inner exception. `Message` is computed from the kind, the reference and the policy name only; it never
-contains a host directory nor a policy reason, which may name host paths. The exception and its kind are public
-because the code analysis requires exceptions to be public; every other type of the subsystem is internal.
+contains a host directory nor a policy reason, which may name host paths. The exception and its kind are internal:
+they never leave the library, because `DictionaryGenerator` catches every `FileReferenceException` and maps its
+kind to the public `GenerationErrorKind` (`AccessDenied` and `RealPathUnavailable` to `FileAccessDenied`, every other
+kind to `InvalidPattern`, `ReadFailed` or `OutputFailed` by the operation). The type carries a justified suppression of
+the analyzer rule that asks for public exception types (S3871), because it is never thrown across the library
+boundary.
 
 **`FileReferenceFailureKind`**: `EmptyPath`, `ControlCharacter`, `InvalidPath`, `NetworkPath` (the path itself;
 `NetworkPath` also for a Windows link from a local path to a share), `AccessDenied`, `RealPathUnavailable`,
 `NotARegularFile`, `CannotRead`, `TooLarge`, and `InvalidBaseDirectory`.
 
-**`FileReferenceResolver`** is created for one operation (one table job) with the options and (internally) the
+**`FileReferenceResolver`** is created for one operation (one job) with the options and (internally) the
 `FileOpenHooks` test seams. It holds the outcome of every key that was looked up (a file, a remembered failure, or a
 miss) and the real location of every trusted folder a policy compares against, captured on first use. Both caches,
 and the anchor locations of each pre-open snapshot, are keyed by the path as written compared exactly
@@ -109,7 +116,8 @@ file; `CheckOutputPath` creates, writes and reads nothing and caches nothing.
   the `DirectoryLocationOf` hook) of its deepest existing folder joined with the rest of the path
   (`RealPathOfMissing`), followed by the network-target rule; while walking up to that folder, a folder (the deepest
   existing one included) that is a link whose target cannot be resolved (`FileSystemInfo.LinkTarget` and
-  `ResolveLinkTarget(true)`, never followed) is refused as `CannotRead`, like a dangling link at the output; (7) `RealPathUnavailable` when the policy needs a real
+  `ResolveLinkTarget(true)`, never followed) is refused as `CannotRead`, like a dangling link at the output;
+  (7) `RealPathUnavailable` when the policy needs a real
   path that is unknown; (8) `CheckPolicy`. A failure is turned into its exception exactly as for a read (`Deliver`).
   Without a base directory it throws `InvalidOperationException`.
 - `CheckPatternText(pattern)` (internal static, DictionaryMark addition) - runs the text rules of a read
@@ -170,9 +178,9 @@ refused under `no-symlinks` (fail closed).
 
 #### Callers
 
-`DictionaryGenerator` (Dictionary subsystem) creates one resolver per configuration-file table job, with the
-configuration file's folder as the base directory and the run's policy from `Context`, reads every input file the
-job's patterns match with `Resolve`, and checks the job's output with `CheckOutputPath`; before listing a job's
-patterns it checks each with `CheckPatternText`. The tests in
-`test/DemaConsulting.DictionaryMark.Tests/Files/` call it directly and reach the internal hooks constructor through
-the assembly's `InternalsVisibleTo` grant to the test project.
+`DictionaryGenerator` (Dictionary subsystem) creates one resolver per job with judged paths, with the job's
+`ConfigDirectory` (the configuration file's folder; else its base directory) as the base directory and the policy the
+caller passed to `Generate` or `GenerateJob`, reads every judged input file with `Resolve`, and checks a judged output
+with `CheckOutputPath`; before listing a job's judged patterns it checks each with `CheckPatternText`. The tests in
+`test/DemaConsulting.DictionaryMark.Core.Tests/Files/` call it directly and reach the internal hooks constructor
+through the library's `InternalsVisibleTo` grant to its own test project.

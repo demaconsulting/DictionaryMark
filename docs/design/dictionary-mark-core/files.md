@@ -4,27 +4,32 @@
 
 ### Overview
 
-The Files subsystem decides which local files the tables of a configuration file may read and write, and reads the
-files it allows. It exists so that the rules for files named by a configuration file, which may come from an
-untrusted source, are implemented, tested and reviewed in one place. It is adapted from the Files subsystem of
-CanvasNet (the referenced-file engine of its policy model; CanvasNet's obsolete folder sandbox, resolver callback,
-search paths, file-count limit, cancellation and custom policies are not part of it).
+The Files subsystem (namespace `DemaConsulting.DictionaryMark.Files`) decides which local files the judged paths of a
+job (the tables of a configuration file, which may come from an untrusted source) may read and write, and reads the
+files it allows. It exists so that these rules are implemented, tested and reviewed in one place. It is adapted from
+the Files subsystem of CanvasNet (the referenced-file engine of its policy model; CanvasNet's obsolete folder sandbox,
+resolver callback, search paths, file-count limit, cancellation and custom policies are not part of it).
+
+Only `FileAccessPolicy` is public: it is the trust model a library caller chooses and passes to
+`DictionaryGenerator`. The hierarchy is closed (its constructor is `private protected` and its `Check` method is
+internal), so a caller can use and combine the built-in policies but cannot write its own. Every other type of the
+subsystem is internal and never crosses the public API.
 
 It contains three units:
 
-- **FileReferenceResolver** - the engine (`FileReferenceResolver`) with its options (`FileReferenceOptions`), result
-  (`FileReference`) and failure reporting (`FileReferenceException`, `FileReferenceFailureKind`): validates the path
-  text, builds the candidate, opens the file, has the open handle inspected and the policy asked, and reads from the
-  same handle; it also checks an output path before anything is written (`CheckOutputPath`) and the text of an input
-  pattern before it is listed (`CheckPatternText`), the two parts added by DictionaryMark; see
-  *FileReferenceResolver Design*
-- **FileAccessPolicy** - the policy (`FileAccessPolicy`) with its request (`FileAccessRequest`) and decision
-  (`FileAccessDecision`) and the built-in policies `AllowAll` (`any`), `UnderRoots` (`roots`), `NoSymlinks`
-  (`no-symlinks`) and `Combine`; see *FileAccessPolicy Design*
-- **RealPath** - the unit that opens a file per operating system and reports whether an open handle is a regular file
-  and what its real path is, the real location of a folder, and the path comparison rules; the only place in
-  DictionaryMark that calls the operating system directly (`NativeMethods`); the test seams (`FileOpenHooks`) belong
-  to it; see *RealPath Design*
+- **FileReferenceResolver** (internal) - the engine (`FileReferenceResolver`) with its options
+  (`FileReferenceOptions`), result (`FileReference`) and failure reporting (`FileReferenceException`,
+  `FileReferenceFailureKind`): validates the path text, builds the candidate, opens the file, has the open handle
+  inspected and the policy asked, and reads from the same handle; it also checks an output path before anything is
+  written (`CheckOutputPath`) and the text of an input pattern before it is listed (`CheckPatternText`), the two parts
+  added by DictionaryMark; see *FileReferenceResolver Design*
+- **FileAccessPolicy** (public, closed) - the policy (`FileAccessPolicy`) with its internal request
+  (`FileAccessRequest`) and decision (`FileAccessDecision`) and the built-in policies `AllowAll`, `UnderRoots`,
+  `NoSymlinks` and `Combine`; see *FileAccessPolicy Design*
+- **RealPath** (internal) - the unit that opens a file per operating system and reports whether an open handle is a
+  regular file and what its real path is, the real location of a folder, and the path comparison rules; the only
+  place in the library that calls the operating system directly (`NativeMethods`); the test seams (`FileOpenHooks`)
+  belong to it; see *RealPath Design*
 
 The policy model follows references the way Pandoc does - relative, dot-dot and absolute paths and symbolic links -
 and lets the host restrict them with a policy that is asked about the **real path of the opened file**, so a decision
@@ -51,24 +56,27 @@ entry. No case sensitivity is detected.
 
 ### Interfaces
 
-**FileReferenceResolver**: reads and checks the files one table job names.
+**FileReferenceResolver**: reads and checks the files one job judges.
 
 - *Type*: In-process .NET internal API
-- *Role*: Provider - `DictionaryGenerator` creates one resolver per configuration-file table job
+- *Role*: Provider - `DictionaryGenerator` creates one resolver per job with judged paths
 - *Contract*: `new FileReferenceResolver(new FileReferenceOptions { BaseDirectory, FileAccess })`;
   `Resolve(path)` returns the approved bytes as a `FileReference`, or `null` when no file exists;
   `CheckOutputPath(path)` returns when the output may be written; the static `CheckPatternText(pattern)` returns when
-  an input pattern may be listed. All throw `FileReferenceException` with a `FileReferenceFailureKind` for every
-  refusal.
+  an input pattern may be listed. All throw the internal `FileReferenceException` with a `FileReferenceFailureKind`
+  for every refusal; `DictionaryGenerator` maps the failure kinds to the public `GenerationErrorKind`.
 - *Constraints*: not thread-safe; one instance per job. Nothing is created or written by the subsystem.
 
 **FileAccessPolicy**: the rule of a run.
 
-- *Type*: In-process .NET internal API
-- *Role*: Provider - `Context` builds one policy per run from `--file-access` and `--allow-root`
-- *Contract*: `FileAccessPolicy.AllowAll`, `FileAccessPolicy.NoSymlinks`, `FileAccessPolicy.UnderRoots(folders)`,
-  `FileAccessPolicy.Combine(policies)`; `Name` gives `any`, `roots`, `no-symlinks` or `roots+no-symlinks`.
-- *Constraints*: immutable and thread-safe; `UnderRoots` captures the real location of each folder when it is created.
+- *Type*: In-process .NET public API (closed hierarchy)
+- *Role*: Provider - a library caller (for the DictionaryMark tool, its `Context`, from `--file-access` and
+  `--allow-root`) chooses one policy and passes it to `DictionaryGenerator.Generate` or `GenerateJob`
+- *Contract*: `FileAccessPolicy.AllowAll`, `FileAccessPolicy.NoSymlinks`, `FileAccessPolicy.UnderRoots(folders)`
+  (`params string[]` and `IEnumerable<string>` overloads), `FileAccessPolicy.Combine(policies)`; `Name` (and
+  `ToString()`) gives `any`, `roots`, `no-symlinks` or `roots+no-symlinks`.
+- *Constraints*: immutable and thread-safe; `UnderRoots` captures the real location of each folder when it is
+  created, so the folders must exist before the jobs run; the decision method `Check` is internal.
 
 **Operating system**: consumed by the `RealPath` unit only - `kernel32.dll` on Windows, the C library and
 `/proc/self/fd` on Linux, and the C library (`proc_pidfdinfo` and `realpath`) on macOS.
@@ -88,9 +96,9 @@ flowchart LR
 For a read, `FileReferenceResolver` validates the text, builds the candidate against the base directory, lets the
 policy refuse a path as written before the open, captures the real location of the folders the policy compares
 against, opens the candidate through `RealPath`, asks `RealPath` for the facts of the open handle, asks the policy, and
-reads from the handle. The policy's base directory is the host-chosen base directory of the resolver (in DictionaryMark
-the configuration file's folder), never a folder the configuration file names. The built-in policies use `RealPath`
-to compare paths and to find the real location of a root or anchor folder.
+reads from the handle. The policy's base directory is the host-chosen base directory of the resolver (the job's
+`ConfigDirectory`, normally the configuration file's folder), never a folder the configuration file names. The
+built-in policies use `RealPath` to compare paths and to find the real location of a root or anchor folder.
 
 For an output, `CheckOutputPath` applies the same steps in the same order without reading: an existing entry at the
 path is opened and inspected on its handle, and for an output that does not exist yet the real path is the real
@@ -104,6 +112,7 @@ before each match is judged; no content is read until `Resolve` allows it.
 
 The subsystem depends only on the .NET base class library (`System.IO`, `System.Runtime.InteropServices`,
 `System.Collections.Generic`) and on the operating-system calls of the `RealPath` unit; it has no runtime NuGet
-dependency and no dependency on any other DictionaryMark subsystem. Its callers are `Context` (Cli), which builds the
-policy, and `DictionaryGenerator` (Dictionary), which reads table inputs and checks table outputs through it and maps a
-denial (`AccessDenied` or `RealPathUnavailable`) to the error `file-access-denied`.
+dependency and no dependency on any other subsystem of the library. Its callers are library callers (for the
+DictionaryMark tool, `Context`), which choose the public policy, and `DictionaryGenerator` (Dictionary), which reads
+judged inputs and checks judged outputs through the internal resolver and maps a denial (`AccessDenied` or
+`RealPathUnavailable`) to the error kind `FileAccessDenied` with the text `file-access-denied`.

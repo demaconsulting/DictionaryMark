@@ -1,0 +1,115 @@
+## Configuration
+
+![Configuration Subsystem Structure](ConfigurationView.svg)
+
+### Overview
+
+The Configuration subsystem (namespace `DemaConsulting.DictionaryMark.Configuration`) describes what to generate. It
+turns a DictionaryMark YAML configuration file, or paths and settings the caller chose, into validated `TableJob`
+instances that the Dictionary subsystem runs. It contains two units and two supporting value types, all public:
+
+- `ConfigFile` loads and validates a YAML configuration file: formatting defaults, the optional `root` key, and
+  optional table jobs; see *ConfigFile Design*.
+- `TableJob` is one resolved generation job: input patterns, output path, base directory, trust model (which paths the
+  file-access policy judges), and the effective Markdown options after the formatting precedence is applied; see
+  *TableJob Design*.
+- `ConfigTable` is a supporting record: one table of a configuration file as written (documented with `ConfigFile`).
+- `FormattingSettings` is a supporting record: one precedence layer of formatting settings in which every member is
+  optional (documented below).
+
+Boundaries: the subsystem reads only the configuration file (and the process environment, when `${VAR}` expansion is
+allowed); it never reads an input dictionary, writes a file, or writes to the console. It knows nothing about command
+lines: a caller such as the DictionaryMark tool maps its options to `FormattingSettings` layers and a trusted root.
+
+### Interfaces
+
+**ConfigFile.Load**: Loads and validates a configuration file.
+
+- *Type*: In-process .NET public API
+- *Role*: Provider — library callers (for the DictionaryMark tool, `Context`)
+- *Contract*: `ConfigFile.Load(string path, bool allowEnvironmentVariables = true)` returns an immutable `ConfigFile`
+  with `FilePath`, `BaseDirectory`, `RootDirectory`, `RootText`, `Defaults` and `Tables`. With
+  `allowEnvironmentVariables: false`, a `${VAR}` reference in `root`, a table `input` or a table `output` is refused
+  before anything is expanded.
+- *Constraints*: Fail-fast: the first problem throws `InvalidOperationException` with a message that starts with
+  `Config file '{full path}': `; `ArgumentNullException` for a null path. Reads the file; writes nothing.
+
+**TableJob.ForInputs**, **TableJob.FromConfigFile** and **TableJob.Create**: Build jobs.
+
+- *Type*: In-process .NET public API
+- *Role*: Provider — library callers build jobs; `DictionaryGenerator` runs them
+- *Contract*: `ForInputs(inputPatterns, baseDirectory, settings, outputFile)` gives a trusted job;
+  `FromConfigFile(config, overrides, rootDirectory)` gives one judged job per table; `Create(index, inputPatterns,
+  outputFile, baseDirectory, layers, baseDirectoryText, baseIsConfigRoot, configDirectory)` gives full control. The
+  job exposes `Index`, `InputPatterns`, `OutputFile`, `BaseDirectory`, `BaseDirectoryText`, `ConfigDirectory`,
+  `Label`, `Options`, `RelativePathsJudged`, `HasJudgedPaths` and `IsJudged(expandedPath)`.
+- *Constraints*: Pure; touches no file. Throws `ArgumentNullException` for a null argument and `ArgumentException` for
+  an empty input list or a column-width count that does not match the table shape.
+
+**FormattingSettings**: One precedence layer of formatting settings.
+
+- *Type*: In-process .NET public API
+- *Role*: Provider — library callers build layers; `ConfigFile` produces the defaults and table layers; `TableJob`
+  merges them
+- *Contract*: Nullable init-only members `Format`, `SectionHeading`, `HeadingDepth`, `SortBy`, `TermHeader`,
+  `DefinitionHeader`, `Kind`, `UseHeader`, `WhereHeader` and `ColumnWidths`; `Empty`; `Over(lower)`.
+- *Constraints*: Immutable; values are not validated by the record.
+
+**OutputFormat**, **SortOrder**, **InputKind** and **MarkdownOptions**: Types from the Dictionary subsystem.
+
+- *Type*: In-process .NET public API
+- *Role*: Consumer — `ConfigFile`, `FormattingSettings` and `TableJob` reference these types
+- *Contract*: see *Dictionary Design*.
+- *Constraints*: N/A
+
+**PathResolver**: Path resolution from the Paths subsystem.
+
+- *Type*: In-process .NET API
+- *Role*: Consumer — `ConfigFile` resolves the `root` key as text only (`ResolveDirectory`, internal `Combine`) and
+  detects `${VAR}` references (`ContainsEnvironmentReference`)
+- *Contract*: see *PathResolver Design*
+- *Constraints*: N/A
+
+**YamlDotNet**: OTS YAML parsing library.
+
+- *Type*: In-process .NET public API (NuGet package)
+- *Role*: Consumer — `ConfigFile` parses the configuration file
+- *Contract*: `YamlStream`, `YamlMappingNode`, `YamlSequenceNode`, `YamlScalarNode` and `YamlException`.
+- *Constraints*: `YamlException` is wrapped in `InvalidOperationException` and never escapes; see *YamlDotNet
+  Integration Design*.
+
+### Design
+
+A caller loads the configuration file with `ConfigFile.Load`, deciding whether `${VAR}` references in its paths may
+be expanded, and turns it into jobs with `TableJob.FromConfigFile`. A caller without a configuration file, or with a
+file that has no tables, builds its own job with `TableJob.ForInputs` or `TableJob.Create`, optionally applying the
+file's `Defaults` as a layer and its `root` key as the base directory (`baseDirectoryText` = `RootText`,
+`baseIsConfigRoot` = `true`, `configDirectory` = `BaseDirectory`), which makes the relative paths that key moves
+judged by the file-access policy.
+
+The formatting precedence is applied in one place, `TableJob.Create`:
+
+```mermaid
+flowchart LR
+    OVR[Caller overrides] --> JOB[Table keys]
+    JOB --> DEF[Config file defaults]
+    DEF --> BUILTIN[Built-in defaults]
+```
+
+The base directory of a job built by `FromConfigFile` follows this precedence:
+
+| Path origin | 1st | 2nd | 3rd (default) |
+| :--- | :--- | :--- | :--- |
+| Configuration table `input` / `output` | `rootDirectory` argument | config `root` | configuration file folder |
+
+The trusted folder of the file-access checks (`ConfigDirectory`) is always the configuration file's folder, never the
+`root` key, so a configuration file cannot move its own trusted origin. Configuration validation is fail-fast: a
+caller learns about an invalid file before any job runs.
+
+**FormattingSettings** (supporting value type): an immutable public sealed record with the nullable init-only members
+`Format`, `SectionHeading`, `HeadingDepth`, `SortBy`, `TermHeader`, `DefinitionHeader`, `Kind`, `UseHeader`,
+`WhereHeader` and `ColumnWidths`. A `null` member means "not specified at this layer". `Over(lower)` returns a new
+layer in which this layer's non-null members win and the lower layer fills the rest; it throws
+`ArgumentNullException` for a null `lower`. `Empty` is the layer that specifies nothing. Values are not validated
+here: `TableJob.Create` checks the column-width count against the effective table shape, and `MarkdownFormatter`
+clamps the heading depth to 1-6. Record equality compares `ColumnWidths` by reference, not by content.

@@ -8,17 +8,19 @@
 occurrence wins, case-insensitive term comparison), optionally sorts alphabetically, and renders the
 entries in the requested format (bullet list or Markdown table). `pos` and `variants` are never
 rendered. `MarkdownFormatter.FormatDeprecated` does the same for deprecated entries: a table with
-the columns `TermHeader` (the `MarkdownOptions` default is `Term`; the generator overrides it to
-`Not used` for the CLI unless `--term-header` is given), `UseHeader` (default `Use instead`) and,
-only when any entry has a non-empty `where`, `WhereHeader` (default `Where it was used`), or bullets of the
+the columns `TermHeader` (the `MarkdownOptions` default is `Term`; `TableJob` sets it to
+`Not used` for a deprecated job unless a formatting layer gives a term header), `UseHeader` (default `Use instead`)
+and, only when any entry has a non-empty `where`, `WhereHeader` (default `Where it was used`), or bullets of the
 form `- **{Term}**: {Use}` followed by `(where: {Where})` when present. Pipe characters in values
 are escaped for safe table cell rendering. When column widths are given, the table separator dash
-counts are proportional to the widths. `MarkdownFormatter` is a static class.
+counts are proportional to the widths. `MarkdownFormatter` is a public static class of the library;
+it is pure and thread-safe.
 
 #### Data Model
 
-N/A - static class with no instance state. Consumes `MarkdownOptions` with these fields (part of
-the Dictionary subsystem data model):
+N/A - static class with no instance state. Consumes `MarkdownOptions`, a public sealed class of the
+library with init-only properties and the defaults listed below (part of the Dictionary subsystem
+data model):
 
 **Format**: `OutputFormat` — selects `Bullets` or `Table` rendering.
 
@@ -93,7 +95,8 @@ values. When the entry list is empty, emits a single `| N/A | N/A |` row.
   table columns.
 - *Returns*: `string` — the separator row.
 - *Preconditions*: When `widths` is non-null, its count equals `columns` (otherwise
-  `ArgumentException`); every weight is positive (guaranteed by the Cli subsystem).
+  `ArgumentException`); every weight is positive (guaranteed by `TableJob` for jobs; a direct
+  caller of the formatter supplies positive weights).
 - *Postconditions*: Without widths, returns the fixed `| :--- | :--- |` (or three-column) row, so
   default output is byte-for-byte unchanged. With widths, returns `|` followed by ` :{dashes} |`
   per column, which is always a valid pipe-table separator with the left-alignment `:` kept.
@@ -127,8 +130,9 @@ cells.
 - Pipe characters in values are silently escaped by `EscapePipe`.
 - An empty entry list produces a valid `N/A` table row rather than an error.
 - `ArgumentException` — thrown when table format is used with a column-width count that does not
-  match the table (2 for terms, 3 for deprecated). The Cli subsystem validates the count first, so
-  this is a defensive contract check.
+  match the table (2 for terms, 3 for deprecated). `TableJob.Create` validates the count first for
+  every job, so for the generator this is a defensive contract check; a direct caller of the
+  formatter receives it as an argument error.
 
 #### Dependencies
 
@@ -144,3 +148,5 @@ cells.
 - **DictionaryGenerator.GenerateJob** — calls `MarkdownFormatter.Format(entries, job.Options)` or
   `FormatDeprecated` as the fourth step of each job's pipeline, after conflict detection confirms
   no conflicts. The options were built by `TableJob`.
+- **Library callers** — any caller of the public API may format entries it loaded itself with its
+  own `MarkdownOptions`.

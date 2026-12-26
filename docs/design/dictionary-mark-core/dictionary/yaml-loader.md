@@ -9,7 +9,8 @@
 definition string or an object with `definition`, `pos`, `variants` and `visible`. `LoadDeprecated`
 does the same for deprecated terms (objects with `use` and optional `where`). Terms are
 whitespace-normalized and duplicate keys within a file are detected case-insensitively.
-`YamlDictionaryLoader` is a static class.
+`YamlDictionaryLoader` is a public static class of the library: a caller can load glossary files
+itself, and `DictionaryGenerator` uses it for every job. All members are stateless and thread-safe.
 
 #### Data Model
 
@@ -49,27 +50,42 @@ and the entry parsers.
 #### Error Handling
 
 - `ArgumentNullException` — thrown when `filePath` is null; must be supplied by the caller.
-- `IOException` — thrown by the path overloads when the file cannot be read (not found, access denied, etc.).
-- `InvalidOperationException` — thrown when the YAML root is not a mapping node, a key is
-  non-scalar or empty, a value is not a string or object, a field is invalid, an unknown key is
-  present, a definition or `use` is missing, or a duplicate key is found within the same file. The
-  message names the term and the file.
+- `ArgumentException` — thrown when `filePath` is empty or not a valid path.
+- `IOException` (including `FileNotFoundException` and `DirectoryNotFoundException`) and
+  `UnauthorizedAccessException` — thrown by the path overloads when the file cannot be read.
+- `DictionaryFormatException` — the single exception for every content problem, so a caller tells
+  "the file is wrong" apart from "the file cannot be read" with one `catch`. It is thrown when the
+  content is not syntactically valid YAML, the YAML root is not a mapping node, a key is non-scalar
+  or empty, a value is not a string or object, a field is invalid, an unknown key is present, a
+  definition or `use` is missing, or a duplicate key is found within the same file. The message
+  names the file by its full path and, for an entry problem, the term (for example
+  `Term 'API' in '/repo/terms.yaml' is invalid: 'definition' is required and must be a non-empty string.`).
+  `FilePath` holds the full path of the file. For a YAML syntax error the private `ReadRootMapping`
+  catches YamlDotNet's `YamlException` and wraps it: the message is the parser's message (with line
+  and column) and `InnerException` is the parser's exception, so no YamlDotNet type crosses the
+  public API.
 
-The caller (`DictionaryGenerator`) catches `IOException` and `InvalidOperationException`, reports
-them via `context.WriteError`, and returns without generating output.
+`DictionaryFormatException` is a public sealed class of the Dictionary namespace that derives from
+`FormatException`. Besides the three standard constructors it has
+`DictionaryFormatException(string? message, string? filePath, Exception? innerException = null)`,
+which the loader uses. Instances are immutable after construction.
+
+The caller (`DictionaryGenerator`) catches `IOException`, `UnauthorizedAccessException`, the
+path-validation exceptions and `DictionaryFormatException`, and returns each as a `GenerationError`
+of the job (`ReadFailed` or `InvalidDictionary`) without generating output.
 
 #### Dependencies
 
-- **YamlDotNet** — OTS package; `YamlStream`, `YamlMappingNode`, and `YamlScalarNode` APIs used to
-  parse the YAML input file.
+- **YamlDotNet** — OTS package; `YamlStream`, `YamlMappingNode`, `YamlScalarNode` and
+  `YamlException` are used to parse the YAML input file. They are used only inside this unit.
 - **DictionaryEntry**, **DeprecatedEntry** — Dictionary subsystem data models; output types
   constructed for each valid entry.
 
 #### Callers
 
-- **DictionaryGenerator.Generate** — calls `YamlDictionaryLoader.Load(filePath)` (or `LoadDeprecated`) once per
-  resolved input file of a job read by name (a command-line job, except the relative inputs a configuration `root` key
-  moves), and the content overloads once per judged input file (a configuration-table job, or a relative command-line
-  input moved by the configuration `root` key), with the bytes returned by the job's `FileReferenceResolver`;
-  accumulates the returned lists for conflict
-  detection.
+- **DictionaryGenerator.GenerateJob** — calls `YamlDictionaryLoader.Load(filePath)` (or `LoadDeprecated`) once per
+  resolved input file of a job that is read by name (a trusted path), and the content overloads once per judged input
+  file (every input of a configuration-table job, or a relative input that a configuration `root` key moves), with the
+  bytes returned by the job's `FileReferenceResolver`; accumulates the returned lists for conflict detection.
+- **Library callers** — any caller of the public API may load glossary files directly and combine the result with
+  `ConflictDetector` and `MarkdownFormatter`.

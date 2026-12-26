@@ -7,8 +7,10 @@
 `Context` is created once per tool invocation via the `Create` factory method. It parses the argument list using the
 inner `ArgumentParser` helper, resolves the root directory, builds the file-access policy of the run, loads the
 configuration file, builds the generation jobs, opens any requested log file, and exposes the parsed flags as read-only
-properties. It owns the two output channels — console and log file — through `WriteLine` and `WriteError`. It signals
-errors both at construction time (exceptions) and at runtime (via `_hasErrors` flag).
+properties. Everything it builds for generation (the policy, the configuration, the jobs) is built with the public API
+of the DictionaryMarkCore library; `Context` contains no dictionary logic of its own. It owns the two output channels
+— console and log file — through `WriteLine` and `WriteError`. It signals errors both at construction time
+(exceptions) and at runtime (via `_hasErrors` flag).
 
 #### Data Model
 
@@ -83,7 +85,9 @@ command line; options not given are `null`. Highest-precedence formatting layer.
 **Jobs**: `IReadOnlyList<TableJob>` — The generation jobs: one per configuration table, or one
 command-line job when `--input` was given, or none.
 
-**UsesConfigTables**: `bool` — `true` when `Jobs` come from the configuration file's `tables`.
+**UsesConfigTables**: `bool` — `true` when `Jobs` come from the configuration file's `tables`. The library's
+generator does not read it (it derives the same fact from `TableJob.Index`); it is kept for the tool's own checks and
+tests.
 
 **FileAccess**: `FileAccessPolicy` — The file-access policy that judges the inputs and outputs of
 configuration-table jobs and the relative command-line paths a configuration `root` key moves, built
@@ -99,10 +103,10 @@ from `--file-access` and `--allow-root`; default
 1. Delegate to the private `ArgumentParser` helper to parse `args`. Formatting options are
    recorded only when given, as the command-line `FormattingSettings` layer. A second `--config`
    or `--root` throws `ArgumentException`; so does an empty or whitespace `--root` value.
-2. If `--root` was given, resolve it with `PathResolver.ResolveExistingDirectory` against the
+2. If `--root` was given, resolve it with the library's public `PathResolver.ResolveExistingDirectory` against the
    working directory (description `--root option`).
-3. If `--config` was given, resolve it with `PathResolver.ResolvePath` against the working
-   directory (never the root).
+3. If `--config` was given, resolve it with the library's public `PathResolver.ResolvePath` against the working
+   directory (never the root; description `config file path`).
 4. Build the file-access policy with `ReadFileAccess` (see below), with the configuration file as
    the only input whose folder joins the default roots. A mistake is reported here, before the
    configuration file or any input is read.
@@ -119,19 +123,21 @@ from `--file-access` and `--allow-root`; default
 6. Select the effective root: `--root`, else the configuration file's `RootDirectory`; and its text
    before normalization: `--root`, else the configuration file's `RootText`.
 7. Build the jobs (private `BuildJobs`). When the configuration file has tables, `--input` or
-   `--output` throws `ArgumentException` naming the file; otherwise each table becomes
-   `TableJob.Create(index, inputs, output, base, [command line, job, config defaults], baseText)`,
-   where `baseText` is the root's text (or the configuration file's directory) chosen the same way. A
-   column-width error from `TableJob.Create` is re-thrown with the `Config file '{path}': `
-   prefix. Without tables, when `--input` was given, one command-line job
-   `TableJob.Create(null, inputs, output, base, [command line, config defaults], baseText, rootFromConfig)`
-   is created, where `baseText` is the root's text (or the working directory) and `rootFromConfig`
-   is `true` when no `--root` was given and the configuration file has a `root` key; the job's
-   relative paths are then judged by the file-access policy (see *TableJob Design*), whereas with
-   `--root`, without a `root` key or without a configuration file the job stays trusted.
+   `--output` throws `ArgumentException` naming the file; otherwise the library's
+   `TableJob.FromConfigFile(config, commandLine, commandLineRoot)` makes one job per table, with the
+   command-line layer as the highest formatting layer and `--root` (when given) replacing the
+   configuration file's `root` key and folder as the base directory; the library adds the
+   `Config file '{path}': ` prefix to a column-width error. Without tables, when `--input` was given,
+   one command-line job
+   `TableJob.Create(null, inputs, output, base, layers, baseText, rootFromConfig, configDirectory)`
+   is created, where `layers` is `[command line, config defaults]`, `baseText` is the root's text (or the working
+   directory), `rootFromConfig`
+   is `true` when no `--root` was given and the configuration file has a `root` key, and
+   `configDirectory` is the configuration file's folder (the trusted origin of the file-access checks);
+   the job's relative paths are then judged by the file-access policy (see *TableJob Design*), whereas
+   with `--root`, without a `root` key or without a configuration file the job stays trusted.
    The base directory comes from the private `SelectBaseDirectory(root, originDefault)`, which
-   returns the root when set and otherwise the origin default (the configuration file's
-   directory for table jobs, the working directory for the command-line job).
+   returns the root when set and otherwise the working directory.
 8. Open the log file if `--log` was supplied. `OpenLogFile` first calls `PathHelpers.CreateParentDirectory`, so a
    log file in a folder that does not exist yet can be written.
 
@@ -238,21 +244,25 @@ case rule), without duplicates. An input whose path cannot be read is skipped.
 
 #### Dependencies
 
-- **OutputFormat** — Dictionary subsystem enum; type of the parsed `--format` flag value.
-- **SortOrder** — Dictionary subsystem enum; type of the parsed `--sort` flag value.
-- **InputKind** — Dictionary subsystem enum; type of the parsed `--kind` flag value.
-- **ConfigFile** — Cli unit; loads the configuration file given by `--config`.
-- **TableJob** and **FormattingSettings** — Cli unit and supporting type; the generation jobs and
-  the formatting precedence layers.
-- **PathResolver** — Utilities unit; resolves `--config` and `--root`.
-- **FileAccessPolicy** — Files unit; the policy built from `--file-access` and `--allow-root`.
+All of the following DictionaryMarkCore members are public API; the tool has no access to the library's internals.
+
+- **OutputFormat**, **SortOrder**, **InputKind** — DictionaryMarkCore Dictionary subsystem enums; types of the parsed
+  `--format`, `--sort` and `--kind` flag values.
+- **ConfigFile** — DictionaryMarkCore Configuration unit; loads the configuration file given by `--config`.
+- **TableJob** and **FormattingSettings** — DictionaryMarkCore Configuration unit and supporting type; the generation
+  jobs (`FromConfigFile`, `Create`) and the formatting precedence layers.
+- **PathResolver** — DictionaryMarkCore Paths unit; the public `ResolvePath` and `ResolveExistingDirectory` resolve
+  `--config` and `--root`.
+- **FileAccessPolicy** — DictionaryMarkCore Files unit; the policy built from `--file-access` and `--allow-root` with
+  the public factories.
 - **PathHelpers** — Utilities unit; `CreateParentDirectory` creates the folder of the log file.
 
 #### Callers
 
 - **Program.Main** — creates `Context` via `Context.Create(args)` once per invocation and passes
   it to `Program.Run`.
+- **Program.Run** and **Validation.Run** — receive `Context` as a parameter and call its methods throughout
+  execution; `Program` passes `Jobs` and `FileAccess` to the library's `DictionaryGenerator.Generate` and prints the
+  result through `WriteLine` and `WriteError`.
 - **Validation** — creates additional short-lived `Context` instances (with `--silent`) during
   each self-test.
-- **DictionaryGenerator.Generate** and **Validation.Run** — receive `Context` as a parameter and
-  call its methods throughout execution.

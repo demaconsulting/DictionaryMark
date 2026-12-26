@@ -1,8 +1,9 @@
 ## FileSystemGlobbing
 
 Microsoft.Extensions.FileSystemGlobbing is a .NET library that provides glob-pattern file
-discovery. DictionaryMark uses it exclusively in `GlobMatcher` to resolve user-supplied input
-patterns to concrete file paths.
+discovery. It is used only inside the DictionaryMarkCore library, exclusively in the internal
+`GlobMatcher` unit, to resolve user-supplied input patterns to concrete file paths. The
+DictionaryMark tool has no direct reference to it and receives it transitively through the library.
 
 ### Purpose
 
@@ -12,7 +13,7 @@ and absolute glob patterns against the file system. It handles standard glob syn
 
 ### Features Used
 
-DictionaryMark uses the following APIs from the `Microsoft.Extensions.FileSystemGlobbing` and
+DictionaryMarkCore uses the following APIs from the `Microsoft.Extensions.FileSystemGlobbing` and
 `Microsoft.Extensions.FileSystemGlobbing.Abstractions` namespaces:
 
 - **`Matcher`** — configured with one or more include patterns and executed against a base directory
@@ -30,7 +31,8 @@ implementations, and file attribute filtering.
 ### Integration Pattern
 
 `GlobMatcher.Resolve`, used for all generation inputs, first roots every relative pattern at a
-base directory — the working directory, the configuration file's directory, or a root directory —
+base directory — the job's base directory: a folder the caller chose, the configuration file's
+directory, or a root directory —
 so the pattern reaches the matcher as an absolute pattern (see below). This supports `..` segments
 anywhere before the first wildcard: `Matcher` itself accepts `..` only at the beginning of a
 pattern and enumerates each parent directory for a leading `..`, which rooting avoids. A `..`
@@ -68,3 +70,5 @@ returns an empty list to its caller.
   systems two paths that differ only in case are treated as the same key and merged into a
   single entry.
 - Only `AddInclude` is used; exclude patterns are not supported in the current design.
+- The package reference is declared only in the DictionaryMarkCore project, and no
+  FileSystemGlobbing type appears in the library's public API.

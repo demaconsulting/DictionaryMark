@@ -7,8 +7,14 @@
 `PathHelpers.SafePathCombine` combines a base path with a relative path and verifies that the
 resolved result remains within the base directory, preventing path-traversal attacks; it performs
 no file-system I/O, only string-level path normalization. `PathHelpers.CreateParentDirectory`
-creates the missing folder of an output file before the file is written. `PathHelpers` is a static
-class.
+creates the missing folder of an output file before the file is written. `PathHelpers` is an
+internal static class of the tool.
+
+`PathHelpers` is a different kind of path service from the public `PathResolver` of the
+DictionaryMarkCore library (see *PathResolver Design*): `PathResolver` resolves paths that users
+wrote, expanding `${VAR}` and deliberately allowing `..`, while `SafePathCombine` is a security
+boundary that rejects any path leaving its base folder. The tool keeps `PathHelpers` because only
+its own files (temporary folders, the log file and the results file) need it.
 
 #### Data Model
 
@@ -43,9 +49,10 @@ thrown. (5) Return the combined path when the check passes.
 Steps: (1) reject a null, empty, or blank path via `ArgumentException.ThrowIfNullOrWhiteSpace`;
 (2) resolve the path with `Path.GetFullPath` and take its folder with `Path.GetDirectoryName`,
 returning when there is none (a root path); (3) call `Directory.CreateDirectory`, which creates
-every missing folder and leaves an existing folder unchanged. Every output path the tool writes
-(Markdown output, log file, results file) passes through this method, so a missing output folder
-is handled in one place.
+every missing folder and leaves an existing folder unchanged. The log file and the results file
+pass through this method; the folder of a Markdown output file is created by the library's
+`DictionaryGenerator` in the same way (`Directory.CreateDirectory` on the folder of the normalized
+output path).
 
 #### Error Handling
 
@@ -78,5 +85,3 @@ and `System.IO.Directory` from the .NET base class library.
   caller-supplied relative path.
 - **Context** — calls `PathHelpers.CreateParentDirectory` before opening the log file.
 - **Validation** — calls `PathHelpers.CreateParentDirectory` before writing the results file.
-- **DictionaryGenerator** — calls `PathHelpers.CreateParentDirectory` before writing each output
-  file.

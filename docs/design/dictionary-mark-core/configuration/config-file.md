@@ -1,14 +1,17 @@
 ### ConfigFile
 
-![Cli Subsystem Structure](CliView.svg)
+![Configuration Subsystem Structure](ConfigurationView.svg)
 
 #### Purpose
 
-`ConfigFile` loads and validates the YAML configuration file named by `--config`. It is the only
-code that knows the configuration file schema. It turns the file into three parts: the top-level
+`ConfigFile` is a public sealed class of the library that loads and validates a DictionaryMark YAML
+configuration file (for the DictionaryMark tool, the file named by `--config`). It is the only code
+that knows the configuration file schema. It turns the file into three parts: the top-level
 formatting defaults, the optional root directory, and the optional table jobs. It keeps the
 input and output strings of each job exactly as written, because they are resolved when the job
-runs, so that a bad path in one job does not stop the others. Instances are immutable.
+runs, so that a bad path in one job does not stop the others. `TableJob.FromConfigFile` turns the
+tables into runnable jobs. Instances are immutable and therefore thread-safe; `Load` is the only
+way to get one.
 
 The schema is:
 
@@ -38,7 +41,8 @@ is rejected at the top level and in a job. `root` inside a job is rejected with 
 **FilePath**: `string` — Full path of the configuration file.
 
 **BaseDirectory**: `string` — Directory that contains the configuration file. Default base
-directory for the paths of table jobs.
+directory for the paths of table jobs, and the trusted folder that the file-access checks of its
+jobs start from (`TableJob.ConfigDirectory`).
 
 **RootDirectory**: `string?` — Full path of the top-level `root` key, resolved as text only; `null`
 when the key is absent. The folder is never probed, so it may not exist.
@@ -53,9 +57,14 @@ job paths built on this text.
 **Tables**: `IReadOnlyList<ConfigTable>` — Table jobs in file order; empty when there is no
 `tables` key.
 
-**ConfigTable** (nested record): `Index` (`int`, 1-based position in `tables`), `Inputs`
-(`IReadOnlyList<string>`, at least one, as written), `Output` (`string`, as written), `Settings`
-(`FormattingSettings`, the job's formatting keys).
+**ConfigTable**: a public sealed record of the Configuration namespace, in its own source file
+(`ConfigTable.cs`), documented here because only `ConfigFile` creates it:
+`ConfigTable(int Index, IReadOnlyList<string> Inputs, string Output, FormattingSettings Settings)`.
+`Index` is the 1-based position in `tables`; `Inputs` has at least one non-empty entry, kept as
+written (not expanded, not rooted, not checked for existence); `Output` is non-empty and kept as
+written; `Settings` holds the table's formatting keys, with the members that were not given set to
+`null`. The inputs and output may contain `${NAME}` references unless the file was loaded with
+environment variables disallowed. Instances are immutable.
 
 #### Key Methods
 
@@ -63,7 +72,8 @@ job paths built on this text.
 
 - *Parameters*: `string path` — path of the configuration file (normally already a full path);
   `bool allowEnvironmentVariables` — optional, default `true`; `false` refuses `${VAR}` references in the root,
-  input and output paths. The only production caller, `Context.Create`, always passes it explicitly.
+  input and output paths. Pass `false` whenever the file may come from someone the caller does not fully
+  trust (typically whenever a restrictive `FileAccessPolicy` is used).
 - *Returns*: `ConfigFile` — the validated configuration.
 - *Preconditions*: `path` is not null.
 - *Postconditions*: Every key has been validated; `RootDirectory`, when set, is a normalized full
@@ -87,8 +97,8 @@ Algorithm:
    runs before step 6 because resolving the root would otherwise throw
    `Environment variable 'X' ... is not defined`, which would let the file learn whether a variable is set. The
    file's content is untrusted, so expanding a reference in it would let it read the process environment (for
-   example a secret) and leak it through a created file name or a message. The caller decides: `Context.Create`
-   passes `false` whenever a file-access mode other than `any` is in effect. The check is a rule of the path text,
+   example a secret) and leak it through a created file name or a message. The caller decides (the DictionaryMark
+   tool passes `false` whenever its file-access policy is not `AllowAll`). The check is a rule of the path text,
    like an unknown key, so the whole file is refused rather than only one job; this also fails closed, because a
    hostile file runs none of its jobs.
 6. When `root` was given, resolve it with
@@ -99,12 +109,13 @@ Algorithm:
    The key is untrusted content whose only role is the base that relative job paths are combined
    with, so it is never probed: a folder that does not exist, or a network share, is left to the
    file-access resolver, which judges each job's inputs and outputs when the job runs (denied or not
-   found). The root is validated even when `--root` will override it, so a file's validity does not
-   depend on the command line.
+   found). The root is validated even when the caller will replace it with a trusted folder (the
+   `rootDirectory` argument of `TableJob.FromConfigFile`), so a file's validity does not depend on
+   the caller.
 
-Value parsing uses the same rules as the command line: choices are case-insensitive; `depth` and
-the `column-widths` items are parsed with `NumberStyles.None` and the invariant culture, which
-rejects signs, decimal points and blanks.
+Value parsing uses the same rules as the DictionaryMark tool's command line: choices are
+case-insensitive; `depth` and the `column-widths` items are parsed with `NumberStyles.None` and the
+invariant culture, which rejects signs, decimal points and blanks.
 
 #### Error Handling
 
@@ -129,26 +140,39 @@ the key. Examples:
   `Config file '...': Invalid root key '{root}': {reason}`. A root that does not exist is not an
   error of the file.
 - A `${VAR}` reference in a path key while environment references are not allowed:
-  `key 'root' must not contain environment variable references such as '${NAME}' while a restrictive file-access
-  mode is in effect (--file-access roots or no-symlinks, or --allow-root); write the path literally or run with
-  --file-access any`, and the same text after `table job {n}: ` for `key 'input'` and `key 'output'`. The message
-  never contains a variable name or value and does not echo the offending text, so it is identical whether the
-  variable is defined or not.
+  `key 'root' must not contain environment variable references such as '${NAME}' while environment-variable
+  expansion is disabled for this configuration file; write the path literally`, and the same text after
+  `table job {n}: ` for `key 'input'` and `key 'output'`. The message names no option of any caller, because the
+  caller decides why expansion is disabled. It never contains a variable name or value and does not echo the
+  offending text, so it is identical whether the variable is defined or not.
 - A configuration file path that `Path.GetFullPath` rejects is reported as
   `Config file '{path}': invalid path: {reason}`, and a path-validation exception while reading
   the file is reported as `cannot be read: {reason}`.
+- `ArgumentNullException` — `path` is null (a programming error, not wrapped).
 
-File-system and YAML parser exceptions are wrapped, so callers only handle
-`InvalidOperationException`. `Program.Main` reports it as `Error: {message}` with exit code 1.
+File-system and YAML parser exceptions are wrapped, so callers handle only `InvalidOperationException` for every
+problem of the file; the parser's `YamlException` is kept as the inner exception and never escapes the library. A
+YAML syntax error of a configuration file stays an `InvalidOperationException` (unlike a dictionary file, whose
+problems are `DictionaryFormatException`), because the whole configuration is refused before any job runs. The
+DictionaryMark tool reports it as `Error: {message}` with exit code 1.
 
 #### Dependencies
 
-- **FormattingSettings** — supporting Cli type; the defaults and job layers.
-- **PathResolver** — Utilities unit; resolves the `root` key and detects `${VAR}` references.
+- **FormattingSettings** — Configuration supporting type; the defaults and job layers.
+- **ConfigTable** — Configuration supporting type; one table as written.
+- **PathResolver** — Paths unit; `ResolveDirectory` resolves the `root` key, `ContainsEnvironmentReference`
+  detects `${VAR}` references, and the internal `Combine` and `IsInvalidPathException` give the unnormalized root
+  text and classify path-validation exceptions.
+- **OutputFormat**, **SortOrder**, **InputKind** — Dictionary subsystem enums; the values of the formatting keys.
 - **YamlDotNet** — OTS library; `YamlStream`, `YamlMappingNode`, `YamlSequenceNode`,
   `YamlScalarNode` and `YamlException`.
 
 #### Callers
 
-- **Context.Create** — loads the file named by `--config`, with `${VAR}` references refused in its paths under a
-  restrictive file-access mode.
+- **TableJob.FromConfigFile** — reads `FilePath`, `BaseDirectory`, `RootDirectory`, `RootText`, `Defaults` and
+  `Tables` to build one job per table.
+- **Library callers** — load a configuration file with `ConfigFile.Load`, choosing whether `${VAR}` references are
+  allowed.
+- **Context.Create** (DictionaryMark tool) — loads the file named by `--config` with
+  `allowEnvironmentVariables: ReferenceEquals(fileAccess, FileAccessPolicy.AllowAll)`, so `${VAR}` references are
+  refused under every restrictive file-access mode.

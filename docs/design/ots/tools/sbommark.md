@@ -34,8 +34,13 @@ nuspec names only "Polyfill" as its author, and records the source repository an
 source-only package. The
 tool is multi-targeted, so the
 package ships one runtime folder per target framework, and every shipped binary is recorded under the component
-that brought it. The project
-references no sibling projects, so it needs neither bundled assets nor a list of published projects.
+that brought it. The
+tool project references the DictionaryMarkCore library project, which is not published as a package of its own
+yet, so the tool package bundles the library assembly; `sbommark verify` confirms that every file of the package,
+including that assembly, is listed in the SBOM, and no list of published projects is needed. The library project
+carries the same SbomMark configuration (`SbomMarkConformance` `ntia-2021`, the same `WarningsNotAsErrors`, and its
+own license conclusions for YamlDotNet and Microsoft.Extensions.FileSystemGlobbing), so the library package that
+`dotnet pack` builds is ready to be checked the same way once it is published.
 
 The `sbommark` command is also consumed as a dotnet tool restored from the tool manifest. The CI build job
 runs `dotnet sbommark --validate --results artifacts/sbommark-self-validation-{os}.trx` before the build.

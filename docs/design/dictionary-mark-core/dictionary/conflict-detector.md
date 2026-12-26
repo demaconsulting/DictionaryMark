@@ -10,7 +10,8 @@ order. It compares the first entry of each group with the others: any difference
 (ordinal), `pos` (set), `variants` (case-insensitive set) or `visible` is a conflict. Identical
 duplicates collapse. Deprecated entries are grouped the same way and compared on `use` and `where`.
 Approved-versus-deprecated conflicts are not checked here (Ste100Mark enforces them). There is no
-override precedence. `ConflictDetector` is a static class.
+override precedence. `ConflictDetector` is a public static class of the library; it is pure and
+thread-safe.
 
 #### Data Model
 
@@ -36,8 +37,9 @@ Thread-safe — all state is method-local.
 - `ArgumentNullException` — thrown when `entries` is null; the caller must supply a non-null
   enumerable.
 - Conflicts are not thrown as exceptions; they are returned as strings in the result list. The
-  caller (`DictionaryGenerator`) iterates the list, calls `context.WriteError` for each message, and
-  returns early without generating output.
+  caller (`DictionaryGenerator`) turns each message into a `GenerationError` of kind `Conflict`
+  (with the full path of a judged file replaced by the path as written) and returns early without
+  generating output.
 
 #### Dependencies
 
@@ -46,6 +48,7 @@ Thread-safe — all state is method-local.
 
 #### Callers
 
-- **DictionaryGenerator.Generate** — calls `ConflictDetector.Detect(approved, deprecated)` after all
-  YAML files have been loaded; iterates the returned list and calls `context.WriteError` for each
-  message, then returns early without generating output.
+- **DictionaryGenerator.GenerateJob** — calls `ConflictDetector.Detect(approved, deprecated)` after all
+  YAML files of the job have been loaded; reports every returned message as a `Conflict` error of the
+  job, then returns early without generating output.
+- **Library callers** — any caller of the public API may check entries it loaded itself.

@@ -39,14 +39,16 @@ re-throws it.
 - *Parameters*: `Exception ex` — the exception; not null.
 - *Returns*: `bool` — true for `ArgumentException`, `InvalidOperationException`, `IOException`
   (and its subclasses, such as `FileNotFoundException`), `UnauthorizedAccessException`,
-  `FormatException`, `InvalidDataException`, and YamlDotNet's `YamlException`; false otherwise.
+  `FormatException` and `InvalidDataException`; false otherwise.
 - *Preconditions*: None.
 - *Postconditions*: None; the method has no side effects.
 
 The listed failures are caused by what the user supplied (arguments, files, or YAML data), so
-they are reported as a plain error rather than as a defect. DictionaryMark parses YAML with
-YamlDotNet and has no network code, so `YamlException` is its only parser exception and no
-HTTP exception applies.
+they are reported as a plain error rather than as a defect. No YAML parser exception reaches the
+tool: the tool does not use YamlDotNet at all, and the DictionaryMarkCore library reports a
+malformed configuration file as an `InvalidOperationException` and a malformed dictionary file as a
+generation error (`InvalidDictionary`) of its job. The tool has no network code, so no HTTP
+exception applies.
 
 **Run**: Internal execution entry point. Performs priority-ordered dispatch based on context flags.
 
@@ -82,20 +84,36 @@ the detail (for example the file-access modes) is in the help topics.
 - *Postconditions*: Usage text written to context output.
 
 **RunToolLogic** *(private)*: If `context.Jobs` is non-empty (from `--input` patterns or
-configuration-file tables), calls `DictionaryGenerator.Generate(context)` directly (static method;
-no instance is created). Otherwise writes a hint directing the user to `--input` and `--help`.
+configuration-file tables), calls the library's `DictionaryGenerator.Generate(context.Jobs,
+context.FileAccess)` (static method; no instance is created) and passes the returned
+`GenerationResult` to `ReportGeneration`. Otherwise writes a hint directing the user to `--input`
+and `--help`.
 
-- *Parameters*: `Context context` — provides the jobs and output channels.
+- *Parameters*: `Context context` — provides the jobs, the file-access policy and the output channels.
 - *Returns*: `void`.
 - *Preconditions*: None.
-- *Postconditions*: Dictionary generation attempted or hint written to output.
+- *Postconditions*: Dictionary generation ran and its result was reported, or the hint was written to output.
+
+**ReportGeneration** *(private)*: Writes the outcome of a generation run. The library returns errors
+as data and never writes to the console, so the tool decides how a run is shown.
+
+- *Parameters*: `Context context` — output channels; `GenerationResult result` — the outcome.
+- *Returns*: `void`.
+- *Preconditions*: Arguments are non-null.
+- *Postconditions*: For each job in `result.Jobs`, in job order, every error was written with
+  `context.WriteError(error.ToString())` (`Error: {message}`, or `Error: {label}: {message}` for a
+  configuration job), and, for a successful job without an output file, its Markdown was written with
+  `context.WriteLine`; then every run-level error in `result.Errors` (no jobs, or the
+  `{failed} of {total} table jobs failed.` summary) was written with `context.WriteError`. Any error
+  sets the exit code to 1. The order and text are byte-identical to the output of the tool before the
+  dictionary logic moved into the library.
 
 ### Error Handling
 
 Two layers:
 
 1. Expected errors — exceptions for which `IsExpectedError` returns true (argument, operation,
-   file-system, bad-data, and YAML parser exceptions), caught in `Main`, written to stderr as
+   file-system and bad-data exceptions), caught in `Main`, written to stderr as
    `"Error: {message}"`, mapped to exit code 1 (no stack trace).
 2. Unexpected errors — Any other exception written to stderr then re-thrown so the .NET runtime
    can record it.
@@ -103,8 +121,9 @@ Two layers:
 When the first argument is `help`, `HelpCommand` answers and its exit code is returned without
 creating a `Context`.
 
-`Run` itself does not throw; subsystem errors (`Validation`, `DictionaryGenerator`) are handled
-internally via `context.WriteError`.
+`Run` itself does not throw for expected failures; self-validation errors are reported by
+`Validation` via `context.WriteError`, and generation errors come back from the library as data in the
+`GenerationResult`, which `ReportGeneration` writes via `context.WriteError`.
 
 ### Dependencies
 
@@ -112,9 +131,9 @@ internally via `context.WriteError`.
   supplies the footer that ends the usage text.
 - **Context** — CLI subsystem; provides parsed flags, output channels, and exit code state.
 - **Validation** — SelfTest subsystem; invoked when `--validate` is specified.
-- **DictionaryGenerator** — Dictionary subsystem; invoked when `--input` patterns or
-  configuration-file tables are specified.
-- **YamlDotNet** — runtime OTS; `YamlException` is classed as an expected error.
+- **DictionaryGenerator**, **GenerationResult**, **JobResult** and **GenerationError** —
+  DictionaryMarkCore Dictionary subsystem (public API); `Generate` runs the jobs when `--input`
+  patterns or configuration-file tables are specified, and the result types are reported.
 
 ### Callers
 
