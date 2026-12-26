@@ -10,13 +10,14 @@ sections:
             requirements:
               - id: DictionaryMark-PathHelpers-SafePathCombine
                 title: >-
-                  The PathHelpers class shall safely combine paths, ensuring the result remains
-                  within the base directory.
+                  The PathHelpers class shall combine a base directory with a path whose result stays within the base
+                  directory, accepting an absolute path that lies inside it.
                 justification: |
                   Combining user-supplied path components without validation creates path-traversal
-                  vulnerabilities. SafePathCombine resolves both paths to absolute form and rejects
-                  any combined path that escapes the base directory.
+                  vulnerabilities. Only the place the combined path resolves to matters: a path that stays inside
+                  the base directory, written relative or absolute, is safe to use.
                 tests:
+                  - PathHelpers_SafePathCombine_AbsolutePathInsideBase_ReturnsIt
                   - PathHelpers_SafePathCombine_ValidPaths_CombinesCorrectly
                   - PathHelpers_SafePathCombine_CurrentDirectoryReference_CombinesCorrectly
                   - PathHelpers_SafePathCombine_NestedPaths_CombinesCorrectly
@@ -34,12 +35,11 @@ sections:
 
               - id: DictionaryMark-PathHelpers-TraversalValidation
                 title: >-
-                  The PathHelpers class shall reject path-traversal attempts and rooted paths
-                  supplied as the relative path argument with ArgumentException.
+                  The PathHelpers class shall reject with ArgumentException a path argument that resolves outside the
+                  base directory, whether through double-dot segments or as an absolute path elsewhere.
                 justification: |
-                  Path-traversal attempts (double-dot segments, rooted paths supplied as the
-                  relative path argument) must be rejected with clear exceptions so callers can
-                  identify and correct invalid usage that could escape the intended base directory.
+                  Path-traversal attempts must be rejected with clear exceptions so callers can identify and correct
+                  invalid usage that could escape the intended base directory.
                 tests:
                   - PathHelpers_SafePathCombine_PathTraversalWithDoubleDots_ThrowsArgumentException
                   - PathHelpers_SafePathCombine_DoubleDotsInMiddle_ThrowsArgumentException

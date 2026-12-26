@@ -36,6 +36,14 @@ empty definitions are errors naming the term and file. `pos` is one string or a 
 any other value is an error whose message says it must be `a string or a list of strings`; `visible` is a boolean or the
 strings `true`/`false`. Unknown keys are errors.
 
+Every text value (a plain definition, an object's `definition`, each variant, and a deprecated entry's `use` and
+`where`) accepts any YAML scalar and keeps its text exactly as written, without resolving its YAML type: an unquoted
+number or boolean is read as text, so `Answer: 42` gives the definition `42`, `variants: [3.14, false]` the variants
+`3.14` and `false`, and `use: 2024` the replacement `2024`. Only `visible` is interpreted as a boolean. This was kept by
+owner decision for backward compatibility with existing glossaries, as for configuration files (see
+*ConfigFile Design*); a review finding that asked for string-only scalars was rejected for that reason. Quoting is
+needed only where YAML syntax requires it.
+
 **LoadDeprecated**: Same structure for deprecated terms: each value must be an object with a
 required non-empty `use` and an optional `where`; no definition. Returns
 `IReadOnlyList<DeprecatedEntry>`.
@@ -56,17 +64,16 @@ four share the private `ReadRootMapping(content, source)` and the entry parsers.
 - `IOException` (including `FileNotFoundException` and `DirectoryNotFoundException`) and
   `UnauthorizedAccessException` (including FileScope's `PathAccessException`) — thrown by the path overloads when the
   file cannot be read.
-- `DictionaryFormatException` — the single exception for every content problem, so a caller tells
-  "the file is wrong" apart from "the file cannot be read" with one `catch`. It is thrown when the
-  content is not syntactically valid YAML, the YAML root is not a mapping node, a key is non-scalar
-  or empty, a value is not a string or object, a field is invalid, an unknown key is present, a
-  definition or `use` is missing, or a duplicate key is found within the same file. The message
-  names the file by its full path and, for an entry problem, the term (for example
+- `DictionaryFormatException` — the single exception for every content problem, so a caller tells "the file is wrong"
+  apart from "the file cannot be read" with one `catch`. It is thrown when the content is not syntactically valid YAML,
+  the YAML root is not a mapping node, a key is non-scalar or empty, a value is neither a scalar nor an object (an
+  unquoted number or boolean is a scalar and is accepted), a field is invalid, an unknown key is present, a definition
+  or `use` is missing, or a duplicate key is found within the same file. The message names the file by its full path
+  and, for an entry problem, the term (for example
   `Term 'API' in '/repo/terms.yaml' is invalid: 'definition' is required and must be a non-empty string.`).
-  `FilePath` holds the full path of the file. For a YAML syntax error the private `ReadRootMapping`
-  catches YamlDotNet's `YamlException` and wraps it: the message is the parser's message (with line
-  and column) and `InnerException` is the parser's exception, so no YamlDotNet type crosses the
-  public API.
+  `FilePath` holds the full path of the file. For a YAML syntax error the private `ReadRootMapping` catches YamlDotNet's
+  `YamlException` and wraps it: the message is the parser's message (with line and column) and `InnerException` is the
+  parser's exception, so no YamlDotNet type crosses the public API.
 
 `DictionaryFormatException` is a public sealed class of the Dictionary namespace that derives from
 `FormatException`. Besides the three standard constructors it has

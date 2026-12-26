@@ -54,10 +54,33 @@ sort does not reorder entries. This scenario is tested by
 `MarkdownFormatter_Format_FileOrder_PreservesOrder`.
 
 **MarkdownFormatter_Format_TableWithPipeInValue_EscapesPipe**: Verifies that pipe characters (`|`) in
-term and definition values are replaced with `\|` in table output, confirming that `EscapePipe` prevents
+term and definition values are replaced with `\|` in table output, confirming that the cell escaping prevents
 malformed Markdown table cells. This scenario is tested by
 `MarkdownFormatter_Format_TableWithPipeInValue_EscapesPipe`.
 
+**MarkdownFormatter_Format_BackslashBeforePipeInTable_PipeStaysEscaped**: Verifies that a run of n backslashes
+directly before a pipe in a table cell becomes 2n backslashes followed by `\|` (`a\|b` is written `a\\\|b` and
+`c\\|d` is written `c\\\\\|d`), that a plain pipe becomes `\|`, and that a backslash elsewhere (`g\h`) is kept as
+written, so the pipe stays escaped and cannot split the cell. This scenario is tested by
+`MarkdownFormatter_Format_BackslashBeforePipeInTable_PipeStaysEscaped`.
+
+**MarkdownFormatter_Format_MultilineValuesInBullets_StayOnOneLine**: Verifies that an approved term with a CR LF and a
+definition with LF, CR, U+2028 and indentation after a break are written as one bullet line, each break with the white
+space around it replaced by one space. This scenario is tested by
+`MarkdownFormatter_Format_MultilineValuesInBullets_StayOnOneLine`.
+
+**MarkdownFormatter_Format_MultilineValuesInTable_StayOnOneRow**: Verifies that a definition written as a YAML literal
+block (`Application\nProgramming\nInterface\n`) is written as one table row, `| API | Application Programming
+Interface |`, with no stray space from the final line break and no extra rows. This scenario is tested by
+`MarkdownFormatter_Format_MultilineValuesInTable_StayOnOneRow`.
+
+**MarkdownFormatter_FormatDeprecated_MultilineValuesInBullets_StayOnOneLine**: Verifies that line breaks in a
+deprecated term, use and where become one space, giving one bullet line. This scenario is tested by
+`MarkdownFormatter_FormatDeprecated_MultilineValuesInBullets_StayOnOneLine`.
+
+**MarkdownFormatter_FormatDeprecated_MultilineValuesInTable_StayOnOneRow**: Verifies that line breaks in a deprecated
+term, use and where (LF, U+0085 and U+2029) become one space, giving one table row below the header and separator.
+This scenario is tested by `MarkdownFormatter_FormatDeprecated_MultilineValuesInTable_StayOnOneRow`.
 **MarkdownFormatter_Format_DuplicateEntries_DeduplicatesKeepingFirst**: Verifies that when two entries
 share the same term (case-insensitive) but have different definitions, only the first definition appears
 in the output and the second is discarded, confirming that deduplication keeps the first occurrence.

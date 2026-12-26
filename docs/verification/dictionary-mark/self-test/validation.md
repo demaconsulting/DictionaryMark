@@ -35,8 +35,8 @@ valid context must be supplied. This scenario is tested by
 `Validation_Run_NullContext_ThrowsArgumentNullException`.
 
 **Validation_Run_WithSilentContext_PrintsSummary**: Verifies that after `Validation.Run`
-completes, the log file contains "Total Tests:", "Passed:", and "Failed:", confirming that the
-summary block is always written. This scenario is tested by
+completes, the log file reports `Total Tests: 11`, `Passed: 11` and `Failed: 0` as numbers, and that the
+total equals the passed count plus the failed count. This scenario is tested by
 `Validation_Run_WithSilentContext_PrintsSummary`.
 
 **Validation_Run_WithSilentContext_ExitCodeIsZero**: Verifies that `Validation.Run` completes
@@ -72,13 +72,14 @@ detection self-test passes by checking that the log file contains
 "DictionaryMark_ConflictDetection - Passed". This scenario is tested by
 `Validation_Run_WithSilentContext_ConflictDetectionTestPasses`.
 
-**Validation_Run_WithTrxResultsFile_WritesTrxFile**: Verifies that when `--results` points to a
-`.trx` file, `Validation.Run` creates a valid TRX results file containing `"<TestRun"`. This
-scenario is tested by `Validation_Run_WithTrxResultsFile_WritesTrxFile`.
+**Validation_Run_WithTrxResultsFile_WritesTrxFile**: Verifies that when `--results` points to a `.trx` file,
+`Validation.Run` creates a file that parses as XML, whose root element is `TestRun` and which holds eleven
+`UnitTestResult` elements, one per self-test. This scenario is tested by
+`Validation_Run_WithTrxResultsFile_WritesTrxFile`.
 
-**Validation_Run_WithXmlResultsFile_WritesXmlFile**: Verifies that when `--results` points to
-a `.xml` file, `Validation.Run` creates a valid JUnit XML results file containing
-`"<testsuites"`. This scenario is tested by `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
+**Validation_Run_WithXmlResultsFile_WritesXmlFile**: Verifies that when `--results` points to a `.xml` file,
+`Validation.Run` creates a file that parses as XML, whose root element is `testsuites` and which holds eleven `testcase`
+elements, one per self-test. This scenario is tested by `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
 
 **Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile**: Verifies that when `--results`
 points to a file with an unsupported extension (e.g. `.json`), no results file is created, exit

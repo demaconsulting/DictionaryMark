@@ -8,13 +8,13 @@ sections:
         requirements:
           - id: DictionaryMark-Utilities-PathSafety
             title: >-
-              The Utilities subsystem shall combine a base folder with a relative path only when the result stays
-              inside the base folder, and shall reject a rooted path or a path that escapes the base folder with an
-              ArgumentException.
+              The Utilities subsystem shall combine a base folder with a path only when the result stays inside the
+              base folder, and shall reject with an ArgumentException a path that resolves outside it, whether it
+              climbs out with parent-directory segments or is an absolute path elsewhere.
             justification: |
-              Self-validation writes its scratch files only inside its own temporary folder. A path that is rooted or
-              climbs out with parent-directory segments would make it read or overwrite files elsewhere on the
-              machine, so such a path must be refused rather than combined.
+              Self-validation writes its scratch files only inside its own temporary folder. A path that leads
+              elsewhere would make it read or overwrite files elsewhere on the machine, so such a path must be
+              refused rather than combined.
             children:
               - DictionaryMark-PathHelpers-SafePathCombine
               - DictionaryMark-PathHelpers-NullValidation

@@ -50,10 +50,15 @@ relative path containing `/../../../` in the middle causes `SafePathCombine` to 
 `PathHelpers_SafePathCombine_DoubleDotsInMiddle_ThrowsArgumentException`.
 
 **PathHelpers_SafePathCombine_AbsolutePath_ThrowsArgumentException**: Verifies that supplying
-an absolute path as the `relativePath` argument causes `SafePathCombine` to throw
-`ArgumentException` with "Invalid path component" in the message, because an absolute path
-always escapes the base directory boundary. This scenario is tested by
+an absolute path that lies outside the base folder (`/etc/passwd` under `/home/user/project`, and on Windows
+`C:\Windows\System32\file.txt` under `C:\Users\project`) as the `relativePath` argument causes
+`SafePathCombine` to throw `ArgumentException` with "Invalid path component" in the message, because the
+path resolves outside the base directory. This scenario is tested by
 `PathHelpers_SafePathCombine_AbsolutePath_ThrowsArgumentException`.
+
+**PathHelpers_SafePathCombine_AbsolutePathInsideBase_ReturnsIt**: Verifies that an absolute path below the base
+folder is accepted and returned unchanged, because only a path that resolves outside the base is rejected.
+This scenario is tested by `PathHelpers_SafePathCombine_AbsolutePathInsideBase_ReturnsIt`.
 
 **PathHelpers_SafePathCombine_CurrentDirectoryReference_CombinesCorrectly**: Verifies that a
 relative path starting with `./` is accepted and the result equals `Path.Combine(basePath,

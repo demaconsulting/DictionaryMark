@@ -238,8 +238,22 @@ headers take their defaults. This scenario is tested by
 and `--where-header` are parsed. This scenario is tested by
 `Context_Create_DeprecatedOptions_AreParsed`.
 
-**Context_Create_InvalidKind_ThrowsArgumentException**: Verifies an unrecognized `--kind` value is
-rejected. This scenario is tested by `Context_Create_InvalidKind_ThrowsArgumentException`.
+**Context_Create_KindOption_SelectsInputKind**: Verifies that `--kind DEPRECATED` selects the deprecated kind and
+`--kind terms` the terms kind, so the value is accepted in any letter case. This scenario is tested by
+`Context_Create_KindOption_SelectsInputKind`.
+
+**Context_Create_UseAndWhereHeaderOptions_SetHeaders**: Verifies that `--use-header Prefer` and
+`--where-header "Seen in"` set the replacement and usage column headers. This scenario is tested by
+`Context_Create_UseAndWhereHeaderOptions_SetHeaders`.
+
+**Context_Create_TermHeaderOption_TrackedAsSpecified**: Verifies that `--term-header Avoid` is recorded as given with
+its value, and that a run without `--term-header` (here with `--kind deprecated`) records it as not given, so the
+default header can depend on the kind. This scenario is tested by
+`Context_Create_TermHeaderOption_TrackedAsSpecified`.
+
+**Context_Create_InvalidKind_ThrowsArgumentException**: Verifies an unrecognized `--kind` value is rejected with an
+`ArgumentException` whose message names the accepted values (`--kind requires 'terms' or 'deprecated'`). This
+scenario is tested by `Context_Create_InvalidKind_ThrowsArgumentException`.
 
 **Context_Create_ColumnWidthsFlag_SetsColumnWidths**: Verifies that `--column-widths 25,75` and
 `20 , 50 , 30` (with spaces) are parsed in order and recorded in the command-line layer. This
@@ -334,8 +348,10 @@ trusted even when the file has a `root` key. This scenario is tested by
 configuration file has no `root` key and when there is no configuration file. This scenario is tested by
 `Context_Create_ConfigWithoutRoot_CommandLineJobStaysTrusted`.
 
-**Context_Create_ConfigRoot_CommandLineJobKeepsRootTextBeforeNormalization**: Verifies that the command-line job gets
-the root's text with its `..` segments kept, while its base directory is normalized. This scenario is tested by
+**Context_Create_ConfigRoot_CommandLineJobKeepsRootTextBeforeNormalization**: Verifies that the command-line job that
+the configuration file's root key relocates is given the root key as written, with its `..` segments kept, while its
+resolved base directory is normalized; a root key such as `//host/share` therefore keeps the form that the
+file-access check refuses as a network path. This scenario is tested by
 `Context_Create_ConfigRoot_CommandLineJobKeepsRootTextBeforeNormalization`.
 
 **Context_Create_RestrictiveModeWithEnvironmentOutput_ThrowsWithoutLeak**,

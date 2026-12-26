@@ -82,6 +82,7 @@ sections:
           - DictionaryMark-Program-ActionPrecedence
           - DictionaryMark-SelfTest-Subsystem
           - DictionaryMark-Utilities-PathSafety
+          - DictionaryMark-Utilities-TempDirectory
         tests:
           - DictionaryMark_ValidateFlag_Provided_RunsValidation
 
@@ -236,7 +237,8 @@ sections:
           as the approved glossary.
         tags: [system]
         children:
-          - DictionaryMark-Context-KindOptions
+          - DictionaryMark-Context-KindSelector
+          - DictionaryMark-Context-DeprecatedHeaders
           - DictionaryMarkCore-System-LoadDeprecated
           - DictionaryMarkCore-System-GenerateDeprecated
           - DictionaryMarkCore-System-DetectConflicts
@@ -343,6 +345,7 @@ sections:
         children:
           - DictionaryMark-Cli-ArgumentParsing
           - DictionaryMarkCore-System-FormatMarkdown
+          - DictionaryMarkCore-System-FormatSectionHeading
         tests:
           - DictionaryMark_Generate_WithSectionHeading_OutputsHeading
 
@@ -384,6 +387,7 @@ sections:
         children:
           - DictionaryMark-Cli-ArgumentParsing
           - DictionaryMarkCore-System-FormatMarkdown
+          - DictionaryMarkCore-System-FormatAlphabetical
         tests:
           - DictionaryMark_Generate_WithSortAlpha_OutputsAlphabeticOrder
 
@@ -412,6 +416,7 @@ sections:
         children:
           - DictionaryMark-Cli-ArgumentParsing
           - DictionaryMarkCore-System-FormatMarkdown
+          - DictionaryMarkCore-System-FormatSectionHeading
           - DictionaryMark-Cli-HeadingDepth
         tests:
           - DictionaryMark_Generate_SectionWithDepth_OutputsHeading
@@ -511,6 +516,7 @@ sections:
           - DictionaryMarkCore-System-ColumnWidthsValidation
         tests:
           - DictionaryMark_Generate_ColumnWidthsInvalidValue_ReturnsError
+          - DictionaryMark_Generate_ColumnWidthsEmptyValue_ReturnsError
           - DictionaryMark_Generate_ColumnWidthsWrongCount_ReturnsError
           - DictionaryMark_Config_NonPositiveColumnWidths_ReturnsErrorNamingFileAndKey
 
@@ -571,6 +577,7 @@ sections:
           - DictionaryMarkCore-System-Jobs
           - DictionaryMarkCore-System-PathResolution
           - DictionaryMarkCore-System-ConfigFile
+          - DictionaryMarkCore-System-ConfigFolderBase
         tests:
           - DictionaryMark_Config_RelativePathsWithParentSegments_ResolvedFromConfigDirectory
 
@@ -646,23 +653,101 @@ sections:
           - DictionaryMark_Config_OneJobFails_OtherJobsWrittenAndExitNonZero
           - DictionaryMark_FileAccess_DeniedJob_OtherJobsRunAndExitCodeIsOne
 
-      - id: DictionaryMark-System-ConfigFile-Validation
+      - id: DictionaryMark-System-ConfigFile-Missing
         title: >-
-          The tool shall reject a configuration file that is missing, unreadable, not valid YAML, wrongly
-          structured, or contains an unknown, disallowed or invalid key, with an error naming the file and the key
-          or job.
+          The tool shall reject a configuration file that does not exist with an error naming the file and a non-zero
+          exit code.
         justification: |
-          Silently ignoring a misspelled or misplaced key would generate wrong output; a precise error lets the
-          user correct the file quickly.
+          A mistyped configuration path must be reported rather than silently running without the intended settings.
         tags: [system]
         children:
           - DictionaryMark-Cli-ConfigFileErrors
-          - DictionaryMarkCore-System-ConfigFile
           - DictionaryMarkCore-System-ConfigFileErrors
         tests:
           - DictionaryMark_Config_InvalidFile_ReturnsErrorNamingFile
+
+      - id: DictionaryMark-System-ConfigFile-Unreadable
+        title: >-
+          The tool shall reject a configuration file that exists but cannot be read with an error naming the file and a
+          non-zero exit code.
+        justification: |
+          A configuration path that names a folder or a file the tool may not read must be reported before any table
+          runs.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-ConfigFileErrors
+          - DictionaryMarkCore-System-ConfigFileErrors
+        tests:
+          - DictionaryMark_Config_UnreadableFile_ReturnsErrorNamingFile
+
+      - id: DictionaryMark-System-ConfigFile-InvalidYaml
+        title: >-
+          The tool shall reject a configuration file that is not valid YAML with an error naming the file and a non-zero
+          exit code.
+        justification: |
+          A syntax error must be reported, so the user knows the settings were not applied.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-ConfigFileErrors
+          - DictionaryMarkCore-System-ConfigFileErrors
+        tests:
+          - DictionaryMark_Config_InvalidFile_ReturnsErrorNamingFile
+
+      - id: DictionaryMark-System-ConfigFile-WrongStructure
+        title: >-
+          The tool shall reject a wrongly structured configuration file (a root that is not a mapping, or a key holding
+          the wrong kind of value) with an error naming the file and the structural problem and a non-zero exit code.
+        justification: |
+          A file of the wrong shape cannot be read as settings; naming the problem lets the user correct it.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-ConfigFileErrors
+          - DictionaryMarkCore-System-ConfigFileErrors
+        tests:
+          - DictionaryMark_Config_WrongStructure_ReturnsErrorNamingFileAndProblem
+
+      - id: DictionaryMark-System-ConfigFile-UnknownKey
+        title: >-
+          The tool shall reject a configuration file that contains an unknown key with an error naming the file, the key
+          and, for a key inside a table, the table job, and a non-zero exit code.
+        justification: |
+          Silently ignoring a misspelled key would generate wrong output; a precise error lets the user correct the file
+          quickly.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-ConfigFileErrors
+          - DictionaryMarkCore-System-ConfigFileErrors
+        tests:
           - DictionaryMark_Config_UnknownKey_ReturnsErrorNamingKey
+
+      - id: DictionaryMark-System-ConfigFile-DisallowedKey
+        title: >-
+          The tool shall reject a configuration file that contains a command-line-only key, such as log, with an error
+          naming the file and the key and a non-zero exit code.
+        justification: |
+          Some options only make sense for the person running the tool; accepting them from a file would be misleading
+          or unsafe.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-ConfigFileErrors
+          - DictionaryMarkCore-System-ConfigFileErrors
+        tests:
+          - DictionaryMark_Config_UnknownKey_ReturnsErrorNamingKey
+
+      - id: DictionaryMark-System-ConfigFile-InvalidValue
+        title: >-
+          The tool shall reject a configuration file in which a known key has an invalid value with an error naming the
+          file, the key and, for a key inside a table, the table job, and a non-zero exit code.
+        justification: |
+          An invalid value, such as a column width that is not positive, cannot be applied and must be corrected by the
+          user.
+        tags: [system]
+        children:
+          - DictionaryMark-Cli-ConfigFileErrors
+          - DictionaryMarkCore-System-ConfigFileErrors
+        tests:
           - DictionaryMark_Config_NonPositiveColumnWidths_ReturnsErrorNamingFileAndKey
+
 
       - id: DictionaryMark-System-ConfigFile-CommandLineConflict
         title: >-
@@ -854,6 +939,8 @@ sections:
           - DictionaryMarkCore-System-FileAccessFollow
           - DictionaryMarkCore-System-FileAccessWithin
           - DictionaryMarkCore-System-FileAccessBlock
+          - DictionaryMarkCore-System-FileAccessWithinLeaving
+          - DictionaryMarkCore-System-FileAccessBlockGlob
         tests:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
           - DictionaryMark_FileAccess_NoSymlinksAsProcess_DeniesLinkedConfigInput
@@ -1001,6 +1088,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMarkCore-System-FileAccessJudged
+          - DictionaryMarkCore-System-FileAccessJudgedLiteral
         tests:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
           - DictionaryMark_FileAccess_GlobMatchOutsideRoots_IsDeniedNotSkipped
@@ -1101,6 +1189,7 @@ sections:
         tags: [system, security]
         children:
           - DictionaryMarkCore-System-TrustedPathsNotJudged
+          - DictionaryMarkCore-System-RelocatedAbsolutePathsTrusted
           - DictionaryMark-Cli-FileAccessConfigRootTrusted
         tests:
           - DictionaryMark_FileAccess_CommandLinePaths_AreNotJudged
@@ -1265,20 +1354,82 @@ sections:
 
       - id: DictionaryMark-System-FileAccess-WrittenPathMessages
         title: >-
-          The tool shall name a path that a configuration file supplies, or that the configuration file's root key
-          relocates, in every denied, not-found, unreadable, invalid-YAML, conflict and write-failure message as it
-          was written (a glob match relative to the table's base directory), never as an absolute path on the host,
-          while keeping the file-access-denied keyword and the job label.
+          The tool shall name a denied input, a denied glob walk and a denied output of a configuration-file table as
+          written in the file-access-denied message, a glob walk by the folder where it starts relative to the
+          table's base directory, never as an absolute path on the host, keeping the file-access-denied keyword and
+          the job label.
         justification: |
           The messages, which CI can publish to the author of an untrusted configuration file, must not tell that
           author where the checkout, the working directory or the temporary folders of the runner are. The
           author already knows the path they wrote, so showing it reveals nothing and still lets them find the entry.
+          Paths that the configuration file's root key relocates follow the same rule; the library requirements
+          listed as children carry that case.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-System-WrittenPathMessages
+          - DictionaryMarkCore-System-DeniedKeywordAndLabel
+        tests:
+          - DictionaryMark_FileAccess_DeniedAndMissingConfigPathsAsProcess_ShowNoHostPath
+
+      - id: DictionaryMark-System-FileAccess-WrittenPathNotFound
+        title: >-
+          The tool shall name a missing literal input of a configuration-file table as written in its not-found
+          message, never as an absolute path on the host.
+        justification: |
+          The author learns which entry names a missing file without learning where the checkout sits on the runner.
         tags: [system, security]
         children:
           - DictionaryMarkCore-System-WrittenPathMessages
         tests:
           - DictionaryMark_FileAccess_DeniedAndMissingConfigPathsAsProcess_ShowNoHostPath
 
+      - id: DictionaryMark-System-FileAccess-WrittenPathUnreadable
+        title: >-
+          The tool shall name an input of a configuration-file table that cannot be read, such as a folder, as written
+          in its read-failure message, never as an absolute path on the host.
+        justification: |
+          A read failure of an untrusted table input must not reveal the folders of the runner.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-System-WrittenPathMessages
+        tests:
+          - DictionaryMark_FileAccess_FailureMessagesAsProcess_ShowWrittenPathsOnly
+
+      - id: DictionaryMark-System-FileAccess-WrittenPathInvalidYaml
+        title: >-
+          The tool shall name an input of a configuration-file table that is not valid YAML as written in its
+          invalid-YAML message, never as an absolute path on the host.
+        justification: |
+          The YAML parser quotes the path it read; the author must see only the path they wrote.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-System-WrittenPathMessages
+        tests:
+          - DictionaryMark_FileAccess_FailureMessagesAsProcess_ShowWrittenPathsOnly
+
+      - id: DictionaryMark-System-FileAccess-WrittenPathConflict
+        title: >-
+          The tool shall name the inputs of a configuration-file table whose definitions conflict as written in the
+          conflict message, never as absolute paths on the host.
+        justification: |
+          The author must be sent to the files they named without learning where they sit on the runner.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-System-WrittenPathMessages
+        tests:
+          - DictionaryMark_FileAccess_FailureMessagesAsProcess_ShowWrittenPathsOnly
+
+      - id: DictionaryMark-System-FileAccess-WrittenPathWriteFailure
+        title: >-
+          The tool shall name an output of a configuration-file table that cannot be written as written in its
+          write-failure message, never as an absolute path on the host.
+        justification: |
+          The operating system's error names the full path, which would reveal the folders of the runner.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-System-WrittenPathMessages
+        tests:
+          - DictionaryMark_FileAccess_FailureMessagesAsProcess_ShowWrittenPathsOnly
       - id: DictionaryMark-System-FileAccess-CommandLinePathsInFull
         title: >-
           The tool shall name a path given on the command line by its full path in its error messages.

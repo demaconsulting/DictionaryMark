@@ -64,6 +64,11 @@ a fixed order. This scenario is tested by `ConflictDetector_Detect_SeveralFields
 **ConflictDetector_Detect_InputOrder_DoesNotChangeResult**: Input order does not change the result.
 This scenario is tested by `ConflictDetector_Detect_InputOrder_DoesNotChangeResult`.
 
+**ConflictDetector_Detect_TiedSourcesInEitherOrder_GiveIdenticalMessages**: Three approved and two deprecated entries
+of one term, all without a source, give identical messages whether they are passed in order or reversed, and the
+messages name the first entry of the total order (term `API` before `api`, `Bench mode` before `bench mode`) with
+`<unknown>` sources. This is the boundary where ordering by source alone would leave the result to the input order.
+This scenario is tested by `ConflictDetector_Detect_TiedSourcesInEitherOrder_GiveIdenticalMessages`.
 **ConflictDetector_Detect_HiddenEntry_StillConflicts**: Hidden entries take part in conflict
 detection. This scenario is tested by `ConflictDetector_Detect_HiddenEntry_StillConflicts`.
 

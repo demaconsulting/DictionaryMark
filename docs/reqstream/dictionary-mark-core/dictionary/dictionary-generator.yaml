@@ -33,13 +33,20 @@ sections:
               - id: DictionaryMarkCore-DictionaryGenerator-OutputRouting
                 title: >-
                   The DictionaryGenerator shall write formatted Markdown output to the job's output file when one
-                  is given, and shall return the Markdown of every successful job to the caller.
+                  is given.
                 justification: |
-                  Returning the text lets a caller print, embed or post-process it, while writing the file serves
-                  documentation pipelines that consume generated Markdown files.
+                  Writing the file serves documentation pipelines that consume generated Markdown files.
+                tests:
+                  - DictionaryGenerator_Generate_OutputFile_WritesToFile
+
+              - id: DictionaryMarkCore-DictionaryGenerator-ReturnMarkdown
+                title: >-
+                  The DictionaryGenerator shall return the Markdown of every successful job to the caller, also when
+                  the job has no output file.
+                justification: |
+                  Returning the text lets a caller print, embed or post-process it.
                 tests:
                   - DictionaryGenerator_Generate_SingleYamlFile_ReturnsMarkdown
-                  - DictionaryGenerator_Generate_OutputFile_WritesToFile
 
               - id: DictionaryMarkCore-DictionaryGenerator-StrictInputs
                 title: >-
@@ -65,13 +72,19 @@ sections:
                   - "ubuntu@DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded"
 
               - id: DictionaryMarkCore-DictionaryGenerator-RichEntries
-                title: >-
-                  The DictionaryGenerator shall omit invisible entries from the output, and shall
-                  report an error naming the term and file for an approved entry without a definition.
+                title: The DictionaryGenerator shall omit invisible entries from the output.
                 justification: |
-                  Hidden entries are machine-only; a definition is required for every approved term.
+                  Hidden entries are machine-only and must not appear in the human-readable glossary.
                 tests:
                   - DictionaryGenerator_Generate_HiddenEntry_OmittedFromOutput
+
+              - id: DictionaryMarkCore-DictionaryGenerator-DefinitionRequired
+                title: >-
+                  The DictionaryGenerator shall report an error naming the term and the file for an approved entry
+                  without a definition, also when the entry is invisible.
+                justification: |
+                  A definition is required for every approved term, including a machine-only one.
+                tests:
                   - DictionaryGenerator_Generate_HiddenEntryWithoutDefinition_ReportsError
 
               - id: DictionaryMarkCore-DictionaryGenerator-DeprecatedKind
@@ -189,28 +202,39 @@ sections:
 
               - id: DictionaryMarkCore-DictionaryGenerator-RefusalFailsJob
                 title: >-
-                  The DictionaryGenerator shall fail a configuration-file table job at its first refused input, never
-                  skipping it, with a file-access-denied error naming the file as written and the reason when the
-                  file-access options deny it or cannot be applied, and with a read error for any other refusal,
-                  including a file larger than 16 MiB.
+                  The DictionaryGenerator shall fail a configuration-file table job at its first input that the
+                  file-access options deny, never skipping it, with a file-access-denied error naming the file as
+                  written and the reason.
                 justification: |
                   Skipping a refused match would silently produce a partial dictionary, and the error kind tells a
                   refusal by the file-access options apart from a file that cannot be read.
                 tests:
                   - DictionaryGenerator_Generate_ConfigInputOutsideRoots_FileAccessDenied
                   - DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped
+
+              - id: DictionaryMarkCore-DictionaryGenerator-InputSizeLimit
+                title: >-
+                  The DictionaryGenerator shall fail a configuration-file table job with a read error, not a
+                  file-access-denied error, when one of its input files is larger than 16 MiB.
+                justification: |
+                  The size limit bounds the work untrusted configuration content can cause; a file that is too large
+                  is a file that cannot be read, not a refusal by the file-access options.
+                tests:
                   - DictionaryGenerator_Generate_ConfigInputOverSizeLimit_ReadError
 
               - id: DictionaryMarkCore-DictionaryGenerator-TrustedInputsByName
                 title: >-
                   The DictionaryGenerator shall read the inputs and write the output of a trusted job by name, without
-                  judging them or checking their patterns, except as required by
-                  DictionaryMarkCore-DictionaryGenerator-FileAccessConfigRoot.
+                  judging them or checking their patterns, except for the relative paths that a configuration file's
+                  root key relocates (see DictionaryMarkCore-DictionaryGenerator-FileAccessConfigRoot and
+                  DictionaryMarkCore-DictionaryGenerator-ConfigRootRelocatedOutput).
                 justification: |
                   A caller's own paths are trusted, so they must work under any file-access options the caller chose
-                  for configuration content.
+                  for configuration content, also when the caller's own base folder replaces a configuration file's
+                  root key.
                 tests:
                   - DictionaryGenerator_Generate_CommandLineJob_IsNeverJudged
+                  - DictionaryGenerator_Generate_RootFlagWithConfigRoot_PathsStayTrusted
 
               - id: DictionaryMarkCore-DictionaryGenerator-FileAccessOutputs
                 title: >-
@@ -236,14 +260,22 @@ sections:
 
               - id: DictionaryMarkCore-DictionaryGenerator-OutputRefusalKinds
                 title: >-
-                  The DictionaryGenerator shall fail a configuration-file table job whose output is refused with a
-                  file-access-denied error when the file-access options deny the output or cannot be applied, and with
-                  a write error for any other refusal.
+                  The DictionaryGenerator shall fail a configuration-file table job whose output the file-access
+                  options deny with a file-access-denied error.
                 justification: |
                   The error kind lets a caller tell a refusal by the file-access options from an output that cannot be
                   written.
                 tests:
                   - DictionaryGenerator_Generate_ConfigOutputOutsideRoots_DeniedAndNothingCreated
+
+              - id: DictionaryMarkCore-DictionaryGenerator-OutputNeverListKind
+                title: >-
+                  The DictionaryGenerator shall fail a configuration-file table job whose output breaks a never-list
+                  rule with a write error naming the output as written and the broken rule.
+                justification: |
+                  A never-list path is refused in every file-access mode, so it is an output that cannot be written,
+                  not a decision of the file-access options.
+                tests:
                   - DictionaryGenerator_Generate_ConfigNeverListOutputUnderAny_RefusedWithoutAccess
 
               - id: DictionaryMarkCore-DictionaryGenerator-FileAccessPatterns
@@ -265,59 +297,165 @@ sections:
 
               - id: DictionaryMarkCore-DictionaryGenerator-FileAccessConfigRoot
                 title: >-
-                  The DictionaryGenerator shall judge each relative input pattern and the relative output path of a
-                  command-line job whose base directory is the configuration file's root key exactly as it judges those
-                  of a configuration-file table job - each literal input judged before any lookup, every glob match
-                  judged, each pattern checked against the never list before any folder is listed, and the output
-                  checked before anything is created - shall fail the job with a file-access-denied error and write
-                  nothing when the file-access options deny a path, and shall keep reading absolute inputs and writing an absolute
-                  output of the same job by name without judging them.
+                  The DictionaryGenerator shall judge every file matched by a relative input pattern of a caller's job
+                  whose base directory is the configuration file's root key by the caller's file-access options, as
+                  it judges the inputs of a configuration-file table job, failing the job with a file-access-denied
+                  error when the options deny a match.
                 justification: |
-                  A relative path that the root key of an untrusted configuration file moved is untrusted content, while
-                  an absolute path names what the caller chose; judging each path by whether the root
-                  key moved it closes the redirection without restricting the trusted paths, even in one job that mixes
-                  both.
+                  A relative path that the root key of an untrusted configuration file moved is untrusted content, so
+                  the root key must not redirect it out of the folders the caller allowed.
                 tags: [security]
                 tests:
                   - DictionaryGenerator_Generate_ConfigRootRelocatedInputOutsideRoots_FileAccessDenied
-                  - DictionaryGenerator_Generate_ConfigRootRelocatedLiteralInputOutsideRoots_DeniedWithoutLookup
                   - DictionaryGenerator_Generate_ConfigRootRelocatedGlobMatchOutsideRoots_IsDeniedNotSkipped
-                  - DictionaryGenerator_Generate_ConfigRootRelocatedOutputOutsideRoots_DeniedAndNothingCreated
-                  - DictionaryGenerator_Generate_ConfigRootRelocatedPathsInsideRoots_AreGenerated
-                  - DictionaryGenerator_Generate_ConfigRootRelocatedAbsolutePaths_StayTrusted
-                  - DictionaryGenerator_Generate_RootFlagWithConfigRoot_PathsStayTrusted
-                  - DictionaryGenerator_Generate_ConfigRootRelocatedNetworkRoot_RefusedBeforeNormalization
                   - DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkInBlockMode_FileAccessDenied
+                  - DictionaryGenerator_Generate_ConfigRootRelocatedPathsInsideRoots_AreGenerated
                   - DictionaryGenerator_Generate_ConfigRootRelocatedInputUnderAny_IsRead
 
-              - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathMessages
+              - id: DictionaryMarkCore-DictionaryGenerator-ConfigRootRelocatedLiteralBeforeLookup
                 title: >-
-                  The DictionaryGenerator shall show a judged path - an input or output of a configuration-file table
-                  job, or a relative path of a caller's job that the configuration file's root key relocates - in
-                  its messages as written: a literal input as the pattern was written, a glob match relative to the
-                  job's base directory with / separators (in full when the pattern itself is absolute), the folder where
-                  a refused glob walk starts relative to the job's base directory, an output as it was written, and a pattern refused by a never-list rule as written rather than expanded and rooted;
-                  shall show that text instead of the full path of a judged file in YAML, conflict and write-failure
-                  messages; shall keep the file-access-denied keyword, the hint and the table job label; and shall keep
-                  the full path in the messages of a trusted path.
+                  The DictionaryGenerator shall have a relative literal input of a caller's job whose base directory is
+                  the configuration file's root key judged before the file is looked up.
                 justification: |
-                  A judged path comes from untrusted content whose author may read the messages. Showing it as written
-                  tells the author which entry failed and nothing about the directories of the machine that ran the
-                  generation.
+                  Looking a relocated literal input up before it is judged would reveal whether a file outside the
+                  allowed folders exists.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_ConfigRootRelocatedLiteralInputOutsideRoots_DeniedWithoutLookup
+
+              - id: DictionaryMarkCore-DictionaryGenerator-ConfigRootRelocatedNeverList
+                title: >-
+                  The DictionaryGenerator shall refuse a relative input pattern of a caller's job whose base directory
+                  is the configuration file's root key when the pattern rooted at that root key breaks a never-list
+                  rule, such as a root key naming a network share, before the pattern is looked up or listed.
+                justification: |
+                  A root key such as //host/share would otherwise make the relocated command-line paths contact a
+                  network host, even in the default mode.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_ConfigRootRelocatedNetworkRoot_RefusedBeforeNormalization
+
+              - id: DictionaryMarkCore-DictionaryGenerator-ConfigRootRelocatedOutput
+                title: >-
+                  The DictionaryGenerator shall check the relative output path of a caller's job whose base directory
+                  is the configuration file's root key against the caller's file-access options before anything is
+                  created, failing the job with a file-access-denied error and creating neither the file nor any
+                  folder when the options deny it.
+                justification: |
+                  A relocated output is untrusted content, and a refused output must leave no trace on disk.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_ConfigRootRelocatedOutputOutsideRoots_DeniedAndNothingCreated
+                  - DictionaryGenerator_Generate_ConfigRootRelocatedPathsInsideRoots_AreGenerated
+
+              - id: DictionaryMarkCore-DictionaryGenerator-ConfigRootRelocatedAbsoluteTrusted
+                title: >-
+                  The DictionaryGenerator shall read the absolute inputs and write the absolute output of a caller's job
+                  whose base directory is the configuration file's root key by name, without judging them.
+                justification: |
+                  An absolute path names exactly what the caller chose, and the root key cannot move it; judging only
+                  the paths the root key moved closes the redirection without restricting the trusted paths, even in
+                  one job that mixes both.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_ConfigRootRelocatedAbsolutePaths_StayTrusted
+
+              - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathDenials
+                title: >-
+                  The DictionaryGenerator shall name a denied literal input and a denied output of a configuration-file
+                  table job as written, and a refused glob walk by the folder where it starts relative to the job's
+                  base directory, in a message that keeps the job label and begins with the file-access-denied keyword.
+                justification: |
+                  A judged path comes from untrusted content whose author may read the messages; showing it as written
+                  tells the author which entry failed and nothing about the folders of the machine.
                 tags: [security]
                 tests:
                   - DictionaryGenerator_Generate_ConfigInputOutsideRoots_MessageShowsWrittenPath
-                  - DictionaryGenerator_Generate_ConfigGlobOutsideRoots_DeniedNamingFolderRelativeToBase
                   - DictionaryGenerator_Generate_ConfigOutputOutsideRoots_MessageShowsWrittenPath
-                  - DictionaryGenerator_Generate_ConfigNetworkRootPattern_MessageShowsWrittenPattern
-                  - DictionaryGenerator_Generate_RootRelocatedCommandLineInputDenied_MessageShowsWrittenPath
-                  - DictionaryGenerator_Generate_ConfigInputsConflict_MessageShowsWrittenPaths
-                  - DictionaryGenerator_Generate_ConfigOutputWriteFailure_MessageShowsWrittenPath
-                  - DictionaryGenerator_Generate_ConfigLiteralMissingInputInsideRoots_ReportsNotFound
-                  - DictionaryGenerator_Generate_MalformedYaml_ContinuesWithLaterJob
-                  - DictionaryGenerator_Generate_ConfigInputOverSizeLimit_ReadError
-                  - DictionaryGenerator_Generate_TrustedAbsoluteInputMissing_MessageKeepsFullPath
+                  - DictionaryGenerator_Generate_ConfigGlobOutsideRoots_DeniedNamingFolderRelativeToBase
 
+              - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathNeverList
+                title: >-
+                  The DictionaryGenerator shall name an input pattern of a configuration-file table job that a
+                  never-list rule refuses as written, not expanded or rooted at the job's base directory.
+                justification: |
+                  The expanded or rooted form could reveal a variable's value or where the root sits.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_ConfigNetworkRootPattern_MessageShowsWrittenPattern
+
+              - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathNotFound
+                title: >-
+                  The DictionaryGenerator shall name a missing literal input of a configuration-file table job as
+                  written in its input-not-found message.
+                justification: |
+                  The author learns which entry names a missing file without learning where the job's base directory
+                  sits on the host.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_ConfigLiteralMissingInputInsideRoots_ReportsNotFound
+
+              - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathInvalidYaml
+                title: >-
+                  The DictionaryGenerator shall name a judged input file as written, instead of its full path, in the
+                  invalid-dictionary message of a configuration-file table job.
+                justification: |
+                  The YAML loader quotes the full path it read; the generator must replace it before the message
+                  reaches the untrusted author.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_MalformedYaml_ContinuesWithLaterJob
+
+              - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathReadFailure
+                title: >-
+                  The DictionaryGenerator shall name a judged input file as written, instead of its full path, in the
+                  read-failure message of a configuration-file table job.
+                justification: |
+                  A read failure of a judged file must not reveal the folders of the machine.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_ConfigInputOverSizeLimit_ReadError
+
+              - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathConflict
+                title: >-
+                  The DictionaryGenerator shall name each judged input file as written, instead of its full path, in
+                  the conflict message of a configuration-file table job.
+                justification: |
+                  The conflict detector names the files by the paths it was given; the author must see the paths they
+                  wrote.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_ConfigInputsConflict_MessageShowsWrittenPaths
+
+              - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathWriteFailure
+                title: >-
+                  The DictionaryGenerator shall name a judged output as written, instead of the full path the operating
+                  system quotes, in the write-failure message of a configuration-file table job.
+                justification: |
+                  An operating-system error names the full path; the author must see only the output they wrote.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_ConfigOutputWriteFailure_MessageShowsWrittenPath
+
+              - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathRelocated
+                title: >-
+                  The DictionaryGenerator shall name a relative path of a caller's job that the configuration file's
+                  root key relocates as it was written in the messages about it, not as the path it was relocated to.
+                justification: |
+                  A relocated path is judged like configuration content, so its messages follow the same rule and do
+                  not reveal where the root key points on the host.
+                tags: [security]
+                tests:
+                  - DictionaryGenerator_Generate_RootRelocatedCommandLineInputDenied_MessageShowsWrittenPath
+
+              - id: DictionaryMarkCore-DictionaryGenerator-TrustedPathsInFull
+                title: >-
+                  The DictionaryGenerator shall name a trusted path by its full path in the messages about it.
+                justification: |
+                  A trusted job's messages go to the caller who chose the paths, and the full path names exactly the
+                  file that failed.
+                tests:
+                  - DictionaryGenerator_Generate_TrustedAbsoluteInputMissing_MessageKeepsFullPath
               - id: DictionaryMarkCore-DictionaryGenerator-CaseDistinctMessages
                 title: >-
                   The DictionaryGenerator shall, where letter case tells paths apart, show each of two judged files
@@ -336,24 +474,38 @@ sections:
                 title: >-
                   The DictionaryGenerator shall return the outcome of every job - its Markdown, whether the output file
                   was written, and each error with a kind, a message and the job label - and the run-level errors as
-                  data, never writing to the console, and shall render an error as text in the form
-                  "Error: {job label}: {message}".
+                  data, never writing to the console.
                 justification: |
                   A library caller decides how to present results: a command-line front end prints them, other hosts
-                  show or log them. Error kinds let a caller react to a failure without parsing its text, and one text
-                  form keeps the messages of every caller the same.
+                  show or log them. Error kinds let a caller react to a failure without parsing its text.
                 tests:
                   - DictionaryGenerator_GenerateJob_Failures_ReportErrorKinds
-                  - GenerationError_ToString_LabeledJob_PrefixesErrorAndLabel
                   - DictionaryGenerator_Generate_OutputFile_WritesToFile
+
+              - id: DictionaryMarkCore-DictionaryGenerator-ErrorTextForm
+                title: >-
+                  The DictionaryGenerator shall return each error message without any prefix and render an error as
+                  text in the form "Error: {job label}: {message}", or "Error: {message}" for an error without a job
+                  label.
+                justification: |
+                  One text form keeps the messages of every caller the same, while the bare message and the separate
+                  label let a caller present them its own way.
+                tests:
+                  - GenerationError_ToString_LabeledJob_PrefixesErrorAndLabel
+                  - DictionaryGenerator_Generate_TrustedJobFails_NoSummary
 
               - id: DictionaryMarkCore-DictionaryGenerator-ArgumentValidation
                 title: >-
                   The DictionaryGenerator shall reject a null job list, a null job, a null job inside the list and a
-                  null set of file-access options, and shall report an empty job list as a run-level error.
+                  null set of file-access options with an argument exception.
                 justification: |
-                  A programming error must fail at the call that made it, while a run with nothing to do is an outcome
-                  the caller reports like any other failure.
+                  A programming error must fail at the call that made it.
                 tests:
                   - DictionaryGenerator_Generate_InvalidArguments_Throw
+
+              - id: DictionaryMarkCore-DictionaryGenerator-EmptyJobList
+                title: The DictionaryGenerator shall report an empty job list as a run-level error.
+                justification: |
+                  A run with nothing to do is an outcome the caller reports like any other failure.
+                tests:
                   - DictionaryGenerator_Generate_NoInputPatterns_ReportsError

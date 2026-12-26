@@ -10,8 +10,11 @@ case-insensitive term comparison), optionally sorts alphabetically, and renders 
 same for deprecated entries: a table with the columns `TermHeader` (the `MarkdownOptions` default is `Term`; `TableJob`
 sets it to `Not used` for a deprecated job unless a formatting layer gives a term header), `UseHeader` (default
 `Use instead`) and, only when any entry has a non-empty `where`, `WhereHeader` (default `Where it was used`), or bullets
-of the form `- **{Term}**: {Use}` followed by `(where: {Where})` when present. Pipe characters are escaped in table
-cells only, for safe table rendering; bullet text is written as is. When column widths are given, the table separator
+of the form `- **{Term}**: {Use}` followed by `(where: {Where})` when present. Every value (term, definition, use,
+where, column header and section heading) is written on one line: each run of white space that contains a line break
+is replaced by one space, or removed at the start or end of the value. Pipe characters are escaped in table cells only,
+for safe table rendering, with a run of backslashes before a pipe doubled first; bullet text is otherwise written as
+is. When column widths are given, the table separator
 dash counts are proportional to the widths, and every width must be positive (table output only; bullet output ignores
 the widths). `MarkdownFormatter` is a public static class of the library; it is pure and thread-safe.
 
@@ -76,18 +79,19 @@ clamped by `Math.Clamp`). (4) Render as bullet list (`FormatBullets`) or table (
   rescales over their own total. With table output, a count other than 3 or a width of zero or less
   throws `ArgumentException`.
 
-**FormatBullets** *(private)*: Emits one `- **{Term}**: {Definition}` line per entry.
+**FormatBullets** *(private)*: Emits one `- **{Term}**: {Definition}` line per entry, with both values passed through
+`OneLine`.
 
 - *Parameters*: `StringBuilder sb` — output builder;
   `IEnumerable<DictionaryEntry> entries` — deduplicated and sorted entries.
 - *Returns*: `void`.
 - *Preconditions*: None.
-- *Postconditions*: Bullet list entries appended to `sb`, without escaping; nothing is appended for
-  an empty list.
+- *Postconditions*: Bullet list entries appended to `sb`, one line per entry, without escaping; nothing is
+  appended for an empty list.
 
 **FormatTable** *(private)*: Emits a Markdown table with a header row, alignment row
-(from `BuildSeparator`), and one data row per entry. Uses `EscapePipe` on all term and definition
-values. When the entry list is empty, emits a single `| N/A | N/A |` row.
+(from `BuildSeparator`), and one data row per entry. Writes every header and value through `Cell`. When the entry
+list is empty, emits a single `| N/A | N/A |` row.
 
 - *Parameters*: `StringBuilder sb` — output builder;
   `IEnumerable<DictionaryEntry> entries` — deduplicated and sorted entries;
@@ -126,20 +130,38 @@ deterministic and cannot overflow for any `int` weights. Worked examples:
 `ArgumentException("Column widths must be positive integers, but {w} was given.", "options")` for
 the first width of zero or less, before any separator is built. Bullet output never calls it.
 
-**EscapePipe** *(private)*: Replaces `|` with `\|` in a string for safe embedding in Markdown table
-cells.
+**Cell** *(private)*: Prepares a header or value for a Markdown table cell.
 
-- *Parameters*: `string value` — the string to escape.
-- *Returns*: `string` — the escaped string.
+- *Parameters*: `string value` — the header or value.
+- *Returns*: `string` — the cell text.
 - *Preconditions*: None.
-- *Postconditions*: All pipe characters in `value` are escaped.
+- *Postconditions*: The text is on one line (`OneLine` is applied first) and every pipe is escaped.
+
+Algorithm: after `OneLine`, each match of `(\\*)\|` (a pipe and the run of n backslashes right before it, n ≥ 0)
+is replaced by 2n backslashes followed by `\|`. Markdown reads `\\` as one literal backslash, so the pipe stays
+escaped whatever precedes it: `a|b` becomes `a\|b`, `a\|b` becomes `a\\\|b` and `a\\|b` becomes `a\\\\\|b`.
+Backslashes that are not directly before a pipe are kept as written, so output without such a pipe does not change.
+
+**OneLine** *(private)*: Keeps a value on one line.
+
+- *Parameters*: `string value` — a term, definition, use, where, header or section heading.
+- *Returns*: `string` — the value on one line; the value itself when it holds no line break.
+- *Preconditions*: None.
+- *Postconditions*: The result contains no `\r`, `\n`, U+0085, U+2028 or U+2029.
+
+Algorithm: each match of `\s*[\r\n\u0085\u2028\u2029]\s*` (a run of white space that contains at least one line
+break, so `\r\n` and the indentation after a break are part of the run) is replaced by one space, except a run at the
+very start or end of the value, which is removed. A YAML literal block such as `Application\nProgramming\n`
+is therefore written `Application Programming`. `FormatBullets`, `FormatTable` (through `Cell`),
+`FormatDeprecated` and `AppendHeading` apply it to every value they write.
 
 #### Error Handling
 
 - `ArgumentNullException` — thrown when `entries` or `options` is null; these are programming
   errors.
 - Heading depth values outside 1–6 are silently clamped by `Math.Clamp`.
-- Pipe characters in table cells are silently escaped by `EscapePipe`; bullet text is not escaped.
+- Pipe characters in table cells are silently escaped by `Cell`; bullet text is not escaped.
+- Line breaks in any value are silently replaced by `OneLine`; they are not an error.
 - An empty entry list is not an error: table output gets a single `N/A` row, bullet output has no
   entry lines.
 - `ArgumentException` — thrown when table format is used with a column-width count that does not

@@ -28,7 +28,7 @@ sections:
               - DictionaryMark-Validation-JUnitOutput
               - DictionaryMark-Validation-UnsupportedExtension
               - DictionaryMark-Validation-ResultsFolder
-              - DictionaryMark-Utilities-TempDirectory
+              - DictionaryMark-Validation-ResultsWriteFailure
             tests:
               - SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully
               - SelfTestSubsystem_ValidationWorkflow_WithTrxFile_GeneratesResults

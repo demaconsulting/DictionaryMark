@@ -19,7 +19,10 @@ sections:
               - DictionaryMark-Context-ResultsFlag
               - DictionaryMark-Context-ResultsFlagMissing
               - DictionaryMark-Context-DepthFlag
-              - DictionaryMark-Context-KindOptions
+              - DictionaryMark-Context-KindSelector
+              - DictionaryMark-Context-DeprecatedHeaders
+              - DictionaryMark-Context-TermHeaderTracking
+              - DictionaryMark-Context-InvalidKind
               - DictionaryMark-Context-ConfigOption
               - DictionaryMark-Context-RootOption
             tests:

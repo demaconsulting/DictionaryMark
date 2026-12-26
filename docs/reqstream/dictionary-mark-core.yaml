@@ -104,17 +104,53 @@ sections:
 
       - id: DictionaryMarkCore-System-FormatMarkdown
         title: >-
-          The library shall format dictionary entries as a Markdown bullet list or table, optionally under a section
-          heading at a chosen depth, sorted alphabetically or in file order, omitting hidden entries.
+          The library shall format dictionary entries as a Markdown bullet list or as a Markdown table, as the caller
+          chooses.
         justification: |
-          Generated glossaries are embedded in documentation pages, so the output must match the page's layout and
-          heading structure without manual post-processing.
+          Generated glossaries are embedded in documentation pages, so the output must match the page's layout
+          without manual post-processing.
         tags: [system]
         children:
           - DictionaryMarkCore-Dictionary-MarkdownFormatting
         tests:
           - DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
           - DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
+
+      - id: DictionaryMarkCore-System-FormatSectionHeading
+        title: >-
+          The library shall put the formatted entries under a section heading at the heading depth the caller chooses
+          when the caller gives a section heading.
+        justification: |
+          A generated glossary must fit the heading structure of the page that embeds it.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-MarkdownFormatting
+        tests:
+          - DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
+          - DictionaryMarkCore_FromConfigFile_CallerOverrides_TakePrecedence
+
+      - id: DictionaryMarkCore-System-FormatAlphabetical
+        title: >-
+          The library shall list the formatted entries in alphabetical order of their terms when the caller chooses
+          alphabetical order.
+        justification: |
+          Readers look terms up in a glossary by their spelling, whatever order the dictionary files list them in.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-MarkdownFormatting
+        tests:
+          - DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
+          - DictionaryMarkCore_FromConfigFile_CallerOverrides_TakePrecedence
+
+      - id: DictionaryMarkCore-System-FormatHiddenEntries
+        title: The library shall omit the entries marked as hidden from the formatted output.
+        justification: |
+          Hidden entries exist for machine use only and must not appear in the human-readable glossary.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-MarkdownFormatting
+        tests:
+          - DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
 
       - id: DictionaryMarkCore-System-FormattingOptions
         title: The library shall apply custom column headers to the tables it generates.
@@ -152,8 +188,7 @@ sections:
 
       - id: DictionaryMarkCore-System-Jobs
         title: >-
-          The library shall run table jobs whose literal paths and glob patterns resolve against the job's base
-          directory.
+          The library shall resolve the glob patterns of a table job against the job's base directory.
         justification: |
           Callers generate glossaries from patterns written relative to a repository or a configuration file, not
           relative to the working directory of the process.
@@ -164,20 +199,43 @@ sections:
           - DictionaryMarkCore-Configuration-TableJobs
         tests:
           - DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
+
+      - id: DictionaryMarkCore-System-JobLiteralPaths
+        title: >-
+          The library shall read the file that a literal input of a table job names, resolving a relative literal
+          against the job's base directory and reading an absolute literal at its full path.
+        justification: |
+          Callers name single dictionary files either relative to a repository or configuration file, or by the full
+          path they already resolved.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-InputPatterns
+          - DictionaryMarkCore-Dictionary-TableJobs
+        tests:
           - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
+          - DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
 
       - id: DictionaryMarkCore-System-JobOutput
         title: >-
-          The library shall write each job's Markdown to the job's output file, creating missing folders, when the job
-          has one, and shall otherwise return the Markdown to the caller without writing any file.
+          The library shall write a job's Markdown to the job's output file, creating missing folders, when the job has
+          an output file.
         justification: |
-          Documentation pipelines consume generated Markdown files in build folders that may not exist yet, while other
-          callers print, embed or post-process the text themselves.
+          Documentation pipelines consume generated Markdown files in build folders that may not exist yet.
         tags: [system]
         children:
           - DictionaryMarkCore-Dictionary-Generation
         tests:
           - DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
+
+      - id: DictionaryMarkCore-System-JobReturnMarkdown
+        title: >-
+          The library shall return the Markdown of a job without an output file to the caller, writing no file.
+        justification: |
+          Callers that print, embed or post-process the text themselves need it without a file on disk.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-Generation
+        tests:
           - DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
 
       - id: DictionaryMarkCore-System-AtomicOutput
@@ -222,7 +280,7 @@ sections:
       - id: DictionaryMarkCore-System-ConfigFile
         title: >-
           The library shall load a YAML configuration file of formatting defaults and tables and turn each table into a
-          job whose relative paths resolve against the configuration file's folder when the file has no root key.
+          job.
         justification: |
           Projects that generate several glossaries keep their settings in one version-controlled file; a caller must
           not have to reimplement its format.
@@ -230,6 +288,20 @@ sections:
         children:
           - DictionaryMarkCore-Configuration-ConfigFile
           - DictionaryMarkCore-Configuration-TableJobs
+        tests:
+          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
+          - DictionaryMarkCore_FromConfigFile_CallerOverrides_TakePrecedence
+
+      - id: DictionaryMarkCore-System-ConfigFolderBase
+        title: >-
+          The library shall resolve the relative paths of a configuration file's tables against the configuration
+          file's folder when the file has no root key.
+        justification: |
+          A configuration file kept next to its dictionaries names them relative to itself, whatever the working
+          directory of the process.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Configuration-Root
         tests:
           - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
           - DictionaryMarkCore_FromConfigFile_CallerOverrides_TakePrecedence
@@ -395,10 +467,21 @@ sections:
       - id: DictionaryMarkCore-System-FileAccessWithin
         title: >-
           The library shall, in the within link mode, read a judged input reached through a symbolic link or junction
-          whose target lies inside the allowed folders, and deny one whose target leaves them.
+          whose target lies inside the allowed folders.
         justification: |
-          A repository may link one of its folders to another, which stays usable, while a link inside an allowed
-          folder must not reach a file outside it.
+          A repository may link one of its folders to another, which must stay usable when the run is confined.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+        tests:
+          - DictionaryMarkCore_Generate_WithinMode_LinkInsideFollowedLinkLeavingDenied
+
+      - id: DictionaryMarkCore-System-FileAccessWithinLeaving
+        title: >-
+          The library shall, in the within link mode, deny a judged input reached through a symbolic link or junction
+          whose target leaves the allowed folders.
+        justification: |
+          A link inside an allowed folder must not reach a file outside it.
         tags: [system, security]
         children:
           - DictionaryMarkCore-Dictionary-FileAccess
@@ -408,17 +491,29 @@ sections:
 
       - id: DictionaryMarkCore-System-FileAccessBlock
         title: >-
-          The library shall, in the block link mode, deny a judged input reached through a symbolic link or junction,
-          whether it is a literal input or a glob match and wherever the link leads.
+          The library shall, in the block link mode, deny a literal judged input reached through a symbolic link or
+          junction, wherever the link leads.
         justification: |
           A caller that does not want links followed at all must be able to refuse every link a configuration file
-          could plant.
+          could name.
         tags: [system, security]
         children:
           - DictionaryMarkCore-Dictionary-FileAccess
         tests:
           - DictionaryMarkCore_Generate_BlockMode_LiteralAndGlobLinksDenied
-          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
+
+      - id: DictionaryMarkCore-System-FileAccessBlockGlob
+        title: >-
+          The library shall, in the block link mode, deny a glob match of a judged input pattern reached through a
+          symbolic link or junction, wherever the link leads.
+        justification: |
+          A glob must not reach through a link that the caller refused to follow, even when the link's target lies
+          inside the allowed folders.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+        tests:
+          - DictionaryMarkCore_Generate_BlockMode_LiteralAndGlobLinksDenied
 
       - id: DictionaryMarkCore-System-FileAccessHardLinks
         title: >-
@@ -449,7 +544,7 @@ sections:
       - id: DictionaryMarkCore-System-TrustedPathsNotJudged
         title: >-
           The library shall read and write, without judging them, the paths of a caller's job that no configuration
-          file names or relocates, including the absolute paths of a job whose base directory is a root key.
+          file names or relocates.
         justification: |
           The paths a caller chose on purpose must stay usable whatever options protect the caller from configuration
           content.
@@ -459,20 +554,45 @@ sections:
           - DictionaryMarkCore-Dictionary-FileAccessTrustedPaths
         tests:
           - DictionaryMarkCore_Generate_CallerJobOutsideRoots_IsNotJudged
+
+      - id: DictionaryMarkCore-System-RelocatedAbsolutePathsTrusted
+        title: >-
+          The library shall read and write, without judging them, the absolute paths of a caller's job whose base
+          directory is a configuration file's root key.
+        justification: |
+          A root key cannot move an absolute path, so an absolute path still names exactly what the caller chose.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Configuration-JudgedPaths
+          - DictionaryMarkCore-Dictionary-FileAccessTrustedPaths
+        tests:
           - DictionaryMarkCore_Generate_RootRelocatedCallerJob_RelativePathsJudgedAbsolutePathsTrusted
 
       - id: DictionaryMarkCore-System-FileAccessJudged
         title: >-
-          The library shall judge every judged input file - each literal input and every match of a glob pattern - by
-          the file that is opened, wherever its links lead, not by its name.
+          The library shall judge every glob match of a judged input pattern by the file that is opened, wherever its
+          links lead, not by its name.
         justification: |
-          A glob or a link can lead a table to a file the caller never intended to expose; judging the opened file
-          keeps a link inside an allowed folder from reaching a file outside it.
+          A glob can lead a table to a file the caller never intended to expose; judging the opened file keeps a link
+          inside an allowed folder from reaching a file outside it.
         tags: [system, security]
         children:
           - DictionaryMarkCore-Dictionary-FileAccess
         tests:
           - DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath
+
+      - id: DictionaryMarkCore-System-FileAccessJudgedLiteral
+        title: >-
+          The library shall judge a literal judged input by the file that is opened, wherever its links lead, not by
+          its name.
+        justification: |
+          A literal path written inside an allowed folder can pass through a link to a file outside it; judging the
+          opened file keeps such a link from widening the allowed folders.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+        tests:
+          - DictionaryMarkCore_Generate_WithinMode_LinkInsideFollowedLinkLeavingDenied
 
       - id: DictionaryMarkCore-System-FileAccessBeforeLookup
         title: >-
@@ -534,7 +654,7 @@ sections:
       - id: DictionaryMarkCore-System-FileAccessPatternNeverList
         title: >-
           The library shall refuse a judged input pattern whose text names a network location, a device path or a
-          colon outside a Windows drive before any of its folders is listed, and shall still run the other jobs.
+          colon outside a Windows drive before any of its folders is listed.
         justification: |
           Listing the folders of a pattern on a network share would contact the host, and could offer credentials,
           before any match is judged.
@@ -562,17 +682,36 @@ sections:
       - id: DictionaryMarkCore-System-WrittenPathMessages
         title: >-
           The library shall name a judged path in every error about it as it was written (a glob match relative to
-          the job's base directory), never as an absolute path on the host, while keeping the file-access-denied
-          keyword and the job label.
+          the job's base directory), never as an absolute path on the host.
         justification: |
           The errors may be published to the untrusted author of a configuration file; they must not reveal where
           the checkout or the temporary folders of the machine are. The author already knows the path they wrote.
         tags: [system, security]
         children:
-          - DictionaryMarkCore-Dictionary-FileAccessWrittenPaths
+          - DictionaryMarkCore-Dictionary-WrittenPathDenied
+          - DictionaryMarkCore-Dictionary-WrittenPathNotFound
+          - DictionaryMarkCore-Dictionary-WrittenPathInvalidYaml
+          - DictionaryMarkCore-Dictionary-WrittenPathConflict
+          - DictionaryMarkCore-Dictionary-WrittenPathUnreadable
+          - DictionaryMarkCore-Dictionary-WrittenPathFailedOutput
+          - DictionaryMarkCore-Dictionary-WrittenPathRelocated
         tests:
           - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
           - DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath
+
+      - id: DictionaryMarkCore-System-DeniedKeywordAndLabel
+        title: >-
+          The library shall begin the message of a refusal by the file-access options with the file-access-denied
+          keyword and give the error of a configuration-file table job the job's label.
+        justification: |
+          The keyword lets a reader tell a refusal from an ordinary failure, and the label tells the author which table
+          failed.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-DeniedKeywordAndLabel
+        tests:
+          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
+
       - id: DictionaryMarkCore-System-TrustedPathMessages
         title: The library shall name a trusted path in its errors by its full path.
         justification: |
@@ -604,6 +743,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMarkCore-Dictionary-Generation
+          - DictionaryMarkCore-Dictionary-ErrorMessageForm
         tests:
           - DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
           - DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
@@ -611,15 +751,26 @@ sections:
 
       - id: DictionaryMarkCore-System-ArgumentExceptionsOnly
         title: >-
-          The library shall throw only for invalid arguments and for invalid inputs the caller loads directly, and shall
-          return every problem found while generating a job as an error of that job.
+          The library shall throw an exception for an invalid argument, such as table column widths that do not fit the
+          table, and for invalid content of an input the caller loads directly.
         justification: |
-          A caller handles a programming mistake or a file it chose to load at the call that caused it, while one bad
-          job must never abort a run.
+          A caller handles a programming mistake or a file it chose to load at the call that caused it.
         tags: [system]
         children:
           - DictionaryMarkCore-Dictionary-Generation
           - DictionaryMarkCore-Dictionary-YamlLoading
+        tests:
+          - DictionaryMarkCore_Errors_ThrownByLoadersReturnedByGenerator
+
+      - id: DictionaryMarkCore-System-GenerationErrorsReturned
+        title: >-
+          The library shall return every problem found while generating a job, such as invalid dictionary content or a
+          conflict, as an error of that job instead of throwing it.
+        justification: |
+          One bad job must never abort a run, and the caller must receive every failure of the run.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-Generation
         tests:
           - DictionaryMarkCore_Errors_ThrownByLoadersReturnedByGenerator
 

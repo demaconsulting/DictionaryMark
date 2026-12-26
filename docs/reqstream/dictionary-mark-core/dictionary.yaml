@@ -24,6 +24,7 @@ sections:
               - DictionaryMarkCore-YamlLoader-Content
               - DictionaryMarkCore-YamlLoader-Encoding
               - DictionaryMarkCore-YamlLoader-FormatException
+              - DictionaryMarkCore-YamlLoader-ScalarText
             tests:
               - DictionarySubsystem_BulletGeneration_ValidYaml_GeneratesBulletMarkdown
               - DictionarySubsystem_TableGeneration_ValidYaml_GeneratesTableMarkdown
@@ -41,6 +42,7 @@ sections:
               - DictionaryMarkCore-ConflictDetector-NullRejection
               - DictionaryMarkCore-ConflictDetector-FieldWise
               - DictionaryMarkCore-ConflictDetector-Deprecated
+              - DictionaryMarkCore-ConflictDetector-InputOrder
             tests:
               - DictionarySubsystem_ConflictDetection_ConflictingEntries_ReturnsConflicts
 
@@ -58,6 +60,8 @@ sections:
               - DictionaryMarkCore-Formatter-HiddenEntries
               - DictionaryMarkCore-Formatter-EmptyInput
               - DictionaryMarkCore-Formatter-Deprecated
+              - DictionaryMarkCore-Formatter-LineBreaks
+              - DictionaryMarkCore-Formatter-BackslashBeforePipe
             tests:
               - DictionarySubsystem_BulletGeneration_ValidYaml_GeneratesBulletMarkdown
               - DictionarySubsystem_TableGeneration_ValidYaml_GeneratesTableMarkdown
@@ -74,13 +78,16 @@ sections:
               - DictionaryMarkCore-DictionaryGenerator-FileLoading
               - DictionaryMarkCore-DictionaryGenerator-ConflictReporting
               - DictionaryMarkCore-DictionaryGenerator-OutputRouting
+              - DictionaryMarkCore-DictionaryGenerator-ReturnMarkdown
               - DictionaryMarkCore-DictionaryGenerator-StrictInputs
               - DictionaryMarkCore-DictionaryGenerator-CaseDistinctInputs
               - DictionaryMarkCore-DictionaryGenerator-RichEntries
+              - DictionaryMarkCore-DictionaryGenerator-DefinitionRequired
               - DictionaryMarkCore-DictionaryGenerator-DeprecatedKind
               - DictionaryMarkCore-DictionaryGenerator-OutputDirectories
               - DictionaryMarkCore-DictionaryGenerator-ResultsAsData
               - DictionaryMarkCore-DictionaryGenerator-ArgumentValidation
+              - DictionaryMarkCore-DictionaryGenerator-EmptyJobList
             tests:
               - DictionarySubsystem_Generation_ValidYaml_GeneratesMarkdown
 
@@ -185,6 +192,7 @@ sections:
             children:
               - DictionaryMarkCore-DictionaryGenerator-FileAccessInputs
               - DictionaryMarkCore-DictionaryGenerator-RefusalFailsJob
+              - DictionaryMarkCore-DictionaryGenerator-InputSizeLimit
               - DictionaryMarkCore-YamlLoader-Content
               - DictionaryMarkCore-JobFileAccess-OutsideRootsDenied
               - DictionaryMarkCore-JobFileAccess-LinkDenied
@@ -238,6 +246,7 @@ sections:
               - DictionaryMarkCore-DictionaryGenerator-FileAccessOutputs
               - DictionaryMarkCore-DictionaryGenerator-OutputTextBeforeNormalization
               - DictionaryMarkCore-DictionaryGenerator-OutputRefusalKinds
+              - DictionaryMarkCore-DictionaryGenerator-OutputNeverListKind
               - DictionaryMarkCore-JobFileAccess-NeverListOutput
               - DictionaryMarkCore-JobFileAccess-OutputOutsideRootsDenied
             tests:
@@ -266,6 +275,7 @@ sections:
             tags: [security]
             children:
               - DictionaryMarkCore-DictionaryGenerator-TrustedInputsByName
+              - DictionaryMarkCore-DictionaryGenerator-ConfigRootRelocatedAbsoluteTrusted
             tests:
               - DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged
 
@@ -280,34 +290,134 @@ sections:
             tags: [security]
             children:
               - DictionaryMarkCore-DictionaryGenerator-FileAccessConfigRoot
+              - DictionaryMarkCore-DictionaryGenerator-ConfigRootRelocatedLiteralBeforeLookup
+              - DictionaryMarkCore-DictionaryGenerator-ConfigRootRelocatedNeverList
+              - DictionaryMarkCore-DictionaryGenerator-ConfigRootRelocatedOutput
             tests:
               - DictionarySubsystem_FileAccess_ConfigRootRelocatedCommandLineJob_DeniedOutsideRoots
 
-          - id: DictionaryMarkCore-Dictionary-FileAccessWrittenPaths
+          - id: DictionaryMarkCore-Dictionary-WrittenPathDenied
             title: >-
-              The Dictionary subsystem shall name a path of a configuration-file table job, or of a caller's job that
-              the configuration file's root key relocates, in every message about it (denied, not found, unreadable,
-              invalid YAML, conflicting inputs, refused or failed output) as it was written, a glob match relative to
-              the job's base directory, and never as an absolute path on the host, while keeping the file-access-denied
-              keyword and the job label.
+              The Dictionary subsystem shall name a denied input, a denied glob walk and a denied output of a
+              configuration-file table job as written in the file-access-denied message, a glob walk by the folder
+              where it starts relative to the job's base directory, never by an absolute path on the host.
             justification: |
-              The pipeline is where the messages are written, and the paths it judges come from untrusted configuration
-              content whose author may be shown the messages; they must not reveal the layout of the machine that ran
-              the generation, and the author already knows the path they wrote.
+              The paths the pipeline judges come from untrusted configuration content whose author may be shown the
+              messages; they must not reveal the layout of the machine that ran the generation, and the author already
+              knows the path they wrote.
             tags: [security]
             children:
-              - DictionaryMarkCore-DictionaryGenerator-WrittenPathMessages
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathDenials
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathNeverList
               - DictionaryMarkCore-DictionaryGenerator-CaseDistinctMessages
               - DictionaryMarkCore-JobFileAccess-WrittenPathMessages
             tests:
               - DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths
-              - DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup
+
+          - id: DictionaryMarkCore-Dictionary-DeniedKeywordAndLabel
+            title: >-
+              The Dictionary subsystem shall begin the message of a refusal by the file-access options with the
+              file-access-denied keyword and give the error of a configuration-file table job the job's label.
+            justification: |
+              The keyword lets a reader tell a refusal from an ordinary failure, and the label tells the author which
+              table of the configuration file failed.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathDenials
+              - DictionaryMarkCore-DictionaryGenerator-JobLabels
+            tests:
+              - DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths
+
+          - id: DictionaryMarkCore-Dictionary-ErrorMessageForm
+            title: >-
+              The Dictionary subsystem shall return each error message without any "Error:" or job-label prefix,
+              leaving the job label and the text form "Error: {job label}: {message}" to the error itself.
+            justification: |
+              A caller that presents errors its own way needs the bare message, while a console caller needs one
+              text form that is the same for every caller.
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-ErrorTextForm
+            tests:
               - DictionarySubsystem_FileAccess_InvalidYamlInJudgedInput_MessageShowsWrittenPath
+              - DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup
+              - DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths
+
+          - id: DictionaryMarkCore-Dictionary-WrittenPathNotFound
+            title: >-
+              The Dictionary subsystem shall name a missing literal input of a configuration-file table job as written
+              in its input-not-found message.
+            justification: |
+              The author learns which entry names a missing file without learning where the job's base directory sits
+              on the host.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathNotFound
+            tests:
+              - DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup
+
+          - id: DictionaryMarkCore-Dictionary-WrittenPathInvalidYaml
+            title: >-
+              The Dictionary subsystem shall name a judged input file in its invalid-dictionary message as written, a
+              glob match relative to the job's base directory with / separators.
+            justification: |
+              The YAML loader quotes the path it read, which would reveal the folders of the machine to the author of
+              the configuration file.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathInvalidYaml
+            tests:
+              - DictionarySubsystem_FileAccess_InvalidYamlInJudgedInput_MessageShowsWrittenPath
+
+          - id: DictionaryMarkCore-Dictionary-WrittenPathConflict
+            title: >-
+              The Dictionary subsystem shall name the judged input files in a conflict message as written, a glob match
+              relative to the job's base directory with / separators.
+            justification: |
+              The author must be sent to the files they named, without learning where they sit on the host.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathConflict
+            tests:
               - DictionarySubsystem_FileAccess_ConflictBetweenJudgedInputs_MessageShowsWrittenPaths
-              - DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath
-              - DictionarySubsystem_FileAccess_RootRelocatedJobFailures_MessagesShowWrittenPaths
+
+          - id: DictionaryMarkCore-Dictionary-WrittenPathUnreadable
+            title: >-
+              The Dictionary subsystem shall report a judged input that exists but cannot be read as a read failure
+              naming the input as written.
+            justification: |
+              An unreadable file is neither missing nor refused, and its message must not reveal the folders of the
+              machine.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathReadFailure
+            tests:
+              - "ubuntu@DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath"
+              - "macos@DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath"
+
+          - id: DictionaryMarkCore-Dictionary-WrittenPathFailedOutput
+            title: >-
+              The Dictionary subsystem shall name a judged output that cannot be written as written in its
+              write-failure message, not by the full path the operating system quotes.
+            justification: |
+              An operating-system error names the full path, which would reveal the folders of the machine.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathWriteFailure
+            tests:
               - DictionarySubsystem_FileAccess_FailedJudgedOutput_MessageShowsWrittenPath
 
+          - id: DictionaryMarkCore-Dictionary-WrittenPathRelocated
+            title: >-
+              The Dictionary subsystem shall name the relative paths of a caller's job that the configuration file's
+              root key relocates as written in every message about them (not found, invalid YAML, conflicting inputs,
+              not a regular file, failed output), never by where the root key points on the host.
+            justification: |
+              A relocated path is judged like configuration content, so its messages follow the same rule.
+            tags: [security]
+            children:
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathRelocated
+            tests:
+              - DictionarySubsystem_FileAccess_RootRelocatedJobFailures_MessagesShowWrittenPaths
           - id: DictionaryMarkCore-Dictionary-TrustedPathsInFull
             title: >-
               The Dictionary subsystem shall name the paths of a trusted job by their full paths in every message about
@@ -316,6 +426,6 @@ sections:
               A trusted job's messages go to the caller who chose the paths, and the full path names exactly the file
               that failed.
             children:
-              - DictionaryMarkCore-DictionaryGenerator-WrittenPathMessages
+              - DictionaryMarkCore-DictionaryGenerator-TrustedPathsInFull
             tests:
               - DictionarySubsystem_FileAccess_TrustedJobPaths_MessagesShowFullPath

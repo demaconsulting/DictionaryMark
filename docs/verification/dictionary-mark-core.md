@@ -66,10 +66,11 @@ compiled tool and are described in *DictionaryMark Verification Design*.
   - `DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath`,
     `DictionaryMarkCore_Generate_BlockMode_LiteralAndGlobLinksDenied` and
     `DictionaryMarkCore_Generate_WithinMode_LinkInsideFollowedLinkLeavingDenied` skip only when the machine cannot
-    create a folder link, and `DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied` only when it cannot
-    create a hard link. Every CI machine can (a junction on Windows needs no privilege; symbolic links on Linux and
-    macOS; hard links on every CI file system), so the tests run in CI; ReqStream counts a skipped test as not
-    executed, so a skip would leave its requirement unsatisfied rather than falsely passed.
+    create a folder link, and `DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied` and
+    `DictionaryMarkCore_Generate_OutputHardLink_ReplacedNotWrittenThrough` only when it cannot create a hard link. Every
+    CI machine can (a junction on Windows needs no privilege; symbolic links on Linux and macOS; hard links on every CI
+    file system), so the tests run in CI; ReqStream counts a skipped test as not executed, so a skip would leave its
+    requirement unsatisfied rather than falsely passed.
   - Platform branches inside a test (for example `NUL` on Windows and `/dev/null` elsewhere in
     `DictionaryMarkCore_Generate_DeviceInput_Refused`) are not skips: the test asserts the platform's own behavior.
 - The system tests use only the public API of the library and the FileScope types it takes.
@@ -223,6 +224,11 @@ This scenario is tested by `DictionaryMarkCore_Generate_BlockMode_LiteralAndGlob
 hard link`) and read in the follow mode, so a hard link cannot give a file outside the allowed folder a second name
 inside it. This scenario is tested by `DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied`.
 
+**AtomicOutput**: A configuration table whose output path is a second hard link of another file (`out.md` and
+`keep.md`) writes the Markdown to the output path, while the other name keeps its text (`kept`), in the follow mode
+and in a contained mode, so the output replaces the file at its path instead of writing through the link. The scenario
+skips only when the machine cannot create a hard link, like the hard-link input scenario. This scenario is tested by
+`DictionaryMarkCore_Generate_OutputHardLink_ReplacedNotWrittenThrough`.
 **EnvironmentExpansionInJobs**: In a trusted configuration file, `root: ${VAR}` and a table input
 `glossary/${VAR}` are expanded from the environment when the jobs run: the expanded input is read and the output is
 written below the expanded root. This scenario is tested by

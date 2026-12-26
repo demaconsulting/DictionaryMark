@@ -79,6 +79,12 @@ Output:
 | SDK | Software Development Kit |
 ```
 
+Each entry stays on one bullet line or one table row. A line break in a term, definition, `use` or `where` value (for
+example from a YAML block scalar such as `definition: |`), together with the white space around it, becomes one space,
+and a line break at the start or end of the value is dropped. In a table, each `|` in a cell is escaped as `\|`; a run
+of backslashes written right before a `|` is doubled first, so the pipe stays escaped (`a\|b` is written `a\\\|b`).
+Other backslashes are written as they are.
+
 ## Rich Entries and a Good Glossary
 
 Every approved term needs a non-empty `definition`, either as a plain string or inside an object
@@ -86,7 +92,10 @@ entry. An object entry may also carry `pos` (a part of speech or list of them: `
 `adjective`, `adverb`, `proper-noun`; default `noun`), `variants` (one alternative spelling as a string, or a
 list of them) and `visible` (default `true`). A missing or empty definition, a null value or an unknown key is an
 error naming the term and file. Entries with `visible: false` are left out of the output but are
-still checked for conflicts. Here is a complete small glossary, `terms.yaml`:
+still checked for conflicts. An unquoted number or boolean, such as `Answer: 42` or `variants: [3.14, false]`, is
+accepted and read as its text exactly as written (`42`, `3.14`, `false`), in a definition, a variant and a
+deprecated entry's `use` and `where`; only `visible` is read as a boolean. This keeps existing glossaries working,
+so quote a value only where YAML syntax requires it. Here is a complete small glossary, `terms.yaml`:
 
 ```yaml
 Test Mode: A mode in which Product A runs self-checks and does not control the process.
@@ -190,7 +199,8 @@ does not exist only once the mode allows its path.
 
 The same term in several files is fine when the entries are identical. Entries that differ in
 `definition`, `pos`, `variants` or `visible` conflict. DictionaryMark does not check approved terms
-against deprecated terms; Ste100Mark enforces approved-versus-deprecated conflicts.
+against deprecated terms; Ste100Mark enforces approved-versus-deprecated conflicts. The conflict messages are the same
+whatever the order of the inputs.
 
 ## Sorted Output
 

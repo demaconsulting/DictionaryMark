@@ -4,15 +4,15 @@
 
 #### Purpose
 
-`ConflictDetector.Detect` groups approved entries by a normalized term key and orders each group by source path
-(ordinal) so the result does not depend on input order. The key is the term with leading and trailing whitespace trimmed
-and every run of internal whitespace collapsed to one space, compared case-insensitively
-(`StringComparer.OrdinalIgnoreCase`), so `API  Key`, ` api key` and `API Key` are one term. This is the normalization
-`YamlDictionaryLoader` applies to the terms it loads, so entries that a library caller builds directly are compared
-exactly like loaded ones. It compares the first entry of each group with the others: any difference in `definition`
-(ordinal), `pos` (set), `variants` (case-insensitive set) or `visible` is a conflict. Identical duplicates collapse. A
-message names the term as written in the first entry of its group (after the ordering by source). Deprecated entries are
-grouped by the same normalized key, separately from the approved entries, and compared on `use` and `where`.
+`ConflictDetector.Detect` groups approved entries by a normalized term key and puts each group in a total order, so the
+result does not depend on input order even when several entries share a source path or have none. The key is the term
+with leading and trailing whitespace trimmed and every run of internal whitespace collapsed to one space, compared
+case-insensitively (`StringComparer.OrdinalIgnoreCase`), so `API  Key`, ` api key` and `API Key` are one term. This is
+the normalization `YamlDictionaryLoader` applies to the terms it loads, so entries that a library caller builds directly
+are compared exactly like loaded ones. It compares the first entry of each group with the others: any difference in
+`definition` (ordinal), `pos` (set), `variants` (case-insensitive set) or `visible` is a conflict. Identical duplicates
+collapse. A message names the term as written in the first entry of its group (after the total ordering). Deprecated
+entries are grouped by the same normalized key, separately from the approved entries, and compared on `use` and `where`.
 Approved-versus-deprecated conflicts are not checked here (Ste100Mark enforces them). There is no override precedence.
 `ConflictDetector` is a public static class of the library; it is pure and thread-safe.
 
@@ -35,6 +35,28 @@ whitespace run to one space with a source-generated regular expression) produces
   {B}.` An entry without a source is shown as `<unknown>`.
 
 Thread-safe — all state is method-local.
+
+**OrderApproved** *(private)*: Puts the approved entries of one same-term group in a total order.
+
+- *Parameters*: `IEnumerable<DictionaryEntry> group` — the entries of one normalized term.
+- *Returns*: `List<DictionaryEntry>` — the entries in their total order.
+- *Preconditions*: None.
+- *Postconditions*: The order depends only on the field values, never on the input order.
+
+Algorithm: order by `Source`, then `Term`, `Definition`, `Pos` (its values joined with a line feed in the order
+given), `Variants` (joined the same way), all by ordinal comparison, and finally `Visible` (`false` before
+`true`); a missing source sorts first. Ordering by source alone would leave entries with the same source, or none, in
+input order, so the entry compared against and the term named in the message would depend on the caller's order.
+
+**OrderDeprecated** *(private)*: Puts the deprecated entries of one same-term group in a total order.
+
+- *Parameters*: `IEnumerable<DeprecatedEntry> group` — the entries of one normalized term.
+- *Returns*: `List<DeprecatedEntry>` — the entries in their total order.
+- *Preconditions*: None.
+- *Postconditions*: The order depends only on the field values, never on the input order.
+
+Algorithm: order by `Source`, then `Term`, `Use` and `Where` (a missing where as the empty string), all by
+ordinal comparison.
 
 #### Error Handling
 

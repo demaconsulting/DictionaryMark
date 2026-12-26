@@ -16,7 +16,7 @@ same process.
 
 **Validation.Run**: Static entry point for the self-validation suite.
 
-- *Type*: In-process .NET public API
+- *Type*: Internal in-process entry point (the `Validation` class is internal to the tool assembly)
 - *Role*: Provider — `Program.Run` invokes this when `--validate` is set
 - *Contract*: `Validation.Run(Context context)` runs all eleven self-tests, prints a summary, and
   optionally writes a results file. Calls `context.WriteError` for each failed test, setting
@@ -25,7 +25,7 @@ same process.
 
 **Context**: Output and results file path from the Cli subsystem.
 
-- *Type*: In-process .NET public API
+- *Type*: Internal in-process interface (the `Context` class is internal to the tool assembly)
 - *Role*: Consumer — `Validation` calls `context.WriteLine`, `context.WriteError`, and reads
   `context.ResultsFile`
 - *Contract*: `WriteLine(string)`, `WriteError(string)`, `ResultsFile` property (string? path to
@@ -34,7 +34,7 @@ same process.
 
 **Program.Run**: Full tool execution entry point from the Program unit.
 
-- *Type*: In-process .NET public API
+- *Type*: Internal in-process entry point (the `Program` class is internal to the tool assembly)
 - *Role*: Consumer — each self-test calls `Program.Run` with a crafted context to exercise the
   full tool path
 - *Contract*: `Program.Run(Context context)` executes the tool with the supplied context.
@@ -42,11 +42,15 @@ same process.
 
 **TemporaryDirectory**: Disposable temporary directory helper from the Utilities subsystem.
 
-- *Type*: In-process .NET public API
+- *Type*: Internal in-process interface (the `TemporaryDirectory` class is internal to the tool assembly)
 - *Role*: Consumer — each self-test creates a `TemporaryDirectory` for isolated working files
 - *Contract*: Constructor creates a temp directory; `GetFilePath(string)` returns safe paths
   inside it; `Dispose()` cleans up.
 - *Constraints*: Must be used in a `using` block to ensure cleanup.
+- *Traceability*: The temporary-folder requirement belongs to the Utilities subsystem
+  (`DictionaryMark-Utilities-TempDirectory`), which the self-validation system requirement
+  (`DictionaryMark-System-Validate`) lists as a child next to the SelfTest subsystem requirement. The
+  SelfTest subsystem depends on it but does not own it.
 
 **DemaConsulting.TestResults**: OTS test result collection and serialization package.
 

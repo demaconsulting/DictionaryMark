@@ -6,8 +6,12 @@
 
 `Validation.Run` prints a system information header, executes eleven fixed in-process self-tests,
 prints a pass/fail summary, and optionally writes results to a TRX or JUnit XML file. Each test
-runs the real `Program` logic with temporary YAML input files and a log file to capture output.
-`Validation` is a static class with no instance state.
+runs the real `Program` logic in a temporary folder with its own silent inner context. The version and help
+tests capture the inner output in a log file; the generation tests read the Markdown output files they
+asked for; the conflict test checks the exit code; and the file-access test checks its output files and the
+log file of its inner run. The outer context passed to `Run` receives the progress lines and the summary,
+and writes them to a log file only when the user configured one with `--log`. `Validation` is an internal
+static class with no instance state.
 
 #### Data Model
 

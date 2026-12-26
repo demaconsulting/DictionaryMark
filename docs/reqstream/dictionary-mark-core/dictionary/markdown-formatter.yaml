@@ -27,6 +27,31 @@ sections:
                   - MarkdownFormatter_Format_TableWithCustomHeaders_UsesCustomHeaders
                   - MarkdownFormatter_Format_TableWithPipeInValue_EscapesPipe
 
+              - id: DictionaryMarkCore-Formatter-LineBreaks
+                title: >-
+                  The MarkdownFormatter class shall replace each run of white space that contains a line break (CR LF,
+                  CR, LF, U+0085, U+2028 or U+2029) in a term, definition, use or where value by one space, and remove
+                  such a run at the start or end of the value, so that each entry stays one bullet line or one table
+                  row.
+                justification: |
+                  A value written as a YAML block or with an embedded line break would otherwise split a bullet or a
+                  table row and break the Markdown structure of the output.
+                tests:
+                  - MarkdownFormatter_Format_MultilineValuesInBullets_StayOnOneLine
+                  - MarkdownFormatter_Format_MultilineValuesInTable_StayOnOneRow
+                  - MarkdownFormatter_FormatDeprecated_MultilineValuesInBullets_StayOnOneLine
+                  - MarkdownFormatter_FormatDeprecated_MultilineValuesInTable_StayOnOneRow
+
+              - id: DictionaryMarkCore-Formatter-BackslashBeforePipe
+                title: >-
+                  The MarkdownFormatter class shall, in a table cell, double each run of backslashes directly before a
+                  pipe and then escape the pipe, leaving every other backslash unchanged.
+                justification: |
+                  Under Markdown's backslash rules a backslash written before a pipe would otherwise escape the escaping
+                  backslash, leaving the pipe free to split the cell; other backslashes stay as written so existing
+                  output does not change.
+                tests:
+                  - MarkdownFormatter_Format_BackslashBeforePipeInTable_PipeStaysEscaped
               - id: DictionaryMarkCore-Formatter-Sorting
                 title: The MarkdownFormatter class shall sort entries alphabetically when requested.
                 justification: |

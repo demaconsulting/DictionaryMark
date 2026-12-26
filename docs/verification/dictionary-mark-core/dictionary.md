@@ -34,10 +34,13 @@ whose permissions are enforced for the test process (not a process running as ro
 - All integration tests in `DictionarySubsystemTests.cs` and all tests in `DictionaryEntryTests.cs` pass with zero
   failures.
 - All subsystem requirements have at least one passing test scenario.
-- No test is marked as an expected failure. One bounded skip exists:
-  `DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath` skips on Windows (where removing a
-  file's read permission would mean changing access-control lists) and where file permissions are not enforced for
-  the test process; it runs on the Linux and macOS CI machines.
+- No test is marked as an expected failure. Two bounded skips exist:
+  - `DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath` skips on Windows (where removing a
+    file's read permission would mean changing access-control lists) and where file permissions are not enforced for
+    the test process; it runs on the Linux and macOS CI machines, and its requirement links it only with the
+    `ubuntu@` and `macos@` source filters, so a skip on Windows leaves nothing unverified.
+  - `DictionarySubsystem_Output_ExistingFileAndHardLink_ReplacedAtomically` skips only when the machine cannot create
+    a hard link; every CI file system can, so it runs in CI.
 
 ### Test Scenarios
 
@@ -164,6 +167,11 @@ caller's job built with `TableJob.ForInputs`, and a job relocated by the configu
 and output are absolute, must both read a dictionary outside the allowed folder and write their outputs outside it;
 the run must succeed. This scenario is tested by `DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged`.
 
+**DictionarySubsystem_Output_ExistingFileAndHardLink_ReplacedAtomically**: A job whose output already exists, and a job
+whose output path is a second hard link of `keep.md`, must both write the new Markdown to their output paths, while
+`keep.md` keeps its text, so an output replaces the file as a whole instead of writing through the link. The scenario
+skips only when the machine cannot create a hard link. This scenario is tested by
+`DictionarySubsystem_Output_ExistingFileAndHardLink_ReplacedAtomically`.
 **DictionaryEntry_Constructor_ValidArgs_SetsProperties** and
 **DictionaryEntry_Constructor_EmptyStrings_SetsProperties**: The constructor must keep the term and definition as given,
 including empty strings. These scenarios are tested by the tests of the same names.

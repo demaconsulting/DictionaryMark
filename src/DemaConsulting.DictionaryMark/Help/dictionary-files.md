@@ -76,6 +76,12 @@ An entry is a definition string, or an object with these keys and no others:
 An unknown key, a repeated key, or a wrong value is an error that names the
 term and the file.
 
+An unquoted number or true/false is read as text, exactly as written: in
+`Answer: 42` the definition is `42`, and `variants: [3.14, false]` gives the
+variants `3.14` and `false`. Only visible is read as true or false. The same
+holds for use and where in deprecated terms, so quote a value only when YAML
+needs it.
+
 ## Output
 
 Only the term and the definition are printed; pos and variants are never
@@ -91,6 +97,8 @@ These differences are a conflict, which is an error (more in
 - A different definition, compared exactly.
 - A different pos or variants, compared as sets, ignoring letter case.
 - A different visible.
+
+A conflict message is the same whatever the order of the input files.
 
 The tool does not check approved terms against deprecated terms (more in
 [[deprecated-terms]]).

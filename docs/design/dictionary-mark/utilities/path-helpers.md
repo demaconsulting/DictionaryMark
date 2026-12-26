@@ -26,7 +26,8 @@ N/A - static class with no instance state.
 within `basePath`.
 
 - *Parameters*: `string basePath` — the trusted base directory path; `string relativePath` — the
-  caller-supplied relative path to combine.
+  caller-supplied path to combine, usually relative; an absolute path is accepted when it lies inside
+  `basePath`.
 - *Returns*: `string` — the combined path (in original, non-resolved form) when the check passes.
 - *Preconditions*: `basePath` and `relativePath` are non-null.
 - *Postconditions*: Returns a path that, when resolved to absolute form, remains within `basePath`.
@@ -37,6 +38,10 @@ the paths with `Path.Combine`. (3) Resolve both the base path and the combined p
 form via `Path.GetFullPath`. (4) Call `Path.GetRelativePath(base, combined)` — if the result
 starts with `..` or is rooted, the combined path escapes the base and `ArgumentException` is
 thrown. (5) Return the combined path when the check passes.
+
+Because `Path.Combine` returns `relativePath` unchanged when it is absolute, an absolute `relativePath` is
+judged only by where it resolves: one inside `basePath` is accepted and returned, and one outside it (for example
+`/etc/passwd` under `/home/user/project`) is rejected. No rule rejects an absolute path merely for being absolute.
 
 **CreateParentDirectory**: Creates the folder that will hold an output file.
 

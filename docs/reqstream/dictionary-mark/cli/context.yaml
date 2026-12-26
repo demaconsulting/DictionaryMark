@@ -125,15 +125,46 @@ sections:
                   - Context_Create_LogFlag_MissingFolder_CreatesLogFile
                   - Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException
 
-              - id: DictionaryMark-Context-KindOptions
+              - id: DictionaryMark-Context-KindSelector
                 title: >-
-                  The Context class shall parse the --kind (terms or deprecated), --use-header,
-                  --where-header options, track whether --term-header was supplied, and reject an invalid --kind value.
+                  The Context class shall select the input kind from the --kind option, accepting terms or deprecated
+                  in any letter case, with terms as the default.
                 justification: |
-                  The deprecated-terms output needs its own selector and column headers.
+                  The deprecated-terms output is read and formatted differently from a glossary, so the user must be
+                  able to say which kind of dictionary the inputs are.
                 tests:
+                  - Context_Create_KindOption_SelectsInputKind
                   - Context_Create_Defaults_KindTermsAndHeaders
+
+              - id: DictionaryMark-Context-DeprecatedHeaders
+                title: >-
+                  The Context class shall set the replacement and usage column headers of the deprecated-terms table
+                  from the --use-header and --where-header options, defaulting to "Use instead" and "Where it was
+                  used".
+                justification: |
+                  The deprecated-terms table has columns a glossary does not have, and users need to name them in the
+                  language of their documents.
+                tests:
+                  - Context_Create_UseAndWhereHeaderOptions_SetHeaders
+                  - Context_Create_Defaults_KindTermsAndHeaders
+
+              - id: DictionaryMark-Context-TermHeaderTracking
+                title: >-
+                  The Context class shall record whether the --term-header option was given, together with its value.
+                justification: |
+                  The default term-column header depends on the input kind, so the tool must know whether the user
+                  chose a header or left the default to the kind.
+                tests:
+                  - Context_Create_TermHeaderOption_TrackedAsSpecified
                   - Context_Create_DeprecatedOptions_AreParsed
+
+              - id: DictionaryMark-Context-InvalidKind
+                title: >-
+                  The Context class shall reject a --kind value other than terms or deprecated with an
+                  ArgumentException naming the accepted values.
+                justification: |
+                  A mistyped kind must be reported rather than silently treated as a glossary.
+                tests:
                   - Context_Create_InvalidKind_ThrowsArgumentException
 
               - id: DictionaryMark-Context-ColumnWidthsOption
@@ -271,15 +302,18 @@ sections:
 
               - id: DictionaryMark-Context-ConfigRootText
                 title: >-
-                  The Context class shall keep the configuration file's root key as written in the base directory text
-                  of a command-line job that the root key relocates, so that a root key such as //host/share is refused
-                  rather than collapsed into a local path.
+                  The Context class shall give a command-line job that the configuration file's root key relocates
+                  the root key as the configuration file wrote it, unresolved, as the base of its relative paths, so
+                  that a root key naming a network share such as //host/share is refused as a network path instead of
+                  being taken as a local folder.
                 justification: |
-                  Normalizing the root key before the file-access check could turn a network root into a local path
-                  and so let it pass.
+                  A root key that reached the file-access check already resolved could have lost the form that marks
+                  it as a network location, and the relocated command-line paths would then pass a check meant to
+                  refuse them.
                 tags: [security]
                 tests:
                   - Context_Create_ConfigRoot_CommandLineJobKeepsRootTextBeforeNormalization
+                  - DictionaryMark_Config_NetworkRoot_RelocatedCommandLineInputRefusedAsProcess
 
               - id: DictionaryMark-Context-ConfigRootTrustNotJudged
                 title: >-
@@ -354,10 +388,12 @@ sections:
               - id: DictionaryMark-Context-FileAccessFollow
                 title: >-
                   The Context class shall map the any mode, and a run without file-access options, onto the follow link
-                  mode with no allowed folders.
+                  mode with no allowed folders, so that every regular local file the never-list rules permit may be
+                  read or written wherever its links lead.
                 justification: |
-                  The default keeps trusted configuration files working as before: every regular local file that passes
-                  the never list may be read, wherever its links lead.
+                  The default keeps trusted configuration files working as before, while the never-list rules (network
+                  paths, devices, control characters, alternate data streams and anything other than a regular file)
+                  still apply in every mode.
                 children:
                   - DictionaryMark-OTS-FileScope-TrustedFollowsLinks
                 tests:

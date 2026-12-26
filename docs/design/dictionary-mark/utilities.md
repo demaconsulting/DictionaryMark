@@ -39,8 +39,9 @@ files.
 - *Role*: Provider — `TemporaryDirectory` consumes this to enforce directory boundaries
 - *Contract*: `SafePathCombine(string basePath, string relativePath)` returns the combined path,
   guaranteed to remain within `basePath`. Throws `ArgumentNullException` when either argument is
-  null; throws `ArgumentException` when the resolved path escapes the base directory or an
-  absolute path is supplied as `relativePath`.
+  null; throws `ArgumentException` only when the resolved path escapes the base directory, whether
+  through `..` segments or as an absolute `relativePath` outside the base. An absolute `relativePath`
+  that lies inside the base is accepted and returned.
 - *Constraints*: No file-system I/O performed; string-level path normalization only.
 
 **TemporaryDirectory**: Disposable temporary directory helper.
@@ -58,7 +59,9 @@ files.
 
 `PathHelpers.SafePathCombine` calls `Path.Combine`, resolves both paths to absolute form via
 `Path.GetFullPath`, then calls `Path.GetRelativePath(base, combined)` and rejects the result if
-it starts with `..` or is itself rooted.
+it starts with `..` or is itself rooted (a path on another drive). The check depends only on where the
+combined path resolves, so an absolute path inside the base passes and an absolute path outside it is
+rejected.
 
 `TemporaryDirectory` composes these: its constructor uses `PathHelpers.SafePathCombine` to build
 the unique directory path, and `GetFilePath` delegates to `SafePathCombine` to enforce the

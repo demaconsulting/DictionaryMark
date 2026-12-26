@@ -73,11 +73,17 @@ table, to the console or to a file:
 
 Each term prints as `- **term**: definition` (example: [[#bullets]]).
 
+A line break in a term or a definition, with the white space around it,
+becomes one space, so each term stays one line; a line break at the start or
+end is dropped. The same holds in tables and for deprecated terms.
+
 ## Tables
 
 --format table prints a Term and a Definition column, left-aligned. A `|` in a
-cell is escaped, and a table without terms gets one N/A row. Change the
-headers with --term-header and --def-header (example: [[#headers]]).
+cell is escaped as `\|`, and backslashes right before a `|` are doubled first,
+so `a\|b` prints as `a\\\|b` and the cell stays whole. A table without terms
+gets one N/A row. Change the headers with --term-header and --def-header
+(example: [[#headers]]).
 
 ## Heading
 

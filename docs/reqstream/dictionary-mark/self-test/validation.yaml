@@ -11,7 +11,7 @@ sections:
               - id: DictionaryMark-Validation-Run
                 title: >-
                   The Validation unit shall run every self-test and print the total number of self-tests and the
-                  numbers that passed and failed.
+                  numbers that passed and failed, the total being the sum of the passed and failed numbers.
                 justification: |
                   Self-validation demonstrates the tool works in its deployment environment, satisfying tool
                   qualification requirements; the counts tell the user at a glance whether every self-test passed.
@@ -100,7 +100,9 @@ sections:
                   - Validation_Run_WithSilentContext_DeprecatedTableTestPasses
 
               - id: DictionaryMark-Validation-TrxOutput
-                title: The Validation unit shall write TRX-format results when a .trx results file is specified.
+                title: >-
+                  The Validation unit shall write, when a .trx results file is specified, a TRX document whose root
+                  element is TestRun and that holds one test result for each self-test.
                 justification: |
                   TRX format is widely used in MSTest-compatible toolchains and CI pipelines.
                 children:
@@ -110,7 +112,9 @@ sections:
                   - Validation_Run_WithTrxResultsFile_WritesTrxFile
 
               - id: DictionaryMark-Validation-JUnitOutput
-                title: The Validation unit shall write JUnit-format results when a .xml results file is specified.
+                title: >-
+                  The Validation unit shall write, when a .xml results file is specified, a JUnit XML document whose
+                  root element is testsuites and that holds one test case for each self-test.
                 justification: |
                   JUnit XML is the most widely supported test results interchange format,
                   enabling integration with a broad range of CI/CD and reporting tools.
@@ -162,11 +166,20 @@ sections:
 
               - id: DictionaryMark-Validation-ResultsFolder
                 title: >-
-                  The Validation class shall create the missing folder of the results file, and report an error with
-                  exit code 1 when the results file cannot be written.
+                  The Validation unit shall create the missing folders of the results file path and write the results
+                  file there.
                 justification: |
                   CI pipelines collect results from folders such as `artifacts/results/` that may not exist
-                  yet; a results file that cannot be written must be reported, not lost silently.
+                  yet.
                 tests:
                   - Validation_Run_WithResultsFileInMissingFolder_WritesFile
+
+              - id: DictionaryMark-Validation-ResultsWriteFailure
+                title: >-
+                  The Validation unit shall report an error and set exit code 1 when the results file cannot be
+                  written.
+                justification: |
+                  A results file that cannot be written, for example because a file blocks its folder, must be
+                  reported rather than lost silently, so a CI pipeline does not mistake missing evidence for a pass.
+                tests:
                   - Validation_Run_WithResultsFolderBlockedByFile_ReportsError

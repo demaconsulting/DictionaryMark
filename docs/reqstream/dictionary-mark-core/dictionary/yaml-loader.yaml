@@ -79,6 +79,19 @@ sections:
                   - YamlDictionaryLoader_Load_VariantsAsSingleString_IsOneVariant
                   - YamlDictionaryLoader_Load_Term_IsWhitespaceNormalized
 
+              - id: DictionaryMarkCore-YamlLoader-ScalarText
+                title: >-
+                  The YamlDictionaryLoader class shall accept an unquoted numeric or boolean YAML scalar, such as 42 or
+                  true, given as a definition, a variant, a use or a where value, and read it as its text exactly as
+                  written.
+                justification: |
+                  Existing dictionaries contain values such as a year or a version number without quotes; rejecting
+                  them, or reading them as anything but text, would break those files for no benefit to the reader.
+                  The owner kept this behavior for backward compatibility, as for configuration files, instead of
+                  requiring string-only scalars.
+                tests:
+                  - YamlDictionaryLoader_Load_UnquotedNumbersAndBooleans_ReadAsText
+                  - YamlDictionaryLoader_LoadDeprecated_UnquotedNumbersAndBooleans_ReadAsText
               - id: DictionaryMarkCore-YamlLoader-DefinitionRequired
                 title: >-
                   The YamlDictionaryLoader class shall require every approved-term entry to have a
@@ -95,8 +108,8 @@ sections:
               - id: DictionaryMarkCore-YamlLoader-FieldValidation
                 title: >-
                   The YamlDictionaryLoader class shall reject unknown keys, unsupported pos values,
-                  invalid visible values, invalid variants, empty terms and non-string, non-object
-                  entry values with an error naming the term and file.
+                  invalid visible values, invalid variants, empty terms and entry values that are neither
+                  a scalar nor an object with an error naming the term and file.
                 justification: |
                   Typos such as a misspelled key must not be silently ignored, and invalid metadata
                   would mislead downstream tools that read the same file.

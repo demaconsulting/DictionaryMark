@@ -80,6 +80,15 @@ string (`" priming  pump "`) is accepted as a single variant, whitespace-normali
 because `variants` is one string or a list of strings. This scenario is tested by
 `YamlDictionaryLoader_Load_VariantsAsSingleString_IsOneVariant`.
 
+**YamlDictionaryLoader_Load_UnquotedNumbersAndBooleans_ReadAsText**: Unquoted numbers and booleans are accepted as
+approved-term values and kept as written: `Answer: 42` gives the definition `42`, an object `definition: true`
+the definition `true`, and `variants: [3.14, false]` the variants `3.14` and `false`. This confirms the
+backward-compatible scalar rule kept by owner decision. This scenario is tested by
+`YamlDictionaryLoader_Load_UnquotedNumbersAndBooleans_ReadAsText`.
+
+**YamlDictionaryLoader_LoadDeprecated_UnquotedNumbersAndBooleans_ReadAsText**: `old: { use: 2024, where: true }`
+loads one deprecated entry with the use `2024` and the where `true`. This scenario is tested by
+`YamlDictionaryLoader_LoadDeprecated_UnquotedNumbersAndBooleans_ReadAsText`.
 **YamlDictionaryLoader_Load_VariantsAsMapping_ThrowsNamingStringOrList**: A `variants` value written as
 a mapping is rejected with a `DictionaryFormatException` whose message names the term (`Term 'prime'`)
 and both accepted shapes (`'variants' must be a string or a list of strings`). This scenario is tested by

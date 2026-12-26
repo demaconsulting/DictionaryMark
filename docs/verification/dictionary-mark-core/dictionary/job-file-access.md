@@ -38,8 +38,12 @@ plus one byte. No environment variable, network access or current-directory chan
     CI machine can (a junction on Windows), so it runs in CI.
   - `JobFileAccess_Write_SymbolicLinkAtOutput_ReplacedNotWrittenThrough` skips where symbolic links to files cannot be
     created (Windows without Developer Mode or administrator rights); it runs on the Linux and macOS CI machines.
-- No scenario is limited to one operating system: the never-list cases use forms that are refused on every platform
-  (`//host`, `//./`, a colon, a control character).
+  - `JobFileAccess_ResolveInputs_RefusedMatchInBlockMode_ReportsFileAccessDenied` skips when no folder link can be
+    created; every CI machine can, so it runs in CI.
+- The never-list cases of `JobFileAccess_CheckPatterns_NeverListPattern_RefusedWithReason` use forms that are refused on
+  every platform (`//host`, `//./`, a colon, a control character). Only
+  `JobFileAccess_CheckPatterns_ReservedDeviceNameOnWindows_Refused` is limited to Windows, where reserved device names
+  exist; it is skipped elsewhere with the reason and runs on the Windows CI machine.
 
 #### Test Scenarios
 
@@ -48,6 +52,20 @@ path (`//dictionarymark-test.invalid/share/*.yaml`), contains a colon, contains 
 path (`//./pipe/*.yaml`) is refused before any folder is listed with an `InvalidPattern` error
 `Failed to resolve input pattern '{p}': The path '{p}' is not allowed: {reason}.`, the control character shown as `?`.
 This scenario is tested by `JobFileAccess_CheckPatterns_NeverListPattern_RefusedWithReason`.
+
+**JobFileAccess_NeverListReason_EmptyPath_IsRefused**: Verifies that an empty or white-space path text breaks the
+first never-list rule, `the path is empty`. This scenario is tested by
+`JobFileAccess_NeverListReason_EmptyPath_IsRefused`.
+
+**JobFileAccess_CheckPatterns_ReservedDeviceNameOnWindows_Refused**: Verifies that on Windows a judged pattern with a
+reserved device name in any segment (`NUL`, `glossary/con.yaml`, `COM1/*.yaml`) is refused before any folder is listed
+with the reason `the path names a device`. This scenario is tested by
+`JobFileAccess_CheckPatterns_ReservedDeviceNameOnWindows_Refused`.
+
+**JobFileAccess_ResolveInputs_RefusedMatchInBlockMode_ReportsFileAccessDenied**: Verifies that a glob whose walk meets a
+folder link that the block mode refuses fails with a `FileAccessDenied` error naming the link as written
+(`The path 'alias' was denied ...`) instead of skipping it. This scenario is tested by
+`JobFileAccess_ResolveInputs_RefusedMatchInBlockMode_ReportsFileAccessDenied`.
 
 **JobFileAccess_CheckPatterns_TrustedPattern_NotChecked**: Verifies that the pattern of a trusted job (no index) is not
 checked against the never list, even when it names a network share. This scenario is tested by

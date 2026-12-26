@@ -42,8 +42,8 @@ This scenario is tested by
 
 **UtilitiesSubsystem_AbsolutePathRejection_ThrowsException**: `PathHelpers.SafePathCombine` is
 called with an absolute second argument such as `"/etc/passwd"` on Unix or `C:\Windows\...` on
-Windows. An `ArgumentException` must be thrown, confirming that supplying a rooted path as the
-relative argument is rejected.
+Windows, outside the base folder. An `ArgumentException` must be thrown, confirming that an absolute path that
+resolves outside the base folder is rejected.
 This scenario is tested by `UtilitiesSubsystem_AbsolutePathRejection_ThrowsException`.
 
 **UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories**:

@@ -6,9 +6,10 @@ System requirements are verified through integration tests in `IntegrationTests.
 `test/DemaConsulting.DictionaryMark.Tests/`) that invoke the compiled DLL as an out-of-process
 `dotnet` command. This approach exercises the full system stack — argument parsing, subsystem
 dispatch, and output generation — without mocking any internal components. Each system
-requirement maps to one or more named integration test scenarios. Integration tests that depend
-on external files use the `TemporaryDirectory` test helper to create and automatically clean up
-temporary files.
+requirement maps to one or more named integration test scenarios. The tests use two fixture mechanisms for their
+files: the integration tests create their files in a `TemporaryDirectory` (the tool's Utilities unit, which the test
+project reaches as an internal type), and the help-example test uses the scratch folder that the HelpCards example
+runner creates for each card (see below).
 
 The built-in `help` command is verified by running the compiled tool with `help` arguments. The
 command examples of the help cards are verified with the example runner of
@@ -54,9 +55,16 @@ they reuse as children. These links record traceable reuse; they do not move Cor
 - **Environment variables**: tests of `${VAR}` expansion set a uniquely named variable in the test
   process (inherited by the started tool) and remove it in a `finally` block.
 - **DLL location**: `AppContext.BaseDirectory` (resolved in the test class constructor).
-- **Temporary files**: `TemporaryDirectory` helper creates a unique subdirectory under
-  `Environment.CurrentDirectory` and deletes it on disposal (see
-  *DictionaryMark Test Helpers Verification Design*). The size-limit scenario writes one file of 16 MiB + 1 bytes.
+- **Temporary files**: two fixture mechanisms, each with its own cleanup:
+  - The integration tests use `TemporaryDirectory`, the tool's Utilities unit, which creates a unique subdirectory
+    under `Environment.CurrentDirectory` and deletes it with its contents when the test disposes it (best effort: a
+    folder that cannot be deleted is left behind). Its creation, path resolution and disposal are verified in the
+    *TemporaryDirectory* section of the *Utilities* verification. The size-limit scenario writes one
+    file of 16 MiB + 1 bytes there.
+  - `DictionaryMark_HelpExamples_AllCommandExamples_GiveStatedResults` uses the scratch folder that the HelpCards
+    example runner creates for each card under the system temporary folder; the runner deletes it after the card's
+    examples have run, also when the test delegate throws (a folder that cannot be deleted is left behind). This
+    behavior belongs to the runtime OTS item HelpCards and is covered by the *HelpCards* section of *OTS Verification*.
 - **Runtime dependencies**: the DictionaryMarkCore library (the dependency system described above), the runtime OTS
   packages `DemaConsulting.TestResults` (results files of self-validation) and `DemaConsulting.HelpCards` (the `help`
   command), and, inside the library, YamlDotNet and DemaConsulting.FileScope (whose `ScopeOptions` the tool builds).
@@ -97,12 +105,17 @@ they reuse as children. These links record traceable reuse; they do not move Cor
     Every CI machine can (a junction on Windows needs no privilege; symbolic links on Linux and macOS; hard links on
     every CI file system), so the tests run in CI. ReqStream counts a skipped
     test as not executed, so a skip would leave its requirements unsatisfied rather than falsely passed.
+  - `DictionaryMark_FileAccess_AllowRootNotLocalAsProcess_IsUsageError` skips where the machine is not Linux with a
+    `/proc` file system, because it needs a folder on a file system that is not known to be local. Its requirement
+    links it only with the `ubuntu@` source filter, so the Linux CI result is the evidence; a skip on Windows or macOS
+    leaves nothing unverified.
   - Platform branches inside a test (for example `NUL` on Windows and `/dev/null` elsewhere for a device input, or the
     backslash network path that only Windows reads as a network location) are not skips: the test asserts the
     platform's own behavior.
 - The `DictionaryMark_ValidateFlag_Provided_RunsValidation` test must find `Failed: 0` in the embedded self-validation
   summary.
-- File-based integration tests use `TemporaryDirectory`, so all temporary files are cleaned up on completion.
+- File-based integration tests use `TemporaryDirectory`, and the help-example test uses the HelpCards example
+  runner's scratch folder, so all temporary files are cleaned up on completion.
 - The `help` command lists the topics with exit code 0, and exits with code 2 for an unknown topic.
 - Every command example in the help cards gives the exit code and output that its card states.
 - Every system requirement is linked to at least one passing `DictionaryMark_*` test in the ReqStream trace matrix,
@@ -302,12 +315,14 @@ This scenario is tested by `DictionaryMark_Generate_ColumnWidths_OutputsProporti
 third weight must be dropped and the first two rescaled (20,50 becomes 29,71).
 This scenario is tested by `DictionaryMark_Generate_ColumnWidthsDeprecatedWithoutWhere_RescalesTwoColumns`.
 
-**ColumnWidthsValidation**: Zero, negative and non-integer weights on the command line, and a weight count that does
-not match the table (2 weights for a deprecated table), must be rejected with an error and exit code 1. In a
-configuration file, a zero weight in the top-level `column-widths` and a negative weight in a table job must each be
-rejected with `Error: Config file '...': key 'column-widths' must be a sequence of 2 or 3 positive integers` (with
-`table job 1:` before the key for the table), exit code 1, no `Unexpected error`, and no output.
-This scenario is tested by `DictionaryMark_Generate_ColumnWidthsInvalidValue_ReturnsError`,
+**ColumnWidthsValidation**: Zero, negative and non-integer weights on the command line, an empty value, a value with an
+empty weight (`25,`), and a weight count that does not match the table (2 weights for a deprecated table), must be
+rejected with an error and exit code 1; the empty values give the documented message `--column-widths requires 2 or 3
+comma-separated positive integers`. In a configuration file, a zero weight in the top-level `column-widths` and a
+negative weight in a table job must each be rejected with `Error: Config file '...': key 'column-widths' must be a
+sequence of 2 or 3 positive integers` (with `table job 1:` before the key for the table), exit code 1, no `Unexpected
+error`, and no output. This scenario is tested by `DictionaryMark_Generate_ColumnWidthsInvalidValue_ReturnsError`,
+`DictionaryMark_Generate_ColumnWidthsEmptyValue_ReturnsError`,
 `DictionaryMark_Generate_ColumnWidthsWrongCount_ReturnsError` and
 `DictionaryMark_Config_NonPositiveColumnWidths_ReturnsErrorNamingFileAndKey`.
 
@@ -354,12 +369,29 @@ mode denies) must exit with code 1.
 This scenario is tested by `DictionaryMark_Config_OneJobFails_OtherJobsWrittenAndExitNonZero` and
 `DictionaryMark_FileAccess_DeniedJob_OtherJobsRunAndExitCodeIsOne`.
 
-**ConfigValidation**: A missing file, malformed YAML, an unknown job key, a disallowed top-level key and a
-non-positive column weight must each be rejected with an error naming the file and the key (and job), and exit code
-1.
-This scenario is tested by `DictionaryMark_Config_InvalidFile_ReturnsErrorNamingFile`,
-`DictionaryMark_Config_UnknownKey_ReturnsErrorNamingKey` and
-`DictionaryMark_Config_NonPositiveColumnWidths_ReturnsErrorNamingFileAndKey`.
+**ConfigMissing** and **ConfigInvalidYaml**: A configuration file that does not exist must be rejected with
+`Config file '{path}': file not found`, and malformed YAML with `Config file '{path}': invalid YAML`, each with exit
+code 1.
+This scenario is tested by `DictionaryMark_Config_InvalidFile_ReturnsErrorNamingFile`.
+
+**ConfigUnreadable**: A configuration path that names a folder must be rejected with `Config file '{path}': cannot be
+read` and exit code 1, before any table runs.
+This scenario is tested by `DictionaryMark_Config_UnreadableFile_ReturnsErrorNamingFile`.
+
+**ConfigWrongStructure**: A configuration file whose root is a list, one whose root is a scalar, and one whose
+`tables` key holds a number must each be rejected with the file and the structural problem (`root must be a YAML
+mapping, but found Sequence`, `... found Scalar`, `key 'tables' must be a non-empty sequence of table jobs`) and
+exit code 1.
+This scenario is tested by `DictionaryMark_Config_WrongStructure_ReturnsErrorNamingFileAndProblem`.
+
+**ConfigUnknownKey** and **ConfigDisallowedKey**: An unknown table-job key must be rejected with
+`Config file '{path}': table job 1: unknown key 'theme'`, and the command-line-only top-level key `log` with
+`Config file '{path}': key 'log' ...`, each with exit code 1.
+This scenario is tested by `DictionaryMark_Config_UnknownKey_ReturnsErrorNamingKey`.
+
+**ConfigInvalidValue**: A non-positive column weight in the top-level defaults and in a table job must each be rejected
+with an error naming the file, the key and, for the table, the job, and exit code 1.
+This scenario is tested by `DictionaryMark_Config_NonPositiveColumnWidths_ReturnsErrorNamingFileAndKey`.
 
 **ConfigCommandLineConflict**: `--input` and `--output` with a configuration file that defines tables must be
 rejected with exit code 1.
@@ -411,8 +443,11 @@ reported by the job's file access, and nothing may be created. A `root` naming a
 (`//dictionarymark-test.invalid/share`, and on Windows also `\\dictionarymark-test.invalid\share`) must fail its table
 through the never list - refused as a network path on every platform, because the root is joined with the table's paths
 as text before normalization - with no "does not exist" or "not found" error.
-This scenario is tested by `DictionaryMark_Config_NonexistentRoot_JobFailsThroughResolver` and
-`DictionaryMark_Config_NetworkRoot_JobFailsThroughResolverWithoutProbing`.
+The same network `root` in a configuration file without tables must make a relative `--input` it relocates fail as a
+network path, naming the input as written, rather than taking the share as a local folder.
+This scenario is tested by `DictionaryMark_Config_NonexistentRoot_JobFailsThroughResolver`,
+`DictionaryMark_Config_NetworkRoot_JobFailsThroughResolverWithoutProbing` and
+`DictionaryMark_Config_NetworkRoot_RelocatedCommandLineInputRefusedAsProcess`.
 
 **RootPrecedence**: `--root` must override the configuration `root` key; without any root,
 configuration paths must resolve against the configuration file's directory and command-line
@@ -464,6 +499,14 @@ does not exist (`Error: The folder '...' of --allow-root does not exist.`) must 
 the tables to the named folder: the table inside it is generated and a table reading `../other/secret.yaml` is denied.
 This scenario is tested by `DictionaryMark_FileAccess_MistakesAsProcess_AreUsageErrors` and
 `DictionaryMark_FileAccess_AllowRootWithNoSymlinksAsProcess_ConfinesToTheFolder`.
+
+**FileAccessAllowedFolderNotLocal**: An `--allow-root` naming the network share `//dictionarymark-test.invalid/share`
+must be a usage error, `Error: The folder '//dictionarymark-test.invalid/share' of --allow-root is a network
+location`, with exit code 1 and no host contacted; on Linux, an `--allow-root /proc` must be a usage error,
+`Error: The folder '/proc' of --allow-root is not on a file system known to be local`, naming the workaround
+`use --file-access any.`, with exit code 1.
+This scenario is tested by `DictionaryMark_FileAccess_NetworkAllowRootAsProcess_IsUsageError` and
+`DictionaryMark_FileAccess_AllowRootNotLocalAsProcess_IsUsageError`.
 
 **FileAccessDefaultRoots**: `--file-access roots` without `--allow-root` must allow table inputs in the working
 directory and in the configuration file's folder, and deny an input in another folder; `--file-access no-symlinks`
@@ -610,6 +653,14 @@ and a table whose output is `../out/d.md` must report their failures with the pa
 `Input file 'missing.yaml' was not found.`, `The file '../out/d.md' was denied`), keeping `file-access-denied` and the
 job label; neither the console output nor the `--log` file may contain the temporary folder or the working directory.
 This scenario is tested by `DictionaryMark_FileAccess_DeniedAndMissingConfigPathsAsProcess_ShowNoHostPath`.
+
+**FileAccessWrittenPathFailures**: Four tables whose input is a folder (`folder.yaml`), whose input is invalid YAML
+(`bad.yaml`), whose inputs conflict (`a.yaml` and `b.yaml`) and whose output `out/blocked.md` is a folder must report
+`Failed to read file 'folder.yaml': The file 'folder.yaml' is not a regular file.`, `Invalid YAML in file 'bad.yaml'`,
+`Conflict: term 'API' differs in definition between a.yaml and b.yaml.` and `Failed to write output file
+'out/blocked.md'`, each after its job label, with exit code 1; neither the console output nor the `--log` file may
+contain the temporary folder. This covers the unreadable, invalid-YAML, conflict and write-failure message classes.
+This scenario is tested by `DictionaryMark_FileAccess_FailureMessagesAsProcess_ShowWrittenPathsOnly`.
 
 **FileAccessCommandLinePathsInFull**: A missing command-line input `missing.yaml` under `--root` must be reported by
 its full path, `Error: Input file '{root}/missing.yaml' was not found.` (in the host's path form), with exit code 1.
