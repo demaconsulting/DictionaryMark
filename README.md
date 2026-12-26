@@ -13,7 +13,8 @@
 [![NuGet](https://img.shields.io/nuget/v/DemaConsulting.DictionaryMark?style=plastic)](https://www.nuget.org/packages/DemaConsulting.DictionaryMark)
 
 DictionaryMark is a .NET command-line tool that reads YAML dictionary files and writes them as Markdown bullet lists or
-tables, ready to drop into documents and documentation pipelines.
+tables, ready to drop into documents and documentation pipelines. The same engine is available to .NET applications as
+the library [DemaConsulting.DictionaryMark.Core][link-nuget-core].
 
 The diagram below shows the workflow: author YAML dictionary files, run `dictionarymark` from a shell or CI pipeline
 with `--input` and `--format` options or a `--config` file of table jobs, and use the generated Markdown bullet lists or
@@ -40,6 +41,8 @@ DictionaryMark provides:
 - 🔒 **File Access**: Confines configuration-file tables to chosen folders and can refuse links
 - ✅ **Self-Validation**: Built-in validation tests with TRX and JUnit output
 - 💡 **Built-in Help**: `dictionarymark help` serves help topics with runnable examples and JSON output
+- 📚 **.NET Library**: DemaConsulting.DictionaryMark.Core generates the same lists and tables from .NET code, with file
+  access confined through DemaConsulting.FileScope
 - 🖥️ **Multi-Platform**: Runs on Windows, Linux, and macOS
 - 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
 
@@ -49,6 +52,12 @@ Requires the .NET 10 SDK or later. Install the tool globally using the .NET CLI:
 
 ```bash
 dotnet tool install -g DemaConsulting.DictionaryMark
+```
+
+To use the library from a .NET 10 or later project instead, add the package:
+
+```bash
+dotnet add package DemaConsulting.DictionaryMark.Core
 ```
 
 ## Getting Started
@@ -89,6 +98,45 @@ The table command writes `docs/glossary.md`:
 The exit code is non-zero when an input is missing, entries conflict, or a table job fails, so the tool works as a CI
 step.
 
+## Library
+
+Add the [DemaConsulting.DictionaryMark.Core][link-nuget-core] package to a .NET 10 or later project:
+
+```bash
+dotnet add package DemaConsulting.DictionaryMark.Core
+```
+
+Generate the same glossary table from code. Problems with the files of a job, such as a missing input or a conflict,
+are returned as errors rather than thrown:
+
+```csharp
+using DemaConsulting.DictionaryMark.Configuration;
+using DemaConsulting.DictionaryMark.Dictionary;
+using DemaConsulting.FileScope;
+
+var folder = Environment.CurrentDirectory;
+var job = TableJob.ForInputs(
+    ["glossary.yaml"],
+    folder,
+    new FormattingSettings { Format = OutputFormat.Table, SectionHeading = "Glossary" });
+
+var result = DictionaryGenerator.GenerateJob(job, new ScopeOptions { BaseDirectory = folder });
+if (result.Succeeded)
+{
+    Console.Write(result.Markdown);
+}
+else
+{
+    foreach (var error in result.Errors)
+    {
+        Console.Error.WriteLine(error);
+    }
+}
+```
+
+The package contains its API reference as Markdown (`api/api.md`), and the [Library chapter][link-guide-library] of
+the User Guide covers configuration files, file-access confinement, the error model, and the help cards.
+
 ## Learn More
 
 Run `dictionarymark help <topic>` for the built-in help: `getting-started`, `dictionary-files`, `output-formats`,
@@ -104,6 +152,7 @@ else:
 - [File access][link-guide-file-access] for configuration files you do not fully trust
 - [Error handling and conflicts][link-guide-errors]
 - [Self-validation][link-guide-validation]
+- [Using the library][link-guide-library] from .NET code
 
 ## Self-Validation
 
@@ -162,3 +211,5 @@ By contributing to this project, you agree that your contributions will be licen
 [link-guide-file-access]: https://github.com/demaconsulting/DictionaryMark/blob/main/docs/user_guide/usage.md#file-access
 [link-guide-errors]: https://github.com/demaconsulting/DictionaryMark/blob/main/docs/user_guide/usage.md#error-handling
 [link-guide-validation]: https://github.com/demaconsulting/DictionaryMark/blob/main/docs/user_guide/usage.md#self-validation
+[link-guide-library]: https://github.com/demaconsulting/DictionaryMark/blob/main/docs/user_guide/library.md
+[link-nuget-core]: https://www.nuget.org/packages/DemaConsulting.DictionaryMark.Core

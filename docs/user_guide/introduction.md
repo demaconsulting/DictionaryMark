@@ -9,7 +9,8 @@ DictionaryMark is a .NET command-line tool that reads YAML dictionary files, wit
 output as either bullet lists or tables. It supports glob patterns for processing multiple input
 files, detects conflicting definitions across files, and integrates easily into documentation
 pipelines. A YAML configuration file can hold the formatting defaults, including relative table
-column widths, and several table jobs, so one run produces every table.
+column widths, and several table jobs, so one run produces every table. The same engine is available to .NET
+applications as the library DemaConsulting.DictionaryMark.Core.
 
 DictionaryMark includes built-in self-validation to support use in regulated environments where tool
 qualification evidence is required. The project itself follows the Continuous Compliance methodology,
@@ -36,6 +37,7 @@ This guide covers:
   relative paths
 - Self-validation for regulated environments
 - The built-in `dictionarymark help` command
+- Using the DemaConsulting.DictionaryMark.Core library from .NET code
 
 This guide assumes that the .NET SDK 10.0 or 11.0 is installed on the target system.
 
