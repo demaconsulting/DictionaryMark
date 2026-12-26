@@ -10,6 +10,7 @@ tags:
 order: 8
 see-also:
   - command-line
+  - file-access
 examples:
   - name: run
     kind: command
@@ -42,7 +43,7 @@ examples:
     exit: 1
     expect: 'Unsupported results file format'
 ---
---validate runs 11 short tests of the tool itself, with dictionary and
+--validate runs 16 short tests of the tool itself, with dictionary and
 configuration files that it writes to temporary folders, so a regulated
 project can show that the installed version works on its build machine. The
 exit code is 0 only when every test passes:
@@ -58,6 +59,16 @@ version, machine name, operating system, .NET runtime, and time stamp. Each
 test prints one line, `✓ TEST - Passed` or `✗ TEST - Failed: REASON`, and the
 report ends with Total Tests, Passed, and Failed lines. --depth sets the level
 of the heading (example: [[#depth]]).
+
+## Temporary folder
+
+The tests work in the system temporary folder, and several of them confine
+their files with --allow-root there, which needs a local file system (see
+[[file-access]]). Where the temporary folder is not on one, such as `/tmp`
+on the overlay file system of most containers, those tests fail and say so:
+point TMPDIR (TEMP on Windows) at a bind-mounted volume or a tmpfs before
+running the tests. The link tests create junctions on Windows and symbolic
+links elsewhere, and hard links, none of which needs administrator rights.
 
 ## Results files
 
@@ -75,4 +86,7 @@ after the tests ran (example: [[#bad-extension]]).
 The tests have stable names, such as `DictionaryMark_VersionDisplay`,
 `DictionaryMark_TableGeneration`, and `DictionaryMark_ConfigTables`, so a
 requirements file can list them as the tests that prove the tool works in its
-environment. The user guide lists every test.
+environment. The `DictionaryMark_FileAccess` tests and
+`DictionaryMark_AtomicOutput` run real table jobs through the file-access
+checks (globs, refusals, folder links, hard links, and atomic outputs). The
+user guide lists every test.

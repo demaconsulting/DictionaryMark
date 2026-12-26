@@ -678,6 +678,23 @@ dictionarymark --validate --results results.trx
 The results file format is determined by the file extension: `.trx` for TRX (MSTest) format, or `.xml`
 for JUnit XML format.
 
+### Temporary Folder
+
+The self-tests write their dictionaries, configuration files and outputs below the system temporary folder, and the
+file-access self-tests confine them with `--allow-root` there. The contained modes accept only folders on a file system
+known to be local (see *Contained Modes and File Systems*), so self-validation needs a temporary folder on a local file
+system. Where it is not, for example `/tmp` on the overlay file system that is the root file system of most containers,
+those self-tests fail with a message that says the temporary folder is not on a local file system. Point the temporary
+folder at a local folder before running the self-tests: in a container, set `TMPDIR` (`TEMP` on Windows) to a
+bind-mounted volume or a tmpfs:
+
+```bash
+docker run --tmpfs /scratch -e TMPDIR=/scratch ... dictionarymark --validate
+```
+
+The link self-test creates folder links as junctions on Windows and symbolic links elsewhere, and the hard-link
+self-test creates hard links; none of them needs administrator rights or Developer Mode.
+
 ### Validation Tests
 
 The self-validation suite runs the following tests:
@@ -695,6 +712,11 @@ The self-validation suite runs the following tests:
 | `DictionaryMark_ColumnWidths` | `--column-widths` sizes the table separator in proportion to the weights |
 | `DictionaryMark_ConfigTables` | A `--config` file generates every table job, with config-relative `..` paths |
 | `DictionaryMark_FileAccessRoots` | With `--allow-root`, an output outside the folder is denied, nothing written |
+| `DictionaryMark_FileAccessGlob` | Wildcards select files ignoring case; empty, invalid or outside patterns fail |
+| `DictionaryMark_FileAccessRefusals` | Outside files denied; folders, missing files and network paths refused |
+| `DictionaryMark_FileAccessLinks` | Folder links are followed or denied as each file-access mode requires |
+| `DictionaryMark_FileAccessHardLinks` | Hard-linked inputs are denied under `roots`; a hard-linked output is replaced |
+| `DictionaryMark_AtomicOutput` | Outputs are written into missing folders and replaced atomically |
 
 ### Heading Depth
 
