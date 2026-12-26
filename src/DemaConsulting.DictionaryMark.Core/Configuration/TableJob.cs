@@ -73,8 +73,9 @@ public sealed class TableJob
     public string? OutputFile { get; }
 
     /// <summary>
-    ///     Gets the full path of the folder that relative input patterns and the relative output path are taken from
-    ///     (for example a root folder, the configuration file's folder, or a folder the caller chose).
+    ///     Gets the folder that relative input patterns and the relative output path are taken from (for example a root
+    ///     folder, the configuration file's folder, or a folder the caller chose), as given: normally a full path; a
+    ///     relative one is taken from the current directory when the job runs.
     /// </summary>
     public string BaseDirectory { get; }
 
