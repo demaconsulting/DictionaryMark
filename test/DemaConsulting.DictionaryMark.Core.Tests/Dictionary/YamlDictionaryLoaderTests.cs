@@ -265,6 +265,27 @@ public class YamlDictionaryLoaderTests
         Assert.False(entry.Visible);
     }
 
+    /// <summary>Test that a single variants string is one variant, whitespace-normalized.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_VariantsAsSingleString_IsOneVariant()
+    {
+        // Act: load an entry whose variants value is one string with extra whitespace
+        var entry = Assert.Single(LoadText("prime:\n  definition: To fill a pump.\n  variants: \" priming  pump \"\n"));
+
+        // Assert: one whitespace-normalized variant
+        Assert.Equal(["priming pump"], entry.Variants);
+    }
+
+    /// <summary>Test that a variants mapping is rejected with a message naming both accepted shapes.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_VariantsAsMapping_ThrowsNamingStringOrList()
+    {
+        // Act / Assert: a mapping is neither a string nor a list
+        var ex = Assert.Throws<DictionaryFormatException>(() => LoadText("prime:\n  definition: x\n  variants: {a: b}\n"));
+        Assert.Contains("Term 'prime'", ex.Message);
+        Assert.Contains("'variants' must be a string or a list of strings", ex.Message);
+    }
+
     /// <summary>Test that terms are whitespace-normalized.</summary>
     [Fact]
     public void YamlDictionaryLoader_Load_Term_IsWhitespaceNormalized()

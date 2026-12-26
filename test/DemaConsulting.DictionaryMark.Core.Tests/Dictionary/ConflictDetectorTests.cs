@@ -279,4 +279,59 @@ public class ConflictDetectorTests
         // Assert
         Assert.Equal(["Conflict: term 'a' differs in definition between <unknown> and <unknown>."], result);
     }
+
+    /// <summary>
+    ///     Test that approved terms differing only in whitespace (surrounding spaces, runs of spaces, tabs) are compared
+    ///     as one term, so their differing definitions conflict; the message keeps the first entry's term.
+    /// </summary>
+    [Fact]
+    public void ConflictDetector_Detect_TermsDifferingOnlyInWhitespace_AreComparedAsOneTerm()
+    {
+        // Act: three spellings of one term with different definitions
+        var result = ConflictDetector.Detect(
+        [
+            Entry("API Key", "a.yaml", definition: "A secret"),
+            Entry("  API   Key ", "b.yaml", definition: "A token"),
+            Entry("api\tkey", "c.yaml", definition: "A secret")
+        ]);
+
+        // Assert: the term of the first entry by source is named, against each differing source
+        Assert.Equal(["Conflict: term 'API Key' differs in definition between a.yaml and b.yaml."], result);
+    }
+
+    /// <summary>
+    ///     Test that entries that are identical after whitespace normalization of the term are not a conflict.
+    /// </summary>
+    [Fact]
+    public void ConflictDetector_Detect_IdenticalAfterWhitespaceNormalization_NoConflict()
+    {
+        // Act: the same definition under spellings that differ only in whitespace and letter case
+        var result = ConflictDetector.Detect(
+        [
+            Entry("Test Mode", "a.yaml"),
+            Entry(" test  mode", "b.yaml")
+        ]);
+
+        // Assert
+        Assert.Empty(result);
+    }
+
+    /// <summary>
+    ///     Test that deprecated terms differing only in whitespace are compared as one term, so their differing
+    ///     replacements conflict.
+    /// </summary>
+    [Fact]
+    public void ConflictDetector_Detect_DeprecatedTermsDifferingOnlyInWhitespace_AreComparedAsOneTerm()
+    {
+        // Act
+        var result = ConflictDetector.Detect(
+            [],
+            [
+                new DeprecatedEntry("bench mode", "Test Mode", null, "a.yaml"),
+                new DeprecatedEntry(" bench   mode ", "Other", null, "b.yaml")
+            ]);
+
+        // Assert
+        Assert.Equal(["Conflict: deprecated term 'bench mode' differs in use between a.yaml and b.yaml."], result);
+    }
 }

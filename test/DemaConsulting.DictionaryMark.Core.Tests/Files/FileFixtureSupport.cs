@@ -73,6 +73,60 @@ internal sealed class EndlessStream : Stream
 }
 
 /// <summary>
+///     A readable stream of spaces with a fixed length that cannot report that length (it is not seekable), and counts
+///     the bytes read from it, so a test can observe how far a bounded reader reads.
+/// </summary>
+/// <param name="length">The number of bytes the stream holds.</param>
+internal sealed class CountingStream(long length) : Stream
+{
+    /// <summary>Gets the number of bytes that were read.</summary>
+    public long BytesRead { get; private set; }
+
+    /// <inheritdoc/>
+    public override bool CanRead => true;
+
+    /// <inheritdoc/>
+    public override bool CanSeek => false;
+
+    /// <inheritdoc/>
+    public override bool CanWrite => false;
+
+    /// <inheritdoc/>
+    public override long Length => throw new NotSupportedException();
+
+    /// <inheritdoc/>
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    /// <inheritdoc/>
+    public override void Flush()
+    {
+    }
+
+    /// <inheritdoc/>
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        // Hand out at most what is left, then signal the end with zero
+        var given = (int)Math.Min(count, length - BytesRead);
+        Array.Fill(buffer, (byte)' ', offset, given);
+        BytesRead += given;
+        return given;
+    }
+
+    /// <inheritdoc/>
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    /// <inheritdoc/>
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    /// <inheritdoc/>
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
+/// <summary>
 ///     A temporary directory that is deleted when disposed.
 /// </summary>
 internal sealed class FileTestDirectory : IDisposable

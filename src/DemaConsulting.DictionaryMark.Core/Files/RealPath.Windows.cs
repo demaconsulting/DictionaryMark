@@ -56,7 +56,23 @@ internal static partial class RealPath
     /// </summary>
     /// <param name="fullPath">The full path.</param>
     /// <returns><see langword="true"/> when the path is a network location.</returns>
-    internal static bool IsNetworkLocation(string fullPath)
+    internal static bool IsNetworkLocation(string fullPath) =>
+        IsNetworkLocation(fullPath, root => new DriveInfo(root).DriveType);
+
+    /// <summary>
+    ///     Determines whether a full path is a network location on Windows, asking a supplied probe for the type of a
+    ///     drive, so tests can prove the mapped-network-drive branch without a real mapped drive.
+    /// </summary>
+    /// <remarks>
+    ///     Classifies exactly as <see cref="IsNetworkLocation(string)"/>, which calls it with a probe that asks
+    ///     <see cref="DriveInfo"/>. The probe is asked only for a drive path (<c>Z:\x</c>, or <c>\\?\Z:\x</c>) and gets
+    ///     the drive root (<c>Z:\</c>); a probe that throws <see cref="ArgumentException"/>, <see cref="IOException"/>
+    ///     or <see cref="UnauthorizedAccessException"/> means the drive is treated as local.
+    /// </remarks>
+    /// <param name="fullPath">The full path.</param>
+    /// <param name="driveTypeOf">The probe that reports the type of a drive root.</param>
+    /// <returns><see langword="true"/> when the path is a network location.</returns>
+    internal static bool IsNetworkLocation(string fullPath, Func<string, DriveType> driveTypeOf)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -88,7 +104,7 @@ internal static partial class RealPath
 
         try
         {
-            return new DriveInfo(root).DriveType == DriveType.Network;
+            return driveTypeOf(root) == DriveType.Network;
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {

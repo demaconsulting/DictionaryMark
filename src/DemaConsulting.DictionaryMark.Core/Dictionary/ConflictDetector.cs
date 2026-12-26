@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
+
 namespace DemaConsulting.DictionaryMark.Dictionary;
 
 /// <summary>
@@ -28,13 +30,17 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///     the Markdown is written, so a reader never sees two meanings. All members are static, stateless and
 ///     thread-safe.
 /// </remarks>
-public static class ConflictDetector
+public static partial class ConflictDetector
 {
     /// <summary>
     ///     Detects conflicts among dictionary entries and, optionally, deprecated entries.
     /// </summary>
     /// <remarks>
-    ///     Terms are compared case-insensitively. The same term in several places is not a conflict
+    ///     Terms are compared after whitespace normalization (leading and trailing whitespace trimmed, every run of
+    ///     internal whitespace collapsed to one space) and case-insensitively, so <c>API  Key</c>, <c> api key</c> and
+    ///     <c>API Key</c> are one term; this matches the normalization the YAML loader applies to terms, so entries
+    ///     built directly by a caller are compared the same way as loaded ones. A message names the term as written in
+    ///     the first entry of its group (by source order). The same term in several places is not a conflict
     ///     when the entries are identical; it is a conflict when any of definition, pos, variants or
     ///     visible differs (definition by ordinal comparison; pos and variants as case-insensitive sets).
     ///     Deprecated entries conflict when use or where differ. A term that is both approved and deprecated is not
@@ -57,8 +63,9 @@ public static class ConflictDetector
 
         var messages = new HashSet<string>(StringComparer.Ordinal);
 
+        // Group approved entries by their normalized term, each group ordered by source so the result is stable
         var approvedGroups = entries
-            .GroupBy(e => e.Term, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(e => NormalizeTerm(e.Term), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
                 g => g.Key,
                 g => g.OrderBy(e => e.Source, StringComparer.Ordinal).ToList(),
@@ -69,8 +76,9 @@ public static class ConflictDetector
             DetectApprovedConflicts(group, messages);
         }
 
+        // Group deprecated entries the same way, separately from the approved ones
         var deprecatedGroups = (deprecated ?? [])
-            .GroupBy(e => e.Term, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(e => NormalizeTerm(e.Term), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
                 g => g.Key,
                 g => g.OrderBy(e => e.Source, StringComparer.Ordinal).ToList(),
@@ -152,4 +160,21 @@ public static class ConflictDetector
     ///     Renders a source path for a message.
     /// </summary>
     private static string Name(string source) => string.IsNullOrEmpty(source) ? "<unknown>" : source;
+
+    /// <summary>
+    ///     Normalizes a term into the key it is grouped by: trimmed, with every run of internal whitespace collapsed
+    ///     to one space.
+    /// </summary>
+    /// <remarks>
+    ///     Terms that differ only in spacing name the same concept, so they must be compared as one term; letter case
+    ///     is handled by the case-insensitive comparer of the grouping, not here.
+    /// </remarks>
+    /// <param name="term">The term as stored in the entry.</param>
+    /// <returns>The normalized term; the empty string for a null or empty term.</returns>
+    private static string NormalizeTerm(string? term) =>
+        string.IsNullOrEmpty(term) ? string.Empty : WhitespaceRegex().Replace(term.Trim(), " ");
+
+    /// <summary>Matches runs of whitespace.</summary>
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespaceRegex();
 }

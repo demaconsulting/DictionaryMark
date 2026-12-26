@@ -33,7 +33,8 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///         Two file kinds exist. An <b>approved-terms</b> file (<see cref="Load(string)"/>) maps each term to a
 ///         definition string, or to an object with <c>definition</c> (required), <c>pos</c> (part of speech: a string
 ///         or list of <c>noun</c>, <c>verb</c>, <c>adjective</c>, <c>adverb</c>, <c>proper-noun</c>), <c>variants</c>
-///         (other spellings) and <c>visible</c> (<c>false</c> keeps a term out of the Markdown):
+///         (other spellings: one string or a list of strings) and <c>visible</c> (<c>false</c> keeps a term out of the
+///         Markdown):
 ///     </para>
 ///     <code>
 ///     API: Application Programming Interface
@@ -439,11 +440,15 @@ public static partial class YamlDictionaryLoader
     }
 
     /// <summary>
-    ///     Parses the <c>variants</c> field: whitespace-normalized, de-duplicated case-insensitively.
+    ///     Parses the <c>variants</c> field: one string or a list of strings, whitespace-normalized, de-duplicated
+    ///     case-insensitively.
     /// </summary>
+    /// <remarks>
+    ///     A single string is accepted as one variant, as for <c>pos</c>, so the error text names both accepted shapes.
+    /// </remarks>
     private static List<string> ParseVariants(string term, string source, YamlNode node)
     {
-        var raw = ReadStringOrList(term, source, "variants", node, "a list of strings");
+        var raw = ReadStringOrList(term, source, "variants", node, "a string or a list of strings");
         var result = new List<string>();
         foreach (var item in raw)
         {

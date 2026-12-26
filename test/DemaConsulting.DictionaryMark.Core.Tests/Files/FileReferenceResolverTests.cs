@@ -440,7 +440,8 @@ public class FileReferenceResolverTests
     }
 
     /// <summary>
-    ///     Validates that a stream that never ends stops one chunk past the byte limit.
+    ///     Validates that a stream that never ends stops one byte past the byte limit: the reader never asks for more than
+    ///     the limit plus the one byte that proves the stream is longer.
     /// </summary>
     [Fact]
     public void FileReferenceResolver_ReadBounded_EndlessStream_StopsAtTheBound()
@@ -451,9 +452,38 @@ public class FileReferenceResolverTests
         // Act
         var bytes = FileReferenceResolver.ReadBounded(endless, 20_000);
 
-        // Assert
+        // Assert: refused, after consuming exactly the limit plus one byte
         Assert.Null(bytes);
-        Assert.InRange(endless.BytesRead, 20_000, 20_000 + 8192);
+        Assert.Equal(20_001, endless.BytesRead);
+    }
+
+    /// <summary>
+    ///     Validates that a stream that cannot report its length is read at most one byte past the limit: a stream one
+    ///     byte (or many bytes) over the limit is refused after reading the limit plus one byte, and a stream exactly at
+    ///     the limit is returned whole.
+    /// </summary>
+    [Fact]
+    public void FileReferenceResolver_ReadBounded_FileOneByteOverTheLimit_ReadsAtMostOneExtraByte()
+    {
+        // Arrange: non-seekable streams one byte over, far over, and exactly at a limit that is not a chunk multiple
+        const long limit = 10_000;
+        var oneOver = new CountingStream(limit + 1);
+        var farOver = new CountingStream(limit + 50_000);
+        var atLimit = new CountingStream(limit);
+
+        // Act
+        var oneOverBytes = FileReferenceResolver.ReadBounded(oneOver, limit);
+        var farOverBytes = FileReferenceResolver.ReadBounded(farOver, limit);
+        var atLimitBytes = FileReferenceResolver.ReadBounded(atLimit, limit);
+
+        // Assert: the longer streams are refused having consumed limit + 1 bytes; the stream at the limit is returned
+        Assert.Null(oneOverBytes);
+        Assert.Equal(limit + 1, oneOver.BytesRead);
+        Assert.Null(farOverBytes);
+        Assert.Equal(limit + 1, farOver.BytesRead);
+        Assert.NotNull(atLimitBytes);
+        Assert.Equal(limit, atLimitBytes.Length);
+        Assert.Equal(limit, atLimit.BytesRead);
     }
 
     /// <summary>

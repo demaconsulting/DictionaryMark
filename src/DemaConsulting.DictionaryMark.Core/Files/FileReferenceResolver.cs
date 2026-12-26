@@ -165,34 +165,41 @@ internal sealed partial class FileReferenceResolver
     ///     Reads a whole stream as bytes under a size limit, stopping once the limit is certainly exceeded.
     /// </summary>
     /// <remarks>
-    ///     A size the stream reports is checked first, and the running length is checked after every chunk, so a stream
-    ///     that never ends stops one chunk past the limit. Failures of the stream itself are not caught here: the
-    ///     caller decides what a failing source means.
+    ///     A size the stream reports is checked first. Each read then asks for no more than the bytes still allowed plus
+    ///     one, so at most <paramref name="maxBytes"/> + 1 bytes are ever read: the one extra byte proves the stream is
+    ///     longer than the limit, and a stream that never ends stops there. Failures of the stream itself are not caught
+    ///     here: the caller decides what a failing source means.
     /// </remarks>
     /// <param name="stream">The stream; it is left open.</param>
-    /// <param name="maxBytes">The largest number of bytes accepted.</param>
+    /// <param name="maxBytes">The largest number of bytes accepted. Must be positive.</param>
     /// <returns>The bytes, or <see langword="null"/> when the stream is longer than the limit.</returns>
     internal static byte[]? ReadBounded(Stream stream, long maxBytes)
     {
+        // A stream that reports its length is refused without reading it
         if (stream.CanSeek && stream.Length > maxBytes)
         {
             return null;
         }
 
+        // Read in chunks capped to the remaining allowance plus one byte; the allowance is always at least one byte,
+        // because the loop stops as soon as the total exceeds the limit
         using var bytes = new MemoryStream();
         var buffer = new byte[ReadChunkSize];
-        int count;
-        while ((count = stream.Read(buffer, 0, buffer.Length)) > 0)
+        while (true)
         {
-            if (bytes.Length + count > maxBytes)
+            var request = (int)Math.Min(buffer.Length, maxBytes + 1 - bytes.Length);
+            var count = stream.Read(buffer, 0, request);
+            if (count == 0)
             {
-                return null;
+                return bytes.ToArray();
             }
 
             bytes.Write(buffer, 0, count);
+            if (bytes.Length > maxBytes)
+            {
+                return null;
+            }
         }
-
-        return bytes.ToArray();
     }
 
     /// <summary>

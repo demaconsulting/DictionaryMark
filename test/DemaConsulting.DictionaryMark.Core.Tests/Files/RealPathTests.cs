@@ -341,6 +341,40 @@ public class RealPathTests
     }
 
     /// <summary>
+    ///     Validates on Windows that a path on a mapped network drive is a network location, also in its extended-length
+    ///     form, while the same drive reported as fixed is not, and a drive whose type cannot be read is treated as local.
+    ///     A drive-type probe stands in for <see cref="DriveInfo"/>, because a mapped network drive cannot be created on
+    ///     CI; the probe is asked with the drive root.
+    /// </summary>
+    [Fact]
+    public void RealPath_IsNetworkLocation_MappedNetworkDrive_IsNetworkLocation()
+    {
+        // Arrange: probes that report Z: as a network drive, as a fixed drive, or fail; the network probe records its roots
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip(FileTestSupport.WindowsOnly);
+        }
+
+        var asked = new List<string>();
+        DriveType Network(string root)
+        {
+            asked.Add(root);
+            return DriveType.Network;
+        }
+
+        static DriveType Fixed(string root) => DriveType.Fixed;
+        static DriveType Unreadable(string root) => throw new IOException("The device is not ready.");
+
+        // Act / Assert: the probe decides for drive paths only, and a failing probe means local
+        Assert.True(RealPath.IsNetworkLocation(@"Z:\x", Network));
+        Assert.True(RealPath.IsNetworkLocation(@"\\?\Z:\x", Network));
+        Assert.False(RealPath.IsNetworkLocation(@"Z:\x", Fixed));
+        Assert.False(RealPath.IsNetworkLocation(@"\\?\Z:\x", Fixed));
+        Assert.False(RealPath.IsNetworkLocation(@"Z:\x", Unreadable));
+        Assert.Equal([@"Z:\", @"Z:\"], asked);
+    }
+
+    /// <summary>
     ///     Validates the comparison rules: a folder contains itself and what lies below its separator but not a sibling
     ///     that shares its name as a prefix, trailing separators do not matter, and the deepest shared folder is found by
     ///     whole components.
