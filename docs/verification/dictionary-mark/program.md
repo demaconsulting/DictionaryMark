@@ -14,8 +14,10 @@ code when the run failed.
 
 ### Test Environment
 
-N/A - standard test environment. Tests that write temporary YAML input files use
-`TemporaryDirectory` for automatic cleanup.
+No setup is needed beyond the standard test runner. Tests that write temporary YAML input or configuration files
+use `TemporaryDirectory` for automatic cleanup. `Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne` needs a
+file, not a folder, so it creates one uniquely named file under `Path.GetTempPath()` and deletes it in a `finally`
+block. Tests that capture standard output or standard error restore the original streams in a `finally` block.
 
 ### Acceptance Criteria
 
@@ -23,7 +25,7 @@ N/A - standard test environment. Tests that write temporary YAML input files use
 - The `help` command is answered before the options are parsed, and the usage text ends with a
   pointer to it.
 - All unit requirements have at least one passing test scenario.
-- No tests are skipped or marked as expected failures.
+- No tests are skipped or marked as expected failures; none of the tests calls `Assert.Skip`.
 
 ### Test Scenarios
 
@@ -56,10 +58,12 @@ from `["--validate"]`. Standard output must contain `"Total Tests:"` and exit co
 confirming the validate flag dispatches to `Validation.Run`.
 This scenario is tested by `Program_Run_WithValidateFlag_RunsValidation`.
 
-**Program_Run_NoArguments_DisplaysDefaultBehavior**: `Program.Run` is called with a context
-created from an empty argument array. Standard output must contain the tool name and copyright
-notice and exit code must be zero, confirming the default path prints the banner and usage hint.
-This scenario is tested by `Program_Run_NoArguments_DisplaysDefaultBehavior`.
+**Program_Run_NoArguments_DisplaysUsageHint**: `Program.Run` is called with a context created from an empty argument
+array. Standard output must contain the banner (`DictionaryMark version` and the copyright notice) and both lines of
+the usage hint, `No input files specified. Use --input (-i) to specify input YAML files.` and
+`Run with --help for usage information.`, and the exit code must be zero, confirming that the default path without
+inputs prints the banner and the usage hint and does not count the hint as an error.
+This scenario is tested by `Program_Run_NoArguments_DisplaysUsageHint`.
 
 **Program_Run_WithInputPatterns_InvokesDictionaryGeneration**: `Program.Run` is called with a
 context created from `["--input", tmpFile]` where `tmpFile` is a temporary YAML file containing
@@ -98,6 +102,34 @@ created from `["--silent", "--config", config]`, where the configuration file de
 The job's output file must be written and the exit code must be zero, confirming that configuration
 table jobs dispatch to dictionary generation.
 This scenario is tested by `Program_Run_WithConfigTables_InvokesDictionaryGeneration`.
+
+**Program_Run_SuccessfulJobWithoutOutput_MarkdownWritten**: `Program.Run` is called with a context created from
+`["--input", input]` without `--output`. The Markdown bullet `- **API**: Application Programming Interface` must be
+written to standard output after the banner, standard error must be empty, and the exit code must be zero,
+confirming that a successful job without an output file is reported by writing its Markdown.
+This scenario is tested by `Program_Run_SuccessfulJobWithoutOutput_MarkdownWritten`.
+
+**Program_Run_MultipleTableJobs_ReportsErrorsInJobOrderThenRunErrors**: `Program.Run` is called with a context
+created from a configuration file with three table jobs, where jobs 1 and 3 name inputs that do not exist. Standard
+error must contain `Error: table job 1 ('a.md'): Input file 'first.yaml' was not found.`, then
+`Error: table job 3 ('c.md'): Input file 'third.yaml' was not found.`, then the run-level summary
+`Error: 2 of 3 table jobs failed.`, in that order, and nothing about job 2; job 2's output file must be written, no
+Markdown may reach standard output, and the exit code must be 1. This confirms that the errors are reported in job
+order, followed by the run-level errors, and that a failed job does not stop the others.
+This scenario is tested by `Program_Run_MultipleTableJobs_ReportsErrorsInJobOrderThenRunErrors`.
+
+**Program_Run_ActionFlagWithInputs_SkipsGeneration**: `Program.Run` is called with a context created from an action
+flag together with a valid `--input` and an `--output` file, once for each of `--version`, `--help` and `--validate`.
+The action's own output must appear (the version string, `Usage:`, or `Total Tests:`), the output file must not be
+written, no Markdown bullet may be printed, and the exit code must be zero. This confirms that an action flag takes
+precedence over generation.
+This scenario is tested by `Program_Run_ActionFlagWithInputs_SkipsGeneration`.
+
+**Program_Run_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne**: `Program.Main` is invoked with
+`["--input", input]`, where the input is malformed YAML. The exit code must be 1; standard error must start with
+`Error: `, name the input file, and contain no `Unexpected error`; and standard output must contain no Markdown. This
+confirms end to end that an invalid dictionary file is reported through `ReportGeneration` as an expected failure.
+This scenario is tested by `Program_Run_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne`.
 
 The help scenario `Program_Run_WithHelpFlag_DisplaysUsageInformation` also asserts that the usage
 text lists `--config FILE`, `--column-widths LIST`, `--root DIR`, `--file-access MODE` (with all

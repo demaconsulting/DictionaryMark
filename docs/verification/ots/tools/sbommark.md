@@ -20,17 +20,28 @@ Third, the CI build job runs `dotnet fileassert --results artifacts/fileassert-s
 which asserts that the package contains exactly one CycloneDX 1.6 and one SPDX 2.3 SBOM at their standard
 paths.
 
+The evidence is assigned to the two SbomMark requirements as follows:
+
+- `DictionaryMark-OTS-SbomMark` (SbomMark embeds a CycloneDX SBOM and an SPDX SBOM in the tool package) is linked to
+  the self-test `SbomMarkTool_GenerateBothFormats` and to the FileAssert test `SbomMark_PackageSboms`.
+- `DictionaryMark-OTS-SbomMark-Verify` (SbomMark verifies that the embedded SBOMs describe the files of the package)
+  is linked to the self-test `SbomMarkTool_VerifyPackage`. The build-gating `sbommark verify` step applies the same
+  feature to every package CI builds; it records no test result, so it supports the requirement but is not linked to
+  it.
+
 ### Test Scenarios
 
 **SbomMarkTool_GenerateBothFormats**: SbomMark self-validation generates the SBOMs of a package. SbomMark
-is expected to write both a CycloneDX and an SPDX document.
+is expected to write both a CycloneDX and an SPDX document. This scenario is evidence for `DictionaryMark-OTS-SbomMark`.
 This scenario is tested by `SbomMarkTool_GenerateBothFormats`.
 
 **SbomMarkTool_VerifyPackage**: SbomMark self-validation verifies a package against its embedded SBOMs.
-SbomMark is expected to report that the package matches its SBOMs.
+SbomMark is expected to report that the package matches its SBOMs. This scenario is evidence for
+`DictionaryMark-OTS-SbomMark-Verify`.
 This scenario is tested by `SbomMarkTool_VerifyPackage`.
 
 **SbomMark_PackageSboms**: After `dotnet pack`, FileAssert checks the entries of the tool package. The
 package is expected to contain one `_manifest/cyclonedx_1.6/manifest.cdx.json` entry that names CycloneDX
-and one `_manifest/spdx_2.3/manifest.spdx.json` entry that names SPDX-2.3.
+and one `_manifest/spdx_2.3/manifest.spdx.json` entry that names SPDX-2.3. This scenario is evidence for
+`DictionaryMark-OTS-SbomMark`.
 This scenario is tested by `SbomMark_PackageSboms`.

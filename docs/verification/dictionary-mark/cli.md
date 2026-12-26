@@ -19,15 +19,17 @@ Verification* of the DictionaryMarkCore library. The scenarios below verify how 
 
 ### Test Environment
 
-N/A - standard test environment. Tests that write log, results, configuration, dictionary or
-output files use `TemporaryDirectory` for automatic cleanup.
+No setup is needed beyond the standard test runner. Tests that write log, results, configuration, dictionary or
+output files use `TemporaryDirectory` for automatic cleanup. Tests of `${VAR}` handling set the uniquely named variable
+`DICTIONARYMARK_CLI_SUBSYSTEM_TEST` in the test process and remove it in a `finally` block; tests that capture the
+console streams restore them in a `finally` block.
 
 ### Acceptance Criteria
 
 - All integration tests in `CliSubsystemTests.cs` pass with zero failures.
 - The `help` command prints a requested topic from the built-in help cards.
 - All subsystem requirements have at least one passing test scenario.
-- No tests are skipped or marked as expected failures.
+- No tests are skipped or marked as expected failures; none of the tests calls `Assert.Skip`.
 
 ### Test Scenarios
 
@@ -173,13 +175,29 @@ folder. This scenario is tested by `CliSubsystem_FileAccessFlow_RootFlagOrAbsolu
 
 **CliSubsystem_RestrictiveModeConfigEnvironment_RefusedAndNothingCreated**: Test that for each restrictive spelling
 (`--file-access roots`, `no-symlinks`, `roots,no-symlinks` and `--allow-root .`) a configuration table whose output is
-named by a `${VAR}` holding a secret-looking value exits with code 1 and an error naming `key 'output'`, never shows the
-value, and creates no file for it. This scenario is tested by
+named by a `${VAR}` holding a secret-looking value exits with code 1 and the error
+`Error: Config file '{config}': table job 1: key 'output' must not contain environment variable references`, which
+names the configuration file, the table job and the key; standard error must contain neither the value nor the name of
+the variable, and no file named by the value may be created. This scenario is tested by
 `CliSubsystem_RestrictiveModeConfigEnvironment_RefusedAndNothingCreated`.
+
+**CliSubsystem_RestrictiveModeConfigRootEnvironment_RefusedNamingFileAndRoot**: Test that for each restrictive
+spelling (`--file-access roots`, `no-symlinks`, `roots,no-symlinks` and `--allow-root .`) a configuration file whose
+`root` key is a `${VAR}` holding a secret-looking value exits with code 1 and the error
+`Error: Config file '{config}': key 'root' must not contain environment variable references`, which names the
+configuration file and the `root` key and no table job; standard error must contain neither the value nor the name of
+the variable, and the table's output may not be created. This scenario is tested by
+`CliSubsystem_RestrictiveModeConfigRootEnvironment_RefusedNamingFileAndRoot`.
 
 **CliSubsystem_AnyModeConfigEnvironment_ExpandedAsBefore**: Test that with no file-access option and with
 `--file-access any` the same kind of reference is expanded and the output is written with exit code 0. This scenario is
 tested by `CliSubsystem_AnyModeConfigEnvironment_ExpandedAsBefore`.
+
+**CliSubsystem_RestrictiveModeCommandLineEnvironment_StillExpanded**: Test that under `--file-access roots` a `${VAR}`
+reference in each of the command-line `--config`, `--root` and `--output` values (with a relative `--input` resolved
+against the expanded root) is still expanded: the run exits with code 0 and no error, the configuration file's
+`format: table` applies, and the output file is written as a table in the folder the variable names. This scenario is
+tested by `CliSubsystem_RestrictiveModeCommandLineEnvironment_StillExpanded`.
 
 **CliSubsystem_HelpCommand_TopicRequested_PrintsTopic**: `HelpCommand.TryRun` is offered
 `["help", "command-line"]` through a help command created with `HelpCommand.Create`. It must

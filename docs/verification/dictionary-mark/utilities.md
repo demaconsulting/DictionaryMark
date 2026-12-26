@@ -12,14 +12,17 @@ against a base directory are library behavior, verified by the Paths subsystem o
 
 ### Test Environment
 
-N/A - standard test environment. Tests use `TemporaryDirectory` to create real file-system fixtures for path
-combination and directory creation scenarios; all fixtures are cleaned up automatically after each test.
+No setup is needed beyond the standard test runner and a writable system temporary folder. Tests use
+`TemporaryDirectory` to create real file-system fixtures for path combination, directory creation and disposal
+scenarios; all fixtures are cleaned up automatically after each test. The output-file workflow scenario prepares an
+output path under `Path.GetTempPath()` with `PathHelpers.SafePathCombine`, because `CreateParentDirectory` must create
+its folder, and deletes that folder in a `finally` block.
 
 ### Acceptance Criteria
 
 - All integration tests in `UtilitiesSubsystemTests.cs` pass with zero failures.
 - All subsystem requirements have at least one passing test scenario.
-- No tests are skipped or marked as expected failures.
+- No tests are skipped or marked as expected failures; none of the tests calls `Assert.Skip`.
 
 ### Test Scenarios
 
@@ -57,3 +60,22 @@ This scenario is tested by
 output path below a folder that does not exist can be prepared with `CreateParentDirectory` and then
 written. This scenario is tested by
 `UtilitiesSubsystem_OutputFileWorkflow_MissingFolder_CreatesFolderForFile`.
+
+**UtilitiesSubsystem_TemporaryDirectory_GetFilePath_ResolvesInsideAndCreatesFolders**: A `TemporaryDirectory` resolves
+the nested relative path `reports/daily/result.txt` with `GetFilePath`, and a file is written to the returned path at
+once. The returned path, made relative to `DirectoryPath`, must equal the requested relative path; the intermediate
+folders `reports/daily` must exist; and the file must hold the written text. This confirms that the facility resolves
+paths inside its folder and creates the folders they need. This scenario is tested by
+`UtilitiesSubsystem_TemporaryDirectory_GetFilePath_ResolvesInsideAndCreatesFolders`.
+
+**UtilitiesSubsystem_TemporaryDirectory_TraversalPath_ThrowsArgumentException**: A `TemporaryDirectory` created inside
+an outer `TemporaryDirectory` is asked for `../escape/file.txt` and for a rooted path in the outer folder. Each call
+must throw `ArgumentException`, and the outer folder must contain nothing but the inner temporary folder afterwards.
+This confirms that a path is combined with the base folder only when the result stays inside it, and that a rooted or
+escaping path is rejected before anything is created. This scenario is tested by
+`UtilitiesSubsystem_TemporaryDirectory_TraversalPath_ThrowsArgumentException`.
+
+**UtilitiesSubsystem_TemporaryDirectory_Dispose_DeletesFolderAndContents**: A `TemporaryDirectory` holding a file and a
+file in a nested folder is disposed. Its folder must no longer exist, confirming that disposal deletes the folder
+together with its files and sub-folders. This scenario is tested by
+`UtilitiesSubsystem_TemporaryDirectory_Dispose_DeletesFolderAndContents`.

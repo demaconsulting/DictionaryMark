@@ -6,16 +6,22 @@ ApiMark (`DemaConsulting.ApiMark.MSBuild`, a build-time package referenced only 
 project with `PrivateAssets="All"`, so it never ships) generates the Markdown API reference of the library from its
 assembly and XML documentation after every build: the landing page `api.md` (with the text of `api-overview.md`), one
 page per public namespace (with the namespace descriptions of `api-namespaces/`), and one page per public type and
-member, written to `src/DemaConsulting.DictionaryMark.Core/generated/api/`. With `ApiMarkEnforceDocs=Public` and
-`ApiMarkEnforceDocsSeverity=Error` it fails the build when a public member has no XML documentation.
+member, written to `src/DemaConsulting.DictionaryMark.Core/generated/api/`.
 
-ApiMark has no self-validation, so it is verified by the evidence of its CI run. The build itself is the first layer:
-a passing Release build proves that ApiMark ran and found every public member documented. The second layer is an
-assertion on its output: after the Build step, the CI build job runs
-`dotnet fileassert --results artifacts/fileassert-apimark-{os}.trx apimark`, which executes the FileAssert test
-`ApiMark_GeneratesApiReference` from `.fileassert.yaml` against the generated reference and records the result for
-ReqStream. When this OTS dependency is updated, the full CI pipeline is re-executed and the build and the assertion
-must continue to pass before the update is accepted.
+ApiMark has no self-validation, so it is verified by assertions on the output of its CI run: after the Build step, the
+CI build job runs `dotnet fileassert --results artifacts/fileassert-apimark-{os}.trx apimark`, which executes the
+FileAssert tests `ApiMark_GeneratesApiReference` and `ApiMark_DocumentsOnlyPublicApi` from `.fileassert.yaml` against
+the generated reference and records the results for ReqStream. Each requirement is linked to its own test:
+`DictionaryMark-OTS-ApiMark` (generation of the reference) to `ApiMark_GeneratesApiReference`, and
+`DictionaryMark-OTS-ApiMark-PublicOnly` (no page for a type that is not public) to `ApiMark_DocumentsOnlyPublicApi`.
+When this OTS dependency is updated, the full CI pipeline is re-executed and both assertions must continue to pass
+before the update is accepted.
+
+ApiMark's own documentation check (`ApiMarkEnforceDocs=Public` with error severity) is configured but is not verified
+here and no requirement claims it: CI never builds an undocumented public member, so its failure path is not
+exercised. Documentation completeness is instead gated on every build by the compiler: the library sets
+`GenerateDocumentationFile` and `TreatWarningsAsErrors`, so a public member without XML documentation (CS1591) is a
+compile error and the Release build fails.
 
 ### Test Environment
 
@@ -25,7 +31,8 @@ solution; no tool manifest entry or network service is needed.
 
 ### Acceptance Criteria
 
-- The Release build succeeds with ApiMark's documentation enforcement at error severity.
+- The Release build succeeds, which, under `GenerateDocumentationFile` and `TreatWarningsAsErrors`, means that no
+  public member lacks XML documentation (CS1591).
 - `ApiMark_GeneratesApiReference` passes, which requires all of the following:
   - exactly one `api.md`, containing `DemaConsulting.DictionaryMark.Configuration`,
     `DemaConsulting.DictionaryMark.Dictionary`, `DemaConsulting.DictionaryMark.Files` and
@@ -33,15 +40,21 @@ solution; no tool manifest entry or network service is needed.
   - exactly one namespace page for each of the four namespaces
     (`DemaConsulting.DictionaryMark.{Configuration,Dictionary,Files,Paths}.md`);
   - exactly one `DemaConsulting.DictionaryMark.Dictionary/DictionaryGenerator.md`, containing `GenerateJob`;
-  - at least 130 Markdown pages in the reference;
+  - at least 130 Markdown pages in the reference.
+- `ApiMark_DocumentsOnlyPublicApi` passes, which requires all of the following:
+  - exactly one `DemaConsulting.DictionaryMark.Paths.md` namespace page, so the reference was generated;
   - no page whose name contains `GlobMatcher`, `FileReferenceResolver`, `FileAccessRequest` or `RealPath`, proving
     that internal types are not documented.
-- The requirement `DictionaryMark-OTS-ApiMark` is linked to `ApiMark_GeneratesApiReference` in the ReqStream trace
-  matrix.
+- In the ReqStream trace matrix, `DictionaryMark-OTS-ApiMark` is linked to `ApiMark_GeneratesApiReference` and
+  `DictionaryMark-OTS-ApiMark-PublicOnly` to `ApiMark_DocumentsOnlyPublicApi`.
 
 ### Test Scenarios
 
 **ApiMark_GeneratesApiReference**: After the build, FileAssert checks the generated API reference of the
 DictionaryMarkCore library. The landing page is expected to name the four public namespaces, each namespace to have
-its page, the generator page to document `GenerateJob`, the reference to hold at least 130 pages, and no page to exist
-for an internal type. This scenario is tested by `ApiMark_GeneratesApiReference`.
+its page, the generator page to document `GenerateJob`, and the reference to hold at least 130 pages. This scenario is
+tested by `ApiMark_GeneratesApiReference`.
+
+**ApiMark_DocumentsOnlyPublicApi**: After the build, FileAssert checks that the generated reference holds the `Paths`
+namespace page and no page for the internal types `GlobMatcher`, `FileReferenceResolver`, `FileAccessRequest` and
+`RealPath`, so only the public API is documented. This scenario is tested by `ApiMark_DocumentsOnlyPublicApi`.

@@ -1,28 +1,35 @@
 ### PathHelpers
 
-The `PathHelpers` unit is verified with unit tests in `PathHelpersTests.cs`. All tests exercise
-`SafePathCombine` directly with in-memory path strings; no file-system I/O is required.
+The `PathHelpers` unit is verified with unit tests in `PathHelpersTests.cs`. The `SafePathCombine` tests exercise
+the method directly with in-memory path strings and need no file-system I/O. The `CreateParentDirectory` tests use
+real folders and files under the system temporary folder, because creating a folder is the behavior under test.
 
 #### Verification Approach
 
-`PathHelpers` has no external dependencies beyond `System.IO.Path` from the .NET base class
+`PathHelpers` has no external dependencies beyond `System.IO.Path` and `System.IO.Directory` from the .NET base class
 library. No mocking or stubbing is required:
 
-- **`System.IO.Path`** — Used directly and without interception. All path normalization is
-  performed in-memory via string manipulation; no file-system state is read or written.
-
-All test inputs and expected outputs are pure strings, making the tests deterministic and
-environment-independent.
+- **`System.IO.Path`** — Used directly and without interception. `SafePathCombine` normalizes paths in memory by
+  string manipulation; its tests read and write no file-system state, and their inputs and expected outputs are pure
+  strings, so they are deterministic and environment-independent.
+- **`System.IO.Directory`** — Used directly and without interception by `CreateParentDirectory`. Its tests create a
+  uniquely named folder or file (`path_helpers_test_{GUID}`) under `Path.GetTempPath()`, call the method, check the
+  folders and files on disk, and delete what they created in a `finally` block. The argument-validation tests (null,
+  empty and malformed paths) fail before any file-system access.
 
 #### Test Environment
 
-N/A - standard test environment.
+- **Temporary files**: the `CreateParentDirectory` tests need a writable system temporary folder
+  (`Path.GetTempPath()`); each test uses its own uniquely named folder or file and deletes it on completion, so the
+  tests do not interfere with one another or leave files behind.
+- No other setup is needed beyond the standard test runner.
 
 #### Acceptance Criteria
 
 - All unit tests in `PathHelpersTests.cs` pass with zero failures.
 - All requirements linked to the `PathHelpers` unit have at least one passing test scenario.
-- No tests may be skipped or marked as expected failures.
+- No tests may be skipped or marked as expected failures; none of the tests calls `Assert.Skip`.
+- Every folder or file a `CreateParentDirectory` test creates is deleted when the test completes.
 
 #### Test Scenarios
 
