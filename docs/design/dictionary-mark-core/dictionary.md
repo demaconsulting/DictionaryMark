@@ -55,7 +55,8 @@ with entries directly.
 - *Contract*: `OutputFormat` is `Bullets` (default) or `Table`; `SortOrder` is `FileOrder` (default) or
   `Alphabetical`; `InputKind` is `Terms` (default) or `Deprecated`; `MarkdownOptions` holds the effective
   formatting of one job, including `ColumnWidths`.
-- *Constraints*: Immutable after initialization.
+- *Constraints*: Immutable after initialization; `MarkdownOptions.ColumnWidths` keeps a read-only copy of the list it
+  is given.
 
 **TableJob**: One generation job from the Configuration subsystem.
 

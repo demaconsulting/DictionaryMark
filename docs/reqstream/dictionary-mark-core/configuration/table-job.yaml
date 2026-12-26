@@ -82,16 +82,42 @@ sections:
 
               - id: DictionaryMarkCore-TableJob-Inputs
                 title: >-
-                  The TableJob unit shall reject a job without input patterns or without a configuration file, and
-                  shall keep its own copy of the input patterns it is given.
+                  The TableJob unit shall reject a job without input patterns, with a null input pattern list or
+                  pattern, or without a configuration file, and shall keep its own copy of the input patterns it is
+                  given.
                 justification: |
                   A job without inputs cannot generate anything and must fail when it is built, not when it runs; a job
                   is immutable, so a caller changing its list afterwards must not change the job.
                 tests:
                   - TableJob_ForInputs_NoInputs_Throws
                   - TableJob_Create_NoInputs_Throws
+                  - TableJob_Create_NullInputList_ThrowsArgumentNullException
+                  - TableJob_Create_NullInputPattern_ThrowsArgumentException
                   - TableJob_Create_InputList_IsCopied
                   - TableJob_FromConfigFile_NullConfig_ThrowsArgumentNullException
+
+              - id: DictionaryMarkCore-TableJob-IndexRange
+                title: >-
+                  The TableJob unit shall reject a job index below 1, while accepting a job without an index.
+                justification: |
+                  The index is the 1-based position of a table in a configuration file and appears in error messages,
+                  so a zero or negative index would name a table that does not exist; a job built from a caller's own
+                  paths has no index.
+                tests:
+                  - TableJob_Create_IndexBelowOne_ThrowsArgumentOutOfRangeException
+                  - TableJob_Create_Label_NamesIndexAndOutput
+
+              - id: DictionaryMarkCore-TableJob-ColumnWidthsCopied
+                title: >-
+                  The TableJob unit shall keep its own copy of the column widths given in a formatting layer and in
+                  the job's formatting options, and shall compare formatting layers by the content of their column
+                  widths.
+                justification: |
+                  Layers and jobs are immutable and shared between threads, so a caller changing its width list
+                  afterwards must not change a layer or a job, and two layers with the same widths must be equal.
+                tests:
+                  - TableJob_Create_ColumnWidths_AreCopied
+                  - FormattingSettings_Equals_SameColumnWidthsContent_AreEqual
 
               - id: DictionaryMarkCore-TableJob-ConfigDirectory
                 title: >-

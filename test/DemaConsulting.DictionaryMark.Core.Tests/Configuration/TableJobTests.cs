@@ -267,6 +267,63 @@ public class TableJobTests
         Assert.Throws<ArgumentException>(() => TableJob.Create(1, [], "out.md", BaseDirectory, []));
     }
 
+    /// <summary>Test that a null input list is rejected with ArgumentNullException.</summary>
+    [Fact]
+    public void TableJob_Create_NullInputList_ThrowsArgumentNullException()
+    {
+        // Act / Assert: a null input list is rejected and named
+        var ex = Assert.Throws<ArgumentNullException>(() => TableJob.Create(1, null!, "out.md", BaseDirectory, []));
+        Assert.Equal("inputPatterns", ex.ParamName);
+    }
+
+    /// <summary>Test that an input list holding null is rejected with ArgumentException by both factories.</summary>
+    [Fact]
+    public void TableJob_Create_NullInputPattern_ThrowsArgumentException()
+    {
+        // Arrange: a list whose second pattern is null
+        string[] inputs = ["a.yaml", null!];
+
+        // Act / Assert: both factories reject it and name the list
+        var created = Assert.Throws<ArgumentException>(() => TableJob.Create(1, inputs, "out.md", BaseDirectory, []));
+        var forInputs = Assert.Throws<ArgumentException>(() => TableJob.ForInputs(inputs, BaseDirectory));
+        Assert.Equal("inputPatterns", created.ParamName);
+        Assert.Equal("inputPatterns", forInputs.ParamName);
+    }
+
+    /// <summary>Test that an index below 1 is rejected with ArgumentOutOfRangeException.</summary>
+    /// <param name="index">The index.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void TableJob_Create_IndexBelowOne_ThrowsArgumentOutOfRangeException(int index)
+    {
+        // Act / Assert: the index is rejected and named
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(
+            () => TableJob.Create(index, ["a.yaml"], "out.md", BaseDirectory, []));
+        Assert.Equal("index", ex.ParamName);
+    }
+
+    /// <summary>
+    ///     Test that the column widths of a layer and of the job's options are copies, so a later change of the
+    ///     caller's list changes neither.
+    /// </summary>
+    [Fact]
+    public void TableJob_Create_ColumnWidths_AreCopied()
+    {
+        // Arrange: a table layer built from a list the caller keeps
+        var widths = new List<int> { 25, 75 };
+        var layer = new FormattingSettings { Format = OutputFormat.Table, ColumnWidths = widths };
+
+        // Act: create the job, then change the caller's list
+        var job = TableJob.Create(1, ["a.yaml"], "out.md", BaseDirectory, [layer]);
+        widths[0] = 50;
+        widths.Add(10);
+
+        // Assert: neither the layer nor the job's options see the change
+        Assert.Equal([25, 75], layer.ColumnWidths);
+        Assert.Equal([25, 75], job.Options.ColumnWidths!);
+    }
+
     /// <summary>Test that a config-table job judges every path, relative or absolute.</summary>
     [Fact]
     public void TableJob_IsJudged_ConfigTableJob_JudgesEveryPath()
@@ -337,5 +394,21 @@ public class TableJobTests
         Assert.Equal("Seen", merged.WhereHeader);
         Assert.Equal([1, 2], merged.ColumnWidths!);
         Assert.Null(merged.TermHeader);
+    }
+
+    /// <summary>Test that layers with equal column widths in different lists are equal and hash alike.</summary>
+    [Fact]
+    public void FormattingSettings_Equals_SameColumnWidthsContent_AreEqual()
+    {
+        // Arrange: two layers built from separate lists with the same widths, and one with different widths
+        var first = new FormattingSettings { Format = OutputFormat.Table, ColumnWidths = new List<int> { 25, 75 } };
+        var second = new FormattingSettings { Format = OutputFormat.Table, ColumnWidths = new List<int> { 25, 75 } };
+        var other = new FormattingSettings { Format = OutputFormat.Table, ColumnWidths = new List<int> { 75, 25 } };
+
+        // Act / Assert: equality follows the content of the widths
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        Assert.NotEqual(first, other);
+        Assert.NotEqual(first, first with { ColumnWidths = null });
     }
 }

@@ -16,8 +16,8 @@ expanded only when the job runs.
 
 #### Data Model
 
-**Index**: `int?` — 1-based position of the job in the configuration file; `null` for a job that did not come from a
-configuration table. A non-null index makes every path of the job judged.
+**Index**: `int?` — 1-based position of the job in the configuration file (1 or greater); `null` for a job that did
+not come from a configuration table. A non-null index makes every path of the job judged.
 
 **InputPatterns**: `IReadOnlyList<string>` — Input paths and glob patterns exactly as written; at least one. The list
 given to `Create` is copied.
@@ -42,7 +42,8 @@ its `root` key), so a policy such as `NoSymlinks` can trust it and everything ab
 messages of such a job have no prefix.
 
 **Options**: `MarkdownOptions` — Effective formatting options of the job: the merged layers with the built-in defaults
-filled in.
+filled in. `FormattingSettings` and `MarkdownOptions` each keep their own read-only copy of the column widths they are
+given, and `FormattingSettings` equality compares the widths by content.
 
 **RelativePathsJudged**: `bool` — `true` when the base directory is a configuration file's `root` key that the caller
 did not override with a trusted folder, so a relative path the job names is moved by that untrusted key. It matters
@@ -51,8 +52,9 @@ only for a job without an index.
 **HasJudgedPaths**: `bool` — `Index != null || RelativePathsJudged`: the file-access policy judges at least one path of
 the job, so the generator creates a resolver for it.
 
-Invariants: `InputPatterns` is never empty; `Options.ColumnWidths` is either `null` or has exactly the number of table
-columns (2 for terms, 3 for deprecated); `Label` is non-null exactly when `Index` is non-null.
+Invariants: `InputPatterns` is never empty and holds no null pattern; `Index` is `null` or at least 1;
+`Options.ColumnWidths` is either `null` or has exactly the number of table columns (2 for terms, 3 for deprecated);
+`Label` is non-null exactly when `Index` is non-null.
 
 `BaseDirectoryText`, `RelativePathsJudged`, `HasJudgedPaths` and `IsJudged` are public so that a caller can see which
 paths the policy judges; they are read-only and pure.
@@ -67,7 +69,8 @@ paths the policy judges; they are read-only and pure.
   the Markdown.
 - *Returns*: `TableJob` — equivalent to `Create(null, inputPatterns, outputFile, baseDirectory, [settings])`: no
   index, no label, and no path judged by the file-access policy.
-- *Preconditions*: `inputPatterns` and `baseDirectory` are not null; `inputPatterns` is not empty.
+- *Preconditions*: `inputPatterns` and `baseDirectory` are not null; `inputPatterns` is not empty and holds no
+  null pattern.
 - *Postconditions*: As for `Create`. Touches no file.
 
 **FromConfigFile**: Creates one job per table of a configuration file.
@@ -93,7 +96,8 @@ paths the policy judges; they are read-only and pure.
   `root` key that the caller did not override (sets `RelativePathsJudged`); `string? configDirectory` — optional,
   the trusted folder of the configuration file the job is tied to (sets `ConfigDirectory`).
 - *Returns*: `TableJob`.
-- *Preconditions*: `inputPatterns`, `baseDirectory` and `layers` are not null; `inputPatterns` is not empty.
+- *Preconditions*: `inputPatterns`, `baseDirectory` and `layers` are not null; `inputPatterns` is not empty and
+  holds no null pattern; `index` is `null` or at least 1.
 - *Postconditions*: `Options` holds a value for every setting; `Options.ColumnWidths` is either `null` or has exactly
   the number of table columns. Touches no file.
 
@@ -122,8 +126,9 @@ Algorithm:
 
 - `ArgumentNullException` — a required argument is null (also `FromConfigFile` with a null configuration and
   `IsJudged` with a null path).
-- `ArgumentException` — `inputPatterns` is empty (`A table job requires at least one input pattern.`), or the
-  column-width count does not match:
+- `ArgumentOutOfRangeException` — `index` is less than 1 (`A table job index must be 1 or greater.`).
+- `ArgumentException` — `inputPatterns` is empty (`A table job requires at least one input pattern.`), contains
+  null (`A table job input pattern must not be null.`), or the column-width count does not match:
   `{label}: Column widths for terms tables require exactly 2 values, but 3 were given.` (the label prefix is omitted
   for a job without an index). `FromConfigFile` catches it and re-throws it with the prefix
   `Config file '{path}': ` and the original as the inner exception, so the message names the file and the table.

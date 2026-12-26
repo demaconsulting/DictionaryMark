@@ -44,8 +44,8 @@ public sealed class GenerationResult
     {
         ArgumentNullException.ThrowIfNull(jobs);
         ArgumentNullException.ThrowIfNull(errors);
-        Jobs = jobs;
-        Errors = errors;
+        Jobs = [.. jobs];
+        Errors = [.. errors];
         AllErrors = [.. jobs.SelectMany(job => job.Errors), .. errors];
     }
 

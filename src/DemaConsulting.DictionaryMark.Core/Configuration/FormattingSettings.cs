@@ -41,12 +41,15 @@ namespace DemaConsulting.DictionaryMark.Configuration;
 ///         effective table shape, and <see cref="MarkdownFormatter"/> clamps the heading depth to 1-6.
 ///     </para>
 ///     <para>
-///         Instances are immutable and therefore thread-safe. Record equality compares
-///         <see cref="ColumnWidths"/> by reference, not by content.
+///         Instances are immutable and therefore thread-safe: <see cref="ColumnWidths"/> keeps its own copy of the list
+///         it is given. Record equality compares <see cref="ColumnWidths"/> by content, not by reference.
 ///     </para>
 /// </remarks>
 public sealed record FormattingSettings
 {
+    /// <summary>The layer's own copy of the column widths, or null when not specified.</summary>
+    private readonly IReadOnlyList<int>? _columnWidths;
+
     /// <summary>Gets an empty layer that specifies no settings; merging it changes nothing.</summary>
     public static FormattingSettings Empty { get; } = new();
 
@@ -102,9 +105,68 @@ public sealed record FormattingSettings
     /// </summary>
     /// <remarks>
     ///     Positive weights, one per table column: 2 for an approved-terms table, 3 for a deprecated-terms table. They
-    ///     set the proportions of the dashes in the table's separator row. Bullet lists ignore them.
+    ///     set the proportions of the dashes in the table's separator row. Bullet lists ignore them. The list given is
+    ///     copied, so changing it afterwards does not change this layer.
     /// </remarks>
-    public IReadOnlyList<int>? ColumnWidths { get; init; }
+    public IReadOnlyList<int>? ColumnWidths
+    {
+        get => _columnWidths;
+        init => _columnWidths = CopyWidths(value);
+    }
+
+    /// <summary>
+    ///     Determines whether another layer specifies the same settings.
+    /// </summary>
+    /// <remarks>
+    ///     Compares every member by value; <see cref="ColumnWidths"/> is compared by content, so two layers built from
+    ///     equal width lists are equal. Pure and thread-safe.
+    /// </remarks>
+    /// <param name="other">The layer to compare with, or null.</param>
+    /// <returns>True when <paramref name="other"/> is not null and every member is equal; otherwise false.</returns>
+    public bool Equals(FormattingSettings? other)
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        return other is not null
+            && Format == other.Format
+            && SectionHeading == other.SectionHeading
+            && HeadingDepth == other.HeadingDepth
+            && SortBy == other.SortBy
+            && TermHeader == other.TermHeader
+            && DefinitionHeader == other.DefinitionHeader
+            && Kind == other.Kind
+            && UseHeader == other.UseHeader
+            && WhereHeader == other.WhereHeader
+            && SameWidths(ColumnWidths, other.ColumnWidths);
+    }
+
+    /// <summary>
+    ///     Gets a hash code that is consistent with <see cref="Equals(FormattingSettings)"/>.
+    /// </summary>
+    /// <returns>A hash code combining every member, with <see cref="ColumnWidths"/> hashed by content.</returns>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Format);
+        hash.Add(SectionHeading, StringComparer.Ordinal);
+        hash.Add(HeadingDepth);
+        hash.Add(SortBy);
+        hash.Add(TermHeader, StringComparer.Ordinal);
+        hash.Add(DefinitionHeader, StringComparer.Ordinal);
+        hash.Add(Kind);
+        hash.Add(UseHeader, StringComparer.Ordinal);
+        hash.Add(WhereHeader, StringComparer.Ordinal);
+        hash.Add(ColumnWidths?.Count ?? -1);
+        foreach (var width in ColumnWidths ?? [])
+        {
+            hash.Add(width);
+        }
+
+        return hash.ToHashCode();
+    }
 
     /// <summary>
     ///     Merges this layer over a lower-precedence layer.
@@ -136,4 +198,21 @@ public sealed record FormattingSettings
             ColumnWidths = ColumnWidths ?? lower.ColumnWidths
         };
     }
+
+    /// <summary>
+    ///     Copies a column-width list into a read-only array the caller cannot change.
+    /// </summary>
+    /// <param name="widths">The widths given, or null.</param>
+    /// <returns>A read-only copy of <paramref name="widths"/>, or null when it is null.</returns>
+    private static IReadOnlyList<int>? CopyWidths(IReadOnlyList<int>? widths) =>
+        widths == null ? null : Array.AsReadOnly(widths.ToArray());
+
+    /// <summary>
+    ///     Compares two column-width lists by content.
+    /// </summary>
+    /// <param name="left">The first list, or null.</param>
+    /// <param name="right">The second list, or null.</param>
+    /// <returns>True when both are null, or both hold the same widths in the same order.</returns>
+    private static bool SameWidths(IReadOnlyList<int>? left, IReadOnlyList<int>? right) =>
+        left == null || right == null ? left == right : left.SequenceEqual(right);
 }

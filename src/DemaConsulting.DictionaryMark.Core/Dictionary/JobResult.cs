@@ -47,7 +47,7 @@ public sealed class JobResult
         Job = job;
         Markdown = markdown;
         OutputWritten = outputWritten;
-        Errors = errors;
+        Errors = [.. errors];
     }
 
     /// <summary>Gets the job that ran.</summary>

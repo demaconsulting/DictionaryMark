@@ -43,7 +43,9 @@ sections:
               - DictionaryMarkCore-TableJob-Identity
               - DictionaryMarkCore-TableJob-CallerJobs
               - DictionaryMarkCore-TableJob-Inputs
+              - DictionaryMarkCore-TableJob-IndexRange
               - DictionaryMarkCore-TableJob-ColumnWidthsCount
+              - DictionaryMarkCore-TableJob-ColumnWidthsCopied
             tests:
               - ConfigurationSubsystem_FromConfigFile_TablesBecomeJudgedJobs
               - ConfigurationSubsystem_FromConfigFile_NoTables_CallerBuildsRelocatedJob

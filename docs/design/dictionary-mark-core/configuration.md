@@ -43,8 +43,9 @@ lines: a caller such as the DictionaryMark tool maps its options to `FormattingS
   outputFile, baseDirectory, layers, baseDirectoryText, baseIsConfigRoot, configDirectory)` gives full control. The
   job exposes `Index`, `InputPatterns`, `OutputFile`, `BaseDirectory`, `BaseDirectoryText`, `ConfigDirectory`,
   `Label`, `Options`, `RelativePathsJudged`, `HasJudgedPaths` and `IsJudged(expandedPath)`.
-- *Constraints*: Pure; touches no file. Throws `ArgumentNullException` for a null argument and `ArgumentException` for
-  an empty input list or a column-width count that does not match the table shape.
+- *Constraints*: Pure; touches no file. Throws `ArgumentNullException` for a null argument,
+  `ArgumentOutOfRangeException` for an index below 1, and `ArgumentException` for an empty input list, a null input
+  pattern or a column-width count that does not match the table shape.
 
 **FormattingSettings**: One precedence layer of formatting settings.
 
@@ -53,7 +54,8 @@ lines: a caller such as the DictionaryMark tool maps its options to `FormattingS
   merges them
 - *Contract*: Nullable init-only members `Format`, `SectionHeading`, `HeadingDepth`, `SortBy`, `TermHeader`,
   `DefinitionHeader`, `Kind`, `UseHeader`, `WhereHeader` and `ColumnWidths`; `Empty`; `Over(lower)`.
-- *Constraints*: Immutable; values are not validated by the record.
+- *Constraints*: Immutable (`ColumnWidths` is copied); equality compares `ColumnWidths` by content; values are not
+  validated by the record.
 
 **OutputFormat**, **SortOrder**, **InputKind** and **MarkdownOptions**: Types from the Dictionary subsystem.
 
@@ -112,4 +114,5 @@ caller learns about an invalid file before any job runs.
 layer in which this layer's non-null members win and the lower layer fills the rest; it throws
 `ArgumentNullException` for a null `lower`. `Empty` is the layer that specifies nothing. Values are not validated
 here: `TableJob.Create` checks the column-width count against the effective table shape, and `MarkdownFormatter`
-clamps the heading depth to 1-6. Record equality compares `ColumnWidths` by reference, not by content.
+clamps the heading depth to 1-6. `ColumnWidths` keeps a read-only copy of the list it is given, so a caller
+changing its list afterwards does not change the layer, and record equality compares `ColumnWidths` by content.

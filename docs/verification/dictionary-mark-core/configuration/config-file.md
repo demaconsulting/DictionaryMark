@@ -134,3 +134,7 @@ as written, including `$NAME/b.yaml` and `%NAME%.md`, which are not references. 
 **ConfigFile_Load_EnvironmentReferencesAllowed_RootReferenceExpanded**: With `allowEnvironmentVariables: true`, a
 `root` reference is expanded and a job input keeps its reference as written. This scenario is tested by
 `ConfigFile_Load_EnvironmentReferencesAllowed_RootReferenceExpanded`.
+
+**ConfigTable_Constructor_InputList_IsCopied**: Changing the caller's input list after building a table must not
+change the table's `Inputs`, and two tables built from separate equal lists must be equal with the same hash code
+(a defensive check of the immutable record). This scenario is tested by `ConfigTable_Constructor_InputList_IsCopied`.

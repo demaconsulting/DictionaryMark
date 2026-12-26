@@ -134,7 +134,7 @@ public sealed class ConfigFile
         RootDirectory = root?.Directory;
         RootText = root?.Text;
         Defaults = defaults;
-        Tables = tables;
+        Tables = [.. tables];
     }
 
     /// <summary>

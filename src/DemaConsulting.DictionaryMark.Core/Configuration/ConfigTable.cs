@@ -30,13 +30,85 @@ namespace DemaConsulting.DictionaryMark.Configuration;
 ///         because they are resolved only when the job runs, so a problem in one job never stops the others.
 ///         <see cref="TableJob.FromConfigFile"/> turns every table into a runnable <see cref="TableJob"/>.
 ///     </para>
-///     <para>Instances are immutable and therefore thread-safe.</para>
+///     <para>
+///         Instances are immutable and therefore thread-safe: <see cref="Inputs"/> keeps its own copy of the list it
+///         is given. Record equality compares <see cref="Inputs"/> by content, not by reference.
+///     </para>
 /// </remarks>
 /// <param name="Index">The 1-based position of the table in the <c>tables</c> sequence.</param>
 /// <param name="Inputs">
 ///     The input file paths or glob patterns as written; at least one, each non-empty. They may contain <c>${NAME}</c>
-///     environment-variable references unless the file was loaded with environment variables disallowed.
+///     environment-variable references unless the file was loaded with environment variables disallowed. Must not be
+///     null; the list is copied.
 /// </param>
 /// <param name="Output">The output file path as written; non-empty.</param>
 /// <param name="Settings">The formatting keys given in the table; members that were not given are null.</param>
-public sealed record ConfigTable(int Index, IReadOnlyList<string> Inputs, string Output, FormattingSettings Settings);
+/// <exception cref="ArgumentNullException">Thrown when <paramref name="Inputs"/> is null.</exception>
+public sealed record ConfigTable(int Index, IReadOnlyList<string> Inputs, string Output, FormattingSettings Settings)
+{
+    /// <summary>The table's own copy of the input patterns.</summary>
+    private readonly IReadOnlyList<string> _inputs = CopyInputs(Inputs);
+
+    /// <summary>
+    ///     Gets the input file paths or glob patterns as written; a read-only copy of the list given.
+    /// </summary>
+    public IReadOnlyList<string> Inputs
+    {
+        get => _inputs;
+        init => _inputs = CopyInputs(value);
+    }
+
+    /// <summary>
+    ///     Determines whether another table has the same index, inputs, output and settings.
+    /// </summary>
+    /// <remarks>
+    ///     <see cref="Inputs"/> is compared by content, so two tables built from equal input lists are equal. Pure and
+    ///     thread-safe.
+    /// </remarks>
+    /// <param name="other">The table to compare with, or null.</param>
+    /// <returns>True when <paramref name="other"/> is not null and every member is equal; otherwise false.</returns>
+    public bool Equals(ConfigTable? other)
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        return other is not null
+            && Index == other.Index
+            && Inputs.SequenceEqual(other.Inputs, StringComparer.Ordinal)
+            && Output == other.Output
+            && Equals(Settings, other.Settings);
+    }
+
+    /// <summary>
+    ///     Gets a hash code that is consistent with <see cref="Equals(ConfigTable)"/>.
+    /// </summary>
+    /// <returns>A hash code combining every member, with <see cref="Inputs"/> hashed by content.</returns>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Index);
+        hash.Add(Inputs.Count);
+        foreach (var input in Inputs)
+        {
+            hash.Add(input, StringComparer.Ordinal);
+        }
+
+        hash.Add(Output, StringComparer.Ordinal);
+        hash.Add(Settings);
+        return hash.ToHashCode();
+    }
+
+    /// <summary>
+    ///     Copies an input list into a read-only array the caller cannot change.
+    /// </summary>
+    /// <param name="inputs">The input patterns given.</param>
+    /// <returns>A read-only copy of <paramref name="inputs"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="inputs"/> is null.</exception>
+    private static IReadOnlyList<string> CopyInputs(IReadOnlyList<string> inputs)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        return Array.AsReadOnly(inputs.ToArray());
+    }
+}

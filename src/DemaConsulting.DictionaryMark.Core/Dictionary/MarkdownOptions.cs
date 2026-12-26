@@ -28,10 +28,14 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///     Every property has a default, so <c>new MarkdownOptions()</c> gives an unsorted bullet list without a heading.
 ///     When generating through <see cref="DictionaryGenerator"/>, the options come from
 ///     <see cref="Configuration.TableJob.Options"/>, which merges <see cref="Configuration.FormattingSettings"/> layers.
-///     Instances are immutable once initialized and therefore thread-safe.
+///     Instances are immutable once initialized and therefore thread-safe: <see cref="ColumnWidths"/> keeps its own
+///     copy of the list it is given.
 /// </remarks>
 public sealed class MarkdownOptions
 {
+    /// <summary>The options' own copy of the column widths, or null for the default separator.</summary>
+    private readonly IReadOnlyList<int>? _columnWidths;
+
     /// <summary>Gets or initializes the output format; the default is <see cref="OutputFormat.Bullets"/>.</summary>
     public OutputFormat Format { get; init; } = OutputFormat.Bullets;
 
@@ -65,7 +69,12 @@ public sealed class MarkdownOptions
     /// <remarks>
     ///     When null (the default), tables use the fixed <c>| :--- | :--- |</c> separator so output
     ///     is unchanged. When set, it holds one positive weight per table column (2 for terms
-    ///     tables, 3 for deprecated tables); bullet output ignores it.
+    ///     tables, 3 for deprecated tables); bullet output ignores it. The list given is copied, so changing it
+    ///     afterwards does not change these options.
     /// </remarks>
-    public IReadOnlyList<int>? ColumnWidths { get; init; }
+    public IReadOnlyList<int>? ColumnWidths
+    {
+        get => _columnWidths;
+        init => _columnWidths = value == null ? null : Array.AsReadOnly(value.ToArray());
+    }
 }

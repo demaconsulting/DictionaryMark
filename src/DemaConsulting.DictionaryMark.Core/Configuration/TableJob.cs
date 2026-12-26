@@ -200,7 +200,8 @@ public sealed class TableJob
     /// <param name="inputPatterns">
     ///     The dictionary files to read: paths or glob patterns (<c>*</c>, <c>?</c>, <c>**</c>), absolute or relative
     ///     to <paramref name="baseDirectory"/>, optionally with <c>${NAME}</c> environment-variable references. Must
-    ///     not be null or empty. Every pattern must match at least one file when the job runs.
+    ///     not be null or empty, and must not contain null. The list is copied. Every pattern must match at least one
+    ///     file when the job runs.
     /// </param>
     /// <param name="baseDirectory">
     ///     The folder relative paths are taken from, normally a full path (a relative one is taken from the current
@@ -215,8 +216,8 @@ public sealed class TableJob
     ///     Thrown when <paramref name="inputPatterns"/> or <paramref name="baseDirectory"/> is null.
     /// </exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="inputPatterns"/> is empty, or the table column-width count does not match the
-    ///     effective table shape (2 for approved terms, 3 for deprecated terms).
+    ///     Thrown when <paramref name="inputPatterns"/> is empty or contains null, or the table column-width count does
+    ///     not match the effective table shape (2 for approved terms, 3 for deprecated terms).
     /// </exception>
     public static TableJob ForInputs(
         IReadOnlyList<string> inputPatterns,
@@ -305,13 +306,13 @@ public sealed class TableJob
     ///     Pure; touches no file.
     /// </remarks>
     /// <param name="index">
-    ///     The 1-based position of the job in a configuration file, or null for a job that did not come from one. A
-    ///     non-null index gives the job the label <c>table job {index} ('{output}')</c> and makes every path of the
-    ///     job judged by the file-access policy.
+    ///     The 1-based position of the job in a configuration file (1 or greater), or null for a job that did not come
+    ///     from one. A non-null index gives the job the label <c>table job {index} ('{output}')</c> and makes every
+    ///     path of the job judged by the file-access policy.
     /// </param>
     /// <param name="inputPatterns">
     ///     The dictionary files to read: paths or glob patterns, as for <see cref="ForInputs"/>. Must not be null or
-    ///     empty. The list is copied.
+    ///     empty, and must not contain null. The list is copied.
     /// </param>
     /// <param name="outputFile">The output path as written, or null to only return the Markdown.</param>
     /// <param name="baseDirectory">The base directory for relative inputs and output. Must not be null.</param>
@@ -333,9 +334,13 @@ public sealed class TableJob
     ///     null when there is none.
     /// </param>
     /// <returns>The validated job.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when a required argument is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="inputPatterns"/>, <paramref name="baseDirectory"/> or <paramref name="layers"/>
+    ///     is null.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is less than 1.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="inputPatterns"/> is empty, or the column-width count does not
+    ///     Thrown when <paramref name="inputPatterns"/> is empty or contains null, or the column-width count does not
     ///     match the effective table shape; the message names the job when it has a label.
     /// </exception>
     public static TableJob Create(
@@ -352,9 +357,19 @@ public sealed class TableJob
         ArgumentNullException.ThrowIfNull(inputPatterns);
         ArgumentNullException.ThrowIfNull(baseDirectory);
         ArgumentNullException.ThrowIfNull(layers);
+        if (index < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index), index, "A table job index must be 1 or greater.");
+        }
+
         if (inputPatterns.Count == 0)
         {
             throw new ArgumentException("A table job requires at least one input pattern.", nameof(inputPatterns));
+        }
+
+        if (inputPatterns.Any(pattern => pattern == null))
+        {
+            throw new ArgumentException("A table job input pattern must not be null.", nameof(inputPatterns));
         }
 
         // Merge the layers so the highest-precedence non-null value wins

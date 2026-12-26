@@ -684,4 +684,26 @@ public class ConfigFileTests
         // Assert: no root directory
         Assert.Null(config.RootDirectory);
     }
+
+    /// <summary>
+    ///     Test that a table keeps its own copy of the input list, and that tables with equal inputs in different lists
+    ///     are equal.
+    /// </summary>
+    [Fact]
+    public void ConfigTable_Constructor_InputList_IsCopied()
+    {
+        // Arrange: an input list the caller keeps
+        var inputs = new List<string> { "a.yaml" };
+
+        // Act: build two tables from separate equal lists, then change the first list
+        var table = new ConfigTable(1, inputs, "a.md", FormattingSettings.Empty);
+        var same = new ConfigTable(1, new List<string> { "a.yaml" }, "a.md", FormattingSettings.Empty);
+        inputs.Add("b.yaml");
+
+        // Assert: the table does not see the change, and equality follows the content of the inputs
+        Assert.Equal(["a.yaml"], table.Inputs);
+        Assert.Equal(same, table);
+        Assert.Equal(same.GetHashCode(), table.GetHashCode());
+        Assert.NotEqual(same, table with { Index = 2 });
+    }
 }

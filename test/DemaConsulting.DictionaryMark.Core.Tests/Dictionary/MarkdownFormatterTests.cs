@@ -432,6 +432,22 @@ public class MarkdownFormatterTests
         Assert.Contains($"| Term | Definition |{nl}{Separator(25, 75)}{nl}| Alpha | First letter |", result);
     }
 
+    /// <summary>Test that the options keep their own copy of the column widths, so a later change of the caller's list does not change them.</summary>
+    [Fact]
+    public void MarkdownOptions_ColumnWidths_IsCopied()
+    {
+        // Arrange: a width list the caller keeps
+        var widths = new List<int> { 25, 75 };
+
+        // Act: build the options, then change the caller's list
+        var options = new MarkdownOptions { Format = OutputFormat.Table, ColumnWidths = widths };
+        widths[0] = 50;
+
+        // Assert: the options and their output keep the original widths
+        Assert.Equal([25, 75], options.ColumnWidths);
+        Assert.Contains(Separator(25, 75), MarkdownFormatter.Format(TwoEntries, options));
+    }
+
     /// <summary>Test that small weights get at least three dashes and that weights are rounded.</summary>
     [Fact]
     public void MarkdownFormatter_Format_TableWithSmallWeight_UsesMinimumThreeDashes()

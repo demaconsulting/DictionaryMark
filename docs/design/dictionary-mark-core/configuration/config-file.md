@@ -60,7 +60,8 @@ job paths built on this text.
 **ConfigTable**: a public sealed record of the Configuration namespace, in its own source file
 (`ConfigTable.cs`), documented here because only `ConfigFile` creates it:
 `ConfigTable(int Index, IReadOnlyList<string> Inputs, string Output, FormattingSettings Settings)`.
-`Index` is the 1-based position in `tables`; `Inputs` has at least one non-empty entry, kept as
+`Index` is the 1-based position in `tables`; `Inputs` (a read-only copy of the list given, compared by content in
+record equality; null is rejected with `ArgumentNullException`) has at least one non-empty entry, kept as
 written (not expanded, not rooted, not checked for existence); `Output` is non-empty and kept as
 written; `Settings` holds the table's formatting keys, with the members that were not given set to
 `null`. The inputs and output may contain `${NAME}` references unless the file was loaded with

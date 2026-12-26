@@ -116,6 +116,10 @@ This scenario is tested by `MarkdownFormatter_FormatDeprecated_Empty_HasNotAppli
 give exactly 25 and 75 dashes directly after the header row, with the `:` markers kept. This scenario is
 tested by `MarkdownFormatter_Format_TableWithColumnWidths_ProportionalSeparator`.
 
+**MarkdownOptions_ColumnWidths_IsCopied**: Verifies that changing the caller's width list after building the options
+changes neither `ColumnWidths` nor the separator of the formatted table (a defensive check of the immutable options).
+This scenario is tested by `MarkdownOptions_ColumnWidths_IsCopied`.
+
 **MarkdownFormatter_Format_TableWithSmallWeight_UsesMinimumThreeDashes**: Verifies the boundary cases
 `1,1000` (the minimum of 3 dashes wins, giving 3 and 100) and `1,2` (rounded to 33 and 67). This
 scenario is tested by `MarkdownFormatter_Format_TableWithSmallWeight_UsesMinimumThreeDashes`.

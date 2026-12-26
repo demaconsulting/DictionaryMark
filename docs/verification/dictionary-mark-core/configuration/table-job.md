@@ -38,6 +38,26 @@ file (the Markdown is only returned), the bullets format and the `Term` header. 
 **TableJob_ForInputs_NoInputs_Throws** and **TableJob_Create_NoInputs_Throws**: An empty input list must be rejected
 with `ArgumentException` by both factories. These scenarios are tested by the tests of the same names.
 
+**TableJob_Create_NullInputList_ThrowsArgumentNullException**: A null input list must be rejected with
+`ArgumentNullException` naming `inputPatterns`. This scenario is tested by
+`TableJob_Create_NullInputList_ThrowsArgumentNullException`.
+
+**TableJob_Create_NullInputPattern_ThrowsArgumentException**: An input list holding a null pattern must be rejected
+with `ArgumentException` naming `inputPatterns`, by both `Create` and `ForInputs`. This scenario is tested by
+`TableJob_Create_NullInputPattern_ThrowsArgumentException`.
+
+**TableJob_Create_IndexBelowOne_ThrowsArgumentOutOfRangeException**: An index of 0 or -1 must be rejected with
+`ArgumentOutOfRangeException` naming `index`. This scenario is tested by
+`TableJob_Create_IndexBelowOne_ThrowsArgumentOutOfRangeException`.
+
+**TableJob_Create_ColumnWidths_AreCopied**: Changing the caller's width list after building a layer and a job must
+change neither the layer's `ColumnWidths` nor the job's `Options.ColumnWidths`. This scenario is tested by
+`TableJob_Create_ColumnWidths_AreCopied`.
+
+**FormattingSettings_Equals_SameColumnWidthsContent_AreEqual**: Two layers built from separate lists with the same
+widths must be equal and have the same hash code, while layers with different or missing widths must not be equal.
+This scenario is tested by `FormattingSettings_Equals_SameColumnWidthsContent_AreEqual`.
+
 **TableJob_Create_ConfigDirectory_IsKept**: The trusted configuration folder passed to `Create` must be kept as
 `ConfigDirectory`. This scenario is tested by `TableJob_Create_ConfigDirectory_IsKept`.
 
