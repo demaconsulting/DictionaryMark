@@ -83,8 +83,8 @@ Output:
 
 Every approved term needs a non-empty `definition`, either as a plain string or inside an object
 entry. An object entry may also carry `pos` (a part of speech or list of them: `noun`, `verb`,
-`adjective`, `adverb`, `proper-noun`; default `noun`), `variants` (a list of alternative spellings)
-and `visible` (default `true`). A missing or empty definition, a null value or an unknown key is an
+`adjective`, `adverb`, `proper-noun`; default `noun`), `variants` (one alternative spelling as a string, or a
+list of them) and `visible` (default `true`). A missing or empty definition, a null value or an unknown key is an
 error naming the term and file. Entries with `visible: false` are left out of the output but are
 still checked for conflicts. Here is a complete small glossary, `terms.yaml`:
 
@@ -299,10 +299,10 @@ a bullet list.
   *Root Directory*.
 - `..` segments are allowed anywhere before the first wildcard, for example `../shared/*.yaml` or
   `sub/../../shared/*.yaml`.
-- `${VAR}` environment variables are expanded in the `--config` path and in every command-line input,
-  output, root, log and results path, in every file-access mode. In the configuration file's own `root`, `input` and
-  `output` they are expanded only in the default and `any` modes; any other mode refuses them (see *File Access*).
-  An undefined variable is an error.
+- `${VAR}` environment variables are expanded in the `--config`, `--root`, `--input` and `--output` values on the
+  command line, in every file-access mode. The `--log` and `--results` paths are used as typed, without expansion. In
+  the configuration file's own `root`, `input` and `output` they are expanded only in the default and `any` modes; any
+  other mode refuses them (see *File Access*). An undefined variable is an error.
 - A pattern that matches no file is an error for that job, and so is a literal input that does not
   exist (reported by the file-access checks; see *File Access*).
 - Missing parent directories of every output file are created (also for `--output` on the command
@@ -373,9 +373,11 @@ accepted exception is listing the folders of a wildcard pattern, which happens o
 rules that refuse network paths. The paths you name on the command line yourself (`--config`, `--input`, `--output`,
 `--log` and `--results`) are trusted and not judged, with one exception: when you give no `--root` and the
 configuration file has a `root:` key (and no `tables`), a relative `--input` pattern or `--output` path is moved by that
-untrusted key, so it is judged exactly like a table input or output. Absolute `--input` and `--output` paths, every
-path when `--root` is given, every path when the configuration file has no `root:` key, and `--config`, `--log` and
-`--results` stay trusted.
+untrusted key, so it is judged exactly like a table input or output. Absolute `--input` and `--output` paths, relative
+`--input` and `--output` paths when `--root` is given or when the configuration file has no `root:` key, and
+`--config`, `--log` and `--results` stay trusted. Giving `--root` never makes the configuration file's own paths
+trusted: the inputs and outputs of its tables are judged by the file-access mode in every case, also when `--root`
+supplies their base directory.
 
 | Mode | What configuration tables, and the relative command-line paths a `root:` key moves, may read and write |
 | :--- | :--- |
@@ -467,7 +469,8 @@ The error never shows the name or the value of the variable, nor whether it is d
 the environment. To fix it, write the path literally, or, if you trust the file, run with `--file-access any` (or
 without a file-access option), where `${VAR}` is expanded as before. The refusal applies even when `--root` is given,
 because the configuration file is loaded and checked regardless. Paths you type on the command line (`--config`,
-`--root`, `--input`, `--output`, `--log` and `--results`) are trusted and keep expanding `${VAR}` in every mode.
+`--root`, `--input`, `--output`, `--log` and `--results`) are trusted; `--config`, `--root`, `--input` and `--output`
+keep expanding `${VAR}` in every mode, while `--log` and `--results` are used as typed.
 
 ### Paths in Messages
 
