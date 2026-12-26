@@ -46,14 +46,14 @@
   </ItemGroup>
 
   <!-- OTS Software Items Under Test: the runtime OTS packages that ship with DictionaryMark. The versions must match
-       src/DemaConsulting.DictionaryMark.Core (YamlDotNet, Microsoft.Extensions.FileSystemGlobbing) and
+       src/DemaConsulting.DictionaryMark.Core (YamlDotNet, DemaConsulting.FileScope) and
        src/DemaConsulting.DictionaryMark (DemaConsulting.TestResults, DemaConsulting.HelpCards), so that these tests
        qualify the versions that ship. The HelpCards build targets embed the Help folder of this project, as they do
        for the tool. -->
   <ItemGroup>
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1" />
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
     <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
-    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.14" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
