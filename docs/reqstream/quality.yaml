@@ -129,6 +129,7 @@ sections:
           - DictionaryMark-OTS-CanvasNet-PandocFilter
           - DictionaryMark-OTS-CanvasNet-Render
           - DictionaryMark-OTS-SysML2Tools-Render
+          - DictionaryMark-OTS-ApiMark
 
       - id: DictionaryMark-Quality-TestInfrastructure
         title: >-

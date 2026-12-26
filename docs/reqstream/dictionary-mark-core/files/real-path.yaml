@@ -1,5 +1,5 @@
 ---
-# DictionaryMark RealPath unit requirements
+# DictionaryMarkCore RealPath unit requirements
 #
 # These requirements describe the behavior of the RealPath unit of the Files subsystem: the operating-system layer
 # that opens a file without blocking and reports the facts of the open handle (whether it is a regular file and its
@@ -7,13 +7,13 @@
 # The unit is adapted from CanvasNet's RealPath.
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Files Requirements
         sections:
           - title: RealPath Requirements
             requirements:
-              - id: DictionaryMark-RealPath-FinalPath
+              - id: DictionaryMarkCore-RealPath-FinalPath
                 title: >-
                   The RealPath unit shall report, for an open file on Windows, Linux and macOS, the real path of the
                   file the handle refers to: the full path with symbolic links, junctions and (on Windows) short
@@ -31,7 +31,7 @@ sections:
                   - "windows@RealPath_Inspect_ShortNameSpelling_IsExpanded"
                   - "macos@RealPath_Inspect_TempFileOnMacOS_ReportsThePrivateLocation"
 
-              - id: DictionaryMark-RealPath-Unavailable
+              - id: DictionaryMarkCore-RealPath-Unavailable
                 title: >-
                   The RealPath unit shall report no real path, rather than a wrong one, when the operating system
                   cannot tell it, including for a file deleted after it was opened on Linux, which it shall detect
@@ -46,7 +46,7 @@ sections:
                   - "ubuntu@RealPath_Inspect_LiveFileNamedLikeADeletedOne_ReportsItsRealPath"
                   - "macos@RealPath_Inspect_LiveFileNamedLikeADeletedOne_ReportsItsRealPath"
 
-              - id: DictionaryMark-RealPath-RegularFile
+              - id: DictionaryMarkCore-RealPath-RegularFile
                 title: >-
                   The RealPath unit shall report whether an open handle is a regular file, reporting a device and (on
                   Linux and macOS) a directory as not a regular file, while on Windows a directory cannot be opened
@@ -59,7 +59,7 @@ sections:
                   - "ubuntu@RealPath_Inspect_DirectoryAndDevice_AreNotRegularFiles"
                   - "macos@RealPath_Inspect_DirectoryAndDevice_AreNotRegularFiles"
 
-              - id: DictionaryMark-RealPath-NonBlockingOpen
+              - id: DictionaryMarkCore-RealPath-NonBlockingOpen
                 title: >-
                   The RealPath unit shall open a file for reading without blocking on Linux and macOS, so that a
                   named pipe without a writer returns at once, and shall report a missing file or folder with the
@@ -72,7 +72,7 @@ sections:
                   - "macos@RealPath_OpenForRead_Fifo_DoesNotBlockAndIsNotRegular"
                   - RealPath_OpenForRead_MissingFileAndMissingFolder_MapToNotFoundExceptions
 
-              - id: DictionaryMark-RealPath-CanonicalDirectory
+              - id: DictionaryMarkCore-RealPath-CanonicalDirectory
                 title: >-
                   The RealPath unit shall report the real location of an existing folder (a linked folder reports its
                   target), including a folder the process may search but not read, and no location for a missing
@@ -87,7 +87,7 @@ sections:
                   - "ubuntu@RealPath_TryGetCanonicalDirectory_ExecuteOnlyDirectory_ReturnsItsLocation"
                   - "macos@RealPath_TryGetCanonicalDirectory_ExecuteOnlyDirectory_ReturnsItsLocation"
 
-              - id: DictionaryMark-RealPath-NetworkLocation
+              - id: DictionaryMarkCore-RealPath-NetworkLocation
                 title: >-
                   On Windows the RealPath unit shall classify a full path as a network location when it is a UNC path
                   (also \\?\UNC\) or lies on a mapped network drive (also as an extended-length drive path), and any
@@ -98,7 +98,7 @@ sections:
                 tests:
                   - "windows@RealPath_IsNetworkLocation_UncAndLocalPaths_AreClassified"
 
-              - id: DictionaryMark-RealPath-Comparison
+              - id: DictionaryMarkCore-RealPath-Comparison
                 title: >-
                   The RealPath unit shall compare real paths exactly (ordinal) on every platform and paths as written
                   for the pre-filter under the platform's rule (case-insensitive on Windows and macOS, exact
@@ -121,7 +121,7 @@ sections:
                   - "windows@RealPath_CommonAncestor_DriveLettersDifferingOnlyInCase_AreTheSameRoot"
                   - "windows@RealPath_IsUnderExactly_DriveLettersDifferingOnlyInCase_AreTheSameRoot"
 
-              - id: DictionaryMark-RealPath-ExactCase
+              - id: DictionaryMarkCore-RealPath-ExactCase
                 title: >-
                   The RealPath unit shall spell a path in the letter case stored on disk for every component that
                   exists - the entry named exactly when several differ only in letter case or the name contains

@@ -1,0 +1,51 @@
+---
+# DictionaryMarkCore Paths subsystem requirements
+#
+# These requirements decompose the DictionaryMarkCore system's path requirements into the Paths subsystem's own
+# responsibility: resolving the paths and directories users write against a base directory, with ${VAR} expansion and
+# parent-directory segments (public API), and matching input patterns to files (internal).
+
+sections:
+  - title: DictionaryMarkCore Requirements
+    sections:
+      - title: Paths Requirements
+        requirements:
+          - id: DictionaryMarkCore-Paths-FileMatching
+            title: >-
+              The Paths subsystem shall match literal paths and glob patterns to files against a base directory,
+              returning a sorted, deduplicated list and failing with an error that names the pattern when a pattern
+              matches nothing.
+            justification: |
+              Glob patterns let users name many dictionary files concisely; deterministic results and a precise error
+              for a pattern that matches nothing keep generated glossaries complete and reproducible.
+            children:
+              - DictionaryMarkCore-GlobMatcher-GetFiles
+              - DictionaryMarkCore-GlobMatcher-NullCollectionRejection
+              - DictionaryMarkCore-GlobMatcher-InvalidPatternRejection
+              - DictionaryMarkCore-GlobMatcher-StrictResolve
+              - DictionaryMarkCore-GlobMatcher-EnvironmentVariables
+            tests:
+              - PathsSubsystem_GlobMatcher_ResolvesFiles
+
+          - id: DictionaryMarkCore-Paths-PathResolution
+            title: >-
+              The Paths subsystem shall resolve user-written input patterns, output paths and directories against a
+              caller-supplied base directory, expanding ${VAR} references and supporting parent-directory segments,
+              and shall detect ${VAR} references without reading the environment.
+            justification: |
+              Paths come from command lines, configuration files and library callers, relative to different
+              directories; one shared resolution makes them behave the same everywhere, and detecting a reference
+              without expanding it lets a caller refuse it in untrusted text.
+            children:
+              - DictionaryMarkCore-PathResolver-ResolvePath
+              - DictionaryMarkCore-PathResolver-EnvironmentVariables
+              - DictionaryMarkCore-PathResolver-EnvironmentReferenceDetection
+              - DictionaryMarkCore-PathResolver-GlobCombine
+              - DictionaryMarkCore-PathResolver-NullValidation
+              - DictionaryMarkCore-PathResolver-ExistingDirectory
+              - DictionaryMarkCore-PathResolver-TextDirectory
+              - DictionaryMarkCore-GlobMatcher-BaseDirectory
+            tests:
+              - PathsSubsystem_PathResolution_ParentSegments_ResolvesFiles
+              - PathsSubsystem_PathResolution_RootDirectoryWithParentSegments_ResolvesFiles
+              - PathsSubsystem_EnvironmentVariables_DetectedThenExpandedForMatching

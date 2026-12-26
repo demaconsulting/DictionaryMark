@@ -1,14 +1,14 @@
 ---
-# DictionaryMark YamlDictionaryLoader unit requirements
+# DictionaryMarkCore YamlDictionaryLoader unit requirements
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Dictionary Requirements
         sections:
           - title: YamlDictionaryLoader Requirements
             requirements:
-              - id: DictionaryMark-YamlLoader-Load
+              - id: DictionaryMarkCore-YamlLoader-Load
                 title: The YamlDictionaryLoader class shall load a YAML mapping of terms as dictionary entries.
                 justification: |
                   YAML is a human-friendly format for maintaining dictionary data. The loader must
@@ -20,18 +20,18 @@ sections:
                   - YamlDictionaryLoader_Load_EmptyFile_ReturnsEmptyList
                   - YamlDictionaryLoader_Load_SingleEntry_ReturnsOneEntry
 
-              - id: DictionaryMark-YamlLoader-StructureErrors
+              - id: DictionaryMarkCore-YamlLoader-StructureErrors
                 title: >-
-                  The YamlDictionaryLoader class shall throw InvalidOperationException when the YAML root
-                  is not a mapping of terms or an entry has an invalid structure.
+                  The YamlDictionaryLoader class shall throw a DictionaryFormatException naming the file when the
+                  YAML root is not a mapping of terms or an entry has an invalid structure.
                 justification: |
                   A sequence root or an entry object with unsupported keys is not a valid dictionary format.
                   The loader must reject such structures with a clear error to help users fix invalid files.
                 tests:
-                  - YamlDictionaryLoader_Load_NestedYaml_ThrowsInvalidOperationException
-                  - YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException
+                  - YamlDictionaryLoader_Load_NestedYaml_ThrowsDictionaryFormatException
+                  - YamlDictionaryLoader_Load_ListYaml_ThrowsDictionaryFormatException
 
-              - id: DictionaryMark-YamlLoader-FileErrors
+              - id: DictionaryMarkCore-YamlLoader-FileErrors
                 title: The YamlDictionaryLoader class shall throw IOException when the specified file cannot be read.
                 justification: |
                   Missing or inaccessible files are a common operational error. Propagating the
@@ -39,7 +39,7 @@ sections:
                 tests:
                   - YamlDictionaryLoader_Load_NonExistentFile_ThrowsFileNotFoundException
 
-              - id: DictionaryMark-YamlLoader-NullInput
+              - id: DictionaryMarkCore-YamlLoader-NullInput
                 title: The YamlDictionaryLoader class shall throw ArgumentNullException when filePath is null.
                 justification: |
                   A null file path is a caller contract violation. Failing fast with ArgumentNullException
@@ -47,17 +47,17 @@ sections:
                 tests:
                   - YamlDictionaryLoader_Load_NullFilePath_ThrowsArgumentNullException
 
-              - id: DictionaryMark-YamlLoader-DuplicateKeys
+              - id: DictionaryMarkCore-YamlLoader-DuplicateKeys
                 title: >-
-                  The YamlDictionaryLoader class shall throw InvalidOperationException when a YAML file
-                  contains duplicate keys.
+                  The YamlDictionaryLoader class shall throw a DictionaryFormatException naming the file when a
+                  YAML file contains duplicate keys.
                 justification: |
                   Duplicate keys within a single file represent a data quality error. Detecting
                   them at load time prevents silent data loss or unpredictable behavior downstream.
                 tests:
-                  - YamlDictionaryLoader_Load_DuplicateKey_ThrowsInvalidOperationException
+                  - YamlDictionaryLoader_Load_DuplicateKey_ThrowsDictionaryFormatException
 
-              - id: DictionaryMark-YamlLoader-RichEntries
+              - id: DictionaryMarkCore-YamlLoader-RichEntries
                 title: >-
                   The YamlDictionaryLoader class shall load an approved-term entry given as either a
                   definition string or an object with definition, pos, variants and visible fields,
@@ -71,7 +71,7 @@ sections:
                   - YamlDictionaryLoader_Load_PosString_VisibleString_Accepted
                   - YamlDictionaryLoader_Load_Term_IsWhitespaceNormalized
 
-              - id: DictionaryMark-YamlLoader-DefinitionRequired
+              - id: DictionaryMarkCore-YamlLoader-DefinitionRequired
                 title: >-
                   The YamlDictionaryLoader class shall require every approved-term entry to have a
                   non-empty definition string, regardless of its visible value, and shall report an
@@ -84,7 +84,7 @@ sections:
                   - YamlDictionaryLoader_Load_NullValue_Throws
                   - YamlDictionaryLoader_Load_ObjectWithoutDefinition_Throws
 
-              - id: DictionaryMark-YamlLoader-FieldValidation
+              - id: DictionaryMarkCore-YamlLoader-FieldValidation
                 title: >-
                   The YamlDictionaryLoader class shall reject unknown keys, unsupported pos values,
                   invalid visible values, invalid variants, empty terms and non-string, non-object
@@ -98,7 +98,7 @@ sections:
                   - YamlDictionaryLoader_Load_EmptyTerm_Throws
                   - YamlDictionaryLoader_Load_SequenceValue_Throws
 
-              - id: DictionaryMark-YamlLoader-Deprecated
+              - id: DictionaryMarkCore-YamlLoader-Deprecated
                 title: >-
                   The YamlDictionaryLoader class shall load deprecated-term entries consisting of a
                   required non-empty use value and an optional where value, and reject anything else.
@@ -112,7 +112,7 @@ sections:
                   - DictionaryEntry_Constructor_FullMetadata_SetsProperties
                   - DictionaryEntry_Constructor_NullDefinition_ThrowsArgumentNullException
 
-              - id: DictionaryMark-YamlLoader-Content
+              - id: DictionaryMarkCore-YamlLoader-Content
                 title: >-
                   The YamlDictionaryLoader class shall load approved-term and deprecated-term entries from the bytes of
                   a file that were already read, decoding them as UTF-8 unless a byte order mark names another
@@ -123,3 +123,17 @@ sections:
                 tests:
                   - YamlDictionaryLoader_Load_Content_EqualsPathOverload
                   - YamlDictionaryLoader_LoadDeprecated_Content_EqualsPathOverload
+
+              - id: DictionaryMarkCore-YamlLoader-FormatException
+                title: >-
+                  The YamlDictionaryLoader class shall report every syntax and structure error of a dictionary file as a
+                  DictionaryFormatException that carries the full path of the file and, for a YAML syntax error, the
+                  parser's exception as its cause, so that no parser-specific exception reaches the caller.
+                justification: |
+                  A library caller must be able to handle every kind of invalid dictionary content with one documented
+                  exception type, without depending on the YAML parser the library uses, while the cause stays
+                  available for diagnosis.
+                tests:
+                  - YamlDictionaryLoader_Load_MalformedYaml_ThrowsDictionaryFormatExceptionWithParserCause
+                  - YamlDictionaryLoader_LoadDeprecated_MissingUse_ExceptionNamesFile
+                  - DictionaryFormatException_Constructors_KeepMessageFileAndCause

@@ -6,20 +6,6 @@ sections:
     sections:
       - title: Utilities Requirements
         requirements:
-          - id: DictionaryMark-Utilities-FileMatching
-            title: The Utilities subsystem shall provide shared file-matching utilities.
-            justification: |
-              Shared file-matching utilities prevent duplication and ensure consistent glob
-              pattern resolution across all tool subsystems.
-            children:
-              - DictionaryMark-GlobMatcher-GetFiles
-              - DictionaryMark-GlobMatcher-NullCollectionRejection
-              - DictionaryMark-GlobMatcher-InvalidPatternRejection
-              - DictionaryMark-GlobMatcher-StrictResolve
-              - DictionaryMark-GlobMatcher-EnvironmentVariables
-            tests:
-              - UtilitiesSubsystem_GlobMatcher_ResolvesFiles
-
           - id: DictionaryMark-Utilities-PathSafety
             title: >-
               The Utilities subsystem shall enforce path-safety to prevent path-traversal
@@ -53,26 +39,6 @@ sections:
               - DictionaryMark-Utilities-PathSafety
             tests:
               - UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories
-
-          - id: DictionaryMark-Utilities-PathResolution
-            title: >-
-              The Utilities subsystem shall resolve user-supplied input patterns, output paths and directories
-              against a base directory, expanding ${VAR} references and supporting parent-directory segments.
-            justification: |
-              Paths come from the command line and from configuration files, relative to different directories;
-              shared resolution ensures they behave the same everywhere.
-            children:
-              - DictionaryMark-PathResolver-ResolvePath
-              - DictionaryMark-PathResolver-EnvironmentVariables
-              - DictionaryMark-PathResolver-EnvironmentReferenceDetection
-              - DictionaryMark-PathResolver-GlobCombine
-              - DictionaryMark-PathResolver-NullValidation
-              - DictionaryMark-PathResolver-ExistingDirectory
-              - DictionaryMark-PathResolver-TextDirectory
-              - DictionaryMark-GlobMatcher-BaseDirectory
-            tests:
-              - UtilitiesSubsystem_PathResolution_ParentSegments_ResolvesFiles
-              - UtilitiesSubsystem_PathResolution_RootDirectoryWithParentSegments_ResolvesFiles
 
           - id: DictionaryMark-Utilities-OutputFolder
             title: The Utilities subsystem shall create the missing folders of an output file path.

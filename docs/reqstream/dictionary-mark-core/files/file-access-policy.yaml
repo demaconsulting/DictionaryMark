@@ -1,5 +1,5 @@
 ---
-# DictionaryMark FileAccessPolicy unit requirements
+# DictionaryMarkCore FileAccessPolicy unit requirements
 #
 # These requirements describe the behavior of the FileAccessPolicy unit of the Files subsystem: the policy that
 # decides whether a file a configuration file names may be read or written, with its built-in policies (any, roots,
@@ -7,13 +7,13 @@
 # adapted from CanvasNet's FileAccessPolicy.
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Files Requirements
         sections:
           - title: FileAccessPolicy Requirements
             requirements:
-              - id: DictionaryMark-FileAccessPolicy-AllowAll
+              - id: DictionaryMarkCore-FileAccessPolicy-AllowAll
                 title: >-
                   The FileAccessPolicy class shall provide a policy named "any" that allows every file and needs no
                   real path.
@@ -23,7 +23,7 @@ sections:
                 tests:
                   - FileAccessPolicy_AllowAll_AnyRequest_IsAllowedAndNamedAny
 
-              - id: DictionaryMark-FileAccessPolicy-UnderRoots
+              - id: DictionaryMarkCore-FileAccessPolicy-UnderRoots
                 title: >-
                   The FileAccessPolicy class shall provide a policy named "roots" that allows a file only when both
                   the path as written and the real path lie inside one of the given folders (the folder itself
@@ -50,7 +50,7 @@ sections:
                   - FileAccessPolicy_UnderRoots_InvalidRoots_Throw
                   - FileAccessPolicy_UnderRoots_RealPathInOtherCase_IsMatchedByItsStoredCase
 
-              - id: DictionaryMark-FileAccessPolicy-NoSymlinks
+              - id: DictionaryMarkCore-FileAccessPolicy-NoSymlinks
                 title: >-
                   The FileAccessPolicy class shall provide a policy named "no-symlinks" that allows a file only when
                   its real path equals the path as written below the deepest folder shared by that path and the
@@ -70,7 +70,7 @@ sections:
                   - "windows@FileAccessPolicy_NoSymlinks_DriveLetterInOtherCase_AnchorIsTheBaseDirectory"
                   - "windows@FileAccessPolicy_NoSymlinks_ShortNameSpelling_IsAllowed"
 
-              - id: DictionaryMark-FileAccessPolicy-Combine
+              - id: DictionaryMarkCore-FileAccessPolicy-Combine
                 title: >-
                   The FileAccessPolicy class shall combine policies into one that asks them in order and returns the
                   first denial, whose name joins the parts' names with a plus sign, that flattens nested
@@ -83,7 +83,7 @@ sections:
                   - FileAccessPolicy_Combine_FirstDenialWinsAndNamesAreJoined
                   - FileAccessPolicy_Combine_InvalidArguments_Throw
 
-              - id: DictionaryMark-FileAccessPolicy-Decision
+              - id: DictionaryMarkCore-FileAccessPolicy-Decision
                 title: >-
                   The FileAccessDecision class shall represent an allow decision as one shared instance and a denial
                   with a non-empty reason and an optional hint, rejecting a missing or empty reason.

@@ -14,7 +14,7 @@ sections:
               DemaConsulting.DictionaryMark dictionary files are YAML mappings of terms to entries. An
               approved-term entry is either a plain definition string or a nested mapping of fields
               whose pos and variants values may be sequences; a deprecated-term entry is a nested
-              mapping with a use field and an optional where field. DictionaryMark relies on YamlDotNet
+              mapping with a use field and an optional where field. The DictionaryMarkCore library relies on YamlDotNet
               to parse these mappings, nested mappings, sequences, and scalars into a node
               representation that the dictionary loader can traverse and validate, rather than
               implementing its own YAML parser. Correct parsing is verified indirectly by the
@@ -28,8 +28,8 @@ sections:
               - YamlDictionaryLoader_Load_SingleEntry_ReturnsOneEntry
               - YamlDictionaryLoader_Load_EmptyFile_ReturnsEmptyList
               - YamlDictionaryLoader_Load_ObjectEntry_ReadsAllFields
-              - YamlDictionaryLoader_Load_NestedYaml_ThrowsInvalidOperationException
+              - YamlDictionaryLoader_Load_NestedYaml_ThrowsDictionaryFormatException
               - YamlDictionaryLoader_Load_SequenceValue_Throws
-              - YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException
-              - YamlDictionaryLoader_Load_DuplicateKey_ThrowsInvalidOperationException
+              - YamlDictionaryLoader_Load_ListYaml_ThrowsDictionaryFormatException
+              - YamlDictionaryLoader_Load_DuplicateKey_ThrowsDictionaryFormatException
               - YamlDictionaryLoader_LoadDeprecated_ValidEntries_ReturnsEntries

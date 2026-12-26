@@ -79,29 +79,20 @@ sections:
               so invalid values are reported before any output is written.
             children:
               - DictionaryMark-Context-ColumnWidthsOption
-              - DictionaryMark-TableJob-ColumnWidthsCount
             tests:
               - CliSubsystem_ColumnWidthsFlow_ContextAndProgram_WritesProportionalTable
               - CliSubsystem_ColumnWidthsFlow_InvalidValue_ExitsNonZero
 
           - id: DictionaryMark-Cli-ConfigFile
             title: >-
-              The CLI subsystem shall load a YAML configuration file given by the config option, providing
-              formatting defaults and table jobs, and shall reject invalid files and conflicting command-line
-              options with an error.
+              The CLI subsystem shall load the YAML configuration file given by the config option through the
+              library, turning its formatting defaults and tables into generation jobs, and shall report invalid
+              files and reject conflicting command-line options with an error.
             justification: |
               The configuration file is a second source of run settings; the CLI subsystem owns all run
-              settings, so it must read, validate and turn the file into generation jobs.
+              settings, so it must have the file read and validated and turn it into generation jobs.
             children:
               - DictionaryMark-Context-ConfigOption
-              - DictionaryMark-ConfigFile-Load
-              - DictionaryMark-ConfigFile-InputForms
-              - DictionaryMark-ConfigFile-FileErrors
-              - DictionaryMark-ConfigFile-TablesStructure
-              - DictionaryMark-ConfigFile-KeyValidation
-              - DictionaryMark-ConfigFile-ValueValidation
-              - DictionaryMark-ConfigFile-Root
-              - DictionaryMark-TableJob-Identity
             tests:
               - CliSubsystem_ConfigFlow_TableJobs_GeneratesEachOutput
               - CliSubsystem_ConfigFlow_InvalidConfig_ExitsNonZero
@@ -116,9 +107,6 @@ sections:
               each job refine the shared defaults.
             children:
               - DictionaryMark-Context-ExplicitOptions
-              - DictionaryMark-TableJob-Precedence
-              - DictionaryMark-TableJob-DeprecatedTermHeader
-              - DictionaryMark-TableJob-ColumnWidthsCount
             tests:
               - CliSubsystem_ConfigFlow_CommandLineOverride_AppliesToEveryJob
 
@@ -136,7 +124,6 @@ sections:
             children:
               - DictionaryMark-Context-RootOption
               - DictionaryMark-Context-BaseDirectorySelection
-              - DictionaryMark-ConfigFile-Root
             tests:
               - CliSubsystem_RootFlow_CommandLineRoot_ResolvesInputsAndOutput
               - CliSubsystem_RootFlow_ConfigRoot_ResolvesTableJobs
@@ -174,7 +161,6 @@ sections:
             tags: [security]
             children:
               - DictionaryMark-Context-ConfigRootTrust
-              - DictionaryMark-TableJob-JudgedPaths
             tests:
               - CliSubsystem_FileAccessFlow_ConfigRootRelocatedCommandLinePaths_AreJudged
               - CliSubsystem_FileAccessFlow_RootFlagOrAbsolutePaths_StayTrustedUnderConfigRoot
@@ -194,7 +180,6 @@ sections:
             tags: [security]
             children:
               - DictionaryMark-Context-ConfigEnvironmentMode
-              - DictionaryMark-ConfigFile-EnvironmentReferences
             tests:
               - CliSubsystem_RestrictiveModeConfigEnvironment_RefusedAndNothingCreated
               - CliSubsystem_AnyModeConfigEnvironment_ExpandedAsBefore

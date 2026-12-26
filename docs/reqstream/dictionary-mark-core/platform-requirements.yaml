@@ -1,0 +1,67 @@
+---
+# DictionaryMarkCore platform requirements
+
+sections:
+  - title: DictionaryMarkCore Requirements
+    sections:
+      - title: Platform Requirements
+        requirements:
+          - id: DictionaryMarkCore-Platform-DotNet10
+            title: The library shall run on .NET 10.0.
+            justification: |
+              .NET 10.0 is the current long-term support release, ensuring broad compatibility
+              for callers that standardize on LTS runtimes.
+            tags: [system]
+            tests:
+              # Test source pattern "net10.0@" ensures these tests ran on .NET 10.0 (the result file names carry
+              # the target framework). This filtering is necessary to prove .NET 10.0 runtime support.
+              - net10.0@DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
+              - net10.0@DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
+              - net10.0@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
+              - net10.0@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+              - net10.0@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
+
+          - id: DictionaryMarkCore-Platform-DotNet11
+            title: The library shall run on .NET 11.0.
+            justification: |
+              .NET 11.0 ensures forward compatibility with upcoming runtime versions, allowing
+              callers that adopt new releases early to use the library.
+            tags: [system]
+            tests:
+              # Test source pattern "net11.0@" ensures these tests ran on .NET 11.0 (the result file names carry
+              # the target framework). This filtering is necessary to prove .NET 11.0 runtime support.
+              - net11.0@DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
+              - net11.0@DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
+              - net11.0@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
+              - net11.0@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+              - net11.0@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
+
+          - id: DictionaryMarkCore-Platform-Windows
+            title: The library shall run on Windows operating systems.
+            justification: |
+              Windows is a primary target platform for enterprise .NET toolchains; system tests on
+              windows-latest confirm the library operates correctly there.
+            tags: [system]
+            tests:
+              # Test source pattern "windows@" ensures these tests ran on Windows.
+              # This filtering is necessary to prove Windows OS functionality.
+              - windows@DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
+              - windows@DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
+              - windows@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
+              - windows@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+              - windows@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
+
+          - id: DictionaryMarkCore-Platform-Ubuntu
+            title: The library shall run on Ubuntu operating systems.
+            justification: |
+              Ubuntu (Linux) is the dominant platform for CI/CD pipelines; system tests on
+              ubuntu-latest confirm the library operates correctly in Linux-based build workflows.
+            tags: [system]
+            tests:
+              # Test source pattern "ubuntu@" ensures these tests ran on Linux.
+              # This filtering is necessary to prove Linux OS functionality.
+              - ubuntu@DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
+              - ubuntu@DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
+              - ubuntu@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
+              - ubuntu@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+              - ubuntu@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory

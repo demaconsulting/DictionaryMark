@@ -56,11 +56,14 @@ sections:
 
           - id: DictionaryMark-Program-GenerateDictionary
             title: >-
-              The Program unit shall invoke dictionary generation when input patterns or configuration table
-              jobs are specified and no action flag overrides it.
+              The Program unit shall run the generation jobs through the library when input patterns or
+              configuration table jobs are specified and no action flag overrides it, and shall report the
+              returned results in job order: each job's errors, the Markdown of each job without an output file,
+              and then the run-level errors.
             justification: |
               When invoked without a version, help, or validate flag and input patterns or table jobs are
-              provided, the tool must perform its primary function of dictionary generation.
+              provided, the tool must perform its primary function of dictionary generation. The library returns
+              its results as data, so the tool must present them on the console and log in a stable order.
             tests:
               - Program_Run_WithInputPatterns_InvokesDictionaryGeneration
               - Program_Run_WithConfigTables_InvokesDictionaryGeneration
@@ -90,8 +93,7 @@ sections:
           - id: DictionaryMark-Program-ExpectedErrors
             title: >-
               The Program unit shall report a failure caused by arguments, files, or input data
-              (including YAML parser errors) as a single `Error:` line on standard error and return
-              exit code 1.
+              as a single `Error:` line on standard error and return exit code 1.
             justification: |
               These failures come from what the user supplied, so they are reported as a plain
               message rather than as an unexpected error with a stack trace. Any other failure is
@@ -99,8 +101,6 @@ sections:
               The `Program_Main_*` tests verify the report and exit code end to end with an argument
               failure and a file failure; the `Program_IsExpectedError_*` tests verify which failure
               types take that same path.
-            children:
-              - DictionaryMark-OTS-YamlDotNet
             tests:
               - Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName
               - Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne

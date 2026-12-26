@@ -1,49 +1,47 @@
 ---
-# DictionaryMark DictionaryGenerator unit requirements
+# DictionaryMarkCore DictionaryGenerator unit requirements
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Dictionary Requirements
         sections:
           - title: DictionaryGenerator Requirements
             requirements:
-              - id: DictionaryMark-DictionaryGenerator-FileLoading
+              - id: DictionaryMarkCore-DictionaryGenerator-FileLoading
                 title: >-
                   The DictionaryGenerator shall resolve input glob patterns to file paths and load
                   dictionary entries from each matched file.
                 justification: |
                   The generator must discover all matching YAML files and load their entries before
                   any processing can occur. This is the foundational step of the generation pipeline.
-                  A file the YAML parser rejects is reported as a job error from the parser's exception.
-                children:
-                  - DictionaryMark-OTS-YamlDotNet
+                  A file the loader rejects as invalid is reported as an invalid-dictionary error of the job.
                 tests:
                   - DictionaryGenerator_Generate_NoInputPatterns_ReportsError
                   - DictionaryGenerator_Generate_SingleYamlFile_WritesToStdout
 
-              - id: DictionaryMark-DictionaryGenerator-ConflictReporting
+              - id: DictionaryMarkCore-DictionaryGenerator-ConflictReporting
                 title: >-
-                  The DictionaryGenerator shall report an error and set a non-zero exit code when
-                  conflicting definitions are detected across input files.
+                  The DictionaryGenerator shall return a conflict error for the job, and no output, when
+                  conflicting definitions are detected across its input files.
                 justification: |
                   Conflicting definitions indicate data quality issues that must be surfaced to the
                   user before output is generated, preventing incorrect documentation.
                 tests:
                   - DictionaryGenerator_Generate_ConflictingEntries_ReportsError
 
-              - id: DictionaryMark-DictionaryGenerator-OutputRouting
+              - id: DictionaryMarkCore-DictionaryGenerator-OutputRouting
                 title: >-
-                  The DictionaryGenerator shall write formatted Markdown output to the configured
-                  output file when specified, or to stdout when no output file is configured.
+                  The DictionaryGenerator shall write formatted Markdown output to the job's output file when one
+                  is given, and shall return the Markdown of every successful job to the caller.
                 justification: |
-                  Flexible output routing enables integration with both interactive use (stdout) and
+                  Returning the text lets a caller print, embed or post-process it, while writing the file serves
                   documentation pipelines that consume generated Markdown files.
                 tests:
                   - DictionaryGenerator_Generate_SingleYamlFile_WritesToStdout
                   - DictionaryGenerator_Generate_OutputFile_WritesToFile
 
-              - id: DictionaryMark-DictionaryGenerator-StrictInputs
+              - id: DictionaryMarkCore-DictionaryGenerator-StrictInputs
                 title: >-
                   The DictionaryGenerator shall report an error naming the pattern or full path, and
                   generate no output, when any input pattern matches no file or a literal file or
@@ -54,7 +52,7 @@ sections:
                   - DictionaryGenerator_Generate_MissingInputs_ReportErrors
                   - DictionaryGenerator_Generate_OneMissingPattern_Fails
 
-              - id: DictionaryMark-DictionaryGenerator-RichEntries
+              - id: DictionaryMarkCore-DictionaryGenerator-RichEntries
                 title: >-
                   The DictionaryGenerator shall omit invisible entries from the output, and shall
                   report an error naming the term and file for an approved entry without a definition.
@@ -64,7 +62,7 @@ sections:
                   - DictionaryGenerator_Generate_HiddenEntry_OmittedFromOutput
                   - DictionaryGenerator_Generate_HiddenEntryWithoutDefinition_ReportsError
 
-              - id: DictionaryMark-DictionaryGenerator-DeprecatedKind
+              - id: DictionaryMarkCore-DictionaryGenerator-DeprecatedKind
                 title: >-
                   The DictionaryGenerator shall generate a deprecated-terms table or bullet list when
                   the kind is deprecated.
@@ -75,7 +73,7 @@ sections:
                   - DictionaryGenerator_Generate_DeprecatedKind_WritesTable
                   - DictionaryGenerator_Generate_DeprecatedKindCustomHeaders_AreUsed
 
-              - id: DictionaryMark-DictionaryGenerator-TableJobs
+              - id: DictionaryMarkCore-DictionaryGenerator-TableJobs
                 title: >-
                   The DictionaryGenerator shall generate the output of every job, each from its own inputs and
                   formatting, detecting conflicts within each job separately.
@@ -86,17 +84,19 @@ sections:
                   - DictionaryGenerator_Generate_MultipleJobs_WritesEachOutput
                   - DictionaryGenerator_Generate_ConflictsDetectedPerJob
 
-              - id: DictionaryMark-DictionaryGenerator-JobErrors
+              - id: DictionaryMarkCore-DictionaryGenerator-JobErrors
                 title: >-
                   The DictionaryGenerator shall continue with the remaining jobs after a job fails, prefix each
-                  configuration-job error with the job index and output, and report how many table jobs failed.
+                  configuration-job error with the job index and output, and add a run-level error stating how many table
+                  jobs failed when any job came from a configuration table.
                 justification: |
                   Reporting every failure in one run, attributed to its job, saves repeated fix-and-retry cycles.
                 tests:
                   - DictionaryGenerator_Generate_OneJobFails_ContinuesAndReportsJobLabel
                   - DictionaryGenerator_Generate_JobsFailed_WritesSummaryAndExitCodeOne
+                  - DictionaryGenerator_Generate_TrustedJobFails_NoSummary
 
-              - id: DictionaryMark-DictionaryGenerator-JobPaths
+              - id: DictionaryMarkCore-DictionaryGenerator-JobPaths
                 title: >-
                   The DictionaryGenerator shall resolve each job's relative input patterns and relative output
                   path against the job's base directory.
@@ -105,21 +105,21 @@ sections:
                 tests:
                   - DictionaryGenerator_Generate_JobBaseDirectory_ResolvesRelativeInputsAndOutput
 
-              - id: DictionaryMark-DictionaryGenerator-OutputDirectories
+              - id: DictionaryMarkCore-DictionaryGenerator-OutputDirectories
                 title: The DictionaryGenerator shall create missing parent directories of an output file.
                 justification: |
                   Output is usually written into build folders that do not yet exist in a clean checkout.
                 tests:
                   - DictionaryGenerator_Generate_OutputInMissingDirectory_CreatesDirectory
 
-              - id: DictionaryMark-DictionaryGenerator-ColumnWidths
+              - id: DictionaryMarkCore-DictionaryGenerator-ColumnWidths
                 title: The DictionaryGenerator shall format each job's output with that job's column widths.
                 justification: |
                   Column widths are part of a job's formatting and must reach the formatter unchanged.
                 tests:
                   - DictionaryGenerator_Generate_ColumnWidths_AppliedToOutput
 
-              - id: DictionaryMark-DictionaryGenerator-FileAccessInputs
+              - id: DictionaryMarkCore-DictionaryGenerator-FileAccessInputs
                 title: >-
                   The DictionaryGenerator shall read every file a configuration-file table job's input patterns
                   match through one file-access resolver per job, whose base directory is the configuration file's
@@ -128,8 +128,8 @@ sections:
                   not found, shall parse the bytes the resolver returned, shall fail the job at the first refused match
                   (never skipping it) with a file-access-denied error naming the file and the policy when the policy
                   denies it or cannot be applied, or with a read error for any other refusal (including a file larger
-                  than 16 MiB), and shall read the inputs of the command-line job by name without judging them, except
-                  as required by DictionaryMark-DictionaryGenerator-FileAccessConfigRoot.
+                  than 16 MiB), and shall read the inputs of a trusted job by name without judging them, except
+                  as required by DictionaryMarkCore-DictionaryGenerator-FileAccessConfigRoot.
                 justification: |
                   Every match of a glob is a file the configuration file chose; skipping a denied match would silently
                   produce a partial dictionary, and the policy must see the file that is actually parsed. Looking a
@@ -144,7 +144,7 @@ sections:
                   - DictionaryGenerator_Generate_ConfigInputOverSizeLimit_ReadError
                   - DictionaryGenerator_Generate_CommandLineJob_IsNeverJudged
 
-              - id: DictionaryMark-DictionaryGenerator-FileAccessOutputs
+              - id: DictionaryMarkCore-DictionaryGenerator-FileAccessOutputs
                 title: >-
                   The DictionaryGenerator shall check the output path of a configuration-file table job with the
                   job's file-access resolver before creating any folder or writing the file, giving the resolver the
@@ -163,15 +163,15 @@ sections:
                   - DictionaryGenerator_Generate_ConfigNetworkRootRelativeOutput_RefusedBeforeNormalization
                   - DictionaryGenerator_Generate_DeniedJob_OtherJobsRunAndExitCodeIsOne
 
-              - id: DictionaryMark-DictionaryGenerator-FileAccessPatterns
+              - id: DictionaryMarkCore-DictionaryGenerator-FileAccessPatterns
                 title: >-
                   The DictionaryGenerator shall check every input pattern of a configuration-file table job, rooted
                   at the job's base directory as text before normalization and with variables expanded exactly as it
                   would be listed (and again with its relative segments collapsed), against the file-access
                   resolver's path-text refusals before any folder is listed, shall fail only that job with an error
                   naming the pattern and the broken rule when a pattern is refused, and shall not check the input
-                  patterns of the command-line job, except as required by
-                  DictionaryMark-DictionaryGenerator-FileAccessConfigRoot.
+                  patterns of a trusted job, except as required by
+                  DictionaryMarkCore-DictionaryGenerator-FileAccessConfigRoot.
                 justification: |
                   A pattern such as //host/share/*.yaml would contact the host while it is listed, before any match
                   reaches the resolver; refusing it first means no connection is made and no credentials can leak.
@@ -183,7 +183,7 @@ sections:
                   - "windows@DictionaryGenerator_Generate_ConfigDeviceNamePatternOnWindows_RefusedBeforeListing"
                   - DictionaryGenerator_Generate_CommandLineJob_IsNeverJudged
 
-              - id: DictionaryMark-DictionaryGenerator-FileAccessConfigRoot
+              - id: DictionaryMarkCore-DictionaryGenerator-FileAccessConfigRoot
                 title: >-
                   The DictionaryGenerator shall judge each relative input pattern and the relative output path of a
                   command-line job whose base directory is the configuration file's root key exactly as it judges those
@@ -194,7 +194,7 @@ sections:
                   reading absolute inputs and writing an absolute output of the same job by name without judging them.
                 justification: |
                   A relative path that the root key of an untrusted configuration file moved is untrusted content, while
-                  an absolute path names what the person running the tool chose; judging each path by whether the root
+                  an absolute path names what the caller chose; judging each path by whether the root
                   key moved it closes the redirection without restricting the trusted paths, even in one job that mixes
                   both.
                 tags: [security]
@@ -210,10 +210,10 @@ sections:
                   - DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkUnderNoSymlinks_FileAccessDenied
                   - DictionaryGenerator_Generate_ConfigRootRelocatedInputUnderAny_IsRead
 
-              - id: DictionaryMark-DictionaryGenerator-WrittenPathMessages
+              - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathMessages
                 title: >-
                   The DictionaryGenerator shall show a judged path - an input or output of a configuration-file table
-                  job, or a relative path of a command-line job that the configuration file's root key relocates - in
+                  job, or a relative path of a caller's job that the configuration file's root key relocates - in
                   its messages as written: a literal input as the pattern was written, a glob match relative to the
                   job's base directory with / separators (in full when the pattern itself is absolute), an output as it
                   was written, and a pattern refused by a never-list rule as written rather than expanded and rooted;
@@ -222,7 +222,7 @@ sections:
                   full path in the messages of a trusted path.
                 justification: |
                   A judged path comes from untrusted content whose author may read the messages. Showing it as written
-                  tells the author which entry failed and nothing about the directories of the machine that ran the tool.
+                  tells the author which entry failed and nothing about the directories of the machine that ran the generation.
                 tags: [security]
                 tests:
                   - DictionaryGenerator_Generate_ConfigInputOutsideRoots_MessageShowsWrittenPath
@@ -236,3 +236,29 @@ sections:
                   - DictionaryGenerator_Generate_MalformedYaml_ContinuesWithLaterJob
                   - DictionaryGenerator_Generate_ConfigInputOverSizeLimit_ReadError
                   - DictionaryGenerator_Generate_TrustedAbsoluteInputMissing_MessageKeepsFullPath
+
+              - id: DictionaryMarkCore-DictionaryGenerator-ResultsAsData
+                title: >-
+                  The DictionaryGenerator shall return the outcome of every job - its Markdown, whether the output file
+                  was written, and each error with a kind, a message and the job label - and the run-level errors as
+                  data, never writing to the console, and shall render an error as text in the form
+                  "Error: {job label}: {message}".
+                justification: |
+                  A library caller decides how to present results: a command-line front end prints them, other hosts
+                  show or log them. Error kinds let a caller react to a failure without parsing its text, and one text
+                  form keeps the messages of every caller the same.
+                tests:
+                  - DictionaryGenerator_GenerateJob_Failures_ReportErrorKinds
+                  - GenerationError_ToString_LabeledJob_PrefixesErrorAndLabel
+                  - DictionaryGenerator_Generate_OutputFile_WritesToFile
+
+              - id: DictionaryMarkCore-DictionaryGenerator-ArgumentValidation
+                title: >-
+                  The DictionaryGenerator shall reject a null job list, a null job, a null job inside the list and a
+                  null file-access policy, and shall report an empty job list as a run-level error.
+                justification: |
+                  A programming error must fail at the call that made it, while a run with nothing to do is an outcome
+                  the caller reports like any other failure.
+                tests:
+                  - DictionaryGenerator_Generate_InvalidArguments_Throw
+                  - DictionaryGenerator_Generate_NoInputPatterns_ReportsError

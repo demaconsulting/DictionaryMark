@@ -1,7 +1,7 @@
 ---
-# DictionaryMark Files subsystem requirements
+# DictionaryMarkCore Files subsystem requirements
 #
-# These requirements decompose the DictionaryMark system's file-access confinement into the Files subsystem's own
+# These requirements decompose the DictionaryMarkCore system's file-access confinement into the Files subsystem's own
 # responsibility: resolving a path a configuration file names to the bytes of a regular file after a host-chosen
 # file-access policy approved the file that was actually opened, checking an output path a configuration file names
 # against the same rules before anything is written, refusing what is never safe, and reporting each refusal in a
@@ -10,11 +10,11 @@
 # units.
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Files Requirements
         requirements:
-          - id: DictionaryMark-Files-ReferenceResolution
+          - id: DictionaryMarkCore-Files-ReferenceResolution
             title: >-
               The Files subsystem shall resolve a referenced path - relative, with dot-dot segments, or absolute -
               against a base directory, reading every regular local file under the default policy, treating every
@@ -24,13 +24,13 @@ sections:
               Configuration files name their inputs the way Pandoc documents name files; a caller needs one
               deterministic lookup and a clear distinction between "not there" and "refused".
             children:
-              - DictionaryMark-FileReferenceResolver-Candidates
-              - DictionaryMark-FileReferenceResolver-MissingFiles
-              - DictionaryMark-FileReferenceResolver-Cache
+              - DictionaryMarkCore-FileReferenceResolver-Candidates
+              - DictionaryMarkCore-FileReferenceResolver-MissingFiles
+              - DictionaryMarkCore-FileReferenceResolver-Cache
             tests:
               - FilesSubsystem_ReferenceResolution_RelativeDotDotAndAbsoluteReferences_AreReadUnderTheDefaultPolicy
 
-          - id: DictionaryMark-Files-AccessPolicy
+          - id: DictionaryMarkCore-Files-AccessPolicy
             title: >-
               The Files subsystem shall ask a caller-chosen file-access policy about every referenced file it
               opens, with the host-chosen base directory, the path as written and the real path of the opened file,
@@ -39,19 +39,19 @@ sections:
               junction, combinable with each other.
             justification: |
               Hosts differ in which files a configuration file may read; one hook with useful built-ins lets the
-              tool express each mode once, and the same rule then holds for every table input and output.
+              caller express each mode once, and the same rule then holds for every table input and output.
             children:
-              - DictionaryMark-FileReferenceResolver-PolicyEvaluation
-              - DictionaryMark-FileAccessPolicy-AllowAll
-              - DictionaryMark-FileAccessPolicy-UnderRoots
-              - DictionaryMark-FileAccessPolicy-NoSymlinks
-              - DictionaryMark-FileAccessPolicy-Combine
-              - DictionaryMark-FileAccessPolicy-Decision
-              - DictionaryMark-RealPath-ExactCase
+              - DictionaryMarkCore-FileReferenceResolver-PolicyEvaluation
+              - DictionaryMarkCore-FileAccessPolicy-AllowAll
+              - DictionaryMarkCore-FileAccessPolicy-UnderRoots
+              - DictionaryMarkCore-FileAccessPolicy-NoSymlinks
+              - DictionaryMarkCore-FileAccessPolicy-Combine
+              - DictionaryMarkCore-FileAccessPolicy-Decision
+              - DictionaryMarkCore-RealPath-ExactCase
             tests:
               - FilesSubsystem_AccessPolicy_RootsAndNoSymlinksCombined_ReadsInsideAndDeniesEscapeAndLink
 
-          - id: DictionaryMark-Files-RaceFreeCheck
+          - id: DictionaryMarkCore-Files-RaceFreeCheck
             title: >-
               The Files subsystem shall decide about the file that was opened, not about its name: the real path
               it judges shall come from the open file itself and the bytes it returns shall be read from that same
@@ -61,16 +61,16 @@ sections:
               A check by name followed by an open by name can be raced by another process that changes the tree
               in between; deciding on the open file removes that window on every supported operating system.
             children:
-              - DictionaryMark-FileReferenceResolver-RaceFree
-              - DictionaryMark-RealPath-FinalPath
-              - DictionaryMark-RealPath-CanonicalDirectory
-              - DictionaryMark-RealPath-Comparison
+              - DictionaryMarkCore-FileReferenceResolver-RaceFree
+              - DictionaryMarkCore-RealPath-FinalPath
+              - DictionaryMarkCore-RealPath-CanonicalDirectory
+              - DictionaryMarkCore-RealPath-Comparison
             tests:
               - "windows@FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile"
               - "ubuntu@FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile"
               - "macos@FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile"
 
-          - id: DictionaryMark-Files-AlwaysRefused
+          - id: DictionaryMarkCore-Files-AlwaysRefused
             title: >-
               The Files subsystem shall refuse, under every policy and before any access, a referenced path that
               is empty, contains a control character, names a network location or a device (also, on Windows, a
@@ -83,18 +83,18 @@ sections:
               Network paths can leak credentials, devices and named pipes can hang or flood a reader, and a
               policy that cannot be applied must fail closed rather than allow.
             children:
-              - DictionaryMark-FileReferenceResolver-PathText
-              - DictionaryMark-FileReferenceResolver-RegularFile
-              - DictionaryMark-FileReferenceResolver-RealPathUnavailable
-              - DictionaryMark-FileReferenceResolver-NetworkTarget
-              - DictionaryMark-RealPath-RegularFile
-              - DictionaryMark-RealPath-NonBlockingOpen
-              - DictionaryMark-RealPath-Unavailable
-              - DictionaryMark-RealPath-NetworkLocation
+              - DictionaryMarkCore-FileReferenceResolver-PathText
+              - DictionaryMarkCore-FileReferenceResolver-RegularFile
+              - DictionaryMarkCore-FileReferenceResolver-RealPathUnavailable
+              - DictionaryMarkCore-FileReferenceResolver-NetworkTarget
+              - DictionaryMarkCore-RealPath-RegularFile
+              - DictionaryMarkCore-RealPath-NonBlockingOpen
+              - DictionaryMarkCore-RealPath-Unavailable
+              - DictionaryMarkCore-RealPath-NetworkLocation
             tests:
               - FilesSubsystem_AlwaysRefused_NetworkDeviceAndNonRegularReferences_AreRefusedUnderAllowAll
 
-          - id: DictionaryMark-Files-BoundedReading
+          - id: DictionaryMarkCore-Files-BoundedReading
             title: >-
               The Files subsystem shall read a file with shared access, never reporting an unreadable file as
               missing, within a configured byte limit (16 MiB by default) that also stops a stream that never
@@ -103,12 +103,12 @@ sections:
               Files named by a configuration file are untrusted input; an unbounded read would exhaust memory, and
               an inaccessible file must not be mistaken for a missing one.
             children:
-              - DictionaryMark-FileReferenceResolver-Reading
-              - DictionaryMark-FileReferenceResolver-Limits
+              - DictionaryMarkCore-FileReferenceResolver-Reading
+              - DictionaryMarkCore-FileReferenceResolver-Limits
             tests:
               - FilesSubsystem_BoundedReading_SizeLimit_ReadsAtTheLimitAndRefusesALongerFile
 
-          - id: DictionaryMark-Files-ReferenceFailureReporting
+          - id: DictionaryMarkCore-Files-ReferenceFailureReporting
             title: >-
               The Files subsystem shall report every refusal and read failure of a referenced file as an
               exception that carries a failure kind, the reference as written, and - for a policy denial - the
@@ -119,11 +119,11 @@ sections:
               Callers turn a refusal into their own diagnostic with their own wording and location without
               parsing text, and must be able to show the message to the untrusted author of a document safely.
             children:
-              - DictionaryMark-FileReferenceResolver-Failures
+              - DictionaryMarkCore-FileReferenceResolver-Failures
             tests:
               - FilesSubsystem_ReferenceFailureReporting_DenialCarriesFactsWithoutHostPathInMessage
 
-          - id: DictionaryMark-Files-OutputPaths
+          - id: DictionaryMarkCore-Files-OutputPaths
             title: >-
               The Files subsystem shall check an output path a document names, before anything is created or
               written, with the rules and in the order it applies to a referenced file: the path-text refusals, the
@@ -136,11 +136,11 @@ sections:
               A configuration file names outputs as well as inputs; an output must not let a document write outside
               the folders the host allowed, through a link the policy refuses, to a device, or to a network share.
             children:
-              - DictionaryMark-FileReferenceResolver-OutputPath
+              - DictionaryMarkCore-FileReferenceResolver-OutputPath
             tests:
               - FilesSubsystem_OutputPaths_NeverListAndPolicyApplyBeforeAnyWrite
 
-          - id: DictionaryMark-Files-PatternText
+          - id: DictionaryMarkCore-Files-PatternText
             title: >-
               The Files subsystem shall refuse an input pattern by the path-text refusals it applies to a referenced
               path (a network location, a device path, a colon outside a Windows drive, a control character), before
@@ -149,6 +149,6 @@ sections:
               A configuration file may name a pattern on a network share; listing it would contact the host and could
               expose credentials before any match is judged.
             children:
-              - DictionaryMark-FileReferenceResolver-PatternText
+              - DictionaryMarkCore-FileReferenceResolver-PatternText
             tests:
               - FilesSubsystem_PatternText_NeverListRefusesPatternsBeforeListing

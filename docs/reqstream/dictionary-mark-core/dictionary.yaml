@@ -1,79 +1,85 @@
 ---
-# DictionaryMark Dictionary subsystem requirements
+# DictionaryMarkCore Dictionary subsystem requirements
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Dictionary Requirements
         requirements:
-          - id: DictionaryMark-Dictionary-YamlLoading
+          - id: DictionaryMarkCore-Dictionary-YamlLoading
             title: The Dictionary subsystem shall load dictionary entries from YAML files.
             justification: |
               YAML loading is the foundational step of the dictionary pipeline; all subsequent
               processing depends on correctly parsed term-definition pairs.
             children:
-              - DictionaryMark-YamlLoader-Load
-              - DictionaryMark-YamlLoader-StructureErrors
-              - DictionaryMark-YamlLoader-FileErrors
-              - DictionaryMark-YamlLoader-NullInput
-              - DictionaryMark-YamlLoader-DuplicateKeys
-              - DictionaryMark-YamlLoader-RichEntries
-              - DictionaryMark-YamlLoader-DefinitionRequired
-              - DictionaryMark-YamlLoader-FieldValidation
-              - DictionaryMark-YamlLoader-Deprecated
+              - DictionaryMarkCore-YamlLoader-Load
+              - DictionaryMarkCore-YamlLoader-StructureErrors
+              - DictionaryMarkCore-YamlLoader-FileErrors
+              - DictionaryMarkCore-YamlLoader-NullInput
+              - DictionaryMarkCore-YamlLoader-DuplicateKeys
+              - DictionaryMarkCore-YamlLoader-RichEntries
+              - DictionaryMarkCore-YamlLoader-DefinitionRequired
+              - DictionaryMarkCore-YamlLoader-FieldValidation
+              - DictionaryMarkCore-YamlLoader-Deprecated
+              - DictionaryMarkCore-YamlLoader-FormatException
             tests:
               - DictionarySubsystem_BulletGeneration_ValidYaml_GeneratesBulletMarkdown
               - DictionarySubsystem_TableGeneration_ValidYaml_GeneratesTableMarkdown
 
-          - id: DictionaryMark-Dictionary-ConflictDetection
+          - id: DictionaryMarkCore-Dictionary-ConflictDetection
             title: The Dictionary subsystem shall detect and report conflicting definitions across input files.
             justification: |
               Conflict detection prevents incorrect documentation from being generated when the
               same term has different definitions in different source files.
             children:
-              - DictionaryMark-ConflictDetector-Detect
-              - DictionaryMark-ConflictDetector-CaseInsensitive
-              - DictionaryMark-ConflictDetector-Deduplication
-              - DictionaryMark-ConflictDetector-NullRejection
-              - DictionaryMark-ConflictDetector-FieldWise
-              - DictionaryMark-ConflictDetector-Deprecated
+              - DictionaryMarkCore-ConflictDetector-Detect
+              - DictionaryMarkCore-ConflictDetector-CaseInsensitive
+              - DictionaryMarkCore-ConflictDetector-Deduplication
+              - DictionaryMarkCore-ConflictDetector-NullRejection
+              - DictionaryMarkCore-ConflictDetector-FieldWise
+              - DictionaryMarkCore-ConflictDetector-Deprecated
             tests:
               - DictionarySubsystem_ConflictDetection_ConflictingEntries_ReturnsConflicts
 
-          - id: DictionaryMark-Dictionary-MarkdownFormatting
+          - id: DictionaryMarkCore-Dictionary-MarkdownFormatting
             title: The Dictionary subsystem shall format dictionary entries as Markdown output.
             justification: |
               Markdown formatting is the final output stage of the dictionary pipeline, converting
               loaded and validated entries into the output format requested by the user.
             children:
-              - DictionaryMark-Formatter-Bullets
-              - DictionaryMark-Formatter-Table
-              - DictionaryMark-Formatter-SectionHeading
-              - DictionaryMark-Formatter-Sorting
-              - DictionaryMark-Formatter-Deduplication
-              - DictionaryMark-Formatter-HiddenEntries
-              - DictionaryMark-Formatter-Deprecated
+              - DictionaryMarkCore-Formatter-Bullets
+              - DictionaryMarkCore-Formatter-Table
+              - DictionaryMarkCore-Formatter-SectionHeading
+              - DictionaryMarkCore-Formatter-Sorting
+              - DictionaryMarkCore-Formatter-Deduplication
+              - DictionaryMarkCore-Formatter-HiddenEntries
+              - DictionaryMarkCore-Formatter-Deprecated
             tests:
               - DictionarySubsystem_BulletGeneration_ValidYaml_GeneratesBulletMarkdown
               - DictionarySubsystem_TableGeneration_ValidYaml_GeneratesTableMarkdown
 
-          - id: DictionaryMark-Dictionary-Generation
-            title: The Dictionary subsystem shall orchestrate the end-to-end dictionary generation pipeline.
+          - id: DictionaryMarkCore-Dictionary-Generation
+            title: >-
+              The Dictionary subsystem shall orchestrate the end-to-end dictionary generation pipeline and return the
+              outcome of every job, with its Markdown and its errors, to the caller as data.
             justification: |
               Orchestration is needed to coordinate file loading, conflict detection, and output
-              formatting into a single coherent generation operation.
+              formatting into a single coherent generation operation; returning the outcome as data lets every
+              caller decide how to present it.
             children:
-              - DictionaryMark-DictionaryGenerator-FileLoading
-              - DictionaryMark-DictionaryGenerator-ConflictReporting
-              - DictionaryMark-DictionaryGenerator-OutputRouting
-              - DictionaryMark-DictionaryGenerator-StrictInputs
-              - DictionaryMark-DictionaryGenerator-RichEntries
-              - DictionaryMark-DictionaryGenerator-DeprecatedKind
-              - DictionaryMark-DictionaryGenerator-OutputDirectories
+              - DictionaryMarkCore-DictionaryGenerator-FileLoading
+              - DictionaryMarkCore-DictionaryGenerator-ConflictReporting
+              - DictionaryMarkCore-DictionaryGenerator-OutputRouting
+              - DictionaryMarkCore-DictionaryGenerator-StrictInputs
+              - DictionaryMarkCore-DictionaryGenerator-RichEntries
+              - DictionaryMarkCore-DictionaryGenerator-DeprecatedKind
+              - DictionaryMarkCore-DictionaryGenerator-OutputDirectories
+              - DictionaryMarkCore-DictionaryGenerator-ResultsAsData
+              - DictionaryMarkCore-DictionaryGenerator-ArgumentValidation
             tests:
               - DictionarySubsystem_Generation_ValidYaml_GeneratesMarkdown
 
-          - id: DictionaryMark-Dictionary-ColumnWidths
+          - id: DictionaryMarkCore-Dictionary-ColumnWidths
             title: >-
               The Dictionary subsystem shall size generated table columns in proportion to the requested column
               widths, rescaling for deprecated tables without a Where column.
@@ -81,13 +87,13 @@ sections:
               Proportional columns keep long definitions readable when tables are rendered to fixed-width
               pages.
             children:
-              - DictionaryMark-Formatter-ColumnWidths
-              - DictionaryMark-Formatter-ColumnWidthsDeprecated
-              - DictionaryMark-DictionaryGenerator-ColumnWidths
+              - DictionaryMarkCore-Formatter-ColumnWidths
+              - DictionaryMarkCore-Formatter-ColumnWidthsDeprecated
+              - DictionaryMarkCore-DictionaryGenerator-ColumnWidths
             tests:
               - DictionarySubsystem_TableGeneration_ColumnWidths_GeneratesProportionalSeparator
 
-          - id: DictionaryMark-Dictionary-TableJobs
+          - id: DictionaryMarkCore-Dictionary-TableJobs
             title: >-
               The Dictionary subsystem shall generate one output per job, resolving each job's paths against its
               base directory and reporting failures per job without stopping the remaining jobs.
@@ -95,13 +101,13 @@ sections:
               Configuration files define several independent tables that must all be generated and diagnosed
               in one run.
             children:
-              - DictionaryMark-DictionaryGenerator-TableJobs
-              - DictionaryMark-DictionaryGenerator-JobErrors
-              - DictionaryMark-DictionaryGenerator-JobPaths
+              - DictionaryMarkCore-DictionaryGenerator-TableJobs
+              - DictionaryMarkCore-DictionaryGenerator-JobErrors
+              - DictionaryMarkCore-DictionaryGenerator-JobPaths
             tests:
               - DictionarySubsystem_Generation_MultipleJobs_GeneratesEachOutput
 
-          - id: DictionaryMark-Dictionary-FileAccess
+          - id: DictionaryMarkCore-Dictionary-FileAccess
             title: >-
               The Dictionary subsystem shall read every input file of a configuration-file table job through the
               file-access policy of the run, parsing exactly the bytes the policy approved, shall judge a literal
@@ -109,52 +115,51 @@ sections:
               pattern that breaks a never-list rule before any of its folders is listed, shall check the job's
               output path by the same policy before creating anything, shall fail only that job when a path is
               refused (with a file-access-denied error when the policy denies it, or with a read or write error for
-              any other refusal), and shall read and write the paths of the command-line job without judging them,
-              except as required by DictionaryMark-Dictionary-FileAccessConfigRoot.
+              any other refusal), and shall read and write the paths of a trusted job without judging them,
+              except as required by DictionaryMarkCore-Dictionary-FileAccessConfigRoot.
             justification: |
               The dictionary pipeline is where table inputs are read and outputs are written, so it is where the
               policy must be applied; a refusal must not stop the other jobs, and configuration content must not
               learn whether a file it may not read exists.
             children:
-              - DictionaryMark-DictionaryGenerator-FileAccessInputs
-              - DictionaryMark-DictionaryGenerator-FileAccessOutputs
-              - DictionaryMark-DictionaryGenerator-FileAccessPatterns
-              - DictionaryMark-YamlLoader-Content
+              - DictionaryMarkCore-DictionaryGenerator-FileAccessInputs
+              - DictionaryMarkCore-DictionaryGenerator-FileAccessOutputs
+              - DictionaryMarkCore-DictionaryGenerator-FileAccessPatterns
+              - DictionaryMarkCore-YamlLoader-Content
             tests:
               - DictionarySubsystem_FileAccess_ConfigJobOutsideRoots_DeniedAndOtherJobsRun
               - DictionarySubsystem_FileAccess_NetworkPattern_RefusedAndOtherJobsRun
               - DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup
 
-          - id: DictionaryMark-Dictionary-FileAccessConfigRoot
+          - id: DictionaryMarkCore-Dictionary-FileAccessConfigRoot
             title: >-
               The Dictionary subsystem shall read and write the relative input patterns and output path of a
               command-line job that the configuration file's root key relocates through the file-access policy of the
-              run, as it does for a configuration-file table job, and shall leave the other paths of a command-line
+              run, as it does for a configuration-file table job, and shall leave the other paths of a caller's
               job not judged.
             justification: |
               A path the untrusted configuration file moved is as untrusted as a path it names; the dictionary pipeline
-              is where the policy is applied, so it must apply it to those paths too, while the paths the person
-              running the tool chose stay trusted.
+              is where the policy is applied, so it must apply it to those paths too, while the paths the caller chose stay trusted.
             tags: [security]
             children:
-              - DictionaryMark-DictionaryGenerator-FileAccessConfigRoot
+              - DictionaryMarkCore-DictionaryGenerator-FileAccessConfigRoot
             tests:
               - DictionarySubsystem_FileAccess_ConfigRootRelocatedCommandLineJob_DeniedOutsideRoots
 
-          - id: DictionaryMark-Dictionary-FileAccessWrittenPaths
+          - id: DictionaryMarkCore-Dictionary-FileAccessWrittenPaths
             title: >-
-              The Dictionary subsystem shall name a path of a configuration-file table job, or of a command-line job
+              The Dictionary subsystem shall name a path of a configuration-file table job, or of a caller's job
               that the configuration file's root key relocates, in every message about it (denied, not found, unreadable,
               invalid YAML, conflicting inputs, refused or failed output) as it was written, a glob match relative to
               the job's base directory, and never as an absolute path on the host, while keeping the file-access-denied
-              keyword and the job label, and shall keep naming the paths of the other command-line jobs in full.
+              keyword and the job label, and shall keep naming the paths of the other trusted jobs in full.
             justification: |
               The pipeline is where the messages are written, and the paths it judges come from untrusted configuration
               content whose author may be shown the messages; they must not reveal the layout of the machine that ran
-              the tool, and the author already knows the path they wrote.
+              the generation, and the author already knows the path they wrote.
             tags: [security]
             children:
-              - DictionaryMark-DictionaryGenerator-WrittenPathMessages
+              - DictionaryMarkCore-DictionaryGenerator-WrittenPathMessages
             tests:
               - DictionarySubsystem_FileAccess_DeniedConfigPaths_MessagesShowWrittenPaths
               - DictionarySubsystem_FileAccess_LiteralInputs_JudgedBeforeLookup

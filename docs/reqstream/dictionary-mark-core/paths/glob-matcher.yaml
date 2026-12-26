@@ -1,14 +1,14 @@
 ---
-# DictionaryMark GlobMatcher unit requirements
+# DictionaryMarkCore GlobMatcher unit requirements
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
-      - title: Utilities Requirements
+      - title: Paths Requirements
         sections:
           - title: GlobMatcher Requirements
             requirements:
-              - id: DictionaryMark-GlobMatcher-GetFiles
+              - id: DictionaryMarkCore-GlobMatcher-GetFiles
                 title: >-
                   The GlobMatcher shall resolve files matching the provided glob patterns and return
                   a sorted, deduplicated list of matching file paths.
@@ -28,7 +28,7 @@ sections:
                   - GlobMatcher_GetFiles_AbsolutePathGlobPattern_NoMatches_ReturnsEmpty
                   - GlobMatcher_GetFiles_RelativeGlobPattern_ReturnsMatchingFiles
 
-              - id: DictionaryMark-GlobMatcher-NullCollectionRejection
+              - id: DictionaryMarkCore-GlobMatcher-NullCollectionRejection
                 title: The GlobMatcher shall throw an exception when a null patterns collection is provided.
                 justification: |
                   Rejecting a null collection before iterating prevents NullReferenceException
@@ -36,14 +36,14 @@ sections:
                 tests:
                   - GlobMatcher_GetFiles_NullPatterns_ThrowsArgumentNullException
 
-              - id: DictionaryMark-GlobMatcher-InvalidPatternRejection
+              - id: DictionaryMarkCore-GlobMatcher-InvalidPatternRejection
                 title: The GlobMatcher shall throw an exception when a null or empty pattern element is provided.
                 justification: |
                   Clear error messages help users identify invalid input patterns quickly.
                 tests:
                   - GlobMatcher_GetFiles_NullOrEmptyPattern_ThrowsArgumentException
 
-              - id: DictionaryMark-GlobMatcher-StrictResolve
+              - id: DictionaryMarkCore-GlobMatcher-StrictResolve
                 title: >-
                   The GlobMatcher shall resolve patterns strictly, failing with an error that names the
                   pattern or full path when a glob matches no file or a literal directory or file does
@@ -57,7 +57,7 @@ sections:
                   - GlobMatcher_Resolve_RelativeLiteral_ResolvesFullPath
                   - GlobMatcher_Resolve_UncPath_ResolvesOnWindows
 
-              - id: DictionaryMark-GlobMatcher-EnvironmentVariables
+              - id: DictionaryMarkCore-GlobMatcher-EnvironmentVariables
                 title: >-
                   The GlobMatcher shall expand ${VAR} environment-variable references in patterns and
                   fail with an error naming the variable when it is undefined or empty.
@@ -67,7 +67,7 @@ sections:
                 tests:
                   - GlobMatcher_Resolve_EnvironmentVariable_IsExpandedOrFails
 
-              - id: DictionaryMark-GlobMatcher-BaseDirectory
+              - id: DictionaryMarkCore-GlobMatcher-BaseDirectory
                 title: >-
                   The GlobMatcher shall resolve relative patterns against a supplied base directory, supporting
                   parent-directory segments anywhere before the first wildcard.

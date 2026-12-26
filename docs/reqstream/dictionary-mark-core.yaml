@@ -1,0 +1,294 @@
+---
+# DictionaryMarkCore system-level requirements
+#
+# DictionaryMarkCore is the DemaConsulting.DictionaryMark.Core library: every dictionary capability behind a documented
+# public API, used by the dictionarymark tool and by any other .NET application. Its requirements are stated for a
+# library caller; the tool's system requirements list the ones they rely on as children.
+
+sections:
+  - title: DictionaryMarkCore Requirements
+    requirements:
+      - id: DictionaryMarkCore-System-LoadDictionaries
+        title: >-
+          The library shall load approved-term YAML dictionary files, given as plain definitions or as rich entries,
+          from a path or from bytes the caller already read, and shall report invalid content with one documented
+          exception that names the file.
+        justification: |
+          Approved-term glossaries are the primary input of every caller. A caller that reads files itself (for
+          example through its own access checks) must be able to parse those exact bytes, and must be able to handle
+          every kind of invalid content without depending on the YAML parser the library uses.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-YamlLoading
+        tests:
+          - DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
+          - DictionaryMarkCore_Errors_ThrownByLoadersReturnedByGenerator
+
+      - id: DictionaryMarkCore-System-LoadDeprecated
+        title: >-
+          The library shall load deprecated-term YAML files, each term naming the term to use instead and optionally
+          where it applied, and shall generate them as a deprecated-terms table or list.
+        justification: |
+          Documentation sets need a list of terms that must not be used, with the preferred replacement, generated
+          from the same YAML tooling as the approved glossary.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-YamlLoading
+          - DictionaryMarkCore-Dictionary-MarkdownFormatting
+        tests:
+          - DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
+
+      - id: DictionaryMarkCore-System-DetectConflicts
+        title: >-
+          The library shall detect terms that are defined differently across the input files of a job, report the
+          conflict without producing output for that job, and let a caller check loaded entries for conflicts.
+        justification: |
+          Conflicting definitions indicate a data-quality issue that must be resolved before documentation is
+          published; generating either definition silently would publish a wrong glossary.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-ConflictDetection
+        tests:
+          - DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
+          - DictionaryMarkCore_Errors_ThrownByLoadersReturnedByGenerator
+
+      - id: DictionaryMarkCore-System-FormatMarkdown
+        title: >-
+          The library shall format dictionary entries as a Markdown bullet list or table, optionally under a section
+          heading at a chosen depth, sorted alphabetically or in file order, omitting hidden entries.
+        justification: |
+          Generated glossaries are embedded in documentation pages, so the output must match the page's layout and
+          heading structure without manual post-processing.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-MarkdownFormatting
+        tests:
+          - DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
+          - DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
+
+      - id: DictionaryMarkCore-System-FormattingOptions
+        title: >-
+          The library shall apply custom column headers and size table columns in proportion to relative column
+          widths, and shall reject column widths whose count does not match the table.
+        justification: |
+          Customizable headers adapt tables to domain vocabularies, and proportional columns keep long definitions
+          readable when tables are rendered to fixed-width pages; a wrong width count cannot describe the table.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-ColumnWidths
+          - DictionaryMarkCore-Configuration-TableJobs
+        tests:
+          - DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
+          - DictionaryMarkCore_Errors_ThrownByLoadersReturnedByGenerator
+
+      - id: DictionaryMarkCore-System-Jobs
+        title: >-
+          The library shall run table jobs whose literal paths and glob patterns resolve against the job's base
+          directory, writing each job's Markdown to its output file (creating missing folders) or returning it to the
+          caller, and shall run every job even when an earlier job fails.
+        justification: |
+          Callers generate several glossaries in one run, from patterns written relative to a repository or a
+          configuration file; one failing job must not hide the results of the others.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-Generation
+          - DictionaryMarkCore-Dictionary-TableJobs
+          - DictionaryMarkCore-Configuration-TableJobs
+          - DictionaryMarkCore-Paths-FileMatching
+        tests:
+          - DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
+          - DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
+          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Generate_FailuresAndSuccesses_WriteNothingToConsole
+
+      - id: DictionaryMarkCore-System-ConfigFile
+        title: >-
+          The library shall load a YAML configuration file of formatting defaults, an optional root key and tables,
+          turn each table into a job whose relative paths resolve against the root key or the file's folder, and
+          reject an invalid file with an exception naming the file and the key or table.
+        justification: |
+          Projects that generate several glossaries keep their settings in one version-controlled file; a caller
+          must not have to reimplement its format, and a precise error lets the author correct the file.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Configuration-ConfigFile
+          - DictionaryMarkCore-Configuration-Root
+          - DictionaryMarkCore-Configuration-TableJobs
+        tests:
+          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Errors_ThrownByLoadersReturnedByGenerator
+
+      - id: DictionaryMarkCore-System-ConfigPrecedence
+        title: >-
+          The library shall take each formatting setting of a configuration-file job from the caller's overrides
+          first, then the table, then the configuration file defaults, and finally the built-in default.
+        justification: |
+          A predictable precedence lets a caller override a shared configuration for one run without editing the
+          file, and lets each table refine the shared defaults.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Configuration-Precedence
+        tests:
+          - DictionaryMarkCore_FromConfigFile_CallerOverrides_TakePrecedence
+
+      - id: DictionaryMarkCore-System-ConfigEnvironmentRefused
+        title: >-
+          The library shall, when the caller disallows environment references for a configuration file, refuse a
+          ${VAR} reference in its root key, input patterns or output paths with an exception that names the file, the
+          table and the key, that reveals nothing about any variable, and that is raised before anything is read or
+          written, and shall otherwise expand such references.
+        justification: |
+          The content of a configuration file is not trusted, for example when it comes from a pull request built by
+          CI. A ${VAR} reference in one of its paths would let it read the process environment, such as a secret, and
+          leak it through the name of a file it creates or through an error message. The caller, which knows how far
+          it trusts the file, decides.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Configuration-EnvironmentReferences
+        tests:
+          - DictionaryMarkCore_ConfigFile_EnvironmentReferences_ExpandedOrRefusedWithoutLeak
+
+      - id: DictionaryMarkCore-System-FileAccessPolicies
+        title: >-
+          The library shall judge the paths of a job that come from untrusted content - every input and output of a
+          configuration-file table, and the relative paths of a caller's job that a configuration file's root key
+          relocates - by a file-access policy the caller chooses from a closed set (every regular local file, only
+          inside chosen folders, no symbolic link or junction, or a combination), and shall not judge any other path.
+        justification: |
+          A configuration file may come from an untrusted source; the caller must be able to choose how far its
+          tables may reach, while the paths the caller chose on purpose stay usable. A closed set of policies keeps
+          every policy reviewed and tested.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Files-AccessPolicy
+          - DictionaryMarkCore-Configuration-JudgedPaths
+          - DictionaryMarkCore-Dictionary-FileAccess
+          - DictionaryMarkCore-Dictionary-FileAccessConfigRoot
+        tests:
+          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated
+
+      - id: DictionaryMarkCore-System-FileAccessJudged
+        title: >-
+          The library shall judge every judged input file - each literal input and every match of a glob pattern - by
+          the file that was actually opened (its real path), shall judge a literal input before looking it up, shall
+          parse exactly the bytes that were judged, and shall read at most 16 MiB of each such file.
+        justification: |
+          A glob or a link can lead a table to a file the caller never intended to expose; judging the opened file,
+          not its name, keeps a link swapped in by another process from slipping past the check, and the size limit
+          bounds the work an untrusted configuration file can cause. Looking a literal input up before it is judged
+          would reveal whether a file outside the allowed folders exists.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+          - DictionaryMarkCore-Files-ReferenceResolution
+          - DictionaryMarkCore-Files-RaceFreeCheck
+          - DictionaryMarkCore-Files-BoundedReading
+        tests:
+          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+
+      - id: DictionaryMarkCore-System-FileAccessOutputs
+        title: >-
+          The library shall judge the output path of a job by the same policy before anything is created, so a
+          refused output writes neither the file nor any folder.
+        justification: |
+          A configuration file that can choose where to write could overwrite files outside the folders the caller
+          trusts; the check must come before missing folders are created.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+          - DictionaryMarkCore-Files-OutputPaths
+        tests:
+          - DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated
+
+      - id: DictionaryMarkCore-System-FileAccessNeverList
+        title: >-
+          The library shall refuse, under every policy, a judged input or output that names a network location, a
+          device (also a reserved device name on Windows), an alternate data stream or a colon outside a Windows
+          drive, a control character, or something other than a regular file, and shall refuse a judged input pattern
+          that breaks one of these text rules before any of its folders is listed.
+        justification: |
+          Network paths can leak credentials and devices can hang or flood a reader; no configuration file needs
+          them, so they are refused even when every local file is allowed.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Files-AlwaysRefused
+          - DictionaryMarkCore-Files-OutputPaths
+          - DictionaryMarkCore-Files-PatternText
+        tests:
+          - DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated
+
+      - id: DictionaryMarkCore-System-FileAccessDenial
+        title: >-
+          The library shall report a job whose judged path the policy refuses as a file-access-denied error of that
+          job, and shall still run the other jobs.
+        justification: |
+          One refused table must not hide the results of the others, and a caller must be able to tell a policy
+          refusal from an ordinary read or write failure.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+          - DictionaryMarkCore-Files-ReferenceFailureReporting
+        tests:
+          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated
+
+      - id: DictionaryMarkCore-System-WrittenPathMessages
+        title: >-
+          The library shall name a judged path in every error about it as it was written (a glob match relative to
+          the job's base directory), never as an absolute path on the host, while keeping the file-access-denied
+          keyword and the job label, and shall keep showing the full path of a trusted path.
+        justification: |
+          The errors may be published to the untrusted author of a configuration file; they must not reveal where
+          the checkout or the temporary folders of the machine are. The author already knows the path they wrote.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccessWrittenPaths
+        tests:
+          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+
+      - id: DictionaryMarkCore-System-ResultsNotConsole
+        title: >-
+          The library shall return the outcome of generation - each job's Markdown, whether its output file was
+          written, and every error with a kind and a message - to the caller as data, shall throw only for invalid
+          arguments and for inputs the caller loads directly, and shall never write to the console.
+        justification: |
+          A library is used by command-line tools, build tasks and other hosts that each present results their own
+          way; writing to the console would corrupt their output, and error kinds let them react without parsing
+          text.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-Generation
+        tests:
+          - DictionaryMarkCore_Generate_FailuresAndSuccesses_WriteNothingToConsole
+          - DictionaryMarkCore_Errors_ThrownByLoadersReturnedByGenerator
+
+      - id: DictionaryMarkCore-System-PathResolution
+        title: >-
+          The library shall resolve user-written paths and directories against a caller-supplied base directory
+          through its public API, expanding ${VAR} references and parent-directory segments, and shall detect ${VAR}
+          references without reading the environment.
+        justification: |
+          A caller resolving the paths a user typed (for example a root folder or a configuration file path) must get
+          the same ${VAR} and parent-directory semantics that the library applies to job paths, and must be able to
+          refuse a reference in untrusted text without learning whether the variable is defined.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Paths-PathResolution
+        tests:
+          - DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
+          - DictionaryMarkCore_PathResolver_UndefinedVariable_Throws
+
+      - id: DictionaryMarkCore-System-CrossPlatform
+        title: >-
+          The library shall run on supported operating systems and .NET runtime versions.
+        justification: |
+          Callers build documentation on Windows and Ubuntu, with the supported .NET LTS and current releases. The CI
+          matrix validates this on every build. This requirement is satisfied by its children: each child carries
+          source-filtered test references, scoped to the specific platform or runtime it represents.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Platform-Windows
+          - DictionaryMarkCore-Platform-Ubuntu
+          - DictionaryMarkCore-Platform-DotNet10
+          - DictionaryMarkCore-Platform-DotNet11

@@ -1,21 +1,21 @@
 ---
-# DictionaryMark FileReferenceResolver unit requirements
+# DictionaryMarkCore FileReferenceResolver unit requirements
 #
 # These requirements describe the behavior of the FileReferenceResolver unit of the Files subsystem: the resolver
 # that turns a path a configuration file names into the bytes of a regular file after a caller-chosen
 # FileAccessPolicy approved the opened file, and checks an output path before anything is written, together with its
 # FileReferenceOptions, FileReference, FileReferenceException and FileReferenceFailureKind types. The unit is adapted
-# from CanvasNet's FileReferenceResolver; see docs/verification/dictionary-mark/files/file-reference-resolver.md for
+# from CanvasNet's FileReferenceResolver; see docs/verification/dictionary-mark-core/files/file-reference-resolver.md for
 # the test-evidence mapping.
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Files Requirements
         sections:
           - title: FileReferenceResolver Requirements
             requirements:
-              - id: DictionaryMark-FileReferenceResolver-Candidates
+              - id: DictionaryMarkCore-FileReferenceResolver-Candidates
                 title: >-
                   The FileReferenceResolver class shall look up a relative reference in the base directory, shall
                   look up an absolute reference (and on Windows a drive path) as exactly one candidate, shall
@@ -30,7 +30,7 @@ sections:
                   - FileReferenceResolver_Resolve_BackslashesAndDotSegments_NameOneFile
                   - FileReferenceResolver_Resolve_DrivePath_IsAbsoluteOnWindowsAndInvalidElsewhere
 
-              - id: DictionaryMark-FileReferenceResolver-PathText
+              - id: DictionaryMarkCore-FileReferenceResolver-PathText
                 title: >-
                   The FileReferenceResolver class shall refuse, before any file-system access and under every
                   policy, an empty or white-space reference, a reference with a control character (including NUL, DEL
@@ -56,7 +56,7 @@ sections:
                   - RealPath_IsWindowsDeviceName_RecognizesEveryReservedSpelling
                   - RealPath_IsOrdinaryExtendedPath_AcceptsOnlyDriveAndVolumeRoots
 
-              - id: DictionaryMark-FileReferenceResolver-MissingFiles
+              - id: DictionaryMarkCore-FileReferenceResolver-MissingFiles
                 title: >-
                   The FileReferenceResolver class shall report a reference for which no file exists - including a
                   dangling link and a file whose open reports "not found" - as no file, and shall report every
@@ -69,7 +69,7 @@ sections:
                   - FileReferenceResolver_Resolve_FileNotFoundFromOpen_ReturnsNull
                   - FileReferenceResolver_Resolve_NoBaseDirectory_ReturnsNull
 
-              - id: DictionaryMark-FileReferenceResolver-PolicyEvaluation
+              - id: DictionaryMarkCore-FileReferenceResolver-PolicyEvaluation
                 title: >-
                   The FileReferenceResolver class shall ask the configured file-access policy about every file it
                   opens, before reading it, with the configured base directory as the trusted origin, the path that
@@ -86,7 +86,7 @@ sections:
                   - FileReferenceResolver_Resolve_CachedFile_IsReCheckedOnEveryResolveButReadOnce
                   - FileReferenceResolver_Resolve_UnderRootsPreCheck_DeniesBeforeTheOpen
 
-              - id: DictionaryMark-FileReferenceResolver-NetworkTarget
+              - id: DictionaryMarkCore-FileReferenceResolver-NetworkTarget
                 title: >-
                   On Windows the FileReferenceResolver class shall refuse with NetworkPath, under every policy and
                   without reading it, a referenced file whose real path is a network location while the path as written
@@ -99,7 +99,7 @@ sections:
                 tests:
                   - "windows@FileReferenceResolver_Resolve_LocalPathWhoseRealPathIsANetworkShare_IsNetworkPathUnderEveryPolicy"
 
-              - id: DictionaryMark-FileReferenceResolver-RaceFree
+              - id: DictionaryMarkCore-FileReferenceResolver-RaceFree
                 title: >-
                   The FileReferenceResolver class shall take the real path it gives the policy from the open file,
                   not from its name, shall read the bytes from that same open file, and shall capture the real
@@ -121,7 +121,7 @@ sections:
                   - FileReferenceResolver_Resolve_InjectedOutsideRealPath_IsAccessDenied
                   - FileReferenceResolver_Resolve_InjectedRealPath_IsTheOneInTheRequestAndTheResult
 
-              - id: DictionaryMark-FileReferenceResolver-RealPathUnavailable
+              - id: DictionaryMarkCore-FileReferenceResolver-RealPathUnavailable
                 title: >-
                   The FileReferenceResolver class shall refuse a file with RealPathUnavailable, without reading it,
                   when the configured policy needs the real path and it cannot be determined, while the default
@@ -132,7 +132,7 @@ sections:
                 tests:
                   - FileReferenceResolver_Resolve_RestrictivePolicyWithoutRealPath_IsRealPathUnavailable
 
-              - id: DictionaryMark-FileReferenceResolver-RegularFile
+              - id: DictionaryMarkCore-FileReferenceResolver-RegularFile
                 title: >-
                   The FileReferenceResolver class shall refuse, under every policy and without reading it, a
                   referenced path that is not known to be a regular file - a directory, a device, a named pipe, which
@@ -150,7 +150,7 @@ sections:
                   - "ubuntu@FileReferenceResolver_Resolve_Fifo_IsNotARegularFileWithoutBlocking"
                   - "macos@FileReferenceResolver_Resolve_Fifo_IsNotARegularFileWithoutBlocking"
 
-              - id: DictionaryMark-FileReferenceResolver-Reading
+              - id: DictionaryMarkCore-FileReferenceResolver-Reading
                 title: >-
                   The FileReferenceResolver class shall open files read-only with read, write and delete sharing,
                   shall report an existing file whose open or read fails as CannotRead (keeping the cause), never as
@@ -162,7 +162,7 @@ sections:
                   - FileReferenceResolver_Resolve_OpenFailure_IsCannotRead
                   - FileReferenceResolver_Resolve_FileHeldOpenByWriter_IsStillRead
 
-              - id: DictionaryMark-FileReferenceResolver-Limits
+              - id: DictionaryMarkCore-FileReferenceResolver-Limits
                 title: >-
                   The FileReferenceResolver class shall, under every policy, read at most the configured number of
                   bytes of a file (16 MiB by default), accepting exactly the limit, refusing a longer file with
@@ -174,7 +174,7 @@ sections:
                   - FileReferenceResolver_Resolve_MaxFileBytesAtLimitAndOneOver
                   - FileReferenceResolver_ReadBounded_EndlessStream_StopsAtTheBound
 
-              - id: DictionaryMark-FileReferenceResolver-Cache
+              - id: DictionaryMarkCore-FileReferenceResolver-Cache
                 title: >-
                   The FileReferenceResolver class shall open each distinct path at most once per instance,
                   remembering a miss and a failure as well as a file, shall return the same file instance for every
@@ -192,7 +192,7 @@ sections:
                   - "ubuntu@FileReferenceResolver_Resolve_FilesDifferingOnlyInCase_AreReadSeparatelyWhereTheFolderIsCaseSensitive"
                   - FileReferenceResolver_Resolve_AnchorsDifferingOnlyInCase_AreCapturedSeparately
 
-              - id: DictionaryMark-FileReferenceResolver-Failures
+              - id: DictionaryMarkCore-FileReferenceResolver-Failures
                 title: >-
                   The FileReferenceException class shall carry the failure kind, the reference as written (control
                   characters replaced, also when constructed directly), the rule or policy reason, the policy name and
@@ -212,7 +212,7 @@ sections:
                   - FileReferenceResolver_Resolve_InvalidBaseDirectory_IsInvalidBaseDirectory
                   - FileReferenceResolver_Constructor_InvalidArguments_Throw
 
-              - id: DictionaryMark-FileReferenceResolver-OutputPath
+              - id: DictionaryMarkCore-FileReferenceResolver-OutputPath
                 title: >-
                   The FileReferenceResolver class shall check an output path without creating, writing or reading
                   anything, applying in order: the path-text refusals; the policy's check of the path as written,
@@ -246,7 +246,7 @@ sections:
                   - FileReferenceResolver_CheckOutputPath_ExistingFileOpenFailure_IsCannotRead
                   - FileReferenceResolver_CheckOutputPath_NoBaseDirectory_ThrowsInvalidOperationException
 
-              - id: DictionaryMark-FileReferenceResolver-PatternText
+              - id: DictionaryMarkCore-FileReferenceResolver-PatternText
                 title: >-
                   The FileReferenceResolver class shall check the text of an input pattern against its path-text
                   refusals (the never list) without touching the file system, refusing a pattern that is empty,

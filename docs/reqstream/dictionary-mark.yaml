@@ -172,9 +172,9 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Program-GenerateDictionary
-          - DictionaryMark-Dictionary-MarkdownFormatting
-          - DictionaryMark-Dictionary-Generation
-          - DictionaryMark-Dictionary-YamlLoading
+          - DictionaryMarkCore-System-FormatMarkdown
+          - DictionaryMarkCore-System-Jobs
+          - DictionaryMarkCore-System-LoadDictionaries
         tests:
           - DictionaryMark_Generate_BulletsFormat_OutputsBulletList
 
@@ -186,9 +186,9 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Program-GenerateDictionary
-          - DictionaryMark-Dictionary-MarkdownFormatting
-          - DictionaryMark-Dictionary-Generation
-          - DictionaryMark-Dictionary-YamlLoading
+          - DictionaryMarkCore-System-FormatMarkdown
+          - DictionaryMarkCore-System-Jobs
+          - DictionaryMarkCore-System-LoadDictionaries
         tests:
           - DictionaryMark_Generate_TableFormat_OutputsTable
 
@@ -202,11 +202,8 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Context-KindOptions
-          - DictionaryMark-DictionaryGenerator-DeprecatedKind
-          - DictionaryMark-DictionaryGenerator-RichEntries
-          - DictionaryMark-YamlLoader-Deprecated
-          - DictionaryMark-Formatter-Deprecated
-          - DictionaryMark-ConflictDetector-Deprecated
+          - DictionaryMarkCore-System-LoadDeprecated
+          - DictionaryMarkCore-System-DetectConflicts
         tests:
           - DictionaryMark_Generate_DeprecatedKind_OutputsDeprecatedTable
 
@@ -217,7 +214,7 @@ sections:
           consume generated Markdown files.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-Generation
+          - DictionaryMarkCore-System-Jobs
         tests:
           - DictionaryMark_Generate_WithOutputFile_WritesFile
 
@@ -230,8 +227,7 @@ sections:
           than enumerating individual files, enabling flexible batch processing.
         tags: [system]
         children:
-          - DictionaryMark-Utilities-FileMatching
-          - DictionaryMark-Dictionary-Generation
+          - DictionaryMarkCore-System-Jobs
         tests:
           - DictionaryMark_Generate_GlobInput_ProcessesMatches
 
@@ -245,7 +241,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-ArgumentParsing
-          - DictionaryMark-Dictionary-Generation
+          - DictionaryMarkCore-System-Jobs
         tests:
           - DictionaryMark_Generate_MultipleInputs_MergesEntries
 
@@ -257,8 +253,8 @@ sections:
           message so they can identify and resolve the conflict.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-ConflictDetection
-          - DictionaryMark-Dictionary-Generation
+          - DictionaryMarkCore-System-DetectConflicts
+          - DictionaryMarkCore-System-Jobs
         tests:
           - DictionaryMark_Generate_ConflictingEntries_ReportsError
 
@@ -271,7 +267,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Program-ExitCode
-          - DictionaryMark-Dictionary-Generation
+          - DictionaryMarkCore-System-Jobs
         tests:
           - DictionaryMark_Generate_ConflictingEntries_ReportsError
 
@@ -283,7 +279,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-ArgumentParsing
-          - DictionaryMark-Dictionary-MarkdownFormatting
+          - DictionaryMarkCore-System-FormatMarkdown
         tests:
           - DictionaryMark_Generate_WithSectionHeading_OutputsHeading
 
@@ -297,7 +293,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-ArgumentParsing
-          - DictionaryMark-Dictionary-MarkdownFormatting
+          - DictionaryMarkCore-System-FormattingOptions
         tests:
           - DictionaryMark_Generate_WithTermHeader_OutputsCustomHeader
 
@@ -311,7 +307,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-ArgumentParsing
-          - DictionaryMark-Dictionary-MarkdownFormatting
+          - DictionaryMarkCore-System-FormattingOptions
         tests:
           - DictionaryMark_Generate_WithDefHeader_OutputsCustomHeader
 
@@ -324,7 +320,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-ArgumentParsing
-          - DictionaryMark-Dictionary-MarkdownFormatting
+          - DictionaryMarkCore-System-FormatMarkdown
         tests:
           - DictionaryMark_Generate_WithSortAlpha_OutputsAlphabeticOrder
 
@@ -338,7 +334,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-ArgumentParsing
-          - DictionaryMark-Dictionary-MarkdownFormatting
+          - DictionaryMarkCore-System-FormatMarkdown
         tests:
           - DictionaryMark_Generate_DefaultSort_PreservesFileOrder
 
@@ -352,7 +348,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-ArgumentParsing
-          - DictionaryMark-Dictionary-MarkdownFormatting
+          - DictionaryMarkCore-System-FormatMarkdown
           - DictionaryMark-Cli-HeadingDepth
         tests:
           - DictionaryMark_Generate_SectionWithDepth_OutputsHeading
@@ -414,7 +410,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-ColumnWidthsOption
-          - DictionaryMark-Dictionary-ColumnWidths
+          - DictionaryMarkCore-System-FormattingOptions
         tests:
           - DictionaryMark_Generate_ColumnWidths_OutputsProportionalSeparator
           - DictionaryMark_Generate_ColumnWidthsDeprecatedWithoutWhere_RescalesTwoColumns
@@ -431,6 +427,7 @@ sections:
         children:
           - DictionaryMark-Cli-ColumnWidthsOption
           - DictionaryMark-Cli-FormattingPrecedence
+          - DictionaryMarkCore-System-FormattingOptions
         tests:
           - DictionaryMark_Generate_ColumnWidthsInvalidValue_ReturnsError
           - DictionaryMark_Generate_ColumnWidthsWrongCount_ReturnsError
@@ -446,6 +443,7 @@ sections:
         children:
           - DictionaryMark-Cli-ConfigFile
           - DictionaryMark-Cli-FormattingPrecedence
+          - DictionaryMarkCore-System-ConfigFile
         tests:
           - DictionaryMark_Config_FormattingDefaults_AppliedToCommandLineRun
 
@@ -459,6 +457,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-FormattingPrecedence
+          - DictionaryMarkCore-System-ConfigPrecedence
         tests:
           - DictionaryMark_Config_CommandLineOption_OverridesFileValues
 
@@ -472,8 +471,9 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-ConfigFile
-          - DictionaryMark-Dictionary-TableJobs
+          - DictionaryMarkCore-System-Jobs
           - DictionaryMark-Program-GenerateDictionary
+          - DictionaryMarkCore-System-ConfigFile
         tests:
           - DictionaryMark_Config_MultipleTableJobs_WritesEachOutput
 
@@ -486,8 +486,9 @@ sections:
           from a directory outside the one that holds the configuration file.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-TableJobs
-          - DictionaryMark-Utilities-PathResolution
+          - DictionaryMarkCore-System-Jobs
+          - DictionaryMarkCore-System-PathResolution
+          - DictionaryMarkCore-System-ConfigFile
         tests:
           - DictionaryMark_Config_RelativePathsWithParentSegments_ResolvedFromConfigDirectory
 
@@ -503,8 +504,9 @@ sections:
           file's content is not trusted.
         tags: [system]
         children:
-          - DictionaryMark-Utilities-PathResolution
+          - DictionaryMarkCore-System-PathResolution
           - DictionaryMark-Cli-ConfigFile
+          - DictionaryMarkCore-System-ConfigFile
         tests:
           - DictionaryMark_Config_EnvironmentVariablesInPaths_AreExpanded
 
@@ -517,7 +519,7 @@ sections:
           lets CI pipelines detect any failure.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-TableJobs
+          - DictionaryMarkCore-System-Jobs
           - DictionaryMark-Program-ExitCode
         tests:
           - DictionaryMark_Config_OneJobFails_OtherJobsWrittenAndExitNonZero
@@ -533,6 +535,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-ConfigFile
+          - DictionaryMarkCore-System-ConfigFile
         tests:
           - DictionaryMark_Config_InvalidFile_ReturnsErrorNamingFile
           - DictionaryMark_Config_UnknownKey_ReturnsErrorNamingKey
@@ -559,8 +562,8 @@ sections:
           ../shared/*.yaml.
         tags: [system]
         children:
-          - DictionaryMark-Utilities-PathResolution
-          - DictionaryMark-Utilities-FileMatching
+          - DictionaryMarkCore-System-PathResolution
+          - DictionaryMarkCore-System-Jobs
         tests:
           - DictionaryMark_Generate_ParentDirectoryGlob_ProcessesMatches
 
@@ -575,7 +578,7 @@ sections:
           not lost.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-Generation
+          - DictionaryMarkCore-System-Jobs
           - DictionaryMark-Utilities-OutputFolder
         tests:
           - DictionaryMark_Generate_OutputInMissingDirectory_CreatesDirectory
@@ -596,8 +599,8 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-RootDirectory
-          - DictionaryMark-Utilities-PathResolution
-          - DictionaryMark-Dictionary-TableJobs
+          - DictionaryMarkCore-System-PathResolution
+          - DictionaryMarkCore-System-Jobs
         tests:
           - DictionaryMark_Root_CommandLineInputsAndOutput_ResolvedAgainstRoot
           - DictionaryMark_Root_RelativeRootWithParentSegments_ResolvedAgainstWorkingDirectory
@@ -622,7 +625,8 @@ sections:
         children:
           - DictionaryMark-Cli-RootDirectory
           - DictionaryMark-Cli-ConfigFile
-          - DictionaryMark-Dictionary-FileAccess
+          - DictionaryMarkCore-System-FileAccessPolicies
+          - DictionaryMarkCore-System-ConfigFile
         tests:
           - DictionaryMark_Config_Root_TablesResolvedAgainstRoot
           - DictionaryMark_Config_Root_CommandLineInputsResolvedAgainstRoot
@@ -675,7 +679,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-FileAccessOptions
-          - DictionaryMark-Files-AccessPolicy
+          - DictionaryMarkCore-System-FileAccessPolicies
         tests:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
           - DictionaryMark_FileAccess_NoSymlinksAsProcess_DeniesLinkedConfigInput
@@ -693,7 +697,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMark-Cli-FileAccessOptions
-          - DictionaryMark-Files-AccessPolicy
+          - DictionaryMarkCore-System-FileAccessPolicies
         tests:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
           - DictionaryMark_FileAccess_MistakesAsProcess_AreUsageErrors
@@ -723,7 +727,7 @@ sections:
           reliably, and there a folder that differs only in letter case is a different folder that must stay outside.
         tags: [system]
         children:
-          - DictionaryMark-Files-AccessPolicy
+          - DictionaryMarkCore-System-FileAccessPolicies
         tests:
           - "windows@DictionaryMark_FileAccess_AllowRootInOtherCase_AllowsConfigJobsInside"
           - "macos@DictionaryMark_FileAccess_AllowRootInOtherCase_AllowsConfigJobsInside"
@@ -742,10 +746,7 @@ sections:
           is judged would reveal to the configuration file whether a file outside the allowed folders exists.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-FileAccess
-          - DictionaryMark-Files-ReferenceResolution
-          - DictionaryMark-Files-RaceFreeCheck
-          - DictionaryMark-Files-BoundedReading
+          - DictionaryMarkCore-System-FileAccessJudged
         tests:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
           - DictionaryMark_FileAccess_GlobMatchOutsideRoots_IsDeniedNotSkipped
@@ -761,8 +762,7 @@ sections:
           trusts; the check must come before the tool creates missing folders.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-FileAccess
-          - DictionaryMark-Files-OutputPaths
+          - DictionaryMarkCore-System-FileAccessOutputs
         tests:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
           - DictionaryMark_FileAccess_DeniedJob_OtherJobsRunAndExitCodeIsOne
@@ -779,9 +779,7 @@ sections:
           them, so they are refused even when every local file is allowed.
         tags: [system]
         children:
-          - DictionaryMark-Files-AlwaysRefused
-          - DictionaryMark-Files-OutputPaths
-          - DictionaryMark-Files-PatternText
+          - DictionaryMarkCore-System-FileAccessNeverList
         tests:
           - DictionaryMark_FileAccess_DefaultMode_NeverListRefusesConfigPaths
           - DictionaryMark_FileAccess_NetworkInputPattern_RefusedBeforeListing
@@ -796,8 +794,7 @@ sections:
           refusal from an ordinary read or write failure.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-FileAccess
-          - DictionaryMark-Files-ReferenceFailureReporting
+          - DictionaryMarkCore-System-FileAccessDenial
         tests:
           - DictionaryMark_FileAccess_DeniedJob_OtherJobsRunAndExitCodeIsOne
 
@@ -815,7 +812,7 @@ sections:
           boundary.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-FileAccess
+          - DictionaryMarkCore-System-FileAccessPolicies
           - DictionaryMark-Cli-FileAccessConfigRoot
         tests:
           - DictionaryMark_FileAccess_CommandLinePaths_AreNotJudged
@@ -840,7 +837,7 @@ sections:
         tags: [system, security]
         children:
           - DictionaryMark-Cli-FileAccessConfigRoot
-          - DictionaryMark-Dictionary-FileAccessConfigRoot
+          - DictionaryMarkCore-System-FileAccessPolicies
         tests:
           - DictionaryMark_FileAccess_ConfigRootRelocatedInput_IsDenied
           - DictionaryMark_FileAccess_ConfigRootRelocatedOutput_IsDenied
@@ -865,6 +862,7 @@ sections:
         tags: [system, security]
         children:
           - DictionaryMark-Cli-FileAccessConfigEnvironment
+          - DictionaryMarkCore-System-ConfigEnvironmentRefused
         tests:
           - DictionaryMark_FileAccess_ConfigOutputEnvironmentVariableAsProcess_RefusedWithoutLeak
           - DictionaryMark_FileAccess_ConfigInputEnvironmentVariableAsProcess_RefusedWithoutLeak
@@ -882,6 +880,7 @@ sections:
         tags: [system, security]
         children:
           - DictionaryMark-Cli-FileAccessConfigEnvironment
+          - DictionaryMarkCore-System-PathResolution
         tests:
           - DictionaryMark_FileAccess_CommandLineEnvironmentVariablesAsProcess_StillExpandedUnderRoots
 
@@ -898,6 +897,6 @@ sections:
           author already knows the path they wrote, so showing it reveals nothing and still lets them find the entry.
         tags: [system, security]
         children:
-          - DictionaryMark-Dictionary-FileAccessWrittenPaths
+          - DictionaryMarkCore-System-WrittenPathMessages
         tests:
           - DictionaryMark_FileAccess_DeniedAndMissingConfigPathsAsProcess_ShowNoHostPath

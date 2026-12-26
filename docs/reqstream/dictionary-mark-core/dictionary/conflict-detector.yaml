@@ -1,14 +1,14 @@
 ---
-# DictionaryMark ConflictDetector unit requirements
+# DictionaryMarkCore ConflictDetector unit requirements
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Dictionary Requirements
         sections:
           - title: ConflictDetector Requirements
             requirements:
-              - id: DictionaryMark-ConflictDetector-Detect
+              - id: DictionaryMarkCore-ConflictDetector-Detect
                 title: The ConflictDetector class shall detect terms with conflicting definitions across multiple files.
                 justification: |
                   When merging dictionaries from multiple sources, conflicting definitions must be
@@ -21,7 +21,7 @@ sections:
                   - ConflictDetector_Detect_CaseInsensitiveConflict_Detected
                   - ConflictDetector_Detect_MultipleConflicts_ReturnsAll
 
-              - id: DictionaryMark-ConflictDetector-CaseInsensitive
+              - id: DictionaryMarkCore-ConflictDetector-CaseInsensitive
                 title: The ConflictDetector class shall compare terms case-insensitively when detecting conflicts.
                 justification: |
                   Dictionary terms may appear in different cases across source files. Case-insensitive
@@ -29,7 +29,7 @@ sections:
                 tests:
                   - ConflictDetector_Detect_CaseInsensitiveConflict_Detected
 
-              - id: DictionaryMark-ConflictDetector-Deduplication
+              - id: DictionaryMarkCore-ConflictDetector-Deduplication
                 title: >-
                   The ConflictDetector class shall treat identical term-definition pairs as allowed
                   duplicates, not conflicts.
@@ -39,7 +39,7 @@ sections:
                 tests:
                   - ConflictDetector_Detect_ExactDuplicate_ReturnsEmpty
 
-              - id: DictionaryMark-ConflictDetector-NullRejection
+              - id: DictionaryMarkCore-ConflictDetector-NullRejection
                 title: The ConflictDetector class shall throw ArgumentNullException when the entries argument is null.
                 justification: |
                   Null input is a programming error that should be detected immediately at the API
@@ -47,7 +47,7 @@ sections:
                 tests:
                   - ConflictDetector_Detect_NullEntries_ThrowsArgumentNullException
 
-              - id: DictionaryMark-ConflictDetector-FieldWise
+              - id: DictionaryMarkCore-ConflictDetector-FieldWise
                 title: >-
                   The ConflictDetector class shall report a conflict when entries for the same term
                   differ in definition, pos, variants or visible, naming the term, the differing fields
@@ -63,7 +63,7 @@ sections:
                   - ConflictDetector_Detect_HiddenEntry_StillConflicts
                   - ConflictDetector_Detect_NoSource_RendersUnknown
 
-              - id: DictionaryMark-ConflictDetector-Deprecated
+              - id: DictionaryMarkCore-ConflictDetector-Deprecated
                 title: >-
                   The ConflictDetector class shall report a conflict when deprecated entries for the
                   same term differ in use or where.

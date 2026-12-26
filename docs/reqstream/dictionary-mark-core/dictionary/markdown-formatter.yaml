@@ -1,14 +1,14 @@
 ---
-# DictionaryMark MarkdownFormatter unit requirements
+# DictionaryMarkCore MarkdownFormatter unit requirements
 
 sections:
-  - title: DictionaryMark Requirements
+  - title: DictionaryMarkCore Requirements
     sections:
       - title: Dictionary Requirements
         sections:
           - title: MarkdownFormatter Requirements
             requirements:
-              - id: DictionaryMark-Formatter-Bullets
+              - id: DictionaryMarkCore-Formatter-Bullets
                 title: The MarkdownFormatter class shall format dictionary entries as a Markdown bullet list.
                 justification: |
                   Bullet list format is a simple, readable format for glossary-style content.
@@ -16,7 +16,7 @@ sections:
                   - MarkdownFormatter_Format_BulletsFormat_GeneratesBulletList
                   - MarkdownFormatter_Format_BulletsWithSectionHeading_IncludesHeading
 
-              - id: DictionaryMark-Formatter-Table
+              - id: DictionaryMarkCore-Formatter-Table
                 title: The MarkdownFormatter class shall format dictionary entries as a Markdown table.
                 justification: |
                   Table format provides a structured presentation suitable for documentation
@@ -27,7 +27,7 @@ sections:
                   - MarkdownFormatter_Format_TableWithCustomHeaders_UsesCustomHeaders
                   - MarkdownFormatter_Format_TableWithPipeInValue_EscapesPipe
 
-              - id: DictionaryMark-Formatter-Sorting
+              - id: DictionaryMarkCore-Formatter-Sorting
                 title: The MarkdownFormatter class shall sort entries alphabetically when requested.
                 justification: |
                   Alphabetical ordering helps users quickly locate terms in large dictionaries.
@@ -35,7 +35,7 @@ sections:
                   - MarkdownFormatter_Format_AlphabeticalSort_SortsEntries
                   - MarkdownFormatter_Format_FileOrder_PreservesOrder
 
-              - id: DictionaryMark-Formatter-Deduplication
+              - id: DictionaryMarkCore-Formatter-Deduplication
                 title: The MarkdownFormatter class shall deduplicate entries, keeping the first occurrence.
                 justification: |
                   Deduplication ensures each term appears only once in the output, preventing
@@ -43,7 +43,7 @@ sections:
                 tests:
                   - MarkdownFormatter_Format_DuplicateEntries_DeduplicatesKeepingFirst
 
-              - id: DictionaryMark-Formatter-SectionHeading
+              - id: DictionaryMarkCore-Formatter-SectionHeading
                 title: >-
                   The MarkdownFormatter class shall emit a configurable section heading before the
                   entries when a section heading is specified.
@@ -57,7 +57,7 @@ sections:
                   - MarkdownFormatter_Format_HeadingDepth2_EmitsLevelTwoHeading
                   - MarkdownFormatter_Format_HeadingDepth6_EmitsLevelSixHeading
 
-              - id: DictionaryMark-Formatter-HiddenEntries
+              - id: DictionaryMarkCore-Formatter-HiddenEntries
                 title: >-
                   The MarkdownFormatter class shall omit entries whose visible value is false and shall
                   never render pos or variants.
@@ -68,7 +68,7 @@ sections:
                   - MarkdownFormatter_Format_InvisibleEntry_IsOmitted
                   - MarkdownFormatter_Format_Metadata_IsNotRendered
 
-              - id: DictionaryMark-Formatter-Deprecated
+              - id: DictionaryMarkCore-Formatter-Deprecated
                 title: >-
                   The MarkdownFormatter class shall format deprecated entries as a table with the
                   columns Not used and Use instead, plus Where it was used only when any entry has a
@@ -82,7 +82,7 @@ sections:
                   - MarkdownFormatter_FormatDeprecated_BulletsAndPipes_AreRendered
                   - MarkdownFormatter_FormatDeprecated_Empty_HasNotApplicableRow
 
-              - id: DictionaryMark-Formatter-ColumnWidths
+              - id: DictionaryMarkCore-Formatter-ColumnWidths
                 title: >-
                   The MarkdownFormatter class shall size table separator dashes in proportion to the column
                   weights, scaled to about 100 in total with at least 3 per column and the left-alignment colon
@@ -98,7 +98,7 @@ sections:
                   - MarkdownFormatter_Format_BulletsWithColumnWidths_Unchanged
                   - MarkdownFormatter_Format_ColumnWidthCountMismatch_ThrowsArgumentException
 
-              - id: DictionaryMark-Formatter-ColumnWidthsDeprecated
+              - id: DictionaryMarkCore-Formatter-ColumnWidthsDeprecated
                 title: >-
                   The MarkdownFormatter class shall use all 3 column weights for a deprecated table with a Where
                   column, and otherwise only the first 2 weights rescaled over their own total.
