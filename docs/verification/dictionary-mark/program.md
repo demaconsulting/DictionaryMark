@@ -133,7 +133,13 @@ This scenario is tested by `Program_Main_InvalidDictionaryInput_ReportsErrorOnSt
 
 The help scenario `Program_Run_WithHelpFlag_DisplaysUsageInformation` also asserts that the usage
 text lists `--config FILE`, `--column-widths LIST`, `--root DIR`, `--file-access MODE` (with all
-four modes, including `roots,no-symlinks`) and `--allow-root DIR`.
+four modes, including `roots,no-symlinks`), `--allow-root DIR` and `--accept-reduced-guarantees`.
+
+**Program_ReducedGuaranteesWarning_NamesTheJobAndTheOption**: `ReducedGuaranteesWarning` is called with the label
+`table job 1 ('out.md')` and with no label. The labeled warning must equal the full documented text, starting
+`Warning: table job 1 ('out.md'): file access ran with reduced guarantees (--accept-reduced-guarantees): `, and the
+unlabeled one must start `Warning: file access ran with reduced guarantees (--accept-reduced-guarantees): `. This
+scenario is tested by `Program_ReducedGuaranteesWarning_NamesTheJobAndTheOption`.
 
 **Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName**: `Program.Main` is invoked with
 `["--invalid-argument"]`. Exit code must be 1 and standard error must be exactly

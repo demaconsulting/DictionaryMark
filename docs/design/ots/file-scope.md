@@ -33,9 +33,15 @@ DictionaryMarkCore and the DictionaryMark tool rely on these features of the `De
   refused (`OutsideRoots` or `LinkRefused`).
 - **Block mode** — every link below a root is refused (`LinkRefused`), even one that stays inside it.
 - **Contained-mode refusals** — a file with more than one hard link (`HardLinkRefused`, as `AllowHardLinks` is not
-  set), a file or root on a file system not known to be local (`NetworkRefused`, as `AcceptReducedGuarantees` is not
-  set), another mounted file system inside a root (`MountCrossing`) and a Windows 8.3 short-name segment in the written
-  path (`ShortName`).
+  set), a file or root on a file system not known to be local (`NetworkRefused`, unless `AcceptReducedGuarantees` is
+  set), another mounted file system inside a root (`MountCrossing`, refused even with `AcceptReducedGuarantees`; the
+  mounted folder itself must be a root) and a Windows 8.3 short-name segment in the written path (`ShortName`).
+- **Reduced guarantees** — with `ScopeOptions.AcceptReducedGuarantees` a contained scope is created over a root that is
+  not on a known local file system (and, on a platform without race-safe operations, on name-based checks), and
+  `Scope.HasRaceSafety` is then false. The `Try` forms and result-object forms that DictionaryMarkCore uses
+  (`TryOpenRead`, `Glob`, `TryWriteAllText`) run such operations and mark them with `PathDecision.ReducedGuarantees`,
+  `ScopedFile.ReducedGuarantees` or `GlobResult.ReducedGuarantees`; the convenience forms would refuse them, so the
+  library never calls them on a contained scope. The tool sets the option from `--accept-reduced-guarantees`.
 - **Opening and reading** — `Scope.TryOpenRead(path, out ScopedFile, out PathDecision)` refuses a folder or device
   (`NotRegularFile`) and reports a missing file (`NotFound`) without throwing; `ScopedFile` gives `Stream`, `Length`
   and `FinalPath`. `Scope.ReadAllBytes(path)` reads a trusted file whole.
@@ -64,8 +70,8 @@ The self-tests also use `ScratchDirectory` and its `TryCreateLink` to create the
 symbolic link elsewhere) and hard-link fixtures without elevated rights, so the tool's `Validation` unit depends on
 FileScope directly as well.
 
-Features not used: `AllowHardLinks`, `AcceptReducedGuarantees`, exclusion patterns, the write and delete operations
-other than `TryWriteAllText`, the internal `OutputWriter`, and FileScope's own command-line option parsing.
+Features not used: `AllowHardLinks`, exclusion patterns, the write and delete operations other than
+`TryWriteAllText`, the internal `OutputWriter`, and FileScope's own command-line option parsing.
 
 ### Integration Pattern
 
@@ -82,12 +88,14 @@ The integration points, each declared in the SysML2 model:
 - **DictionaryGenerator** takes the caller's `ScopeOptions` and uses `PathIdentity` to compare and redact paths.
 - **YamlDictionaryLoader** and **ConfigFile** read a file the caller names through `Scope.Trusted`.
 - **PathResolver** validates a written path with `FsPath.Resolve`.
-- **Context** (the tool) builds the run's `ScopeOptions` from `--file-access` and `--allow-root`, creates a contained
-  scope once to validate them, and uses `FsPath.IsUnder` and `FsPath.Classify` for the default and network roots.
+- **Context** (the tool) builds the run's `ScopeOptions` from `--file-access`, `--allow-root` and
+  `--accept-reduced-guarantees`, creates a contained scope once to validate them, and uses `FsPath.IsUnder` and
+  `FsPath.Classify` for the default and network roots.
 
 Scope options are immutable, so the tool keeps one value per run and the library creates and disposes the scopes of
 each job itself; no caller has a scope lifetime to manage. The library never enables `AllowHardLinks` or
-`AcceptReducedGuarantees` on its own, so the contained modes fail closed.
+`AcceptReducedGuarantees` on its own, so the contained modes fail closed unless the caller opts in; with the opt-in
+each job reports its reduced guarantees in `JobResult.ReducedGuarantees`.
 
 ### Error Handling
 
@@ -106,7 +114,11 @@ exceptions into usage errors that name the folder and the fix (see *Context Desi
   on Linux); elsewhere the options cannot be applied and the tool reports a usage error.
 - The contained modes allow only folders and files on a file system known to be local (on Linux ext2/3/4, XFS, Btrfs,
   F2FS, tmpfs, ramfs and ZFS); network shares, overlayfs, FUSE, FAT and exFAT, 9P (a WSL `/mnt` drive) and HFS+ are
-  refused.
+  refused unless `AcceptReducedGuarantees` is set.
+- Every atomic write (`TryWriteAllText`, in every link mode, trusted included) confirms after the rename, by file
+  identity, that the destination holds the written file. On a WSL `/mnt` drive that confirmation fails, so writing an
+  output there fails with `Changed` whatever the mode or the opt-in; FileScope offers no write form without the
+  confirmation, so DictionaryMark documents this as a known limit.
 - **Upgrade rule**: the package is referenced only by the DictionaryMarkCore project (the tool gets it through the
   library), so the self-validation of the tool runs the version that ships; an upgrade changes that reference, keeps
   the license conclusions in both `src` projects in range, requires the self-validation of every CI integration job to

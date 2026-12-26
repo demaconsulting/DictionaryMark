@@ -31,16 +31,17 @@ DictionaryMarkCore (see *Configuration Design*); the Cli subsystem only uses the
   `SortBy`, `SectionHeading`, `TermHeader`, `DefinitionHeader`, `HeadingDepth`, `ResultsFile`,
   `Kind`, `UseHeader`, `WhereHeader`, `TermHeaderSpecified`, `ColumnWidths`, `ConfigFilePath`,
   `RootDirectory`, `CommandLineFormatting`, `FileAccess` (the file-access `ScopeOptions`); the generation jobs `Jobs`
-  and the flag `UsesConfigTables`; output methods `WriteLine(string)` and `WriteError(string)`; derived
-  property `ExitCode` (0 or 1).
+  and the flag `UsesConfigTables`; output methods `WriteLine(string)`, `WriteError(string)` and
+  `WriteWarning(string)`; derived property `ExitCode` (0 or 1).
 - *Constraints*: `Context` implements `IDisposable`; callers must dispose to release the log file `StreamWriter`. Throws
   `ArgumentException` for unknown flags, invalid option values, repeated `--config` or `--root`, `--input`/`--output`
   combined with configuration tables, and a column-width count that does not match the table, and for invalid
-  file-access options (an unknown mode, `--allow-root` with `any`, an `--allow-root` folder that does not exist or is a
-  network location, an allowed folder that is not on a file system known to be local, a contained mode on a platform
-  without race-safe file operations). Throws `InvalidOperationException` for an invalid or missing `--root` directory,
-  an invalid configuration file (including a `root` key that is malformed, has wildcards or an undefined variable; the
-  key is never probed), and an unopenable log file.
+  file-access options (an unknown mode, `--allow-root` with `any`, `--accept-reduced-guarantees` without a contained
+  mode, an `--allow-root` folder that does not exist or is a network location, and, without
+  `--accept-reduced-guarantees`, an allowed folder that is not on a file system known to be local or a contained mode on
+  a platform without race-safe file operations). Throws `InvalidOperationException` for an invalid or missing `--root`
+  directory, an invalid configuration file (including a `root` key that is malformed, has wildcards or an undefined
+  variable; the key is never probed), and an unopenable log file.
 
 **HelpCommand.TryRun(string[] args, out int exitCode)**: Answers the `help` command from the
 built-in help cards.
@@ -110,13 +111,14 @@ command-line `FormattingSettings` layer. `Context.Create` then:
 
 1. Resolves `--root` against the working directory with `PathResolver.ResolveExistingDirectory` (it must exist).
 2. Resolves `--config` against the working directory (never the root) with `PathResolver.ResolvePath`, then builds the
-   file-access scope options from `--file-access` and `--allow-root` (`Context.FileAccess.cs`, see *Context Design*), so
-   a mistake there is reported before any input is read, and then loads the configuration file with `ConfigFile.Load`,
-   which also resolves the file's `root` key against the file's directory as text only. The load is told to refuse
-   `${VAR}` references in the file's `root`, `input` and `output` whenever the link mode is not `LinkMode.Follow` (any
-   mode but `any`, including the mode `--allow-root` implies), because the file's content is untrusted and must not read
-   the process environment; the `--config`, `--root`, `--input` and `--output` values typed on the command line are
-   expanded in every mode, and `--log` and `--results` are used as typed.
+   file-access scope options from `--file-access`, `--allow-root` and `--accept-reduced-guarantees`
+   (`Context.FileAccess.cs`, see *Context Design*), so a mistake there is reported before any input is read, and then
+   loads the configuration file with `ConfigFile.Load`, which also resolves the file's `root` key against the file's
+   directory as text only. The load is told to refuse `${VAR}` references in the file's `root`, `input` and `output`
+   whenever the link mode is not `LinkMode.Follow` (any mode but `any`, including the mode `--allow-root` implies),
+   because the file's content is untrusted and must not read the process environment; the `--config`, `--root`,
+   `--input` and `--output` values typed on the command line are expanded in every mode, and `--log` and `--results` are
+   used as typed.
 3. Selects the effective root: `--root`, else the configuration `root`, else none.
 4. Builds the jobs. With configuration tables, `TableJob.FromConfigFile(config, commandLine, commandLineRoot)` makes
    one judged job per table, with formatting layers command line, job and configuration defaults, and base directory
@@ -125,7 +127,9 @@ command-line `FormattingSettings` layer. `Context.Create` then:
    command line and configuration defaults, and base directory root, else the working directory; when no `--root` was
    given and the configuration file has a `root` key, the job is created with `baseIsConfigRoot` so that its relative
    paths are judged by the file-access scope options (they are untrusted content moved by that key), and every other
-   command-line job stays trusted.
+   command-line job stays trusted. A trusted path goes through FileScope's trusted scope, which makes no locality
+   checks, so command-line paths are read on a container's overlay file system or a WSL `/mnt` drive under every mode;
+   `--accept-reduced-guarantees` relaxes only the contained scope of the judged paths.
 5. Opens the log file if `--log` was specified.
 
 The formatting precedence is applied in one place, the library's `TableJob.Create`:
@@ -149,7 +153,8 @@ Configuration validation and root validation are fail-fast: they stop the run be
 
 Output routing: `WriteLine` writes to `Console.Out` (unless `Silent`) and to `_logWriter` (if
 open). `WriteError` additionally sets `_hasErrors = true`, writes to `Console.Error` in red
-(unless `Silent`), and writes to `_logWriter`. `ExitCode` derives from `_hasErrors` only; it
+(unless `Silent`), and writes to `_logWriter`. `WriteWarning` writes to `Console.Error` in yellow (unless `Silent`)
+and to `_logWriter`, without touching `_hasErrors`. `ExitCode` derives from `_hasErrors` only; it
 cannot be reset once an error is recorded. `Context` implements `IDisposable` to close the log
 `StreamWriter`. The library writes nothing to the console, so the generation results reach the user
 only through these two methods (see *Program Design*).

@@ -141,9 +141,10 @@ internal sealed partial class Context : IDisposable
 
     /// <summary>
     ///     Gets the FileScope scope options that judge the inputs and outputs of config-file table jobs and the
-    ///     relative command-line paths a config <c>root</c> key relocates, built from --file-access and --allow-root:
-    ///     the <see cref="LinkMode.Follow"/> mode without roots, with the working directory as base folder, when
-    ///     neither was given.
+    ///     relative command-line paths a config <c>root</c> key relocates, built from --file-access, --allow-root and
+    ///     --accept-reduced-guarantees (which sets <see cref="ScopeOptions.AcceptReducedGuarantees"/>): the
+    ///     <see cref="LinkMode.Follow"/> mode without roots, with the working directory as base folder, when none was
+    ///     given.
     /// </summary>
     public ScopeOptions FileAccess { get; private init; } = new() { BaseDirectory = Environment.CurrentDirectory };
 
@@ -168,7 +169,8 @@ internal sealed partial class Context : IDisposable
     ///     isolated from the immutable <c>Context</c> properties. This separation means <c>Context</c> is always
     ///     fully initialized or never created. The steps are, in order: parse the arguments; resolve --root
     ///     against the working directory; resolve --config against the working directory (never the root);
-    ///     build the file-access scope options from --file-access and --allow-root, so a mistake there is reported
+    ///     build the file-access scope options from --file-access, --allow-root and --accept-reduced-guarantees, so a
+    ///     mistake there is reported
     ///     before any input is opened; load the config, which also resolves its <c>root</c> key as text only (the
     ///     key is untrusted content and is never probed) and, when a restrictive file-access mode is in effect
     ///     (anything but <c>any</c>, including the mode implied by --allow-root), refuses <c>${VAR}</c> in the
@@ -184,8 +186,9 @@ internal sealed partial class Context : IDisposable
     /// <exception cref="ArgumentException">
     ///     Thrown when arguments are invalid, an option is repeated, --input or --output is combined with a
     ///     config file that defines tables, the column-width count does not match the table shape, or the
-    ///     file-access options are invalid (an unknown mode, --allow-root with any, an --allow-root folder that does
-    ///     not exist or is a network location, an allowed folder that is not on a file system known to be local, or a
+    ///     file-access options are invalid (an unknown mode, --allow-root with any, --accept-reduced-guarantees
+    ///     without a contained mode, an --allow-root folder that does not exist or is a network location, and, without
+    ///     --accept-reduced-guarantees, an allowed folder that is not on a file system known to be local or a
     ///     contained mode on a platform without race-safe file operations).
     /// </exception>
     /// <exception cref="InvalidOperationException">
@@ -216,7 +219,8 @@ internal sealed partial class Context : IDisposable
             parser.FileAccessMode,
             parser.AllowRoots,
             configPath is null ? [] : [configPath],
-            Environment.CurrentDirectory);
+            Environment.CurrentDirectory,
+            parser.AcceptReducedGuarantees);
 
         // Load the config file; its content is untrusted, so ${VAR} in its paths is expanded only when no contained
         // file-access mode is in effect (the follow mode for no options and for --file-access any). Command-line
@@ -427,6 +431,7 @@ internal sealed partial class Context : IDisposable
             "--root",
             FileAccessOption,
             AllowRootOption,
+            AcceptReducedGuaranteesOption,
             "--depth",
             "-f", "--format",
             "-s", "--section",
@@ -489,6 +494,9 @@ internal sealed partial class Context : IDisposable
 
         /// <summary>Gets the --allow-root folders as written, in order (repeatable).</summary>
         public List<string> AllowRoots { get; } = [];
+
+        /// <summary>Gets a value indicating whether --accept-reduced-guarantees was specified.</summary>
+        public bool AcceptReducedGuarantees { get; private set; }
 
         /// <summary>
         ///     Gets the formatting options that were given explicitly; members not given remain null so that
@@ -584,6 +592,10 @@ internal sealed partial class Context : IDisposable
                 case AllowRootOption:
                     AllowRoots.Add(GetRequiredStringArgument(arg, args, index, "a folder path"));
                     return index + 1;
+
+                case AcceptReducedGuaranteesOption:
+                    AcceptReducedGuarantees = true;
+                    return index;
 
                 default:
                     return ParseFormattingArgument(arg, args, index);
@@ -807,6 +819,31 @@ internal sealed partial class Context : IDisposable
         {
             var previousColor = Console.ForegroundColor;
             Console.ForegroundColor = ConsoleColor.Red;
+            Console.Error.WriteLine(message);
+            Console.ForegroundColor = previousColor;
+        }
+
+        // Write to log file if logging is enabled
+        _logWriter?.WriteLine(message);
+    }
+
+    /// <summary>
+    ///     Writes a warning to the error console and log file (if logging is enabled), without failing the run.
+    /// </summary>
+    /// <param name="message">The warning to write, including its <c>Warning:</c> prefix.</param>
+    /// <remarks>
+    ///     A warning tells the user about something that worked but deserves attention (for example file access that
+    ///     ran with reduced guarantees), so unlike <see cref="WriteError"/> it leaves <see cref="ExitCode"/> unchanged.
+    ///     It goes to stderr in yellow, so it never mixes with Markdown written to stdout. Stderr output is suppressed
+    ///     when <see cref="Silent"/> is <c>true</c>, but the warning is still written to the log file when one is open.
+    /// </remarks>
+    public void WriteWarning(string message)
+    {
+        // Write to error console unless silent mode is enabled
+        if (!Silent)
+        {
+            var previousColor = Console.ForegroundColor;
+            Console.ForegroundColor = ConsoleColor.Yellow;
             Console.Error.WriteLine(message);
             Console.ForegroundColor = previousColor;
         }

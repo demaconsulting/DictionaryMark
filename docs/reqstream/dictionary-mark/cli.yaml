@@ -199,8 +199,9 @@ sections:
             title: >-
               The CLI subsystem shall stop the run with a usage error and a non-zero exit code, before any job
               runs, when the file-access option names an unknown mode or is combined with the allow-root option in
-              a conflicting way, or when an allowed folder does not exist, is a network location or is not on a file
-              system known to be local.
+              a conflicting way, when the accept-reduced-guarantees option is given without a contained mode, or when
+              an allowed folder does not exist, is a network location or, without the accept-reduced-guarantees
+              option, is not on a file system known to be local.
             justification: |
               A mistake in the file-access options must stop the run before any input is opened, rather than
               silently weaken the protection that was asked for.
@@ -211,6 +212,21 @@ sections:
               - DictionaryMark-Context-FileAccessBeforeConfig
             tests:
               - CliSubsystem_FileAccessFlow_InvalidOptions_ExitsNonZero
+
+          - id: DictionaryMark-Cli-FileAccessReducedGuarantees
+            title: >-
+              The CLI subsystem shall accept the accept-reduced-guarantees option, apply it to the file-access options
+              of a contained mode so that the table jobs may use file systems that are not known to be local, and
+              write warnings to the error output and the log without changing the exit code.
+            justification: |
+              The opt-in reaches the library only through the CLI's file-access options, and the warning that the
+              library's report calls for needs an output channel that does not mark the run as failed.
+            tags: [security]
+            children:
+              - DictionaryMark-Context-AcceptReducedGuarantees
+              - DictionaryMark-Context-WriteWarning
+            tests:
+              - CliSubsystem_FileAccessFlow_AcceptReducedGuarantees_ReachesScopeOptions
 
           - id: DictionaryMark-Cli-FileAccessConfigRoot
             title: >-

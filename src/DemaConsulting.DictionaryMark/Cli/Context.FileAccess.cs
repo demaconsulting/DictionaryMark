@@ -24,8 +24,8 @@ using DemaConsulting.FileScope;
 namespace DemaConsulting.DictionaryMark.Cli;
 
 /// <summary>
-///     The file-access options of <see cref="Context"/>: <c>--file-access</c> and <c>--allow-root</c>, mapped onto
-///     DemaConsulting.FileScope <see cref="ScopeOptions"/>.
+///     The file-access options of <see cref="Context"/>: <c>--file-access</c>, <c>--allow-root</c> and
+///     <c>--accept-reduced-guarantees</c>, mapped onto DemaConsulting.FileScope <see cref="ScopeOptions"/>.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -49,11 +49,18 @@ namespace DemaConsulting.DictionaryMark.Cli;
 ///         untrusted; see <see cref="Create"/>. Command-line paths still expand them in every mode.
 ///     </para>
 ///     <para>
-///         Every mistake (an unknown mode, <c>--allow-root</c> with <c>any</c>, a folder that does not exist, a network
-///         folder, an allowed folder whose file system is not local, a platform without race-safe support) is a usage
-///         error raised while the options are read, before any input is opened: a contained scope is created once from
-///         the options to check them, and then released. One set of options is built per run and used by every table
-///         job.
+///         <c>--accept-reduced-guarantees</c> sets <see cref="ScopeOptions.AcceptReducedGuarantees"/>: a contained
+///         mode then uses allowed folders and files on those file systems (and a platform without race-safe support)
+///         with reduced guarantees, which each table job reports and the tool turns into a warning. It relaxes only
+///         the contained scope of the judged paths; the command-line paths are trusted and need no opt-in. Another
+///         mounted file system inside an allowed folder stays refused; the mounted folder itself must be allowed.
+///     </para>
+///     <para>
+///         Every mistake (an unknown mode, <c>--allow-root</c> with <c>any</c>, <c>--accept-reduced-guarantees</c>
+///         without a contained mode, a folder that does not exist, a network folder, an allowed folder whose file
+///         system is not local, a platform without race-safe support) is a usage error raised while the options are
+///         read, before any input is opened: a contained scope is created once from the options to check them, and
+///         then released. One set of options is built per run and used by every table job.
 ///     </para>
 /// </remarks>
 internal sealed partial class Context
@@ -67,6 +74,11 @@ internal sealed partial class Context
     ///     The name of the option that names an allowed folder.
     /// </summary>
     internal const string AllowRootOption = "--allow-root";
+
+    /// <summary>
+    ///     The name of the option that lets the contained modes run with reduced guarantees.
+    /// </summary>
+    internal const string AcceptReducedGuaranteesOption = "--accept-reduced-guarantees";
 
     /// <summary>
     ///     The token of the mode that confines references to folders.
@@ -85,21 +97,31 @@ internal sealed partial class Context
     /// <param name="allowRoots">The values of every <c>--allow-root</c>, in order.</param>
     /// <param name="inputs">The inputs whose folders the default roots include: the configuration file, when given.</param>
     /// <param name="workingDirectory">The folder a relative input or <c>--allow-root</c> folder is taken from.</param>
+    /// <param name="acceptReducedGuarantees">
+    ///     True when <c>--accept-reduced-guarantees</c> was given: a contained mode then sets
+    ///     <see cref="ScopeOptions.AcceptReducedGuarantees"/>, before its folders are checked.
+    /// </param>
     /// <returns>
     ///     The scope options, with the full path of <paramref name="workingDirectory"/> as base folder: the
     ///     <see cref="LinkMode.Follow"/> mode without roots when neither option is given or the mode is <c>any</c>;
     ///     otherwise <see cref="LinkMode.Within"/> (<c>roots</c>) or <see cref="LinkMode.Block"/> (<c>no-symlinks</c>,
-    ///     <c>roots,no-symlinks</c>) with the full paths of the allowed folders as roots.
+    ///     <c>roots,no-symlinks</c>) with the full paths of the allowed folders as roots, and
+    ///     <see cref="ScopeOptions.AcceptReducedGuarantees"/> from <paramref name="acceptReducedGuarantees"/>.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown (a usage error) for a mode that is not one of the four, for <c>--allow-root</c> with
-    ///     <c>--file-access any</c>, for an <c>--allow-root</c> folder that does not exist or is a network location, for
-    ///     an allowed folder that is not on a file system known to be local, and for a contained mode on a platform
-    ///     without race-safe file operations.
+    ///     <c>--file-access any</c>, for <c>--accept-reduced-guarantees</c> without a contained mode, for an
+    ///     <c>--allow-root</c> folder that does not exist or is a network location, and, without
+    ///     <paramref name="acceptReducedGuarantees"/>, for an allowed folder that is not on a file system known to be
+    ///     local and for a contained mode on a platform without race-safe file operations.
     /// </exception>
     internal static ScopeOptions ReadFileAccess(
-        string? modeText, IReadOnlyList<string> allowRoots, IReadOnlyList<string> inputs, string workingDirectory)
+        string? modeText,
+        IReadOnlyList<string> allowRoots,
+        IReadOnlyList<string> inputs,
+        string workingDirectory,
+        bool acceptReducedGuarantees = false)
     {
         ArgumentNullException.ThrowIfNull(allowRoots);
         ArgumentNullException.ThrowIfNull(inputs);
@@ -116,12 +138,22 @@ internal sealed partial class Context
                 + $"{AllowRootOption} confines references to the folders it names: drop {FileAccessOption} any, or write {FileAccessOption} {RootsToken}.");
         }
 
+        // Accepting reduced guarantees relaxes only a contained scope, so without one the option is a mistake
+        if (acceptReducedGuarantees && !contained)
+        {
+            throw new ArgumentException(
+                $"The option {AcceptReducedGuaranteesOption} applies only to the contained file-access modes. "
+                + $"Name the allowed folders with {AllowRootOption}, or choose {FileAccessOption} {RootsToken} or {NoSymlinksToken}, "
+                + $"or drop {AcceptReducedGuaranteesOption}.");
+        }
+
         if (!contained)
         {
             return new ScopeOptions { BaseDirectory = working };
         }
 
-        // The folders named replace the default ones; every folder is checked now, before any input is opened
+        // The folders named replace the default ones; every folder is checked now, before any input is opened, with
+        // the opt-in already set so that a folder it relaxes is accepted
         var folders = allowRoots.Count > 0
             ? allowRoots.Select(text => ResolveRoot(text, working)).ToList()
             : DefaultRoots(inputs, working);
@@ -129,7 +161,8 @@ internal sealed partial class Context
         {
             BaseDirectory = working,
             LinkMode = noSymlinks ? LinkMode.Block : LinkMode.Within,
-            Roots = folders
+            Roots = folders,
+            AcceptReducedGuarantees = acceptReducedGuarantees
         };
         CheckScope(options, noSymlinks ? NoSymlinksToken : RootsToken, allowRoots.Count > 0);
         return options;
@@ -291,8 +324,9 @@ internal sealed partial class Context
     /// <param name="mode">The mode as the user would write it, for the messages.</param>
     /// <param name="named">True when the folders came from <c>--allow-root</c>; false for the default folders.</param>
     /// <exception cref="ArgumentException">
-    ///     Thrown (a usage error) when an allowed folder does not exist or is not on a file system known to be local,
-    ///     or when the platform lacks race-safe file operations.
+    ///     Thrown (a usage error) when an allowed folder does not exist, or, unless the options accept reduced
+    ///     guarantees, when an allowed folder is not on a file system known to be local or the platform lacks
+    ///     race-safe file operations.
     /// </exception>
     private static void CheckScope(ScopeOptions options, string mode, bool named)
     {
@@ -307,13 +341,14 @@ internal sealed partial class Context
                 $"The folder '{ex.Input}' {source} is not on a file system known to be local (for example a network share, "
                 + $"a container's overlay file system, FAT or exFAT, HFS+, FUSE or a WSL /mnt drive), so {FileAccessOption} {mode} "
                 + $"cannot confine references to it. Place the files on a local folder, a bind-mounted volume or a tmpfs, "
-                + $"or use {FileAccessOption} any.",
+                + $"accept reduced guarantees with {AcceptReducedGuaranteesOption}, or use {FileAccessOption} any.",
                 ex);
         }
         catch (PathException ex) when (ex.Fault == PathFault.Unsupported)
         {
             throw new ArgumentException(
-                $"This platform lacks the race-safe file operations that {FileAccessOption} {mode} needs. Use {FileAccessOption} any.",
+                $"This platform lacks the race-safe file operations that {FileAccessOption} {mode} needs. "
+                + $"Accept reduced guarantees with {AcceptReducedGuaranteesOption}, or use {FileAccessOption} any.",
                 ex);
         }
         catch (PathException ex) when (ex.Fault == PathFault.NotFound)

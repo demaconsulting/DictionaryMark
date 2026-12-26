@@ -89,6 +89,7 @@ public class ProgramTests
             Assert.Contains("--file-access MODE", output);
             Assert.Contains("roots,no-symlinks", output);
             Assert.Contains("--allow-root DIR", output);
+            Assert.Contains("--accept-reduced-guarantees", output);
             Assert.Contains($"{HelpCommand.ToolName} help [topic]", output);
             Assert.EndsWith(HelpCommand.Default.Footer, output.TrimEnd());
             Assert.Equal(0, context.ExitCode);
@@ -97,6 +98,26 @@ public class ProgramTests
         {
             Console.SetOut(originalOut);
         }
+    }
+
+    /// <summary>
+    ///     Test that the reduced-guarantee warning starts with <c>Warning:</c>, names the job when it has a label, and
+    ///     names the option and what the reduced guarantees weaken.
+    /// </summary>
+    [Fact]
+    public void Program_ReducedGuaranteesWarning_NamesTheJobAndTheOption()
+    {
+        // Act
+        var labeled = Program.ReducedGuaranteesWarning("table job 1 ('out.md')");
+        var unlabeled = Program.ReducedGuaranteesWarning(null);
+
+        // Assert
+        Assert.Equal(
+            "Warning: table job 1 ('out.md'): file access ran with reduced guarantees (--accept-reduced-guarantees): a file "
+            + "or folder it used is not on a file system known to be local, so a link or hard link changed there by another "
+            + "computer or program may go unnoticed.",
+            labeled);
+        Assert.StartsWith("Warning: file access ran with reduced guarantees (--accept-reduced-guarantees): ", unlabeled);
     }
 
     /// <summary>

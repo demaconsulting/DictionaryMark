@@ -228,6 +228,7 @@ internal static class Program
         context.WriteLine("  --root DIR             Base directory for relative input and output paths");
         context.WriteLine("  --file-access MODE     any (default), roots, no-symlinks, roots,no-symlinks");
         context.WriteLine("  --allow-root DIR       Folder that roots allows (repeatable; implies roots)");
+        context.WriteLine("  --accept-reduced-guarantees  Let contained modes use non-local file systems");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
     }
@@ -260,19 +261,25 @@ internal static class Program
     ///     Writes the outcome of a generation run to the context output.
     /// </summary>
     /// <remarks>
-    ///     The library returns errors as data and never writes to the console, so the tool decides how a run is shown:
-    ///     for each job in order, its errors go to the error output (which sets the exit code to 1) and, for a job
-    ///     without an output file, its Markdown goes to the standard output; the run-level errors (the summary of failed
-    ///     table jobs) follow. Each error is written as <c>Error: {label}: {message}</c>, or <c>Error: {message}</c> for
-    ///     a job without a label.
+    ///     The library returns the outcome of every job as data, so the tool decides how a run is shown: for each job in
+    ///     order, a warning when its file access ran with reduced guarantees (see
+    ///     <see cref="ReducedGuaranteesWarning"/>; it goes to the error output and leaves the exit code unchanged), then
+    ///     its errors to the error output (which sets the exit code to 1) and, for a job without an output file, its
+    ///     Markdown to the standard output; the run-level errors (the summary of failed table jobs) follow. Each error
+    ///     is written as <c>Error: {label}: {message}</c>, or <c>Error: {message}</c> for a job without a label.
     /// </remarks>
     /// <param name="context">The context for output.</param>
     /// <param name="result">The outcome of the generation run.</param>
     private static void ReportGeneration(Context context, GenerationResult result)
     {
-        // Each job's errors, or its Markdown when it is not written to a file
+        // Each job's reduced-guarantee warning and errors, or its Markdown when it is not written to a file
         foreach (var job in result.Jobs)
         {
+            if (job.ReducedGuarantees)
+            {
+                context.WriteWarning(ReducedGuaranteesWarning(job.Job.Label));
+            }
+
             foreach (var error in job.Errors)
             {
                 context.WriteError(error.ToString());
@@ -290,4 +297,19 @@ internal static class Program
             context.WriteError(error.ToString());
         }
     }
+
+    /// <summary>
+    ///     Builds the warning shown for a job whose file access ran with reduced guarantees.
+    /// </summary>
+    /// <remarks>
+    ///     The user opted in with <c>--accept-reduced-guarantees</c>, so the run goes on, but the user must still learn
+    ///     which table used a file system that is not known to be local and what that weakens. The <c>Warning:</c>
+    ///     prefix follows the warning form of FileScope's command-line contract. Pure.
+    /// </remarks>
+    /// <param name="label">The job's label (<see cref="DemaConsulting.DictionaryMark.Configuration.TableJob.Label"/>), or null for a job without one.</param>
+    /// <returns>The warning line.</returns>
+    internal static string ReducedGuaranteesWarning(string? label) =>
+        $"Warning: {(label == null ? string.Empty : $"{label}: ")}file access ran with reduced guarantees "
+        + "(--accept-reduced-guarantees): a file or folder it used is not on a file system known to be local, so a link "
+        + "or hard link changed there by another computer or program may go unnoticed.";
 }

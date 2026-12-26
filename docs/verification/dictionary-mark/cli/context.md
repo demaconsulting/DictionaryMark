@@ -39,10 +39,11 @@ remove it in a `finally` block. The test class runs in the `Sequential` collecti
 
 - All unit tests in `ContextTests.cs` pass with zero failures.
 - All requirements linked to the `Context` unit have at least one passing test scenario.
-- No test is marked as an expected failure. One bounded skip exists:
-  `Context_ReadFileAccess_AllowRootOnFileSystemNotLocal_IsUsageError` skips on Windows and macOS, because it needs
-  Linux and its `/proc` file system (a file system FileScope does not know to be local); the Linux CI result is the
-  evidence.
+- No test is marked as an expected failure. Two bounded skips exist:
+  `Context_ReadFileAccess_AllowRootOnFileSystemNotLocal_IsUsageError` and
+  `Context_ReadFileAccess_AcceptReducedGuaranteesWithRootNotLocal_IsAccepted` skip on Windows and macOS, because they
+  need Linux and its `/proc` file system (a file system FileScope does not know to be local); they are linked with the
+  `ubuntu@` source filter, so the Linux CI result is the evidence.
 
 #### Test Scenarios
 
@@ -141,6 +142,11 @@ output when `Silent` is true. This scenario is tested by
 **Context_WriteError_Silent_DoesNotWriteToConsole**: Verifies that `WriteError` suppresses
 console output when `Silent` is true. This scenario is tested by
 `Context_WriteError_Silent_DoesNotWriteToConsole`.
+
+**Context_WriteWarning_WritesErrorStreamAndLogWithoutSettingExitCode**: Verifies that `WriteWarning` writes the warning
+to the captured error output and to the `--log` file and leaves `ExitCode` at 0, and that with `--silent` the warning
+is kept off the error output but still written to the log, again with `ExitCode` 0. This scenario is tested by
+`Context_WriteWarning_WritesErrorStreamAndLogWithoutSettingExitCode`.
 
 **Context_WriteError_SetsErrorExitCode**: Verifies that calling `WriteError` sets `ExitCode` to
 1 regardless of other flags. This scenario is tested by `Context_WriteError_SetsErrorExitCode`.
@@ -413,8 +419,22 @@ is tested by `Context_ReadFileAccess_AllowRootNetworkLocation_IsUsageError`.
 
 **Context_ReadFileAccess_AllowRootOnFileSystemNotLocal_IsUsageError**: Test on Linux that `--allow-root /proc` with
 `--file-access roots` is a usage error starting `The folder '/proc' of --allow-root is not on a file system known to be
-local` and naming the workaround `use --file-access any.` This scenario is tested by
+local` and naming the workarounds `--accept-reduced-guarantees` and `use --file-access any.` This scenario is tested by
 `Context_ReadFileAccess_AllowRootOnFileSystemNotLocal_IsUsageError`.
+
+**Context_ReadFileAccess_AcceptReducedGuaranteesInContainedMode_SetsTheOption**: Test that `ReadFileAccess` in the
+`roots` mode over a temporary folder sets `AcceptReducedGuarantees` when the option is given and leaves it unset when
+it is not. This scenario is tested by `Context_ReadFileAccess_AcceptReducedGuaranteesInContainedMode_SetsTheOption`.
+
+**Context_ReadFileAccess_AcceptReducedGuaranteesWithRootNotLocal_IsAccepted**: Test on Linux that `--allow-root /proc`
+in the `roots` mode with the option is accepted, with `/proc` as the root and `AcceptReducedGuarantees` set, instead of
+being a usage error. This scenario is tested by
+`Context_ReadFileAccess_AcceptReducedGuaranteesWithRootNotLocal_IsAccepted`.
+
+**Context_ReadFileAccess_AcceptReducedGuaranteesWithoutContainedMode_IsUsageError**: Test that the option without a
+contained mode (no `--file-access`, and `--file-access any`) is a usage error with the exact message
+`The option --accept-reduced-guarantees applies only to the contained file-access modes. ...`, which names the ways out.
+This scenario is tested by `Context_ReadFileAccess_AcceptReducedGuaranteesWithoutContainedMode_IsUsageError`.
 
 **Context_DefaultRoots_AreTheWorkingDirectoryAndEachInputFolderOutsideIt**: Test that the default folders of the
 contained modes are

@@ -412,6 +412,52 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that a warning goes to the error output and the log, leaves the exit code at 0, and is kept off the
+    ///     console in silent mode while still reaching the log.
+    /// </summary>
+    [Fact]
+    public void Context_WriteWarning_WritesErrorStreamAndLogWithoutSettingExitCode()
+    {
+        // Arrange: capture the error output; one context writes a log, another is silent with a log
+        using var tmpDir = new TemporaryDirectory();
+        var log = tmpDir.GetFilePath("run.log");
+        var silentLog = tmpDir.GetFilePath("silent.log");
+        var originalError = Console.Error;
+        using var errWriter = new StringWriter();
+        int exitCode;
+        int silentExitCode;
+        try
+        {
+            Console.SetError(errWriter);
+
+            // Act
+            using (var context = Context.Create(["--log", log]))
+            {
+                context.WriteWarning("Warning: shown");
+                exitCode = context.ExitCode;
+            }
+
+            using (var silent = Context.Create(["--silent", "--log", silentLog]))
+            {
+                silent.WriteWarning("Warning: hidden");
+                silentExitCode = silent.ExitCode;
+            }
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        // Assert
+        Assert.Contains("Warning: shown", errWriter.ToString());
+        Assert.DoesNotContain("Warning: hidden", errWriter.ToString());
+        Assert.Contains("Warning: shown", File.ReadAllText(log));
+        Assert.Contains("Warning: hidden", File.ReadAllText(silentLog));
+        Assert.Equal(0, exitCode);
+        Assert.Equal(0, silentExitCode);
+    }
+
+    /// <summary>
     ///     Test WriteError sets exit code to 1.
     /// </summary>
     [Fact]
@@ -1795,7 +1841,75 @@ public class ContextTests
 
         // Assert
         Assert.StartsWith("The folder '/proc' of --allow-root is not on a file system known to be local", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("--accept-reduced-guarantees", failure.Message);
         Assert.Contains("use --file-access any.", failure.Message);
+    }
+
+    /// <summary>
+    ///     Test that <c>--accept-reduced-guarantees</c> with a contained mode sets the opt-in on the scope options.
+    /// </summary>
+    [Fact]
+    public void Context_ReadFileAccess_AcceptReducedGuaranteesInContainedMode_SetsTheOption()
+    {
+        // Arrange
+        using var directory = new TemporaryDirectory();
+
+        // Act
+        var accepted = Context.ReadFileAccess("roots", [directory.DirectoryPath], [], directory.DirectoryPath, acceptReducedGuarantees: true);
+        var plain = Context.ReadFileAccess("roots", [directory.DirectoryPath], [], directory.DirectoryPath);
+
+        // Assert
+        Assert.Equal(LinkMode.Within, accepted.LinkMode);
+        Assert.True(accepted.AcceptReducedGuarantees);
+        Assert.False(plain.AcceptReducedGuarantees);
+    }
+
+    /// <summary>
+    ///     Test that <c>--accept-reduced-guarantees</c> lets an <c>--allow-root</c> folder on a file system that is not
+    ///     known to be local (Linux's <c>/proc</c>) be accepted instead of being a usage error. Linux only.
+    /// </summary>
+    [Fact]
+    public void Context_ReadFileAccess_AcceptReducedGuaranteesWithRootNotLocal_IsAccepted()
+    {
+        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc/self"))
+        {
+            Assert.Skip("This scenario needs Linux and its /proc file system.");
+        }
+
+        // Arrange
+        using var directory = new TemporaryDirectory();
+
+        // Act
+        var options = Context.ReadFileAccess("roots", ["/proc"], [], directory.DirectoryPath, acceptReducedGuarantees: true);
+
+        // Assert
+        Assert.Equal(["/proc"], options.Roots);
+        Assert.True(options.AcceptReducedGuarantees);
+    }
+
+    /// <summary>
+    ///     Test that <c>--accept-reduced-guarantees</c> without a contained mode (the default mode, or an explicit
+    ///     <c>any</c>) is a usage error that names the option and the ways out.
+    /// </summary>
+    /// <param name="mode">The value of <c>--file-access</c>, or null when it is not given.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("any")]
+    public void Context_ReadFileAccess_AcceptReducedGuaranteesWithoutContainedMode_IsUsageError(string? mode)
+    {
+        // Arrange
+        using var directory = new TemporaryDirectory();
+
+        // Act
+        var failure = Assert.Throws<ArgumentException>(
+            () => Context.ReadFileAccess(mode, [], [], directory.DirectoryPath, acceptReducedGuarantees: true));
+
+        // Assert
+        Assert.Equal(
+            "The option --accept-reduced-guarantees applies only to the contained file-access modes. "
+            + "Name the allowed folders with --allow-root, or choose --file-access roots or no-symlinks, "
+            + "or drop --accept-reduced-guarantees.",
+            failure.Message);
     }
 
     /// <summary>

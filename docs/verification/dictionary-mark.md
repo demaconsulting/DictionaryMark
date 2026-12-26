@@ -105,10 +105,12 @@ they reuse as children. These links record traceable reuse; they do not move Cor
     Every CI machine can (a junction on Windows needs no privilege; symbolic links on Linux and macOS; hard links on
     every CI file system), so the tests run in CI. ReqStream counts a skipped
     test as not executed, so a skip would leave its requirements unsatisfied rather than falsely passed.
-  - `DictionaryMark_FileAccess_AllowRootNotLocalAsProcess_IsUsageError` skips where the machine is not Linux with a
-    `/proc` file system, because it needs a folder on a file system that is not known to be local. Its requirement
-    links it only with the `ubuntu@` source filter, so the Linux CI result is the evidence; a skip on Windows or macOS
-    leaves nothing unverified.
+  - `DictionaryMark_FileAccess_AllowRootNotLocalAsProcess_IsUsageError`,
+    `DictionaryMark_FileAccess_AcceptReducedGuaranteesRootNotLocal_WarnsAndRunsJob` and
+    `DictionaryMark_FileAccess_TrustedInputOnFileSystemNotLocal_ReadUnderContainedMode` skip where the machine is not
+    Linux with a `/proc` file system, because they need a folder on a file system that is not known to be local. Their
+    requirements link them only with the `ubuntu@` source filter, so the Linux CI result is the evidence; a skip on
+    Windows or macOS leaves nothing unverified.
   - Platform branches inside a test (for example `NUL` on Windows and `/dev/null` elsewhere for a device input, or the
     backslash network path that only Windows reads as a network location) are not skips: the test asserts the
     platform's own behavior.
@@ -506,10 +508,22 @@ This scenario is tested by `DictionaryMark_FileAccess_MistakesAsProcess_AreUsage
 **FileAccessAllowedFolderNotLocal**: An `--allow-root` naming the network share `//dictionarymark-test.invalid/share`
 must be a usage error, `Error: The folder '//dictionarymark-test.invalid/share' of --allow-root is a network
 location`, with exit code 1 and no host contacted; on Linux, an `--allow-root /proc` must be a usage error,
-`Error: The folder '/proc' of --allow-root is not on a file system known to be local`, naming the workaround
-`use --file-access any.`, with exit code 1.
+`Error: The folder '/proc' of --allow-root is not on a file system known to be local`, naming the workarounds
+`--accept-reduced-guarantees` and `use --file-access any.`, with exit code 1.
 This scenario is tested by `DictionaryMark_FileAccess_NetworkAllowRootAsProcess_IsUsageError` and
 `DictionaryMark_FileAccess_AllowRootNotLocalAsProcess_IsUsageError`.
+
+**FileAccessAcceptReducedGuarantees**: On Linux, a configuration table that reads `/proc/meminfo` and writes `out.md`
+next to the configuration file is run with `--allow-root /proc`, `--allow-root` for its folder and
+`--accept-reduced-guarantees`. The run must exit 0, write `out.md` containing `MemTotal`, and print
+`Warning: table job 1 ('out.md'): file access ran with reduced guarantees`. This scenario is tested by
+`DictionaryMark_FileAccess_AcceptReducedGuaranteesRootNotLocal_WarnsAndRunsJob`.
+
+**FileAccessCommandLineTrustedOnFileSystemNotLocal**: On Linux, `--input /proc/meminfo` with `--allow-root` naming a
+local temporary folder (a contained mode) must exit 0 and print Markdown containing `MemTotal`, with no `Warning:` line
+and no `file-access-denied` error, because a command-line path goes through the trusted scope, which works on a file
+system that is not known to be local without any opt-in. This scenario is tested by
+`DictionaryMark_FileAccess_TrustedInputOnFileSystemNotLocal_ReadUnderContainedMode`.
 
 **FileAccessDefaultRoots**: `--file-access roots` without `--allow-root` must allow table inputs in the working
 directory and in the configuration file's folder, and deny an input in another folder; `--file-access no-symlinks`

@@ -2799,7 +2799,61 @@ public class IntegrationTests
         // Assert
         Assert.Equal(1, exitCode);
         Assert.Contains("Error: The folder '/proc' of --allow-root is not on a file system known to be local", output);
+        Assert.Contains("--accept-reduced-guarantees", output);
         Assert.Contains("use --file-access any.", output);
+    }
+
+    /// <summary>
+    ///     Test that with --accept-reduced-guarantees a configuration table whose input lies on a file system that is
+    ///     not known to be local (Linux's /proc) runs, writes its output, exits 0, and is named in a reduced-guarantee
+    ///     warning. Linux only.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_AcceptReducedGuaranteesRootNotLocal_WarnsAndRunsJob()
+    {
+        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc/self"))
+        {
+            Assert.Skip("This scenario needs Linux and its /proc file system.");
+        }
+
+        // Arrange: a table that reads /proc/meminfo (a "Key: value" mapping) and writes next to the config file
+        using var tmpDir = new TemporaryDirectory();
+        var config = WriteFile(tmpDir, "dictionarymark.yaml", "tables:\n  - input: /proc/meminfo\n    output: out.md\n");
+
+        // Act
+        var exitCode = Runner.Run(
+            out var output, "dotnet", _dllPath,
+            "--config", config, "--allow-root", "/proc", "--allow-root", tmpDir.DirectoryPath, "--accept-reduced-guarantees");
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("MemTotal", File.ReadAllText(PathIn(tmpDir, "out.md")));
+        Assert.Contains("Warning: table job 1 ('out.md'): file access ran with reduced guarantees", output);
+    }
+
+    /// <summary>
+    ///     Test that a command-line input on a file system that is not known to be local (Linux's /proc) is read under
+    ///     a contained mode without any opt-in or warning, because command-line paths are trusted. Linux only.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_FileAccess_TrustedInputOnFileSystemNotLocal_ReadUnderContainedMode()
+    {
+        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc/self"))
+        {
+            Assert.Skip("This scenario needs Linux and its /proc file system.");
+        }
+
+        // Arrange: a local allowed folder; the input is named on the command line
+        using var tmpDir = new TemporaryDirectory();
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--input", "/proc/meminfo", "--allow-root", tmpDir.DirectoryPath);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("MemTotal", output);
+        Assert.DoesNotContain("Warning:", output);
+        Assert.DoesNotContain("file-access-denied", output);
     }
 
     /// <summary>

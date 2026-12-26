@@ -66,7 +66,8 @@ selection, output formatting, and operational mode.
   `--file-access <any|roots|no-symlinks|roots,no-symlinks>` (which files configuration tables, and relative
   `--input`/`--output` paths a configuration `root` key moves, may read and write;
   the last occurrence wins), `--allow-root <dir>` (an allowed folder, repeatable; alone it implies `roots`, and it
-  may be combined with `roots`, `no-symlinks` or `roots,no-symlinks`),
+  may be combined with `roots`, `no-symlinks` or `roots,no-symlinks`), `--accept-reduced-guarantees` (lets a
+  contained mode use file systems not known to be local, with a warning per affected table job),
   and `--results`/`--result <file>` (results file). Returns exit code 0 on
   success, 1 on error.
 - *Constraints*: Relative input patterns and output paths are resolved against the root
@@ -124,8 +125,8 @@ directory, and optional table jobs.
   `DictionaryGenerator`, and `Context` builds them with `ConfigFile`, `TableJob`, `FormattingSettings` and
   `PathResolver` — see *DictionaryMarkCore Design*
 - **DemaConsulting.FileScope**: received transitively through DictionaryMarkCore, whose public API takes its
-  `ScopeOptions`; `Context` builds the run's `ScopeOptions` from `--file-access` and `--allow-root` and validates them
-  with `Scope.Create` — see *FileScope*
+  `ScopeOptions`; `Context` builds the run's `ScopeOptions` from `--file-access`, `--allow-root` and
+  `--accept-reduced-guarantees` and validates them with `Scope.Create` — see *FileScope*
 - **DemaConsulting.TestResults**: used for structured test-result reporting in `Validation` —
   see *DemaConsulting.TestResults*
 - **DemaConsulting.HelpCards**: used for loading, validating, and serving the built-in help cards
@@ -180,7 +181,12 @@ The system has two security boundaries:
     `root` key, and `--config`, `--log` and `--results` stay trusted; the paths of configuration tables are judged in
     every case, also when `--root` supplies their base directory. The `root:` key is resolved as text only and never
     widens the allowed folders. Network, device and alternate-data-stream paths, control characters and non-regular
-    files are refused under every mode, including the default `any`.
+    files are refused under every mode, including the default `any`. The trusted paths go through FileScope's trusted
+    scope, which makes no locality checks, so they work on a container's overlay file system and a WSL `/mnt` drive
+    under every mode. `--accept-reduced-guarantees` sets `AcceptReducedGuarantees` on the contained scope options, so
+    the judged paths may use file systems not known to be local; `Program` then writes a `Warning:` line to the error
+    output for each table job that reports `JobResult.ReducedGuarantees`, and the exit code is unchanged. Another
+    mounted file system inside an allowed folder stays refused; its mounted folder must be allowed itself.
   - **Whether `${VAR}` is allowed in the configuration file**: `Context` loads the file with
     `ConfigFile.Load(path, allowEnvironmentVariables: fileAccess.LinkMode == LinkMode.Follow)`, so under every mode
     except `any` (`roots`, `no-symlinks`, `roots,no-symlinks`, and `--allow-root`, which implies `roots`) a

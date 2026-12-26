@@ -173,6 +173,15 @@ positive integers (e.g. 25,75)")`. The count is checked against the table shape 
 - *Postconditions*: `_hasErrors` is `true`; `ExitCode` will return `1`; message written to stderr
   and log.
 
+**WriteWarning**: Writes `message` (which carries its `Warning:` prefix) to `Console.Error` in yellow (unless
+`Silent`), and to `_logWriter` (if open). Unlike `WriteError` it leaves `_hasErrors` unchanged, because a warning
+reports something that worked but deserves attention, such as file access that ran with reduced guarantees.
+
+- *Parameters*: `string message` — warning line to write.
+- *Returns*: `void`.
+- *Preconditions*: None.
+- *Postconditions*: `ExitCode` is unchanged; message written to stderr (unless silent) and log.
+
 **Dispose**: Disposes `_logWriter` and sets it to `null`.
 
 - *Parameters*: N/A — parameterless.
@@ -193,15 +202,18 @@ The following flags are accepted by `Create`: `--version` (`-v`) → `Version`; 
 `--column-widths <w1,w2[,w3]>` → `ColumnWidths`; `--config <file>` → `ConfigFilePath` (once
 only); `--root <dir>` → `RootDirectory` (once only, non-empty); `--file-access <mode>` → the mode
 of `FileAccess` (the last occurrence wins); `--allow-root <dir>` → an allowed folder of `FileAccess`
-(repeatable).
+(repeatable); `--accept-reduced-guarantees` → `AcceptReducedGuarantees` of `FileAccess` in a contained mode.
 
 **ReadFileAccess** (internal static, `Context.FileAccess.cs`): builds the `ScopeOptions` of the run from the last
 `--file-access` value, the `--allow-root` values, the inputs whose folders join the default roots (the configuration
-file), and the working directory, following FileScope's command-line contract. The base folder is always the full path
+file), the working directory and whether `--accept-reduced-guarantees` was given, following FileScope's command-line
+contract. The base folder is always the full path
 of the working directory. `--allow-root` alone implies `roots`; an explicit mode is parsed first
 (`ParseFileAccessMode`), so a bad value is reported as such. `--allow-root` with `any` throws `ArgumentException`
 naming the conflict and how to fix it (`The options --file-access any and --allow-root cannot be used together.
 --allow-root confines references to the folders it names: drop --file-access any, or write --file-access roots.`).
+`--accept-reduced-guarantees` without a contained mode throws `ArgumentException` too, because it would relax nothing
+(`The option --accept-reduced-guarantees applies only to the contained file-access modes. Name the allowed folders with --allow-root, or choose --file-access roots or no-symlinks, or drop --accept-reduced-guarantees.`).
 The modes map as follows:
 
 | `--file-access` | `LinkMode` | Roots |
@@ -219,13 +231,16 @@ and a value that is not an existing folder (`The folder '{x}' of --allow-root do
 mode, `CheckScope` then creates a `Scope` from the options once and disposes it, so that every reason the options cannot
 be used is a usage `ArgumentException` before any input is opened: a root on a file system not known to be local
 (`PathAccessException` with `NetworkRefused`:
-`The folder '{x}' {source} is not on a file system known to be local (for example a network share, a container's overlay file system, FAT or exFAT, HFS+, FUSE or a WSL /mnt drive), so --file-access {mode} cannot confine references to it. Place the files on a local folder, a bind-mounted volume or a tmpfs, or use --file-access any.`,
+`The folder '{x}' {source} is not on a file system known to be local (for example a network share, a container's overlay file system, FAT or exFAT, HFS+, FUSE or a WSL /mnt drive), so --file-access {mode} cannot confine references to it. Place the files on a local folder, a bind-mounted volume or a tmpfs, accept reduced guarantees with --accept-reduced-guarantees, or use --file-access any.`,
 where `{source}` is `of --allow-root` or
 `(a default allowed folder: the working directory or the configuration file's folder)`), a platform without race-safe
 operations (`PathException` with `Unsupported`:
-`This platform lacks the race-safe file operations that --file-access {mode} needs. Use --file-access any.`), and a root
-that does not exist (`PathException` with `NotFound`). `AllowHardLinks` and `AcceptReducedGuarantees` are never set, so
-the contained modes refuse hard-linked files and fail closed.
+`This platform lacks the race-safe file operations that --file-access {mode} needs. Accept reduced guarantees with --accept-reduced-guarantees, or use --file-access any.`),
+and a root that does not exist (`PathException` with `NotFound`). In a contained mode `AcceptReducedGuarantees` is set
+from `--accept-reduced-guarantees` before `CheckScope` runs, so with the option the first two cases are accepted and the
+jobs report reduced guarantees instead; it relaxes only the judged paths of the table jobs, because command-line paths
+go through a trusted scope. A mount crossing stays refused by FileScope even then. `AllowHardLinks` is never set, so the
+contained modes refuse hard-linked files.
 
 **ParseFileAccessMode** (internal static): splits on `,`, trims and lower-cases each token; `any`
 alone is neither rule; otherwise every token must be `roots` or `no-symlinks`, each at most once,
@@ -252,9 +267,10 @@ at the first one:
    that is malformed or does not exist (`Invalid --root option '...': ...`), or a malformed `--config` path
    (`Invalid config file path '...': ...`).
 3. **File-access option errors** (`ArgumentException`), found by `ReadFileAccess`: an unknown `--file-access` mode,
-   `--allow-root` combined with `any`, an `--allow-root` folder that does not exist or is a network location, an
-   allowed folder that is not on a file system known to be local, or a contained mode on a platform without race-safe
-   file operations. They are found before the configuration file or any input is read.
+   `--allow-root` combined with `any`, `--accept-reduced-guarantees` without a contained mode, an `--allow-root` folder
+   that does not exist or is a network location, and, without `--accept-reduced-guarantees`, an allowed folder that is
+   not on a file system known to be local or a contained mode on a platform without race-safe file operations. They are
+   found before the configuration file or any input is read.
 4. **Configuration-file errors** (`InvalidOperationException`), found by `ConfigFile.Load`: a missing or unreadable
    file, invalid YAML, a wrongly structured file, an unknown, misplaced or invalid key, or a `${VAR}` reference that a
    contained mode refuses. The message names the file and the key, and the table job for a table key (see

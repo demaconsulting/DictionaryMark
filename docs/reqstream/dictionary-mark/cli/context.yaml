@@ -456,14 +456,16 @@ sections:
               - id: DictionaryMark-Context-FileAccessMistakes
                 title: >-
                   The Context class shall reject with an ArgumentException, whose message names the mistake and how to
-                  fix it, an unknown or repeated --file-access token, --allow-root with the any mode, and an
-                  --allow-root folder that does not exist.
+                  fix it, an unknown or repeated --file-access token, --allow-root with the any mode,
+                  --accept-reduced-guarantees without a contained mode, and an --allow-root folder that does not exist.
                 justification: |
-                  A mistake in the choice of mode must never silently weaken the protection asked for.
+                  A mistake in the choice of mode must never silently weaken the protection asked for, and an option
+                  that would do nothing is a mistake the person running the tool must hear about.
                 tests:
                   - Context_ReadFileAccess_InvalidMode_IsUsageErrorListingTheModes
                   - Context_ReadFileAccess_AllowRootWithAny_IsUsageErrorNamingTheConflict
                   - Context_ReadFileAccess_AllowRootThatDoesNotExist_IsUsageError
+                  - Context_ReadFileAccess_AcceptReducedGuaranteesWithoutContainedMode_IsUsageError
 
               - id: DictionaryMark-Context-AllowRootNetwork
                 title: >-
@@ -480,15 +482,40 @@ sections:
 
               - id: DictionaryMark-Context-AllowRootNotLocal
                 title: >-
-                  The Context class shall reject, in a contained mode, an allowed folder on a file system that is not
-                  known to be local with an ArgumentException that names the folder and says to use a local folder or
-                  --file-access any.
+                  The Context class shall reject, in a contained mode without --accept-reduced-guarantees, an allowed
+                  folder on a file system that is not known to be local with an ArgumentException that names the folder
+                  and says to use a local folder, --accept-reduced-guarantees or --file-access any.
                 justification: |
                   The contained modes cannot confine references on such a file system, so the run must stop before any
                   input is read instead of failing every job.
                 tags: [security]
                 tests:
                   - "ubuntu@Context_ReadFileAccess_AllowRootOnFileSystemNotLocal_IsUsageError"
+
+              - id: DictionaryMark-Context-AcceptReducedGuarantees
+                title: >-
+                  The Context class shall accept the --accept-reduced-guarantees flag and, in a contained mode, set
+                  the acceptance of reduced guarantees on the run's file-access options before the allowed folders are
+                  checked, so an allowed folder on a file system that is not known to be local is accepted.
+                justification: |
+                  The opt-in must be in place when the allowed folders are checked, or the check would refuse the very
+                  folders the person running the tool chose to accept.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-ReducedGuarantees
+                tests:
+                  - Context_ReadFileAccess_AcceptReducedGuaranteesInContainedMode_SetsTheOption
+                  - "ubuntu@Context_ReadFileAccess_AcceptReducedGuaranteesWithRootNotLocal_IsAccepted"
+
+              - id: DictionaryMark-Context-WriteWarning
+                title: >-
+                  The Context class shall write a warning to the error output and the log file, suppress it on the
+                  console in silent mode while still logging it, and leave the exit code unchanged.
+                justification: |
+                  A warning reports something that worked but deserves attention, so it must reach the person running
+                  the tool and the log without turning a successful run into a failed one.
+                tests:
+                  - Context_WriteWarning_WritesErrorStreamAndLogWithoutSettingExitCode
 
               - id: DictionaryMark-Context-FileAccessBeforeConfig
                 title: >-

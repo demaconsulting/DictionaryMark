@@ -74,7 +74,8 @@ notice to `context`.
 **PrintHelp** *(private)*: Writes the short usage and options text to `context`, including the
 usage line `dictionarymark help [topic]` and the dictionary generation options
 `--column-widths LIST`, `--config FILE`, `--root DIR`, `--file-access MODE` and
-`--allow-root DIR`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
+`--allow-root DIR` and `--accept-reduced-guarantees`, and ends with `HelpCommand.Default.Footer`, the pointer to the
+help command.
 Each option has one line of 80 columns or less, with placeholders that match the help cards;
 the detail (for example the file-access modes) is in the help topics.
 
@@ -95,19 +96,32 @@ context.FileAccess)` (static method; no instance is created) and passes the retu
 - *Preconditions*: None.
 - *Postconditions*: Dictionary generation ran and its result was reported, or the hint was written to output.
 
-**ReportGeneration** *(private)*: Writes the outcome of a generation run. The library returns errors
-as data and never writes to the console, so the tool decides how a run is shown.
+**ReportGeneration** *(private)*: Writes the outcome of a generation run. The library returns the outcome of every job
+as data, so the tool decides how a run is shown.
 
 - *Parameters*: `Context context` — output channels; `GenerationResult result` — the outcome.
 - *Returns*: `void`.
 - *Preconditions*: Arguments are non-null.
-- *Postconditions*: For each job in `result.Jobs`, in job order, every error was written with
+- *Postconditions*: For each job in `result.Jobs`, in job order, when `job.ReducedGuarantees` is true the warning
+  `ReducedGuaranteesWarning(job.Job.Label)` was written with `context.WriteWarning` (the exit code is unchanged); then
+  every error was written with
   `context.WriteError(error.ToString())` (`Error: {message}`, or `Error: {label}: {message}` for a
   configuration job), and, for a successful job without an output file, its Markdown was written with
   `context.WriteLine`; then every run-level error in `result.Errors` (no jobs, or the
   `{failed} of {total} table jobs failed.` summary) was written with `context.WriteError`. Any error
-  sets the exit code to 1. The order and text are byte-identical to the output of the tool before the
-  dictionary logic moved into the library.
+  sets the exit code to 1. Without reduced guarantees the order and text are byte-identical to the output of the tool
+  before the dictionary logic moved into the library.
+
+**ReducedGuaranteesWarning** *(internal static, pure)*: Builds the warning line for a job whose file access ran with
+reduced guarantees: `Warning: {label}: file access ran with reduced guarantees (--accept-reduced-guarantees): a file or
+folder it used is not on a file system known to be local, so a link or hard link changed there by another computer or
+program may go unnoticed.`, without the `{label}: ` part for a job without a label. The `Warning:` prefix follows the
+warning form of FileScope's command-line contract.
+
+- *Parameters*: `string? label` — the job's `TableJob.Label`, or null.
+- *Returns*: `string` — the warning line.
+- *Preconditions*: None.
+- *Postconditions*: None (pure).
 
 ### Error Handling
 

@@ -244,3 +244,14 @@ sections:
             tags: [ots]
             tests:
               - "ubuntu@DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside"
+
+          - id: DictionaryMark-OTS-FileScope-ReducedGuarantees
+            title: >-
+              FileScope shall, when reduced guarantees are accepted, create a contained scope over an allowed folder
+              that is not on a file system known to be local and report the reduced guarantees of its operations.
+            justification: |
+              The accept-reduced-guarantees option relies on FileScope to run the contained modes on such a file
+              system instead of refusing it, and on its report to tell which table jobs need a warning.
+            tags: [ots]
+            tests:
+              - "ubuntu@DictionaryMark_FileAccess_AcceptReducedGuaranteesRootNotLocal_WarnsAndRunsJob"

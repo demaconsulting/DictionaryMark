@@ -1036,8 +1036,9 @@ sections:
       - id: DictionaryMark-System-FileAccess-AllowedFolderNotLocal
         title: >-
           The tool shall stop the run with an error and a non-zero exit code, before any input is read, when an
-          allowed folder of the roots, no-symlinks or roots,no-symlinks mode is a network location or is not on a
-          file system known to be local, naming the folder and the workaround.
+          allowed folder of the roots, no-symlinks or roots,no-symlinks mode is a network location, or is not on a
+          file system known to be local and reduced guarantees were not accepted, naming the folder and the
+          workarounds (a local folder, the accept-reduced-guarantees option, or the any mode).
         justification: |
           The confining modes can only confine references on a local file system; an allowed folder elsewhere would
           refuse every file or confine nothing, so the person running the tool must be told how to fix the run.
@@ -1047,6 +1048,24 @@ sections:
         tests:
           - DictionaryMark_FileAccess_NetworkAllowRootAsProcess_IsUsageError
           - "ubuntu@DictionaryMark_FileAccess_AllowRootNotLocalAsProcess_IsUsageError"
+
+      - id: DictionaryMark-System-FileAccess-AcceptReducedGuarantees
+        title: >-
+          The tool shall, with the accept-reduced-guarantees option and a contained file-access mode, accept allowed
+          folders and judged files on file systems that are not known to be local, run the tables, and print a
+          warning on the error output naming each table job whose file access ran with reduced guarantees, without
+          changing the exit code.
+        justification: |
+          Container overlay file systems and WSL drives are not known to be local, so the contained modes refuse
+          them. A person who accepts weaker protection there must be able to run the tables, and must still be told
+          which tables ran with it; the warning is not a failure, so it leaves the exit code alone.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-FileAccessReducedGuarantees
+          - DictionaryMark-Program-ReducedGuaranteesWarning
+          - DictionaryMarkCore-System-FileAccessReducedGuarantees
+        tests:
+          - "ubuntu@DictionaryMark_FileAccess_AcceptReducedGuaranteesRootNotLocal_WarnsAndRunsJob"
 
       - id: DictionaryMark-System-FileAccess-DefaultRoots
         title: >-
@@ -1187,12 +1206,15 @@ sections:
           The person running the tool chose the command-line paths on purpose; only what an untrusted
           configuration file names, or moves, needs to be judged. An absolute path, a path resolved against the
           root option, and a path of a run whose configuration file has no root key are therefore never judged.
+          Because they are not judged they are also read on any file system, including a container's overlay file
+          system or a WSL drive, under every file-access mode and without the accept-reduced-guarantees option.
         tags: [system, security]
         children:
           - DictionaryMarkCore-System-TrustedPathsNotJudged
           - DictionaryMarkCore-System-RelocatedAbsolutePathsTrusted
           - DictionaryMark-Cli-FileAccessConfigRootTrusted
         tests:
+          - "ubuntu@DictionaryMark_FileAccess_TrustedInputOnFileSystemNotLocal_ReadUnderContainedMode"
           - DictionaryMark_FileAccess_CommandLinePaths_AreNotJudged
           - DictionaryMark_FileAccess_CommandLineRootOrAbsolutePaths_StayTrustedUnderConfigRoot
           - DictionaryMark_FileAccess_ConfigAndResultsPaths_AreNotJudged

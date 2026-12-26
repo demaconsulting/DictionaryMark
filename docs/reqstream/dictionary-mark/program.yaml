@@ -130,3 +130,14 @@ sections:
               - Program_Main_InvalidDictionaryInput_ReportsErrorOnStderrAndExitsOne
               - Program_IsExpectedError_ExpectedFailure_ReturnsTrue
               - Program_IsExpectedError_UnexpectedFailure_ReturnsFalse
+
+          - id: DictionaryMark-Program-ReducedGuaranteesWarning
+            title: >-
+              The Program unit shall write, for each table job whose file access ran with reduced guarantees, a
+              warning line starting with `Warning:` that names the job's label, the accept-reduced-guarantees option and
+              what the reduced guarantees weaken.
+            justification: |
+              The person who accepted reduced guarantees must learn which tables actually ran with them and why it
+              matters, in the warning form of FileScope's command-line contract.
+            tests:
+              - Program_ReducedGuaranteesWarning_NamesTheJobAndTheOption

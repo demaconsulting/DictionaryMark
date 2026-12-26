@@ -851,13 +851,46 @@ public class CliSubsystemTests
         // Act
         var (modeExit, modeError) = RunMain("--config", config, "--file-access", "everything");
         var (conflictExit, conflictError) = RunMain("--config", config, "--file-access", "any", "--allow-root", tmpDir.DirectoryPath);
+        var (reducedExit, reducedError) = RunMain("--config", config, "--accept-reduced-guarantees");
 
-        // Assert: both are usage errors and no job ran
+        // Assert: all are usage errors and no job ran
         Assert.Equal(1, modeExit);
         Assert.Contains("'everything' is not a value of --file-access.", modeError);
         Assert.Equal(1, conflictExit);
         Assert.Contains("The options --file-access any and --allow-root cannot be used together.", conflictError);
+        Assert.Equal(1, reducedExit);
+        Assert.Contains("The option --accept-reduced-guarantees applies only to the contained file-access modes.", reducedError);
         Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(config)!, "out.md")));
+    }
+
+    /// <summary>
+    ///     Test that <c>--accept-reduced-guarantees</c> with a contained mode reaches the scope options of the run, and
+    ///     that a run whose allowed folders are local completes without a reduced-guarantee warning.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FileAccessFlow_AcceptReducedGuarantees_ReachesScopeOptions()
+    {
+        // Arrange: a config whose table reads and writes inside its local folder
+        using var tmpDir = new TemporaryDirectory();
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "terms.yaml")), "API: Application Programming Interface\n");
+        var config = WriteConfig(tmpDir, "tables:\n  - input: terms.yaml\n    output: out.md\n");
+        var root = Path.GetDirectoryName(config)!;
+        string[] args = ["--config", config, "--allow-root", root, "--accept-reduced-guarantees"];
+
+        // Act
+        bool accepted;
+        using (var context = Context.Create(args))
+        {
+            accepted = context.FileAccess.AcceptReducedGuarantees;
+        }
+
+        var (exitCode, error) = RunMain(args);
+
+        // Assert: the opt-in is set, the table ran, and nothing ran with reduced guarantees
+        Assert.True(accepted);
+        Assert.Equal(0, exitCode);
+        Assert.True(File.Exists(Path.Combine(root, "out.md")));
+        Assert.DoesNotContain("Warning:", error);
     }
 
     /// <summary>

@@ -19,7 +19,12 @@ FileScope version that ships. No OTS test project is used for FileScope and noth
 Exact path comparison on a case-sensitive file system is not set up by self-validation: a self-test is never skipped,
 and the temporary folder ignores letter case on Windows and macOS. It is verified by the integration test
 `DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside`, which runs the built tool as a process
-and is recorded from the Linux CI runs. On a file system that ignores letter case, the test skips. Two guarantees have
+and is recorded from the Linux CI runs. On a file system that ignores letter case, the test skips. The reduced
+guarantees of a contained scope over a folder that is not on a known local file system are not set up by
+self-validation either, because the temporary folder is local. They are verified by the integration test
+`DictionaryMark_FileAccess_AcceptReducedGuaranteesRootNotLocal_WarnsAndRunsJob`, which uses Linux's `/proc` (a real
+file system that FileScope does not treat as local and that exists on every Linux machine) and is recorded from the
+Linux CI runs; elsewhere it skips. Two guarantees have
 no evidence in self-validation or the integration tests, so their claims were removed from the OTS requirements:
 
 - The refusal of a contained scope over an allowed folder that disappears during a run. The tool checks that every
@@ -51,7 +56,7 @@ from its text before any host could be contacted.
 ### Acceptance Criteria
 
 The OTS item is accepted when the self-tests named above are recorded as passed in the `validation-{os}-dotnet{N}.trx`
-results of every CI integration job, and the integration test named above passes in the Linux CI runs. A self-test is
+results of every CI integration job, and the integration tests named above pass in the Linux CI runs. A self-test is
 never skipped: a link that cannot be created fails the self-test with its reason.
 
 ### Test Scenarios
@@ -134,6 +139,11 @@ tested by `DictionaryMark_FileAccessLinks`, `DictionaryMark_FileAccessHardLinks`
 **Exact letter case on Linux**: with `--allow-root Site`, a table whose input or output lies in the sibling folder
 `site` is denied with `file-access-denied`, while a table inside `Site` is generated. This scenario is tested by
 `DictionaryMark_FileAccess_AllowRootCaseDistinctFolder_DeniesConfigJobsOutside`.
+
+**Reduced guarantees**: on Linux, with `--accept-reduced-guarantees`, a configuration table whose allowed folder is
+`/proc` reads `/proc/meminfo` instead of being refused, writes its output, exits 0, and is named in a reduced-guarantee
+warning, which the tool prints only because FileScope reported the reduced guarantees. This scenario is tested by
+`DictionaryMark_FileAccess_AcceptReducedGuaranteesRootNotLocal_WarnsAndRunsJob`.
 
 ### Supplemental Evidence
 

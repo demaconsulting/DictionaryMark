@@ -160,9 +160,15 @@ created. This scenario is tested by `CliSubsystem_RootFlow_NonexistentConfigRoot
 jobs: a table inside the folder is generated and a table writing outside it fails with file-access-denied and a non-zero
 exit code. This scenario is tested by `CliSubsystem_FileAccessFlow_AllowRoot_ConfinesConfigTableJobs`.
 
-**CliSubsystem_FileAccessFlow_InvalidOptions_ExitsNonZero**: Test that a mistake in the file-access options exits
-non-zero with its usage error before any job runs. This scenario is tested by
-`CliSubsystem_FileAccessFlow_InvalidOptions_ExitsNonZero`.
+**CliSubsystem_FileAccessFlow_InvalidOptions_ExitsNonZero**: Test that a mistake in the file-access options (an unknown
+mode, `--allow-root` with `any`, and `--accept-reduced-guarantees` without a contained mode) exits non-zero with its
+usage error before any job runs. This scenario is tested by `CliSubsystem_FileAccessFlow_InvalidOptions_ExitsNonZero`.
+
+**CliSubsystem_FileAccessFlow_AcceptReducedGuarantees_ReachesScopeOptions**: Test that `--config` with
+`--allow-root` and `--accept-reduced-guarantees` sets `AcceptReducedGuarantees` on the context's file-access options,
+and that the run over a local folder exits 0, writes the table's output and prints no `Warning:` line, because nothing
+ran with reduced guarantees. This scenario is tested by
+`CliSubsystem_FileAccessFlow_AcceptReducedGuarantees_ReachesScopeOptions`.
 
 **CliSubsystem_FileAccessFlow_ConfigRootRelocatedCommandLinePaths_AreJudged**: Test that with a configuration file that
 has a `root` key and no tables, a relative `--input` and a relative `--output` that the key moves outside the allowed
