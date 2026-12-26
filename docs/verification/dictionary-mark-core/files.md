@@ -9,13 +9,14 @@ trees. Each unit is additionally verified by its own unit tests (see *FileRefere
 
 The subsystem tests use a resolver with the default policy and with combined built-in policies over real temporary
 trees, the race-free check with the tree changed inside the open seams (`FileOpenHooks`, real implementations supplied
-by the tests), the paths that are refused under every policy, the byte limit, the facts a denial carries, and the
-output-path check. No mocking is applied at the subsystem boundary: the units call the real operating system. Only
-`FileAccessPolicy` is public; the resolver and the real-path unit are internal to the library and are reached through
-its `InternalsVisibleTo` grant to the test project. The consumer of the subsystem in the library, `DictionaryGenerator`,
-verifies in its own tests that it maps every refusal to a `GenerationError` of its job; it does not repeat the
-subsystem's mechanics. The dictionarymark tool builds a policy from its options with the public factories and verifies
-that in its own tests.
+by the tests) both for a denied and for an allowed open, the paths that are refused under each built-in policy, the byte
+limit, an open that fails (an open hook that throws as a locked or protected file would), the cache across equivalent
+spellings (an open hook that counts the opens), the facts a denial carries, and the output-path check. No mocking is
+applied at the subsystem boundary: the units call the real operating system. Only `FileAccessPolicy` is public; the
+resolver and the real-path unit are internal to the library and are reached through its `InternalsVisibleTo` grant to
+the test project. The consumer of the subsystem in the library, `DictionaryGenerator`, verifies in its own tests that it
+maps every refusal to a `GenerationError` of its job; it does not repeat the subsystem's mechanics. The dictionarymark
+tool builds a policy from its options with the public factories and verifies that in its own tests.
 
 ### Test Environment
 
@@ -34,8 +35,15 @@ that in its own tests.
 
 - All tests in `FilesSubsystemTests.cs` pass with zero failures on each operating system of the CI matrix.
 - Every Files subsystem requirement has at least one passing test scenario.
-- A scenario may skip only on an operating system where it does not exist, with the reason, and its requirement uses
-  a source filter for the systems where it runs.
+- No test is marked as an expected failure. A subsystem test may skip only in this bounded case, with the reason: the
+  link and race scenarios (`FilesSubsystem_AccessPolicy_RootsAndNoSymlinksCombined_ReadsInsideAndDeniesEscapeAndLink`,
+  `FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile` and
+  `FilesSubsystem_RaceFreeCheck_AllowedOpenThenSwap_ReturnsTheOpenedFilesBytes`) skip when the host cannot create a
+  directory link. Every CI machine can (an NTFS junction on Windows needs no privilege), and the race requirements link
+  these tests with the `windows@`, `ubuntu@` and `macos@` source filters, so each CI platform's result is the evidence
+  and a skip would leave the requirement unsatisfied.
+- Platform branches inside a test (for example the Windows device-name and share-link checks, and the `/dev/zero`
+  check on Linux and macOS, in the always-refused theory) are not skips: the test asserts the platform's own behavior.
 
 ### Test Scenarios
 
@@ -49,18 +57,47 @@ no-symlinks combined read a plain file inside the root and deny an escape with d
 inside the root. This scenario is tested by
 `FilesSubsystem_AccessPolicy_RootsAndNoSymlinksCombined_ReadsInsideAndDeniesEscapeAndLink`.
 
-**FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile**: Validates that a change of the tree around
-the open does not change the decision: it follows the file that was opened. This scenario is tested by
-`FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile`.
+**FilesSubsystem_ReferenceResolution_EquivalentSpellings_ReadOncePerResolver**: Validates the cache rule with an open
+hook that records every open. Five spellings that normalize to the same full path (`a.txt`, `./a.txt`, `sub/../a.txt`,
+`sub\..\a.txt` and the absolute path) must all return the file's content with exactly one open; the spelling `A.TXT`,
+which differs only in letter case, must be a separate entry (a second open, on every platform); and a new resolver
+must open the file again (a third open). This scenario is tested by
+`FilesSubsystem_ReferenceResolution_EquivalentSpellings_ReadOncePerResolver`.
 
-**FilesSubsystem_AlwaysRefused_NetworkDeviceAndNonRegularReferences_AreRefusedUnderAllowAll**: Validates that network
-and device references, a directory, (on Linux and macOS) a device reached by an absolute path, and (on Windows) a legacy
-device name and a local path whose opened file lies on a network share are refused even under the default policy. This
-scenario is tested by `FilesSubsystem_AlwaysRefused_NetworkDeviceAndNonRegularReferences_AreRefusedUnderAllowAll`.
+**FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile**: Validates that a change of the tree around
+the open does not change the decision: it follows the file that was opened. `root/sub` is a link to an outside folder
+when the file is opened; right after the open, a hook replaces the link with a real folder holding a benign file of the
+same name. The resolve must still be denied (`AccessDenied`), because the opened file lies outside the root. This
+scenario is tested by `FilesSubsystem_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile`.
+
+**FilesSubsystem_RaceFreeCheck_AllowedOpenThenSwap_ReturnsTheOpenedFilesBytes**: Validates the bytes half of the
+race-free check under `UnderRoots(root)`: right after `root/sub/a.txt` (holding `opened inside`) is opened and allowed,
+an open hook moves the file away and replaces `root/sub` with a link to an outside folder holding an `a.txt` of
+`outside`. The returned content must be `opened inside`, although the name now leads to the outside file. This
+scenario is tested by `FilesSubsystem_RaceFreeCheck_AllowedOpenThenSwap_ReturnsTheOpenedFilesBytes`.
+
+**FilesSubsystem_AlwaysRefused_NetworkDeviceAndNonRegularReferences_AreRefusedUnderEveryPolicy**: Validates, once for
+each built-in policy (`any`, `roots`, `no-symlinks` and `roots+no-symlinks`), that a UNC and a `//host` reference are
+refused as `NetworkPath`, a device-namespace path and an alternate data stream as `InvalidPath`, and a folder as
+`NotARegularFile`. On Windows, the reserved device names `folder/NUL`, `folder/con.txt`, `folder/COM1` and `NUL/a.txt`
+are refused as `InvalidPath` before anything is opened, and a local path whose opened file lies on a share (the real
+path reported by an open hook) as `NetworkPath`. On Linux and macOS, `/dev/zero` is never read: a roots policy refuses
+it by its written path before the open (`AccessDenied`, because it lies outside the root), and every other policy
+refuses it as `NotARegularFile`. This scenario is tested by
+`FilesSubsystem_AlwaysRefused_NetworkDeviceAndNonRegularReferences_AreRefusedUnderEveryPolicy` (one case per policy).
 
 **FilesSubsystem_BoundedReading_SizeLimit_ReadsAtTheLimitAndRefusesALongerFile**: Validates that a file at the size
 limit is read and a file one byte longer is refused as too large, while a file held open by a writer is still read. This
-scenario is tested by `FilesSubsystem_BoundedReading_SizeLimit_ReadsAtTheLimitAndRefusesALongerFile`.
+scenario is tested by `FilesSubsystem_BoundedReading_SizeLimit_ReadsAtTheLimitAndRefusesALongerFile`. A stream that
+never ends is not a subsystem scenario: no regular file is endless, and devices and named pipes are refused as not
+regular files before any byte is read; the resolver's bounded read stops such a stream after the limit plus one byte,
+which *FileReferenceResolver Verification* tests at unit level.
+
+**FilesSubsystem_BoundedReading_UnreadableFile_IsCannotReadNotMissing**: Validates, with an open hook that fails as a
+locked file (`IOException`) and as a protected file (`UnauthorizedAccessException`) would, that each existing file that
+cannot be opened is refused as `CannotRead` naming the reference (`locked.txt`, `protected.txt`), while a file that does
+not exist is a miss (`null`). This scenario is tested by
+`FilesSubsystem_BoundedReading_UnreadableFile_IsCannotReadNotMissing`.
 
 **FilesSubsystem_ReferenceFailureReporting_DenialCarriesFactsWithoutHostPathInMessage**: Validates that a denial carries
 the reference, the policy, the reason and the paths, while its message names the reference and the policy but no host

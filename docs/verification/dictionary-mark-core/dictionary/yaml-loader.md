@@ -75,6 +75,16 @@ scenario is tested by `YamlDictionaryLoader_Load_ObjectEntry_ReadsAllFields`.
 `visible` are accepted. This scenario is tested by
 `YamlDictionaryLoader_Load_PosString_VisibleString_Accepted`.
 
+**YamlDictionaryLoader_Load_VariantsAsSingleString_IsOneVariant**: A `variants` value written as one
+string (`" priming  pump "`) is accepted as a single variant, whitespace-normalized to `priming pump`,
+because `variants` is one string or a list of strings. This scenario is tested by
+`YamlDictionaryLoader_Load_VariantsAsSingleString_IsOneVariant`.
+
+**YamlDictionaryLoader_Load_VariantsAsMapping_ThrowsNamingStringOrList**: A `variants` value written as
+a mapping is rejected with a `DictionaryFormatException` whose message names the term (`Term 'prime'`)
+and both accepted shapes (`'variants' must be a string or a list of strings`). This scenario is tested by
+`YamlDictionaryLoader_Load_VariantsAsMapping_ThrowsNamingStringOrList`.
+
 **YamlDictionaryLoader_Load_Term_IsWhitespaceNormalized**: Terms are whitespace-normalized. This
 scenario is tested by `YamlDictionaryLoader_Load_Term_IsWhitespaceNormalized`.
 

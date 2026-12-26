@@ -15,8 +15,11 @@ message.
   `${VAR}` expansion, `..` normalization and that the key is resolved as text only (a folder that does not exist, or a
   network share, is accepted without being probed) through `ConfigFile`.
 - **File system** — configuration files and root directories are created in a `TestDirectory`. Nothing is mocked.
+- **ConfigTable** — the record's invariants are tested by constructing it directly with each invalid value and by
+  `with` expressions, because `ConfigFile` itself only ever builds valid tables.
 
-The refusal of environment references is checked for the file, table and key it names and for the absence of the
+The refusal of environment references is checked for what it names - the file and the key `root` for the top-level root,
+which belongs to no table, and the file, the table and the key for a table input or output - and for the absence of the
 variable; its library-neutral wording (no caller option) is checked by the Configuration subsystem tests. Turning the
 tables into jobs is verified by the TableJob unit tests and the Configuration subsystem tests.
 
@@ -138,3 +141,25 @@ as written, including `$NAME/b.yaml` and `%NAME%.md`, which are not references. 
 **ConfigTable_Constructor_InputList_IsCopied**: Changing the caller's input list after building a table must not
 change the table's `Inputs`, and two tables built from separate equal lists must be equal with the same hash code
 (a defensive check of the immutable record). This scenario is tested by `ConfigTable_Constructor_InputList_IsCopied`.
+
+**ConfigTable_Constructor_InvalidValues_Throw**: The positional constructor must reject each invalid member with the
+exact exception type and the member as `ParamName`: an index of `0` or `-1` (`ArgumentOutOfRangeException`, `Index`;
+boundary: `1` is the smallest valid index), an empty input list or one holding a null or blank entry
+(`ArgumentException`, `Inputs`), a null output (`ArgumentNullException`, `Output`), an empty or blank output
+(`ArgumentException`, `Output`), and null settings (`ArgumentNullException`, `Settings`). This scenario is tested by
+`ConfigTable_Constructor_InvalidValues_Throw` (one case per invalid value).
+
+**ConfigTable_Constructor_NullInputs_ThrowsArgumentNullException**: A null input list must be rejected with an
+`ArgumentNullException` whose `ParamName` is `Inputs`. This scenario is tested by
+`ConfigTable_Constructor_NullInputs_ThrowsArgumentNullException`.
+
+**ConfigTable_With_InvalidValue_Throws**: A `with` expression on a valid table must enforce the same invariants: an
+index of `0`, an empty input list, a list with an empty entry, a null input list, a blank output, a null output and
+null settings must each throw, while a valid change (`Output = "b.md"`) still gives the new value. This scenario is
+tested by `ConfigTable_With_InvalidValue_Throws`.
+
+**ConfigFile_Load_NumberAndBooleanScalars_ReadAsWrittenText**: A file whose `root`, `section`, `term-header`, table
+`input` (as a scalar and as a sequence), table `output` and table `section` are written as plain numbers and booleans
+(`2024`, `true`, `1.5`, `false`, `10`, `2024.md`) must load without error, and every value must be the scalar's text
+exactly as written (for example the input `2024`, the output `10`, the inputs `1.5` and `false`, and a root folder
+named `2024`). This scenario is tested by `ConfigFile_Load_NumberAndBooleanScalars_ReadAsWrittenText`.

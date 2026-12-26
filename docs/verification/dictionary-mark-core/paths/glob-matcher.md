@@ -17,16 +17,34 @@ directly against the real file system:
   matching, deduplication, and sorting behavior. `TestDirectory` provides automatic
   cleanup for directory-based tests.
 
+The wildcards verified are `*` and `**`. The matcher compares `?` as a literal character, so `?` is
+not a wildcard; that package behavior is pinned by the OTS test
+`FileSystemGlobbing_Matcher_QuestionMark_IsNotAWildcard` (see *FileSystemGlobbing Verification*) and
+is not claimed by any GlobMatcher requirement.
+
 #### Test Environment
 
-N/A - standard test environment. Tests use `TestDirectory` to create real file-system
-fixtures for glob pattern matching.
+Standard test environment. Tests use `TestDirectory` to create real file-system fixtures for glob
+pattern matching. Two scenarios need more: the UNC scenario needs Windows and a reachable
+administrative share of the temporary folder's drive (`\\localhost\C$`), and the case-distinct
+scenarios need a case-sensitive host and temporary folder (Linux), where `TestDirectory` writes two
+files whose names differ only in letter case (`WriteCaseDistinctFilesOrSkip`).
 
 #### Acceptance Criteria
 
 - All unit tests in `GlobMatcherTests.cs` pass with zero failures.
 - All requirements linked to the `GlobMatcher` unit have at least one passing test scenario.
-- No tests may be skipped or marked as expected failures.
+- No test may be marked as an expected failure. A test may skip only in these bounded cases, each with
+  its reason; each is linked from its requirement with a source filter, so the CI run of that platform
+  is the evidence, and ReqStream counts a skipped test as not executed, so a skip leaves the requirement
+  unsatisfied rather than falsely passed:
+  - `GlobMatcher_Resolve_UncPath_ResolvesOnWindows` skips on Linux and macOS (UNC paths exist only on
+    Windows), and on Windows when the administrative share `\\localhost\{drive}$` cannot be reached;
+    linked with `windows@` from `DictionaryMarkCore-GlobMatcher-UncPaths`.
+  - `GlobMatcher_GetFiles_FilesDifferingOnlyInCase_AreBothReturned` and
+    `GlobMatcher_Resolve_FilesDifferingOnlyInCase_AreBothReturned` skip on Windows and macOS, whose
+    host rule treats the two names as one file by design, and wherever the temporary folder is
+    case-insensitive; linked with `ubuntu@`, so the Linux CI result is the evidence.
 
 #### Test Scenarios
 
@@ -55,8 +73,8 @@ cases via `[Theory]`. This scenario is tested by
 `GlobMatcher_GetFiles_NullOrEmptyPattern_ThrowsArgumentException`.
 
 **GlobMatcher_GetFiles_DuplicateAbsolutePaths_DeduplicatesResults**: Verifies that passing the
-same absolute path twice returns exactly one entry in the result, confirming case-insensitive
-deduplication is applied. This scenario is tested by
+same absolute path twice returns exactly one entry in the result, confirming deduplication is
+applied (by the host letter-case rule). This scenario is tested by
 `GlobMatcher_GetFiles_DuplicateAbsolutePaths_DeduplicatesResults`.
 
 **GlobMatcher_GetFiles_AbsolutePathGlobPattern_ReturnsMatchingFiles**: Verifies that an
@@ -91,8 +109,21 @@ path. This scenario is tested by `GlobMatcher_Resolve_RelativeLiteral_ResolvesFu
 undefined variable fails. This scenario is tested by
 `GlobMatcher_Resolve_EnvironmentVariable_IsExpandedOrFails`.
 
-**GlobMatcher_Resolve_UncPath_ResolvesOnWindows**: UNC paths resolve on Windows. This scenario is
+**GlobMatcher_Resolve_UncPath_ResolvesOnWindows**: On Windows, a temporary file expressed through the
+local administrative share (`\\localhost\{drive}$\...`) must resolve as a literal path to exactly
+one file, and a glob in the same UNC folder (`...\*.yaml`) to exactly one match. Skips with its reason
+on other systems and when the share cannot be reached (see *Acceptance Criteria*). This scenario is
 tested by `GlobMatcher_Resolve_UncPath_ResolvesOnWindows`.
+
+**GlobMatcher_GetFiles_FilesDifferingOnlyInCase_AreBothReturned**: On a case-sensitive host (Linux),
+`terms.yaml` and `Terms.yaml` must both be returned by `GetFiles`, once for a glob and once for the two
+literal paths, in case-insensitive order with the exact order breaking the tie (`Terms.yaml` first).
+This scenario is tested by `GlobMatcher_GetFiles_FilesDifferingOnlyInCase_AreBothReturned`.
+
+**GlobMatcher_Resolve_FilesDifferingOnlyInCase_AreBothReturned**: On a case-sensitive host (Linux), the
+strict `Resolve` must return both files, each once and in the same order, for the glob `*.yaml`, for
+the two literal names, and for the glob together with a literal that repeats one match. This scenario
+is tested by `GlobMatcher_Resolve_FilesDifferingOnlyInCase_AreBothReturned`.
 
 **GlobMatcher_Resolve_BaseDirectory_ResolvesRelativePatterns**: A literal and a glob that are relative
 to a base directory other than the working directory must resolve to the files under that base

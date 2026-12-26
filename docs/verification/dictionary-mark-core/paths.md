@@ -24,13 +24,29 @@ expansion sets a uniquely named environment variable and removes it in a `finall
 
 - All integration tests in `PathsSubsystemTests.cs` pass with zero failures.
 - All subsystem requirements have at least one passing test scenario.
-- No tests are skipped or marked as expected failures.
+- No tests are skipped or marked as expected failures; the subsystem tests have no platform or capability skip.
 
 ### Test Scenarios
 
-**PathsSubsystem_GlobMatcher_ResolvesFiles**: `GlobMatcher.GetFiles` is called with an absolute wildcard pattern
-`{tempDir}/*.yaml` that matches a file created in a temporary directory. The returned list must contain the file,
-confirming glob pattern resolution operates correctly against a real file system. This scenario is tested by
+**PathsSubsystem_FileMatching_LiteralAndGlob_ResolvedAgainstBaseDirectory**: Strict resolution
+(`GlobMatcher.Resolve`) of the literal `main.yaml` and the glob `glossary/*.yaml` against a `base` folder must return
+the full paths of the literal file and both matched files, rooted at the base folder and in sorted order. This
+scenario is tested by `PathsSubsystem_FileMatching_LiteralAndGlob_ResolvedAgainstBaseDirectory`.
+
+**PathsSubsystem_FileMatching_DuplicatesAndOrder_SortedAndDeduplicated**: Strict resolution of the patterns
+`gamma.yaml`, `*.yaml`, `alpha.yaml` and `./gamma.yaml`, which name three files out of order and two of them more than
+once, must return each file once in case-insensitive order (`alpha.yaml`, `Beta.yaml`, `gamma.yaml`). This scenario
+is tested by `PathsSubsystem_FileMatching_DuplicatesAndOrder_SortedAndDeduplicated`.
+
+**PathsSubsystem_FileMatching_UnmatchedPattern_FailsNamingThePattern**: Strict resolution must fail with an
+`InvalidOperationException` for a glob that matches nothing, with exactly the message
+`Input pattern 'glossary/*.json' matched no files.` (the pattern as written, even though another pattern of the same
+call matched), and for a literal file that does not exist, with exactly `Input file '{full path}' was not found.`
+This scenario is tested by `PathsSubsystem_FileMatching_UnmatchedPattern_FailsNamingThePattern`.
+
+**PathsSubsystem_GlobMatcher_ResolvesFiles**: `GlobMatcher.GetFiles` (not strict) is called with an absolute wildcard
+pattern `{tempDir}/*.yaml` that matches a file created in a temporary directory. The returned list must contain the
+file, confirming glob pattern resolution operates correctly against a real file system. This scenario is tested by
 `PathsSubsystem_GlobMatcher_ResolvesFiles`.
 
 **PathsSubsystem_PathResolution_ParentSegments_ResolvesFiles**: `GlobMatcher.Resolve` is called with

@@ -76,3 +76,21 @@ not conflicts. This scenario is tested by
 
 **ConflictDetector_Detect_NoSource_RendersUnknown**: A missing source renders as `<unknown>`. This
 scenario is tested by `ConflictDetector_Detect_NoSource_RendersUnknown`.
+
+**ConflictDetector_Detect_TermsDifferingOnlyInWhitespace_AreComparedAsOneTerm**: Three approved entries
+`API Key` (a.yaml), `  API   Key ` (b.yaml) and `api<TAB>key` (c.yaml) - spellings that differ only in leading,
+trailing and internal whitespace and letter case - are grouped as one term after normalization (trimmed,
+whitespace runs collapsed to one space, compared case-insensitively). The differing definition of b.yaml must
+give exactly the message `Conflict: term 'API Key' differs in definition between a.yaml and b.yaml.`, naming
+the term as written in the first entry by source; c.yaml, identical to a.yaml, is not a conflict. This
+scenario is tested by `ConflictDetector_Detect_TermsDifferingOnlyInWhitespace_AreComparedAsOneTerm`.
+
+**ConflictDetector_Detect_IdenticalAfterWhitespaceNormalization_NoConflict**: The entries `Test Mode` and
+` test  mode` with the same definition must give no conflict, because they are one term after normalization
+and identical. This scenario is tested by
+`ConflictDetector_Detect_IdenticalAfterWhitespaceNormalization_NoConflict`.
+
+**ConflictDetector_Detect_DeprecatedTermsDifferingOnlyInWhitespace_AreComparedAsOneTerm**: The deprecated
+entries `bench mode` (use `Test Mode`) and `bench   mode` (use `Other`) must be grouped as one term and give
+exactly `Conflict: deprecated term 'bench mode' differs in use between a.yaml and b.yaml.` This scenario is
+tested by `ConflictDetector_Detect_DeprecatedTermsDifferingOnlyInWhitespace_AreComparedAsOneTerm`.

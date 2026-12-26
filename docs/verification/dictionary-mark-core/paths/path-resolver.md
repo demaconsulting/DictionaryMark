@@ -1,12 +1,14 @@
 ### PathResolver
 
-The `PathResolver` unit is verified with unit tests in `PathResolverTests.cs`. Tests call each
-method with controlled paths, base directories and environment variables, and assert on the
-returned path or the exception message. `PathResolver` is public API of the library: `ResolvePath`,
-`ResolveDirectory`, `ResolveExistingDirectory`, `ExpandEnvironmentVariables` and `ContainsEnvironmentReference` are
-public, while `Combine` and `IsInvalidPathException` are internal and are reached through the library's
-`InternalsVisibleTo` grant to its test project. The public members are also verified through the public API alone by
-the system scenario **PathResolution** (see *DictionaryMarkCore Verification Design*).
+The `PathResolver` unit is verified with unit tests in `PathResolverTests.cs`. Tests call each method with controlled
+paths, base directories and environment variables, and assert on the returned path or the exception message.
+`PathResolver` is public API of the library: `ResolvePath`, `ResolveDirectory`, `ResolveExistingDirectory`,
+`ExpandEnvironmentVariables` and `ContainsEnvironmentReference` are public, while `Combine`, `IsInvalidPathException`,
+`PathComparer` and `SortPaths` are internal and are reached through the library's `InternalsVisibleTo` grant to its test
+project; `PathComparer` and `SortPaths` are verified through the results of their callers (see *GlobMatcher
+Verification* and *DictionaryGenerator Verification*, whose case-distinct scenarios run on Linux and whose order
+scenarios run everywhere). The public members are also verified through the public API alone by the system scenario
+**PathResolution** (see *DictionaryMarkCore Verification Design*).
 
 #### Verification Approach
 
@@ -24,7 +26,7 @@ named environment variable and remove it in a `finally` block; the test class ru
 
 - All unit tests in `PathResolverTests.cs` pass with zero failures.
 - All requirements linked to the `PathResolver` unit have at least one passing test scenario.
-- No tests may be skipped or marked as expected failures.
+- No tests may be skipped or marked as expected failures; the unit tests have no platform or capability skip.
 
 #### Test Scenarios
 
@@ -49,6 +51,15 @@ undefined variable must give the exact message naming the variable, the descript
 This scenario is tested by
 `PathResolver_ExpandEnvironmentVariables_Undefined_ThrowsNamingVariableAndDescription`.
 
+**PathResolver_ExpandEnvironmentVariables_EmptyValue_ThrowsNamingVariable**: A variable set to an empty value (which
+.NET removes, so it reaches the resolver as not set) must never expand to an empty path segment: `${VAR}/file.md` must
+be refused with exactly `Environment variable '{VAR}' referenced by glossary path '{path}' is not defined.` This
+scenario is tested by `PathResolver_ExpandEnvironmentVariables_EmptyValue_ThrowsNamingVariable`.
+
+**PathResolver_ResolvePath_EmptyValue_ThrowsNamingVariable**: Resolving `${VAR}` with an empty value must be refused
+with the same message (description `output path`) rather than resolving to the base directory. This scenario is tested
+by `PathResolver_ResolvePath_EmptyValue_ThrowsNamingVariable`.
+
 **PathResolver_ContainsEnvironmentReference_Text_DetectsOnlyExpandedForm**: `a/${X}/b`, `${X}` and `${_a1}` must be
 detected; `$X`, `%X%`, `${}`, `${1a}`, `$`, `{X}` and the empty string must not. This scenario is tested by
 `PathResolver_ContainsEnvironmentReference_Text_DetectsOnlyExpandedForm`.
@@ -69,8 +80,14 @@ variable must be detected without an exception, proving the environment is not r
 must be used literally even when the variable is defined. This scenario is tested by
 `PathResolver_Combine_BaseDirectory_NotExpanded`.
 
-**PathResolver_ResolvePath_NullArguments_Throw**: Each null argument must be rejected with
-`ArgumentNullException`. This scenario is tested by `PathResolver_ResolvePath_NullArguments_Throw`.
+**PathResolver_ResolvePath_NullArgument_ThrowsNamingParameter**,
+**PathResolver_ResolveDirectory_NullArgument_ThrowsNamingParameter**,
+**PathResolver_ResolveExistingDirectory_NullArgument_ThrowsNamingParameter** and
+**PathResolver_ExpandEnvironmentVariables_NullArgument_ThrowsNamingParameter**: Every parameter of every public method
+that takes one (`path`, `baseDirectory` and `description` of the three resolve methods; `path` and `description` of
+`ExpandEnvironmentVariables`) must, when null, be rejected with an `ArgumentNullException` whose `ParamName` is that
+parameter; `ContainsEnvironmentReference` is covered by its own null-path scenario above. These scenarios are tested by
+the theories of the same names (one case per parameter).
 
 **PathResolver_ResolveExistingDirectory_RelativeDirectory_ReturnsFullPath**,
 **PathResolver_ResolveExistingDirectory_ParentSegments_Normalized** and
@@ -98,7 +115,9 @@ directory without the folder existing. This scenario is tested by
 `PathResolver_ResolveDirectory_EnvironmentVariable_Expanded`.
 
 **PathResolver_ResolveDirectory_Wildcard_Throws**: A value containing `?` must be rejected with the capitalized
-description in the message. This scenario is tested by `PathResolver_ResolveDirectory_Wildcard_Throws`.
+description in the message. A directory is refused for `?` as well as `*`, because `GlobMatcher` splits a rooted pattern
+at the first of these characters, even though the matcher compares `?` literally. This scenario is tested by
+`PathResolver_ResolveDirectory_Wildcard_Throws`.
 
 **PathResolver_ResolvePath_NullCharacter_ThrowsInvalidOperationExceptionNamingPath** and
 **PathResolver_ResolveExistingDirectory_NullCharacter_ThrowsInvalidOperationExceptionNamingPath**:

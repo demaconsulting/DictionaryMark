@@ -11,7 +11,10 @@ folders are opened with `RealPath.OpenForRead`, and the facts reported by `RealP
 `RealPath.TryGetCanonicalDirectory` are compared with what the test created. The tests reach the internal unit through
 the library's `InternalsVisibleTo` grant. Every scenario that exists on one operating system only runs there and skips
 elsewhere with the reason; the CI matrix (Windows, Linux and macOS) runs each of them, and the requirements link them
-with source filters, so only runs on the right system count. The named-pipe open runs with no time limit and no
+with source filters, so only runs on the right system count. The one substitute for the operating system is the
+drive-type probe of the internal `IsNetworkLocation(fullPath, driveTypeOf)` overload: a mapped network drive cannot be
+created on CI, so a test probe stands in for `DriveInfo` and reports the drive type of the path's root. The named-pipe
+open runs with no time limit and no
 duration is asserted: an open that blocked would never return, which the time limit of the CI job reports.
 
 #### Test Environment
@@ -26,6 +29,13 @@ duration is asserted: an open that blocked would never return, which the time li
 #### Acceptance Criteria
 
 - All tests in `RealPathTests.cs` that run on an operating system pass there with zero failures.
+- No test is marked as an expected failure. A test may skip only in these bounded cases, each with its reason, and
+  each requirement links its tests with the source filter of the systems where they run, so the CI result of those
+  systems is the evidence (ReqStream counts a skipped test as not executed): a scenario that exists on one operating
+  system only (Windows-only, Linux-only, macOS-only, or Linux and macOS only) skips on the others; a scenario that
+  needs a directory link skips when the host cannot create one (not expected on CI); the short-name scenarios skip
+  where the volume creates no short (8.3) names; the execute-only scenario skips where permissions are not enforced
+  (when the tests run as root); and the letter-case scenario skips where the temporary folder is case-insensitive.
 - Every `DictionaryMarkCore-RealPath-*` requirement has at least one passing test scenario on each system it names.
 - A wrong or missing real path where the system can tell it, a real path for a deleted file, a device or pipe reported
   as a regular file, or a blocked open constitutes a failure.
@@ -82,8 +92,15 @@ readable. Skips when permissions are not enforced (root). This scenario is teste
 `RealPath_TryGetCanonicalDirectory_ExecuteOnlyDirectory_ReturnsItsLocation`.
 
 **RealPath_IsNetworkLocation_UncAndLocalPaths_AreClassified**: Validates on Windows that a UNC path is a network
-location, while a local path and the device namespaces are not. A mapped network drive cannot be created on CI and is
-not covered here. This scenario is tested by `RealPath_IsNetworkLocation_UncAndLocalPaths_AreClassified`.
+location, while a local path and the device namespaces are not. This scenario is tested by
+`RealPath_IsNetworkLocation_UncAndLocalPaths_AreClassified`.
+
+**RealPath_IsNetworkLocation_MappedNetworkDrive_IsNetworkLocation**: Validates on Windows the mapped-drive branch
+through the internal overload, with a drive-type probe standing in for `DriveInfo`: `Z:\x` and the extended-length
+`\\?\Z:\x` are network locations when the probe reports `Network`, are not when it reports `Fixed`, and are treated
+as local when the probe fails (`IOException`); the probe is asked with the drive root `Z:\`. Skips on Linux and macOS
+(Windows only); linked with `windows@`. This scenario is tested by
+`RealPath_IsNetworkLocation_MappedNetworkDrive_IsNetworkLocation`.
 
 **RealPath_IsUnder_BoundaryIsTheSeparator**: Validates the comparison rules: a folder contains itself and what lies
 below its separator but not a sibling that shares its name as a prefix, trailing separators do not matter, and the

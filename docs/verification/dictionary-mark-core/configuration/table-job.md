@@ -94,6 +94,20 @@ fail, and no widths must reach the options. This scenario is tested by
 **TableJob_Create_TableWithMatchingWidths_SetsColumnWidths**: Matching widths must reach the options unchanged. This
 scenario is tested by `TableJob_Create_TableWithMatchingWidths_SetsColumnWidths`.
 
+**TableJob_Create_NonPositiveColumnWidth_ThrowsNamingJob**: A table layer with the right count but a width of zero or
+less (`0,100`, `0,0` and `25,-1` for terms, `1,0,1` for deprecated) must be rejected with an `ArgumentException` whose
+message is exactly `table job 2 ('out.md'): Column widths must be positive integers, but {width} was given.`, naming the
+job and the first offending width. This scenario is tested by `TableJob_Create_NonPositiveColumnWidth_ThrowsNamingJob`
+(one case per width list).
+
+**TableJob_Create_ColumnWidthOfOne_IsAccepted**: The smallest positive width is accepted at the boundary: a terms
+table with the widths `1,1` must give a job whose options hold `1,1`. This scenario is tested by
+`TableJob_Create_ColumnWidthOfOne_IsAccepted`.
+
+**TableJob_InputPatterns_CannotBeChangedThroughTheExposedList**: The exposed `InputPatterns`, cast to `IList<string>`,
+must throw `NotSupportedException` for an assignment and for `Add`, and the job must keep its pattern `a.yaml`. This
+scenario is tested by `TableJob_InputPatterns_CannotBeChangedThroughTheExposedList`.
+
 **TableJob_Create_Label_NamesIndexAndOutput**: A configuration-table job must be labeled `table job 3 ('docs/out.md')`
 and keep its index and inputs; a caller's job without an index must have no label or index. This scenario is tested
 by `TableJob_Create_Label_NamesIndexAndOutput`.

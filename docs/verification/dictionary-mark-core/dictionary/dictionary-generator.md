@@ -20,21 +20,42 @@ returned result, the files written, and the error text of `GenerationError.ToStr
 A test helper renders a result the way a command-line front end shows it - the Markdown of each successful job
 without an output file, every error line in job order followed by the run-level errors - and treats a result whose
 `Succeeded` is false as a failed run; the asserted error texts are those of `GenerationError.ToString()`. All
-collaborating units run with their real implementations against real files; no mocking or stubbing is used.
+collaborating units run with their real implementations against real files; no mocking or stubbing is used. The one
+seam is the internal overload `GenerateJob(job, policy, hooks)`, whose `FileOpenHooks` run code right after a judged
+input is opened; the judged-bytes scenario uses it to replace the file between its open and its read, which no timing
+could do reliably.
 
 #### Test Environment
 
 Tests write temporary YAML and configuration files using `TestDirectory` for automatic cleanup after each test.
 Policies naming allowed folders are built with `FileAccessPolicy.UnderRoots`, `NoSymlinks` and `Combine`. Scenarios
 that need a directory link create one with the test support (a junction on Windows) and skip with the reason where
-the host cannot create one; scenarios for Windows-only path forms return early on other systems. The test class is
+the host cannot create one. Scenarios for Windows-only behavior either skip with `Assert.Skip` or return early on other
+systems (listed under *Acceptance Criteria*). The case-distinct scenario writes two files whose names differ only in
+letter case with `TestDirectory.WriteCaseDistinctFilesOrSkip`. The test class is
 marked `[Collection("Sequential")]` because some scenarios set environment variables or use the current directory.
 
 #### Acceptance Criteria
 
 - All unit tests in `DictionaryGeneratorTests.cs` pass with zero failures.
 - All requirements linked to the `DictionaryGenerator` unit have at least one passing test scenario.
-- No tests are skipped or marked as expected failures, except a link scenario on a host that cannot create links.
+- No test is marked as an expected failure. A test may be skipped, or may return early without asserting, only in
+  these bounded cases; each is linked from its requirement with a source filter, so the CI run of the named platform is
+  the evidence (ReqStream counts a skipped test as not executed, and a filtered link ignores the other platforms):
+  - Link capability: `DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkUnderNoSymlinks_FileAccessDenied` and
+    `DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkUnderNoSymlinks_FileAccessDenied` skip when the
+    host cannot create a directory link. Every CI machine can (a junction needs no privilege on Windows), so they run
+    in CI.
+  - Windows only (`Assert.Skip` elsewhere):
+    `DictionaryGenerator_Generate_ConfigDeviceNamePatternOnWindows_RefusedBeforeListing`, because reserved device names
+    exist only on Windows; linked with `windows@`.
+  - Windows only (early return elsewhere, where the tested input is an ordinary file name):
+    `DictionaryGenerator_Generate_WildcardOutputFileNameOnWindows_ContinuesWithLaterJob` and
+    `DictionaryGenerator_Generate_ConfigNetworkPatternBackslashesOnWindows_RefusedBeforeListing`; linked with
+    `windows@`, so only the Windows result is evidence.
+  - Case-sensitive host only: `DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded` skips on Windows
+    and macOS, whose host rule treats the two names as one file by design, and where the temporary folder is
+    case-insensitive; linked with `ubuntu@`, so the Linux CI result is the evidence.
 
 #### Test Scenarios
 
@@ -140,14 +161,37 @@ follows, and the second table still writes its output. This scenario is tested b
 malformed deprecated-terms file loaded by a table with `kind: deprecated`. This scenario is tested by
 `DictionaryGenerator_Generate_MalformedDeprecatedYaml_ContinuesWithLaterJob`.
 
-An unreadable input file (`UnauthorizedAccessException`) is not tested, because file permissions cannot be denied
-reliably on every platform (for example when tests run as root); it is handled by the same code path as other read
-errors.
+An unreadable trusted input file (`UnauthorizedAccessException`) is not tested here, because file permissions cannot
+be denied reliably on every platform (for example when tests run as root); it is handled by the same code path as other
+read errors. An unreadable judged input is tested at subsystem level through the open hooks
+(`DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath`, see *Dictionary Verification*).
 
 **DictionaryGenerator_Generate_JobsFailed_WritesSummaryAndExitCodeOne**: Verifies that when both tables of a
 configuration file fail, both are reported with their labels, the run-level summary `Error: 2 of 2 table jobs
 failed.` follows, and the run fails. This scenario is tested by
 `DictionaryGenerator_Generate_JobsFailed_WritesSummaryAndExitCodeOne`.
+
+**DictionaryGenerator_Generate_MixedTrustedAndTableJobs_SummaryCountsTableJobsOnly**: Verifies that in a run of a
+failing trusted job, a succeeding table job and a failing table job, the single run-level error is `JobsFailed` with
+the message `1 of 2 table jobs failed.`: the trusted job is counted in neither number, and its failure is reported only
+as its own job error. This scenario is tested by
+`DictionaryGenerator_Generate_MixedTrustedAndTableJobs_SummaryCountsTableJobsOnly`.
+
+**DictionaryGenerator_Generate_TrustedJobFailsAmongSucceedingTableJobs_NoSummary**: Verifies that when a trusted job
+fails and every table job succeeds, the run fails (`Succeeded` false) with no run-level error, and its only error is
+the trusted job's `InputNotFound`. This scenario is tested by
+`DictionaryGenerator_Generate_TrustedJobFailsAmongSucceedingTableJobs_NoSummary`.
+
+**DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded**: On a case-sensitive host (Linux), two files
+`terms.yaml` and `Terms.yaml` with different terms are read by a trusted glob `*.yaml` and by a table job naming both
+literally; both jobs must succeed and hold both terms, so neither file is dropped by the host letter-case rule. This
+scenario is tested by `DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded`.
+
+**DictionaryGenerator_GenerateJob_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes**: Through the internal hooks
+overload, a table job's judged input holding `Original: Approved bytes` is moved away and replaced by a file holding
+`Swapped: Replacement bytes` right after it was opened. The job must succeed with Markdown that contains `Original` and
+not `Swapped`, while the file on disk holds the replacement, proving that the parsed bytes are the bytes of the judged
+handle. This scenario is tested by `DictionaryGenerator_GenerateJob_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes`.
 
 **DictionaryGenerator_Generate_OutputInMissingDirectory_CreatesDirectory**: Verifies that an output path inside two
 missing directories is written after the directories are created. This scenario is tested by

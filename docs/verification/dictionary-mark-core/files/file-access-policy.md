@@ -26,6 +26,13 @@ policies (`RecordingPolicy`) as parts. No mocking is needed.
 - Every `DictionaryMarkCore-FileAccessPolicy-*` requirement has at least one passing test scenario.
 - An allowed file outside a root, a denied file whose real path equals its written path below the anchor, a wrong
   name, or an accepted invalid argument constitutes a failure.
+- No test is marked as an expected failure. A test may skip only in these bounded cases, each with its reason:
+  `FileAccessPolicy_NoSymlinks_DriveLetterInOtherCase_AnchorIsTheBaseDirectory` and
+  `FileAccessPolicy_NoSymlinks_ShortNameSpelling_IsAllowed` are Windows-only (drive letters and short names exist only
+  there) and skip elsewhere, and the short-name scenario also skips where the volume creates no short (8.3) names; both
+  are linked with `windows@`, so the Windows CI result is the evidence.
+  `FileAccessPolicy_NoSymlinks_LinkAboveTheAnchor_IsTrusted` skips when the host cannot create a directory link, which
+  every CI machine can.
 
 #### Test Scenarios
 
@@ -40,6 +47,12 @@ whose written and real paths lie inside a root, or equal it. This scenario is te
 **FileAccessPolicy_UnderRoots_SiblingWithSharedPrefix_IsDenied**: Validates that a sibling folder whose name starts with
 the root's name is outside the root. This scenario is tested by
 `FileAccessPolicy_UnderRoots_SiblingWithSharedPrefix_IsDenied`.
+
+**FileAccessPolicy_UnderRoots_NonexistentRoot_IsCreatedAndAllowsNothing**: Validates the construction contract for a
+root that does not exist: `UnderRoots` with such a folder does not throw (only a null, empty or invalid folder is
+rejected), the policy is named `roots` and needs the real path, and it allows no file - neither while the folder is
+missing nor after the folder is created. This scenario is tested by
+`FileAccessPolicy_UnderRoots_NonexistentRoot_IsCreatedAndAllowsNothing`.
 
 **FileAccessPolicy_UnderRoots_RootCreatedAfterThePolicy_AllowsNothing**: Validates that a root that did not exist when
 the policy was created allows nothing, even once it exists: its real location was not captured, and the policy never

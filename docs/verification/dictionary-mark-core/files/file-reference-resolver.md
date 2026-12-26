@@ -27,13 +27,25 @@ failure kind take its name and parse it in the test.
   create skips with the reason (not expected on CI).
 - **Windows-only scenarios**: legacy device names, device-namespace and volume GUID base directories, the null device,
   and a local path whose real path is a network share; each skips elsewhere and is linked with a `windows@` filter.
+- **Linux and macOS scenarios**: `/dev/null`, named pipes and a root replaced by a link before the open; each skips on
+  Windows and is linked with `ubuntu@` and `macos@` filters.
+- **Byte limit**: the bounded read is tested with in-memory streams (an endless stream and a counting stream that does
+  not report its length), so no large file is needed.
 
 #### Acceptance Criteria
 
 - All tests in the five test files pass with zero failures on each operating system of the CI matrix.
 - Every `DictionaryMarkCore-FileReferenceResolver-*` requirement has at least one passing test scenario.
 - A byte read before the policy allowed the file, a path opened that the pre-check or the text rules should have
-  refused, a host directory in a message, or anything created by the output check constitutes a failure.
+  refused, a host directory in a message, more than the byte limit plus one byte read from any stream, or anything
+  created by the output check constitutes a failure.
+- No test is marked as an expected failure. A test may skip only in these bounded cases, each with its reason: a
+  Windows-only or a Linux-and-macOS-only scenario skips on the other systems; a scenario that needs a directory link,
+  or a file symbolic link (which needs a privilege or Developer Mode on Windows), skips when the host cannot create
+  it; the volume GUID scenario skips when the volume GUID path of the temporary folder's drive cannot be determined;
+  and the letter-case scenario skips where the temporary folder is case-insensitive. Each such test is linked from its
+  requirement with the source filter of the systems where it runs, so their CI results are the evidence; the
+  file-symbolic-link decision is also covered on every system by the injected real-path scenarios.
 
 #### Test Scenarios
 
@@ -97,8 +109,16 @@ permissive sharing is still read. This scenario is tested by
 **FileReferenceResolver_Resolve_MaxFileBytesAtLimitAndOneOver**: Validates the byte limit at its boundary. This scenario
 is tested by `FileReferenceResolver_Resolve_MaxFileBytesAtLimitAndOneOver`.
 
-**FileReferenceResolver_ReadBounded_EndlessStream_StopsAtTheBound**: Validates that a stream that never ends stops one
-chunk past the byte limit. This scenario is tested by `FileReferenceResolver_ReadBounded_EndlessStream_StopsAtTheBound`.
+**FileReferenceResolver_ReadBounded_EndlessStream_StopsAtTheBound**: Validates that a stream that never ends is refused
+(`null`) after exactly the byte limit plus one byte was read from it (20 001 bytes for a limit of 20 000): each read
+asks for no more than the remaining allowance plus one byte. This scenario is tested by
+`FileReferenceResolver_ReadBounded_EndlessStream_StopsAtTheBound`.
+
+**FileReferenceResolver_ReadBounded_FileOneByteOverTheLimit_ReadsAtMostOneExtraByte**: Validates, with streams that do
+not report their length and a limit of 10 000 bytes (not a multiple of the 8 KiB chunk), that a stream one byte over and
+a stream 50 000 bytes over the limit are each refused after reading exactly the limit plus one byte, and that a stream
+exactly at the limit is returned whole after reading exactly the limit (boundary values on both sides of the limit).
+This scenario is tested by `FileReferenceResolver_ReadBounded_FileOneByteOverTheLimit_ReadsAtMostOneExtraByte`.
 
 **FileReferenceResolver_Resolve_SameFileTwice_IsOpenedOnceAndReturnsTheSameInstance**: Validates that one resolver opens
 a file and a missing file once, returns the same instance for the same file, and does not read a file again after it
@@ -174,6 +194,11 @@ device path before anything is opened. This scenario is tested by
 as an ordinary extended-length volume path (`\\?\Volume{GUID}\...`) keeps working: a file under it is read. Skips when
 the volume GUID path of the temporary folder's drive cannot be determined. This scenario is tested by
 `FileReferenceResolver_Resolve_VolumeGuidBaseDirectory_ReadsTheFile`.
+
+The candidate rules also rest on two pure text classifications of the `RealPath` unit, which the `Candidates`
+requirement links as well: `RealPath_IsWindowsDeviceName_RecognizesEveryReservedSpelling` (every reserved device-name
+spelling) and `RealPath_IsOrdinaryExtendedPath_AcceptsOnlyDriveAndVolumeRoots` (the only extended-length roots that
+are exempt). Their scenarios are described in *RealPath Verification*.
 
 **FileReferenceResolver_Resolve_AbsoluteReferenceDenied_MessageEchoesItButNotTheRealPathOrBase**: Validates that the
 message of a denied absolute reference echoes the reference exactly as written, which the author supplied, but never

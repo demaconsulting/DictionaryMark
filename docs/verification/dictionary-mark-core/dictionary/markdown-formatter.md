@@ -64,8 +64,9 @@ in the output and the second is discarded, confirming that deduplication keeps t
 This scenario is tested by `MarkdownFormatter_Format_DuplicateEntries_DeduplicatesKeepingFirst`.
 
 **MarkdownFormatter_Format_EmptyEntries_ReturnsEmptyOutput**: Verifies that an empty entry list with
-bullet format produces empty or whitespace-only output rather than an error, confirming graceful handling
-of the empty-input case. This scenario is tested by
+bullet format and no section heading produces no entry lines - empty or whitespace-only output - rather
+than an error or an `N/A` row (the `N/A` row is for table output only), confirming graceful handling of
+the empty-input case. This scenario is tested by
 `MarkdownFormatter_Format_EmptyEntries_ReturnsEmptyOutput`.
 
 **MarkdownFormatter_Format_EmptyTableEntries_EmitsNaRow**: Verifies that an empty entry list with table
@@ -105,8 +106,10 @@ omitted otherwise. This scenario is tested by
 **MarkdownFormatter_FormatDeprecated_CustomHeaders_AreUsed**: Custom headers are used. This scenario
 is tested by `MarkdownFormatter_FormatDeprecated_CustomHeaders_AreUsed`.
 
-**MarkdownFormatter_FormatDeprecated_BulletsAndPipes_AreRendered**: Bullets render with the optional
-where suffix and pipes are escaped. This scenario is tested by
+**MarkdownFormatter_FormatDeprecated_BulletsAndPipes_AreRendered**: Deprecated bullets render exactly as
+`- **{Term}**: {Use}` with the optional ` (where: {Where})` suffix, and pipe characters in a deprecated
+table's cells are escaped as `\|`. Pipe escaping applies to table cells only: bullet text is written as is,
+by design, so this scenario checks escaping on the table output. This scenario is tested by
 `MarkdownFormatter_FormatDeprecated_BulletsAndPipes_AreRendered`.
 
 **MarkdownFormatter_FormatDeprecated_Empty_HasNotApplicableRow**: An empty list yields an `N/A` row.
@@ -115,6 +118,23 @@ This scenario is tested by `MarkdownFormatter_FormatDeprecated_Empty_HasNotAppli
 **MarkdownFormatter_Format_TableWithColumnWidths_ProportionalSeparator**: Verifies that weights 25 and 75
 give exactly 25 and 75 dashes directly after the header row, with the `:` markers kept. This scenario is
 tested by `MarkdownFormatter_Format_TableWithColumnWidths_ProportionalSeparator`.
+
+**MarkdownFormatter_Format_NonPositiveColumnWidths_ThrowsArgumentException**: Verifies that a terms table
+with the widths `0,0` (a total of zero), `-1,2` or `0,100` is rejected with an `ArgumentException` whose
+message starts with `Column widths must be positive integers, but {width} was given.` and whose `ParamName`
+is `options`, before any separator is built (boundary: zero is rejected; see the TableJob boundary test for
+`1`). This scenario is tested by `MarkdownFormatter_Format_NonPositiveColumnWidths_ThrowsArgumentException`
+(one case per width list).
+
+**MarkdownFormatter_FormatDeprecated_NonPositiveColumnWidths_ThrowsArgumentException**: Verifies that a
+deprecated table with the widths `0,0,0` is rejected, and that `20,50,0` is rejected even for entries without
+a `where` value, whose table drops the Where column and so would not use the zero weight. This scenario is
+tested by `MarkdownFormatter_FormatDeprecated_NonPositiveColumnWidths_ThrowsArgumentException`.
+
+**MarkdownFormatter_Format_BulletsWithNonPositiveWidths_IgnoresWidths**: Verifies that bullet output with the
+widths `0,-1` (approved) and `0,0,0` (deprecated) does not throw and equals the bullet output without widths,
+because bullet output ignores every width. This scenario is tested by
+`MarkdownFormatter_Format_BulletsWithNonPositiveWidths_IgnoresWidths`.
 
 **MarkdownOptions_ColumnWidths_IsCopied**: Verifies that changing the caller's width list after building the options
 changes neither `ColumnWidths` nor the separator of the formatted table (a defensive check of the immutable options).

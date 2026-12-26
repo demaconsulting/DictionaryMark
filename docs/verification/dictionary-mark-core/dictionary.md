@@ -11,13 +11,19 @@ jobs through the public API of the library - `TableJob.ForInputs` for a caller's
 `root` key - and call `DictionaryGenerator.Generate`, asserting on the returned `GenerationResult` (its job results,
 their `GenerationErrorKind` and the error text of `GenerationError.ToString()`) and on the files written. No mocking
 is applied at the subsystem boundary: the Configuration, Files and Paths subsystems run their real logic against
-real files.
+real files. One scenario (the unreadable judged input) uses the internal
+`DictionaryGenerator.GenerateJob(job, policy, hooks)` overload with the Files subsystem's `FileOpenHooks`, because an
+open that fails as a locked file would cannot be produced reliably on every platform; the hook throws the
+`IOException` such a file would give.
 
 Individual units are additionally covered by unit-level tests in `YamlDictionaryLoaderTests.cs`,
 `ConflictDetectorTests.cs`, `MarkdownFormatterTests.cs` and `DictionaryGeneratorTests.cs`. The `DictionaryEntry` data
 type is verified here by `DictionaryEntryTests.cs`, because it has no behavior beyond its constructors; the other data
-types (`DeprecatedEntry`, `MarkdownOptions`, `InputKind`, `OutputFormat`, `SortOrder`) are exercised through the unit
-tests of the units that use them.
+types (`DeprecatedEntry`, `MarkdownOptions`, `InputKind`, `OutputFormat`, `SortOrder`) and the supporting result and
+error types (`GenerationResult`, `JobResult`, `GenerationError`, `GenerationErrorKind` and
+`DictionaryFormatException`) are exercised through the tests of the units that create or use them: the result types
+by every `DictionaryGenerator` and generation scenario, which assert on their members, and
+`DictionaryFormatException` by the `YamlDictionaryLoader` tests.
 
 ### Test Environment
 
@@ -29,7 +35,7 @@ cleaned up automatically after each test; the test classes run in the `Sequentia
 - All integration tests in `DictionarySubsystemTests.cs` and all tests in `DictionaryEntryTests.cs` pass with zero
   failures.
 - All subsystem requirements have at least one passing test scenario.
-- No tests are skipped or marked as expected failures.
+- No tests are skipped or marked as expected failures; the subsystem tests have no platform or capability skip.
 
 ### Test Scenarios
 
@@ -106,6 +112,46 @@ tables has a `root` key naming a folder outside the only allowed root. A caller'
 on that root (relocated, so its relative paths are judged) with the relative input `secret.yaml`, and a second job
 with the relative output `result.md`, must each fail with one `FileAccessDenied` error and write nothing. This
 scenario is tested by `DictionarySubsystem_FileAccess_ConfigRootRelocatedCommandLineJob_DeniedOutsideRoots`.
+
+**DictionarySubsystem_DeprecatedTable_ColumnWidths_RescaledWithoutWhereAndAllThreeWithWhere**: Two deprecated-terms
+jobs with the widths `20,30,50` are generated: one whose entry has a `where` value must use all three weights (a
+separator of 20, 30 and 50 dashes and the row `| bench mode | Test Mode | Product A |`), and one without `where` must
+drop the Where column and rescale the first two weights over their own total (a separator of 40 and 60 dashes, the row
+`| bench mode | Test Mode |`, and no `Where` header). This scenario is tested by
+`DictionarySubsystem_DeprecatedTable_ColumnWidths_RescaledWithoutWhereAndAllThreeWithWhere`.
+
+**DictionarySubsystem_FileAccess_InvalidYamlInJudgedInput_MessageShowsWrittenPath**: Under `UnderRoots` of the
+configuration folder, a table whose glob `glossary/*.yaml` matches a malformed glossary must fail with
+`InvalidDictionary`, a message starting with `Invalid YAML in file 'glossary/bad.yaml': ` (the match as written
+relative to the base folder, although the loader quotes the full path), and no temporary-folder path in the message.
+This scenario is tested by `DictionarySubsystem_FileAccess_InvalidYamlInJudgedInput_MessageShowsWrittenPath`.
+
+**DictionarySubsystem_FileAccess_ConflictBetweenJudgedInputs_MessageShowsWrittenPaths**: A table whose glob matches two
+glossaries defining `API` differently must fail with `Conflict` and exactly the message
+`Conflict: term 'API' differs in definition between glossary/a.yaml and glossary/b.yaml.`, writing no output. This
+scenario is tested by `DictionarySubsystem_FileAccess_ConflictBetweenJudgedInputs_MessageShowsWrittenPaths`.
+
+**DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath**: A table job whose judged input
+exists but whose open fails (the open hook throws the `IOException` of a file in use) must fail with `ReadFailed` and
+exactly the message `Failed to read file 'terms.yaml': The file 'terms.yaml' cannot be read.` - a read failure, not a
+missing input, named as written - and write no output. This scenario is tested by
+`DictionarySubsystem_FileAccess_UnreadableJudgedInput_MessageShowsWrittenPath`.
+
+**DictionarySubsystem_FileAccess_FailedJudgedOutput_MessageShowsWrittenPath**: A table whose output `out/terms.md` is an
+existing folder, so the write fails, must fail with `OutputFailed`, a message starting with
+`Failed to write output file 'out/terms.md': `, and no temporary-folder path in the message. This scenario is tested
+by `DictionarySubsystem_FileAccess_FailedJudgedOutput_MessageShowsWrittenPath`.
+
+**DictionarySubsystem_FileAccess_TrustedJobPaths_MessagesShowFullPath**: Four caller's jobs given absolute paths must
+name their files by full path: a missing input (`Input file '{full path}' was not found.`), invalid YAML
+(`Invalid YAML in file '{full path}': `), a conflict (`... between {full path a} and {full path b}.`) and an output
+that is an existing folder (`Failed to write output file '{full path}': `). This scenario is tested by
+`DictionarySubsystem_FileAccess_TrustedJobPaths_MessagesShowFullPath`.
+
+**DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged**: Under `UnderRoots` of the configuration folder, a
+caller's job built with `TableJob.ForInputs`, and a job relocated by the configuration file's `root` key whose input
+and output are absolute, must both read a dictionary outside the allowed folder and write their outputs outside it;
+the run must succeed. This scenario is tested by `DictionarySubsystem_FileAccess_TrustedPaths_AreNotJudged`.
 
 **DictionaryEntry_Constructor_ValidArgs_SetsProperties** and
 **DictionaryEntry_Constructor_EmptyStrings_SetsProperties**: The constructor must keep the term and definition as given,

@@ -13,7 +13,8 @@ in production. Generation of the jobs is outside this subsystem and is verified 
 
 The units are additionally covered by unit-level tests in `ConfigFileTests.cs` and `TableJobTests.cs`. The
 `FormattingSettings` layer type is verified by `FormattingSettings_Over_NonNullWins` in `TableJobTests.cs` (see
-*TableJob Verification*), and the `ConfigTable` records by the `ConfigFile` unit tests that read `Tables`.
+*TableJob Verification*), and the `ConfigTable` records by the `ConfigFile` unit tests that read `Tables` and by the
+`ConfigTable_*` invariant tests in `ConfigFileTests.cs` (see *ConfigFile Verification*).
 
 ### Test Environment
 
@@ -55,6 +56,25 @@ path. This scenario is tested by `ConfigurationSubsystem_FromConfigFile_NoTables
 widths must make `TableJob.FromConfigFile` throw an `ArgumentException` whose message starts with
 `Config file '{path}': table job 1 ('a.md'): Column widths for terms tables`. This scenario is tested by
 `ConfigurationSubsystem_FromConfigFile_ColumnWidthMismatch_ThrowsNamingFileAndTable`.
+
+**ConfigurationSubsystem_FromConfigFile_NonPositiveColumnWidth_ThrowsNamingFileAndTable**: A table rendered as a
+table, with caller overrides that set the column widths `0,100`, must make `TableJob.FromConfigFile` throw an
+`ArgumentException` whose message is exactly `Config file '{path}': table job 1 ('a.md'): Column widths must be
+positive integers, but 0 was given.` (boundary: zero is the largest rejected width). This scenario is tested by
+`ConfigurationSubsystem_FromConfigFile_NonPositiveColumnWidth_ThrowsNamingFileAndTable`.
+
+**ConfigurationSubsystem_EnvironmentReferences_RootRefusalNamesFileAndKey**: With references disallowed, a top-level
+`root: ${VAR}/docs` must be refused with an `InvalidOperationException` whose message starts with
+`Config file '{path}': key 'root' must not contain environment variable references`, does not contain `table job`
+(a top-level root belongs to no table) and does not contain the variable name. This scenario is tested by
+`ConfigurationSubsystem_EnvironmentReferences_RootRefusalNamesFileAndKey`.
+
+**ConfigurationSubsystem_EnvironmentReferences_TableRefusalNamesFileTableAndKey**: With references disallowed, a file
+whose second table lists `b.yaml` and `${VAR}/c.yaml` as inputs must be refused with a message starting with
+`Config file '{path}': table job 2: key 'input' must not contain environment variable references`, and a file whose
+first table writes `${VAR}/a.md` with one starting with `Config file '{path}': table job 1: key 'output' must not
+contain environment variable references`; neither message may contain the variable name. This scenario is tested by
+`ConfigurationSubsystem_EnvironmentReferences_TableRefusalNamesFileTableAndKey`.
 
 **ConfigurationSubsystem_EnvironmentReferences_ExpandedOrRefused**: A `root` key written as `${VAR}` must be expanded
 to the variable's folder when references are allowed, and must be refused with an `InvalidOperationException` when
