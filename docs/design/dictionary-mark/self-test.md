@@ -72,14 +72,16 @@ same process.
 
 ### Design
 
-`Validation.Run` creates a `TestResults` collection, then runs sixteen self-tests
+`Validation.Run` creates a `TestResults` collection, then runs eighteen self-tests
 sequentially: the private test methods `RunVersionTest`, `RunHelpTest`, `RunBulletGenerationTest`,
 `RunTableGenerationTest`, `RunCustomHeadersTest`, `RunConflictDetectionTest`,
 `RunHiddenEntryTest`, `RunDeprecatedTableTest`, `RunColumnWidthsTest`, `RunConfigTablesTest` and
 `RunFileAccessRootsTest`, followed by the file-access checks `CheckFileAccessGlob`, `CheckFileAccessRefusals`,
-`CheckFileAccessLinks`, `CheckFileAccessHardLinks` and `CheckAtomicOutput`, each run through `RunCheckedTest`. The
-file-access checks drive real table jobs through DemaConsulting.FileScope and are the verification evidence of the
-FileScope OTS requirements.
+`CheckFileAccessLinks`, `CheckFileAccessHardLinks` and `CheckAtomicOutput`, and the checks `CheckYamlParsing` and
+`CheckResultsFormats`, each run through `RunCheckedTest`. The file-access checks drive real table jobs through
+DemaConsulting.FileScope, `CheckYamlParsing` drives them through YamlDotNet, and `CheckResultsFormats` serializes a
+sample of results through DemaConsulting.TestResults; they are the verification evidence of the OTS requirements of
+these packages.
 Each test method:
 
 1. Creates a `TemporaryDirectory` scoped to the test (the link checks use FileScope's `ScratchDirectory`, which

@@ -33,7 +33,7 @@ namespace DemaConsulting.DictionaryMark.Tests.SelfTest;
 public class ValidationTests
 {
     /// <summary>The number of self-validation tests that <see cref="Validation.Run"/> performs.</summary>
-    private const int SelfValidationTestCount = 16;
+    private const int SelfValidationTestCount = 18;
 
     /// <summary>
     ///     Reads one count of the validation summary (a line <c>{label}: {count}</c>).
@@ -318,6 +318,24 @@ public class ValidationTests
     public void Validation_Run_WithSilentContext_AtomicOutputTestPasses()
     {
         AssertSelfTestPasses("DictionaryMark_AtomicOutput");
+    }
+
+    /// <summary>
+    ///     Test that Run includes a YAML parsing test that passes.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithSilentContext_YamlParsingTestPasses()
+    {
+        AssertSelfTestPasses("DictionaryMark_YamlParsing");
+    }
+
+    /// <summary>
+    ///     Test that Run includes a results formats test that passes.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithSilentContext_ResultsFormatsTestPasses()
+    {
+        AssertSelfTestPasses("DictionaryMark_ResultsFormats");
     }
 
     /// <summary>

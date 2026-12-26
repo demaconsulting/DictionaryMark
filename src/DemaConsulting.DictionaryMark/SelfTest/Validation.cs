@@ -20,6 +20,7 @@
 
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Utilities;
 using DemaConsulting.FileScope;
@@ -97,6 +98,8 @@ internal static partial class Validation
         RunCheckedTest(context, testResults, "DictionaryMark_FileAccessLinks", CheckFileAccessLinks);
         RunCheckedTest(context, testResults, "DictionaryMark_FileAccessHardLinks", CheckFileAccessHardLinks);
         RunCheckedTest(context, testResults, "DictionaryMark_AtomicOutput", CheckAtomicOutput);
+        RunCheckedTest(context, testResults, "DictionaryMark_YamlParsing", CheckYamlParsing);
+        RunCheckedTest(context, testResults, "DictionaryMark_ResultsFormats", CheckResultsFormats);
 
         // Calculate totals
         var totalTests = testResults.Results.Count;
@@ -1139,6 +1142,152 @@ internal static partial class Validation
     }
 
     /// <summary>
+    ///     Checks the YAML forms that the dictionary and configuration file readers rely on: the entries of a block
+    ///     mapping keep their order, block and flow mappings and sequences are read, plain numbers and booleans keep
+    ///     their text, a quoted <c>'null'</c> is text while <c>~</c> and an empty value are missing, a file of only
+    ///     comments holds no entries, and malformed YAML and a repeated key are errors that write nothing.
+    /// </summary>
+    /// <returns><see langword="null"/> when every check passed; otherwise the checks that failed.</returns>
+    private static string? CheckYamlParsing()
+    {
+        using var tempDir = new TemporaryDirectory(Path.GetTempPath());
+        var configFolder = Path.Combine(tempDir.DirectoryPath, "config");
+        WriteFile(
+            tempDir,
+            "config/terms.yaml",
+            string.Join(
+                '\n',
+                "Gamma: Third letter",
+                "Alpha: First letter",
+                "Literal: 'null'",
+                "Count: 042",
+                "Flag: yes",
+                "Block:",
+                "  definition: Block entry",
+                "  pos:",
+                "    - noun",
+                "    - verb",
+                "Flow: { definition: Flow entry, pos: [noun], variants: [Flows] }",
+                "Hidden:",
+                "  definition: Not shown",
+                "  visible: false"));
+        WriteFile(tempDir, "config/empty.yaml", "# A dictionary that holds only a comment");
+        WriteFile(tempDir, "config/tilde.yaml", "Tilde: ~");
+        WriteFile(tempDir, "config/blank.yaml", "Blank:");
+        WriteFile(tempDir, "config/malformed.yaml", "Alpha: [First letter");
+        var configFile = WriteFile(
+            tempDir,
+            "config/dictionarymark.yaml",
+            Lines(
+                "format: bullets",
+                "tables:",
+                "  - input: [terms.yaml, empty.yaml]",
+                "    output: out/terms.md",
+                "  - input: tilde.yaml",
+                "    output: out/tilde.md",
+                "  - input: blank.yaml",
+                "    output: out/blank.md",
+                "  - input: malformed.yaml",
+                "    output: out/malformed.md"));
+        var duplicateConfig = WriteFile(
+            tempDir,
+            "config/duplicate.yaml",
+            Lines("format: bullets", "format: table", "tables:", "  - input: terms.yaml", "    output: out/duplicate.md"));
+        var logFile = tempDir.GetFilePath("yaml.log");
+
+        var exitCode = RunTool(SilentArg, LogArg, logFile, ConfigArg, configFile);
+
+        // A configuration file that cannot be loaded stops the run with an exception, which Program.Main reports
+        string duplicateError;
+        try
+        {
+            duplicateError = $"exit code {RunTool(SilentArg, ConfigArg, duplicateConfig)}";
+        }
+        catch (InvalidOperationException ex)
+        {
+            duplicateError = ex.Message;
+        }
+
+        var outFolder = Path.Combine(configFolder, "out");
+        var lines = ReadLines(Path.Combine(outFolder, "terms.md"));
+        var log = ReadIfExists(logFile);
+        var failures = new List<string>();
+        Expect(failures, exitCode == 1, $"exit code {exitCode} instead of 1");
+        Expect(
+            failures,
+            lines.SequenceEqual(
+            [
+                "- **Gamma**: Third letter", "- **Alpha**: First letter", "- **Literal**: null", "- **Count**: 042",
+                "- **Flag**: yes", "- **Block**: Block entry", "- **Flow**: Flow entry"
+            ]),
+            $"the table holds [{string.Join(" | ", lines)}]");
+        Expect(failures, log.Contains("Term 'Tilde' in '"), "a ~ value was not reported as a missing definition");
+        Expect(failures, log.Contains("Term 'Blank' in '"), "an empty value was not reported as a missing definition");
+        Expect(failures, log.Contains("table job 4 ('out/malformed.md')"), "malformed YAML was not reported");
+        Expect(
+            failures,
+            !File.Exists(Path.Combine(outFolder, "tilde.md")) && !File.Exists(Path.Combine(outFolder, "blank.md"))
+                && !File.Exists(Path.Combine(outFolder, "malformed.md")),
+            "a failed table wrote its output");
+        Expect(
+            failures,
+            duplicateError.Contains("invalid YAML") && duplicateError.Contains("Duplicate key")
+                && !File.Exists(Path.Combine(outFolder, "duplicate.md")),
+            $"a repeated configuration key was not refused ({duplicateError})");
+        return Outcome(failures);
+    }
+
+    /// <summary>
+    ///     Checks the two results formats on a sample of one passed and one failed result: the TRX document holds each
+    ///     result with its name and outcome in order and the message of the failure, and the JUnit document holds each
+    ///     test case in order, marks only the failed one with a failure that holds its message, and counts the tests and
+    ///     failures of the suite.
+    /// </summary>
+    /// <returns><see langword="null"/> when every check passed; otherwise the checks that failed.</returns>
+    private static string? CheckResultsFormats()
+    {
+        const string FailureMessage = "Sample failure message";
+        var sample = new DemaConsulting.TestResults.TestResults { Name = "DictionaryMark Results Sample" };
+        var passed = CreateTestResult("Sample_Passed");
+        passed.Outcome = DemaConsulting.TestResults.TestOutcome.Passed;
+        var failed = CreateTestResult("Sample_Failed");
+        failed.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
+        failed.ErrorMessage = FailureMessage;
+        sample.Results.Add(passed);
+        sample.Results.Add(failed);
+        string[] names = ["Sample_Passed", "Sample_Failed"];
+
+        var failures = new List<string>();
+        var trx = XDocument.Parse(SerializeResults(".trx", sample) ?? string.Empty).Root!;
+        var results = trx.Descendants().Where(element => element.Name.LocalName == "UnitTestResult").ToList();
+        Expect(failures, trx.Name.LocalName == "TestRun", "the TRX root is not TestRun");
+        Expect(failures, results.Select(result => (string?)result.Attribute("testName")).SequenceEqual(names), "TRX names or order differ");
+        Expect(
+            failures,
+            results.Select(result => (string?)result.Attribute("outcome")).SequenceEqual(["Passed", "Failed"]),
+            "TRX outcomes differ");
+        Expect(
+            failures,
+            results.Count == 2 && results[1].Descendants().Any(element => element.Name.LocalName == "Message" && element.Value.Contains(FailureMessage)),
+            "the TRX failure has no message");
+
+        var junit = XDocument.Parse(SerializeResults(".xml", sample) ?? string.Empty).Root!;
+        var cases = junit.Descendants("testcase").ToList();
+        var suite = junit.Elements("testsuite").SingleOrDefault();
+        Expect(failures, junit.Name.LocalName == "testsuites", "the JUnit root is not testsuites");
+        Expect(failures, cases.Select(testCase => (string?)testCase.Attribute("name")).SequenceEqual(names), "JUnit names or order differ");
+        Expect(
+            failures,
+            cases.Count == 2 && !cases[0].Elements("failure").Any() && (cases[1].Element("failure")?.ToString().Contains(FailureMessage) ?? false),
+            "the JUnit failure is missing, misplaced or has no message");
+        Expect(
+            failures,
+            (string?)suite?.Attribute("tests") == "2" && (string?)suite?.Attribute("failures") == "1",
+            "the JUnit suite counts differ");
+        return Outcome(failures);
+    }
+
+    /// <summary>
     ///     Runs one self-test whose check returns <see langword="null"/> when it passed or the reason it failed, and
     ///     records its outcome.
     /// </summary>
@@ -1299,18 +1448,8 @@ internal static partial class Validation
         try
         {
             var extension = Path.GetExtension(context.ResultsFile).ToLowerInvariant();
-            string content;
-
-            if (extension == ".trx")
-            {
-                content = TrxSerializer.Serialize(testResults);
-            }
-            else if (extension == ".xml")
-            {
-                // Assume JUnit format for .xml extension
-                content = JUnitSerializer.Serialize(testResults);
-            }
-            else
+            var content = SerializeResults(extension, testResults);
+            if (content == null)
             {
                 context.WriteError($"Error: Unsupported results file format '{extension}'. Use .trx or .xml extension.");
                 return;
@@ -1328,6 +1467,22 @@ internal static partial class Validation
             context.WriteError($"Error: Failed to write results file: {ex.Message}");
         }
     }
+
+    /// <summary>
+    ///     Serializes test results in the format that a results file extension selects.
+    /// </summary>
+    /// <param name="extension">The lower-case extension of the results file, with its dot.</param>
+    /// <param name="testResults">The test results to serialize.</param>
+    /// <returns>
+    ///     TRX XML for <c>.trx</c>, JUnit XML for <c>.xml</c>, or <see langword="null"/> for any other extension.
+    /// </returns>
+    private static string? SerializeResults(string extension, DemaConsulting.TestResults.TestResults testResults) =>
+        extension switch
+        {
+            ".trx" => TrxSerializer.Serialize(testResults),
+            ".xml" => JUnitSerializer.Serialize(testResults),
+            _ => null
+        };
 
     /// <summary>
     ///     Creates a new test result object with common properties.

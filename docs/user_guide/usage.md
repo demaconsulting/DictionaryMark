@@ -717,6 +717,8 @@ The self-validation suite runs the following tests:
 | `DictionaryMark_FileAccessLinks` | Folder links are followed or denied as each file-access mode requires |
 | `DictionaryMark_FileAccessHardLinks` | Hard-linked inputs are denied under `roots`; a hard-linked output is replaced |
 | `DictionaryMark_AtomicOutput` | Outputs are written into missing folders and replaced atomically |
+| `DictionaryMark_YamlParsing` | YAML forms are read as written; bad YAML and repeated keys are errors |
+| `DictionaryMark_ResultsFormats` | TRX and JUnit results hold names, outcomes and failure messages |
 
 ### Heading Depth
 

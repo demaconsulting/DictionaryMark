@@ -88,5 +88,7 @@ The tests have stable names, such as `DictionaryMark_VersionDisplay`,
 requirements file can list them as the tests that prove the tool works in its
 environment. The `DictionaryMark_FileAccess` tests and
 `DictionaryMark_AtomicOutput` run real table jobs through the file-access
-checks (globs, refusals, folder links, hard links, and atomic outputs). The
+checks (globs, refusals, folder links, hard links, and atomic outputs).
+`DictionaryMark_YamlParsing` checks how dictionary and configuration files are
+read, and `DictionaryMark_ResultsFormats` checks the two results formats. The
 user guide lists every test.

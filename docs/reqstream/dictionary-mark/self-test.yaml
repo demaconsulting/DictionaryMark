@@ -29,6 +29,8 @@ sections:
               - DictionaryMark-Validation-FileAccessLinks
               - DictionaryMark-Validation-FileAccessHardLinks
               - DictionaryMark-Validation-AtomicOutput
+              - DictionaryMark-Validation-YamlParsing
+              - DictionaryMark-Validation-ResultsFormats
               - DictionaryMark-Validation-TrxOutput
               - DictionaryMark-Validation-JUnitOutput
               - DictionaryMark-Validation-UnsupportedExtension

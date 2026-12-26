@@ -29,6 +29,8 @@ sections:
               - dotnet10@DictionaryMark_FileAccessLinks
               - dotnet10@DictionaryMark_FileAccessHardLinks
               - dotnet10@DictionaryMark_AtomicOutput
+              - dotnet10@DictionaryMark_YamlParsing
+              - dotnet10@DictionaryMark_ResultsFormats
 
           - id: DictionaryMark-Platform-DotNet11
             title: The tool shall run on .NET 11.0.
@@ -53,6 +55,8 @@ sections:
               - dotnet11@DictionaryMark_FileAccessLinks
               - dotnet11@DictionaryMark_FileAccessHardLinks
               - dotnet11@DictionaryMark_AtomicOutput
+              - dotnet11@DictionaryMark_YamlParsing
+              - dotnet11@DictionaryMark_ResultsFormats
 
           - id: DictionaryMark-Platform-Windows
             title: The tool shall run on Windows operating systems.
@@ -78,6 +82,8 @@ sections:
               - windows@DictionaryMark_FileAccessLinks
               - windows@DictionaryMark_FileAccessHardLinks
               - windows@DictionaryMark_AtomicOutput
+              - windows@DictionaryMark_YamlParsing
+              - windows@DictionaryMark_ResultsFormats
 
           - id: DictionaryMark-Platform-Ubuntu
             title: The tool shall run on Ubuntu operating systems.
@@ -103,6 +109,8 @@ sections:
               - ubuntu@DictionaryMark_FileAccessLinks
               - ubuntu@DictionaryMark_FileAccessHardLinks
               - ubuntu@DictionaryMark_AtomicOutput
+              - ubuntu@DictionaryMark_YamlParsing
+              - ubuntu@DictionaryMark_ResultsFormats
 
           - id: DictionaryMark-Platform-MacOS
             title: The tool shall run on macOS operating systems.
@@ -128,3 +136,5 @@ sections:
               - macos@DictionaryMark_FileAccessLinks
               - macos@DictionaryMark_FileAccessHardLinks
               - macos@DictionaryMark_AtomicOutput
+              - macos@DictionaryMark_YamlParsing
+              - macos@DictionaryMark_ResultsFormats

@@ -37,7 +37,7 @@ valid context must be supplied. This scenario is tested by
 `Validation_Run_NullContext_ThrowsArgumentNullException`.
 
 **Validation_Run_WithSilentContext_PrintsSummary**: Verifies that after `Validation.Run`
-completes, the log file reports `Total Tests: 16`, `Passed: 16` and `Failed: 0` as numbers, and that the
+completes, the log file reports `Total Tests: 18`, `Passed: 18` and `Failed: 0` as numbers, and that the
 total equals the passed count plus the failed count. This scenario is tested by
 `Validation_Run_WithSilentContext_PrintsSummary`.
 
@@ -75,12 +75,12 @@ detection self-test passes by checking that the log file contains
 `Validation_Run_WithSilentContext_ConflictDetectionTestPasses`.
 
 **Validation_Run_WithTrxResultsFile_WritesTrxFile**: Verifies that when `--results` points to a `.trx` file,
-`Validation.Run` creates a file that parses as XML, whose root element is `TestRun` and which holds sixteen
+`Validation.Run` creates a file that parses as XML, whose root element is `TestRun` and which holds eighteen
 `UnitTestResult` elements, one per self-test. This scenario is tested by
 `Validation_Run_WithTrxResultsFile_WritesTrxFile`.
 
 **Validation_Run_WithXmlResultsFile_WritesXmlFile**: Verifies that when `--results` points to a `.xml` file,
-`Validation.Run` creates a file that parses as XML, whose root element is `testsuites` and which holds sixteen
+`Validation.Run` creates a file that parses as XML, whose root element is `testsuites` and which holds eighteen
 `testcase` elements, one per self-test. This scenario is tested by `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
 
 **Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile**: Verifies that when `--results`
@@ -135,6 +135,16 @@ mode reads it, and a hard link at the output is replaced without changing the ot
 on a second run, and leaves no temporary file. This scenario is tested by
 `Validation_Run_WithSilentContext_AtomicOutputTestPasses`.
 
+**Validation_Run_WithSilentContext_YamlParsingTestPasses**: Runs `Validation.Run` and verifies the log reports
+`DictionaryMark_YamlParsing` as passed, confirming that dictionary entries are written in document order from block and
+flow mappings and sequences, plain numbers and booleans and a quoted `'null'` keep their text, a comment-only file
+holds no entries, `~`, an empty value and malformed YAML fail their tables, and a repeated configuration key is
+refused. This scenario is tested by `Validation_Run_WithSilentContext_YamlParsingTestPasses`.
+
+**Validation_Run_WithSilentContext_ResultsFormatsTestPasses**: Runs `Validation.Run` and verifies the log reports
+`DictionaryMark_ResultsFormats` as passed, confirming that the TRX and JUnit serializations of one passed and one
+failed result hold the names, outcomes and order of the results, the message of the failure and the suite counts. This
+scenario is tested by `Validation_Run_WithSilentContext_ResultsFormatsTestPasses`.
 **Validation_Run_InformationTable_AllRowsHaveSameWidth**: Verifies that the header, separator, and
 all five rows of the system information table have the same width and the same column break.
 This scenario is tested by `Validation_Run_InformationTable_AllRowsHaveSameWidth`.

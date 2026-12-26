@@ -232,6 +232,35 @@ sections:
                 tests:
                   - Validation_Run_WithSilentContext_AtomicOutputTestPasses
 
+              - id: DictionaryMark-Validation-YamlParsing
+                title: >-
+                  The Validation unit shall record the self-test DictionaryMark_YamlParsing as passed only when the
+                  tool, run on a configuration file, writes the entries of a dictionary in document order from block
+                  and flow mappings and sequences, keeps the text of the plain values 042 and yes and of the quoted value
+                  'null', reads a file of only comments as no entries, reports the values ~ and empty and a malformed
+                  dictionary as errors of their tables without writing them, and refuses a configuration file that
+                  repeats a key.
+                justification: |
+                  Both YAML readers rely on YamlDotNet for the document structure, the text and style of each value,
+                  and the syntax and repeated-key errors, so these must be confirmed in the deployment environment;
+                  the self-test is the verification evidence of the YamlDotNet requirements.
+                tests:
+                  - Validation_Run_WithSilentContext_YamlParsingTestPasses
+
+              - id: DictionaryMark-Validation-ResultsFormats
+                title: >-
+                  The Validation unit shall record the self-test DictionaryMark_ResultsFormats as passed only when the
+                  results serialization, given one passed and one failed result, writes a TRX document that holds each
+                  result with its name and outcome in order and the message of the failure, and a JUnit document that
+                  holds each test case in order, marks only the failed one with a failure that holds its message, and
+                  counts two tests and one failure.
+                justification: |
+                  The results file is the qualification evidence of the tool, and a failed self-test must show why it
+                  failed; the serialization comes from DemaConsulting.TestResults, and a passing self-validation never
+                  writes a failure, so the self-test is the verification evidence of the TestResults requirements.
+                tests:
+                  - Validation_Run_WithSilentContext_ResultsFormatsTestPasses
+
               - id: DictionaryMark-Validation-ResultsFolder
                 title: >-
                   The Validation unit shall create the missing folders of the results file path and write the results

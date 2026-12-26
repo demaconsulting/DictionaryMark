@@ -301,10 +301,11 @@ by `DictionaryMark_VersionFlag_Provided_OutputsVersion`, `DictionaryMark_Generat
 `DictionaryMark_TableGeneration`, `DictionaryMark_CustomHeaders`, `DictionaryMark_ConflictDetection`,
 `DictionaryMark_ColumnWidths`, `DictionaryMark_ConfigTables`, `DictionaryMark_FileAccessRoots`,
 `DictionaryMark_FileAccessGlob`, `DictionaryMark_FileAccessRefusals`, `DictionaryMark_FileAccessLinks`,
-`DictionaryMark_FileAccessHardLinks` and `DictionaryMark_AtomicOutput` (see *Validation Verification*) must be recorded
+`DictionaryMark_FileAccessHardLinks`, `DictionaryMark_AtomicOutput`, `DictionaryMark_YamlParsing` and`
+`DictionaryMark_ResultsFormats` (see *Validation Verification*) must be recorded
 as passed in the `validation-{os}-dotnet{N}.trx` results of the CI integration jobs. The platform requirements select
-them by source filter: `windows@`, `ubuntu@` and `macos@` for the operating systems (`DictionaryMark-Platform-Windows`,
-`-Ubuntu` and `-MacOS`), and `dotnet10@` and `dotnet11@` for the runtimes (`DictionaryMark-Platform-DotNet10` and
+them by source filter: `windows@`, `ubuntu@`and`macos@` for the operating systems (`DictionaryMark-Platform-Windows`,
+`-Ubuntu`and`-MacOS`), and `dotnet10@`and`dotnet11@` for the runtimes (`DictionaryMark-Platform-DotNet10` and
 `-DotNet11`). The macOS results also cover the temporary folder reached through a link and the case-insensitive file
 system.
 

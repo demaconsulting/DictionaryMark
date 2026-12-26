@@ -4,14 +4,14 @@
 
 #### Purpose
 
-`Validation.Run` prints a system information header, executes sixteen fixed in-process self-tests,
-prints a pass/fail summary, and optionally writes results to a TRX or JUnit XML file. Each test
-runs the real `Program` logic in a temporary folder with its own silent inner context. The version and help
-tests capture the inner output in a log file; the generation tests read the Markdown output files they
-asked for; the conflict test checks the exit code; and the file-access tests check their output files and the
-log files of their inner runs. The outer context passed to `Run` receives the progress lines and the summary,
-and writes them to a log file only when the user configured one with `--log`. `Validation` is an internal
-static class with no instance state.
+`Validation.Run` prints a system information header, executes eighteen fixed in-process self-tests, prints a pass/fail
+summary, and optionally writes results to a TRX or JUnit XML file. Each test runs the real `Program` logic in a
+temporary folder with its own silent inner context. The version and help tests capture the inner output in a log file;
+the generation tests read the Markdown output files they asked for; the conflict test checks the exit code; the
+file-access and YAML tests check their output files and the log files of their inner runs; and the results-formats test
+parses the documents it serializes. The outer context passed to `Run` receives the progress lines and the summary, and
+writes them to a log file only when the user configured one with `--log`. `Validation` is an internal static class with
+no instance state.
 
 #### Data Model
 
@@ -25,7 +25,7 @@ optionally writes a results file.
 - *Parameters*: `Context context` — provides output channels and the optional results file path.
 - *Returns*: `void`.
 - *Preconditions*: `context` is non-null.
-- *Postconditions*: All sixteen tests executed; summary printed; results file written if
+- *Postconditions*: All eighteen tests executed; summary printed; results file written if
   `context.ResultsFile` is set; `context.WriteError` called for each failed test.
 
 Throws `ArgumentNullException` when `context` is null.
@@ -192,6 +192,28 @@ output folder holds no other entry (no temporary file is left).
 
 - *Returns*: `string?` — `null` when every check passed; otherwise the failed checks.
 
+**CheckYamlParsing** *(private)* (`DictionaryMark_YamlParsing`): Writes `config/terms.yaml` (the plain entries Gamma
+and Alpha in that order, `Literal: 'null'`, `Count: 042` and `Flag: yes`, a block mapping entry with a block `pos`
+sequence, a flow mapping entry with flow `pos` and `variants` sequences, and a hidden entry), `config/empty.yaml`
+(only a comment), `config/tilde.yaml` (`Tilde: ~`), `config/blank.yaml` (`Blank:` with no value) and
+`config/malformed.yaml` (an unclosed flow sequence), and a configuration file whose jobs read
+`[terms.yaml, empty.yaml]`, `tilde.yaml`, `blank.yaml` and `malformed.yaml`, and a second configuration file that
+repeats the `format` key. Runs the tool with `--log` on each configuration file and verifies that the first run exits
+with code 1, its first output holds exactly the bullets Gamma, Alpha, `null`, `042`, `yes`, Block and Flow in that
+order, the log names the terms Tilde and Blank as invalid and the fourth job as failed, the three failed jobs wrote
+nothing, and the second run exits with code 1, logs `invalid YAML` and writes nothing.
+
+- *Returns*: `string?` — `null` when every check passed; otherwise the failed checks.
+
+**CheckResultsFormats** *(private)* (`DictionaryMark_ResultsFormats`): Builds a `TestResults` sample of one passed
+and one failed result (with an error message) through `CreateTestResult`, serializes it with `SerializeResults` for
+`.trx` and `.xml`, parses both documents with `XDocument` and verifies that the TRX root is `TestRun` and its
+`UnitTestResult` elements give the two names and the outcomes `Passed` and `Failed` in order, with the error
+message in a `Message` of the failed one, and that the JUnit root is `testsuites`, its `testcase` elements give the
+two names in order, only the second has a `failure` holding the message, and the single `testsuite` counts two tests
+and one failure.
+
+- *Returns*: `string?` — `null` when every check passed; otherwise the failed checks.
 **RunCheckedTest** *(private)*: Runs one check, records `Passed` when it returns `null` and `Failed` with the
 returned text otherwise, records an exception as `Failed` through `HandleTestException`, and adds the timed
 `TestResult` to `testResults`.
@@ -209,8 +231,8 @@ container, `TMPDIR` on a bind-mounted volume or a tmpfs), so the failed self-tes
 - *Parameters*: `string[] args`.
 - *Returns*: `int` — the exit code of the inner run.
 
-**WriteResultsFile** *(private)*: Serializes `testResults` to the path in `context.ResultsFile`.
-Supports `.trx` (TRX format) and `.xml` (JUnit format). Calls `context.WriteError` for
+**WriteResultsFile** *(private)*: Serializes `testResults` with `SerializeResults` to the path in
+`context.ResultsFile`. Supports `.trx` (TRX format) and `.xml` (JUnit format). Calls `context.WriteError` for
 unsupported extensions. Calls `PathHelpers.CreateParentDirectory` before writing, so the folder
 of the results file is created when it does not exist.
 
@@ -220,11 +242,19 @@ of the results file is created when it does not exist.
 - *Preconditions*: `context.ResultsFile` is non-null.
 - *Postconditions*: Results file written, or error reported for unsupported extension.
 
+**SerializeResults** *(private)*: Serializes `testResults` with the DemaConsulting.TestResults `TrxSerializer` for`
+`.trx`or`JUnitSerializer`for`.xml`. Used by `WriteResultsFile`and`CheckResultsFormats`, so the self-test checks
+the serialization that writes the results file.
+
+- *Parameters*: `string extension` — lower-case extension with its dot; `TestResults testResults` — results to
+  serialize.
+- *Returns*: `string?` — the XML document, or `null` for any other extension.
+
 #### Error Handling
 
 - `ArgumentNullException` — `Run` throws when `context` is null; the caller (`Program.Run`) must
   supply a valid context.
-- Test failures — each private test method (and `RunCheckedTest` for the file-access checks) catches all exceptions
+- Test failures — each private test method (and `RunCheckedTest` for the checks) catches all exceptions
   internally, records them as `Failed` outcomes, and calls `context.WriteError`. No exception propagates out of
   individual test methods.
 - A temporary folder that is not on a file system known to be local (for example `/tmp` on a container's overlay file
