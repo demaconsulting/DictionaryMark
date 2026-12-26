@@ -255,6 +255,20 @@ sections:
         tests:
           - DictionaryMark_Generate_WithOutputFile_WritesFile
 
+      - id: DictionaryMark-System-AtomicOutputs
+        title: >-
+          The tool shall write every output file, of a configuration-file table or of the --output option, by
+          replacing it as a whole, so that a symbolic link or hard link at the output path is replaced by a new
+          regular file and the file it named is left unchanged.
+        justification: |
+          Writing through a link at an output path would change a file the output does not name, and a reader of a
+          generated file must never see it partly written.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-System-AtomicOutput
+        tests:
+          - DictionaryMark_Output_HardLinkAtOutputAsProcess_ReplacedNotWrittenThrough
+
       - id: DictionaryMark-System-GlobPatterns
         title: >-
           The tool shall accept glob patterns in the --input flag and process all
@@ -267,6 +281,18 @@ sections:
           - DictionaryMarkCore-System-Jobs
         tests:
           - DictionaryMark_Generate_GlobInput_ProcessesMatches
+
+      - id: DictionaryMark-System-GlobWildcards
+        title: >-
+          The tool shall match ? in an input pattern against exactly one character and [...] against one character of
+          the set.
+        justification: |
+          Authors select dictionary files with the common glob wildcards, not only * and **.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-System-Jobs
+        tests:
+          - DictionaryMark_Input_QuestionMarkAndCharacterClassAsProcess_AreWildcards
 
       - id: DictionaryMark-System-MultipleInputs
         title: >-
@@ -814,19 +840,53 @@ sections:
       - id: DictionaryMark-System-FileAccess-Modes
         title: >-
           The tool shall judge the inputs and outputs of configuration-file tables by the file-access mode chosen with
-          the file-access option: any (the default, every regular local file), roots (only inside the allowed
-          folders), no-symlinks (no symbolic link or junction), or roots,no-symlinks (both).
+          the file-access option: any (the default, every regular local file that the never list permits, wherever
+          its links lead), roots (only inside the allowed folders, following links that stay inside them), or
+          no-symlinks and roots,no-symlinks (only inside the allowed folders, refusing every symbolic link and
+          junction).
         justification: |
           A configuration file may come from an untrusted source (a pull request, a shared repository); the person
           running the tool must be able to choose how far its table inputs and outputs may reach.
         tags: [system]
         children:
           - DictionaryMark-Cli-FileAccessOptions
-          - DictionaryMarkCore-System-FileAccessPolicies
+          - DictionaryMarkCore-System-FileAccessOptions
+          - DictionaryMarkCore-System-FileAccessFollow
+          - DictionaryMarkCore-System-FileAccessWithin
+          - DictionaryMarkCore-System-FileAccessBlock
         tests:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
           - DictionaryMark_FileAccess_NoSymlinksAsProcess_DeniesLinkedConfigInput
           - DictionaryMark_FileAccess_RootsAndNoSymlinksAsProcess_DeniesLinksAndOutsideFolders
+
+      - id: DictionaryMark-System-FileAccess-NoSymlinksConfines
+        title: >-
+          The tool shall, in the no-symlinks mode, also confine configuration-file table inputs and outputs to the
+          allowed folders: by default the working directory and the folder of the configuration file.
+        justification: |
+          A run that refuses links is a run that distrusts the configuration file, so it must not let the file reach
+          outside the folders of the run either.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-FileAccessOptions
+          - DictionaryMarkCore-System-FileAccessRoots
+          - DictionaryMarkCore-System-FileAccessBlock
+        tests:
+          - DictionaryMark_FileAccess_NoSymlinksWithoutAllowRootAsProcess_ConfinesToTheDefaultFolders
+
+      - id: DictionaryMark-System-FileAccess-HardLinks
+        title: >-
+          The tool shall, in the roots, no-symlinks and roots,no-symlinks modes and whenever the allow-root option is
+          given, deny a configuration-file table input that has more than one hard link.
+        justification: |
+          A hard link inside an allowed folder can name a file outside it and cannot be told from the original, so
+          the confining modes refuse every hard-linked file.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-FileAccessOptions
+          - DictionaryMarkCore-System-FileAccessHardLinks
+        tests:
+          - DictionaryMark_FileAccess_HardLinkedInputUnderAllowRootAsProcess_IsDenied
 
       - id: DictionaryMark-System-FileAccess-InvalidMode
         title: >-
@@ -845,21 +905,37 @@ sections:
         title: >-
           The tool shall accept a repeatable allow-root option naming a folder that configuration-file table
           inputs and outputs may be in (a relative folder taken from the working directory), which implies the
-          roots mode and replaces the default folders.
+          roots mode unless a no-symlinks mode is chosen, and replaces the default folders.
         justification: |
           Users confine a run to the folders they trust, naming them in the most convenient form.
         tags: [system]
         children:
           - DictionaryMark-Cli-FileAccessOptions
-          - DictionaryMarkCore-System-FileAccessPolicies
+          - DictionaryMarkCore-System-FileAccessRoots
         tests:
           - DictionaryMark_FileAccess_AllowRootAsProcess_ConfinesConfigJobs
           - DictionaryMark_FileAccess_RelativeAllowRootAsProcess_ReplacesDefaultFolders
 
+      - id: DictionaryMark-System-FileAccess-AllowRootWithNoSymlinks
+        title: >-
+          The tool shall accept the allow-root option together with the no-symlinks mode, confining
+          configuration-file table inputs and outputs to the named folders while refusing every symbolic link and
+          junction.
+        justification: |
+          Refusing links and naming the allowed folders are independent choices; a person who refuses links must
+          still be able to name the folders the run is confined to.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-FileAccessOptions
+          - DictionaryMarkCore-System-FileAccessRoots
+          - DictionaryMarkCore-System-FileAccessBlock
+        tests:
+          - DictionaryMark_FileAccess_AllowRootWithNoSymlinksAsProcess_ConfinesToTheFolder
+
       - id: DictionaryMark-System-FileAccess-AllowRootValidation
         title: >-
           The tool shall reject the allow-root option with an error and a non-zero exit code when it is combined
-          with the any or no-symlinks mode or names a folder that does not exist.
+          with the any mode or names a folder that does not exist.
         justification: |
           A folder that does not exist or a contradictory combination of options is a mistake that must be reported
           rather than guessed at.
@@ -868,7 +944,21 @@ sections:
           - DictionaryMark-Cli-FileAccessOptionsValidation
         tests:
           - DictionaryMark_FileAccess_MistakesAsProcess_AreUsageErrors
-          - DictionaryMark_FileAccess_AllowRootWithNoSymlinksAsProcess_IsUsageError
+
+      - id: DictionaryMark-System-FileAccess-AllowedFolderNotLocal
+        title: >-
+          The tool shall stop the run with an error and a non-zero exit code, before any input is read, when an
+          allowed folder of the roots, no-symlinks or roots,no-symlinks mode is a network location or is not on a
+          file system known to be local, naming the folder and the workaround.
+        justification: |
+          The confining modes can only confine references on a local file system; an allowed folder elsewhere would
+          refuse every file or confine nothing, so the person running the tool must be told how to fix the run.
+        tags: [system, security]
+        children:
+          - DictionaryMark-Cli-FileAccessOptionsValidation
+        tests:
+          - DictionaryMark_FileAccess_NetworkAllowRootAsProcess_IsUsageError
+          - "ubuntu@DictionaryMark_FileAccess_AllowRootNotLocalAsProcess_IsUsageError"
 
       - id: DictionaryMark-System-FileAccess-DefaultRoots
         title: >-
@@ -895,7 +985,7 @@ sections:
           reliably, and there a folder that differs only in letter case is a different folder that must stay outside.
         tags: [system]
         children:
-          - DictionaryMarkCore-System-FileAccessPolicies
+          - DictionaryMarkCore-System-FileAccessRoots
         tests:
           - "windows@DictionaryMark_FileAccess_AllowRootInOtherCase_AllowsConfigJobsInside"
           - "macos@DictionaryMark_FileAccess_AllowRootInOtherCase_AllowsConfigJobsInside"
@@ -990,8 +1080,8 @@ sections:
           The tool shall report a configuration-file table whose input or output the file-access mode refuses as a
           file-access-denied error of that table.
         justification: |
-          The user must be able to tell a policy refusal from an ordinary read or write failure, and see which
-          table it belongs to. The other tables still run and the exit code is 1 (see
+          The user must be able to tell a refusal by the file-access mode from an ordinary read or write failure,
+          and see which table it belongs to. The other tables still run and the exit code is 1 (see
           DictionaryMark-System-ConfigFile-JobFailures and DictionaryMark-System-ConfigFile-JobFailureExitCode).
         tags: [system]
         children:
@@ -1027,7 +1117,7 @@ sections:
         tags: [system, security]
         children:
           - DictionaryMark-Cli-FileAccessOptions
-          - DictionaryMarkCore-System-FileAccessPolicies
+          - DictionaryMarkCore-System-FileAccessRoots
         tests:
           - DictionaryMark_FileAccess_ConfigRootKey_DoesNotWidenAllowedFolders
 

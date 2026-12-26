@@ -67,8 +67,8 @@ sections:
 
               - id: DictionaryMarkCore-TableJob-JudgedPaths
                 title: >-
-                  The TableJob unit shall report every path of a configuration-table job as judged by the file-access
-                  policy, only the relative paths (those not rooted after variable expansion) of a caller's job whose
+                  The TableJob unit shall report every path of a configuration-table job as judged by the caller's
+                  file-access options, only the relative paths (those not rooted after variable expansion) of a caller's job whose
                   base directory is a configuration file's root key, and no path of any other caller's job.
                 justification: |
                   A rooted path ignores the base directory, so only a relative path is moved by the root key; stating
@@ -131,14 +131,3 @@ sections:
                 tests:
                   - TableJob_Create_ColumnWidths_AreCopied
                   - FormattingSettings_Equals_SameColumnWidthsContent_AreEqual
-
-              - id: DictionaryMarkCore-TableJob-ConfigDirectory
-                title: >-
-                  The TableJob unit shall keep the trusted configuration directory a job is given, separate from its
-                  base directory, as the folder the generator trusts when it judges the job's paths.
-                justification: |
-                  A configuration file's root key may move the base directory anywhere, so the folder the file-access
-                  checks trust must come from the caller, not from the file's content.
-                tags: [security]
-                tests:
-                  - TableJob_Create_ConfigDirectory_IsKept

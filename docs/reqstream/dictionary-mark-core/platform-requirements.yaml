@@ -18,7 +18,7 @@ sections:
               - net10.0@DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
               - net10.0@DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
               - net10.0@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
-              - net10.0@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+              - net10.0@DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
               - net10.0@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
 
           - id: DictionaryMarkCore-Platform-DotNet11
@@ -33,7 +33,7 @@ sections:
               - net11.0@DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
               - net11.0@DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
               - net11.0@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
-              - net11.0@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+              - net11.0@DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
               - net11.0@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
 
           - id: DictionaryMarkCore-Platform-Windows
@@ -48,7 +48,7 @@ sections:
               - windows@DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
               - windows@DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
               - windows@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
-              - windows@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+              - windows@DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
               - windows@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
 
           - id: DictionaryMarkCore-Platform-Ubuntu
@@ -63,7 +63,7 @@ sections:
               - ubuntu@DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
               - ubuntu@DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
               - ubuntu@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
-              - ubuntu@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+              - ubuntu@DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
               - ubuntu@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
 
           - id: DictionaryMarkCore-Platform-MacOS
@@ -78,5 +78,5 @@ sections:
               - macos@DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
               - macos@DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
               - macos@DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
-              - macos@DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+              - macos@DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
               - macos@DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory

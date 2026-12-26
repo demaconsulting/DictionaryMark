@@ -10,15 +10,11 @@ includes:
   - docs/reqstream/dictionary-mark-core/dictionary/conflict-detector.yaml
   - docs/reqstream/dictionary-mark-core/dictionary/markdown-formatter.yaml
   - docs/reqstream/dictionary-mark-core/dictionary/dictionary-generator.yaml
+  - docs/reqstream/dictionary-mark-core/dictionary/job-file-access.yaml
   - docs/reqstream/dictionary-mark-core/configuration.yaml
   - docs/reqstream/dictionary-mark-core/configuration/config-file.yaml
   - docs/reqstream/dictionary-mark-core/configuration/table-job.yaml
-  - docs/reqstream/dictionary-mark-core/files.yaml
-  - docs/reqstream/dictionary-mark-core/files/file-reference-resolver.yaml
-  - docs/reqstream/dictionary-mark-core/files/file-access-policy.yaml
-  - docs/reqstream/dictionary-mark-core/files/real-path.yaml
   - docs/reqstream/dictionary-mark-core/paths.yaml
-  - docs/reqstream/dictionary-mark-core/paths/glob-matcher.yaml
   - docs/reqstream/dictionary-mark-core/paths/path-resolver.yaml
   - docs/reqstream/dictionary-mark-core/platform-requirements.yaml
   - docs/reqstream/dictionary-mark.yaml
@@ -34,7 +30,7 @@ includes:
   - docs/reqstream/dictionary-mark/utilities/temporary-directory.yaml
   - docs/reqstream/dictionary-mark/platform-requirements.yaml
   - docs/reqstream/ots/yaml-dot-net.yaml
-  - docs/reqstream/ots/file-system-globbing.yaml
+  - docs/reqstream/ots/file-scope.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/tools/apimark.yaml

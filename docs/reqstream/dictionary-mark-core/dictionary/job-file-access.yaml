@@ -1,0 +1,303 @@
+---
+# DictionaryMarkCore JobFileAccess unit requirements
+#
+# These requirements decompose the Dictionary subsystem's file-access requirements into the JobFileAccess unit's own
+# responsibility: the file access of one table job through FileScope scopes - checking its judged patterns and output
+# against the never list, resolving its input patterns to files, reading its inputs with the size limit, and writing
+# its output atomically - with every refusal reported as an error of the job that names the path as it was written.
+# The FileScope guarantees each requirement relies on are linked as children.
+
+sections:
+  - title: DictionaryMarkCore Requirements
+    sections:
+      - title: Dictionary Requirements
+        sections:
+          - title: JobFileAccess Requirements
+            requirements:
+              - id: DictionaryMarkCore-JobFileAccess-NeverListNetwork
+                title: >-
+                  JobFileAccess shall refuse a judged input pattern that names a network location (a UNC path or a path
+                  starting with //), in every link mode and before any folder is listed, with an invalid-pattern error
+                  naming the pattern as written and the reason "network paths are not permitted".
+                justification: |
+                  Listing a pattern on a network share would contact the host and could offer credentials before any
+                  match is judged; FileScope's trusted mode allows network paths, so the refusal is DictionaryMark's.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-ClassifyNetwork
+                tests:
+                  - JobFileAccess_CheckPatterns_NeverListPattern_RefusedWithReason
+
+              - id: DictionaryMarkCore-JobFileAccess-NeverListColon
+                title: >-
+                  JobFileAccess shall refuse a judged input pattern that contains a colon other than a Windows drive,
+                  in every link mode and before any folder is listed, with an invalid-pattern error naming the pattern
+                  as written and the reason "the path contains a colon".
+                justification: |
+                  On Windows a colon after a name selects an alternate data stream, a hidden part of a file that no
+                  dictionary needs.
+                tags: [security]
+                tests:
+                  - JobFileAccess_CheckPatterns_NeverListPattern_RefusedWithReason
+
+              - id: DictionaryMarkCore-JobFileAccess-NeverListControlCharacter
+                title: >-
+                  JobFileAccess shall refuse a judged input pattern that contains a control character, in every link
+                  mode and before any folder is listed, with an invalid-pattern error naming the pattern with each
+                  control character shown as ? and the reason "the path contains a control character".
+                justification: |
+                  A control character in a path has no use in a dictionary name and could corrupt the terminal or log
+                  that shows the message.
+                tags: [security]
+                tests:
+                  - JobFileAccess_CheckPatterns_NeverListPattern_RefusedWithReason
+
+              - id: DictionaryMarkCore-JobFileAccess-NeverListDevicePath
+                title: >-
+                  JobFileAccess shall refuse a judged input pattern that names a device path (such as //./pipe), in
+                  every link mode and before any folder is listed, with an invalid-pattern error naming the pattern as
+                  written and the reason "device paths are not permitted".
+                justification: |
+                  Device paths reach pipes and devices that can hang or flood a reader.
+                tags: [security]
+                tests:
+                  - JobFileAccess_CheckPatterns_NeverListPattern_RefusedWithReason
+
+              - id: DictionaryMarkCore-JobFileAccess-NeverListDeviceName
+                title: >-
+                  On Windows, JobFileAccess shall refuse a judged input pattern with a reserved device name (such as
+                  NUL, CON, COM1 or NUL.txt) in any segment, before any folder is listed, with an invalid-pattern error
+                  naming the pattern as written and the reason "the path names a device".
+                justification: |
+                  Windows opens a device for a reserved name in any folder, so such a name would read from or hang on a
+                  device instead of a file.
+                tags: [security]
+                tests:
+                  - "windows@DictionaryGenerator_Generate_ConfigDeviceNamePatternOnWindows_RefusedBeforeListing"
+                  - "windows@JobFileAccess_CheckPatterns_ReservedDeviceNameOnWindows_Refused"
+
+              - id: DictionaryMarkCore-JobFileAccess-TrustedPatternNotChecked
+                title: >-
+                  JobFileAccess shall not check an input pattern that the job trusts against the never list.
+                justification: |
+                  The paths a caller chose on purpose, including a network share, stay usable; only what configuration
+                  content names or moves is untrusted.
+                tests:
+                  - JobFileAccess_CheckPatterns_TrustedPattern_NotChecked
+
+              - id: DictionaryMarkCore-JobFileAccess-NeverListOutput
+                title: >-
+                  JobFileAccess shall refuse a judged output path that breaks a never-list rule, before anything is
+                  created, with a write error naming the output as written and the broken rule.
+                justification: |
+                  A configuration file must not write to a network share, a device or an alternate data stream, and a
+                  refused output must leave no trace on disk.
+                tags: [security]
+                tests:
+                  - JobFileAccess_Write_NeverListOutput_RefusedWithoutWriting
+
+              - id: DictionaryMarkCore-JobFileAccess-SizeLimit
+                title: >-
+                  JobFileAccess shall read a judged input file of up to 16 MiB, and shall refuse a longer one with a read
+                  error saying that the file named as written is larger than the allowed size.
+                justification: |
+                  Files a configuration file names are untrusted input; the limit bounds the memory and the work they
+                  can cause.
+                tags: [security]
+                tests:
+                  - JobFileAccess_Read_InputOfExactlyMaxSize_IsRead
+                  - JobFileAccess_Read_InputOneByteOverMaxSize_ReportsReadFailed
+
+              - id: DictionaryMarkCore-JobFileAccess-OutsideRootsDenied
+                title: >-
+                  JobFileAccess shall report a judged input that the scope refuses as outside the allowed folders as a
+                  file-access-denied error with the reason "it is outside the allowed folders" and the hint.
+                justification: |
+                  The error kind and the reason tell the author that the file-access settings, not the file, stopped
+                  the job, and the hint says how to fix it.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-WithinRefusesLeaving
+                tests:
+                  - JobFileAccess_Read_OutsideRoots_ReportsFileAccessDenied
+
+              - id: DictionaryMarkCore-JobFileAccess-LinkDenied
+                title: >-
+                  JobFileAccess shall report a judged input that the block link mode refuses because it is reached
+                  through a symbolic link or junction as a file-access-denied error with the reason "it is reached
+                  through a symbolic link or junction".
+                justification: |
+                  A caller that refuses links must see that a link, not a missing or unreadable file, failed the job.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-BlockRefusesLinks
+                tests:
+                  - JobFileAccess_Read_ThroughLinkInBlockMode_ReportsFileAccessDenied
+
+              - id: DictionaryMarkCore-JobFileAccess-HardLinkDenied
+                title: >-
+                  JobFileAccess shall report a judged input with more than one hard link in a contained link mode as a
+                  file-access-denied error with the reason "it has more than one hard link".
+                justification: |
+                  A hard link inside an allowed folder can name a file outside it, so the contained modes refuse it and
+                  the author must be told why.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-HardLinks
+                tests:
+                  - JobFileAccess_Read_HardLinkedInContainedMode_ReportsFileAccessDenied
+
+              - id: DictionaryMarkCore-JobFileAccess-NotRegularFile
+                title: >-
+                  JobFileAccess shall report an input that is not a regular file, such as a folder, as a read error
+                  saying that the file is not a regular file.
+                justification: |
+                  A folder, a pipe or a device is not a dictionary; reading it could fail confusingly or hang.
+                children:
+                  - DictionaryMark-OTS-FileScope-OpenFaults
+                tests:
+                  - JobFileAccess_Read_Folder_ReportsNotRegularFile
+
+              - id: DictionaryMarkCore-JobFileAccess-MissingLiteral
+                title: >-
+                  JobFileAccess shall report a literal input that does not exist as an input-not-found error naming the
+                  input, as written when it is judged.
+                justification: |
+                  A missing input must never silently produce an empty or partial glossary, and the author must see
+                  which entry to fix.
+                children:
+                  - DictionaryMark-OTS-FileScope-OpenFaults
+                tests:
+                  - JobFileAccess_Read_MissingLiteral_ReportsInputNotFound
+
+              - id: DictionaryMarkCore-JobFileAccess-InvalidPattern
+                title: >-
+                  JobFileAccess shall report an input pattern with invalid glob syntax, such as ** that is not a whole
+                  segment, as an invalid-pattern error.
+                justification: |
+                  A malformed pattern is a mistake of the author, distinct from a pattern that matched nothing.
+                children:
+                  - DictionaryMark-OTS-FileScope-GlobPatternParse
+                tests:
+                  - JobFileAccess_ResolveInputs_InvalidGlob_ReportsInvalidPattern
+
+              - id: DictionaryMarkCore-JobFileAccess-ScopeOptionsFailure
+                title: >-
+                  JobFileAccess shall fail a job whose file-access options cannot be applied, such as an allowed folder
+                  that does not exist, with a file-access-denied error that names the reason and no folder.
+                justification: |
+                  Options that cannot be enforced must fail closed, and the message may be shown to the untrusted
+                  author of a configuration file, so it must not reveal the folders of the machine.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-MissingRoot
+                tests:
+                  - JobFileAccess_Open_MissingRoot_ReportsFileAccessDenied
+
+              - id: DictionaryMarkCore-JobFileAccess-StrictGlobs
+                title: >-
+                  JobFileAccess shall report a wildcard input pattern that matches no file as an input-not-found error
+                  naming the pattern as written.
+                justification: |
+                  A pattern that matches nothing must never silently produce an empty or partial glossary.
+                children:
+                  - DictionaryMark-OTS-FileScope-GlobMatchCount
+                tests:
+                  - JobFileAccess_ResolveInputs_GlobWithoutMatch_ReportsInputNotFound
+
+              - id: DictionaryMarkCore-JobFileAccess-RefusedMatchFails
+                title: >-
+                  JobFileAccess shall fail the job when the scope refuses a file or folder that a judged wildcard
+                  pattern meets, never skipping it, with a file-access-denied error.
+                justification: |
+                  Skipping a refused match would silently produce a partial glossary and hide the refusal from the
+                  author.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-GlobFollowLinks
+                tests:
+                  - DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped
+                  - DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkInBlockMode_FileAccessDenied
+                  - JobFileAccess_ResolveInputs_RefusedMatchInBlockMode_ReportsFileAccessDenied
+
+              - id: DictionaryMarkCore-JobFileAccess-Wildcards
+                title: >-
+                  JobFileAccess shall match ? in an input pattern against exactly one character and [...] against one
+                  character of the set.
+                justification: |
+                  Authors select dictionary files with the common glob wildcards, not only * and **.
+                children:
+                  - DictionaryMark-OTS-FileScope-GlobWildcards
+                tests:
+                  - JobFileAccess_ResolveInputs_QuestionMarkAndCharacterClass_AreWildcards
+
+              - id: DictionaryMarkCore-JobFileAccess-IgnoresLetterCase
+                title: >-
+                  JobFileAccess shall match the names of a wildcard input pattern regardless of letter case, on every
+                  operating system.
+                justification: |
+                  A pattern such as *.yaml must select the same files on Windows, Linux and macOS.
+                children:
+                  - DictionaryMark-OTS-FileScope-GlobWildcards
+                tests:
+                  - JobFileAccess_ResolveInputs_WildcardPattern_IgnoresLetterCase
+
+              - id: DictionaryMarkCore-JobFileAccess-LeadingExclamationMark
+                title: >-
+                  JobFileAccess shall treat a leading ! in an input pattern as an ordinary character of the name.
+                justification: |
+                  Each input pattern selects files; none excludes them, so a name that starts with ! must still be
+                  found.
+                tests:
+                  - JobFileAccess_ResolveInputs_LeadingExclamationMark_IsOrdinaryName
+
+              - id: DictionaryMarkCore-JobFileAccess-OutputFolders
+                title: >-
+                  JobFileAccess shall create the missing folders of an output file before writing it.
+                justification: |
+                  Outputs are usually written into build folders that do not yet exist in a clean checkout.
+                children:
+                  - DictionaryMark-OTS-FileScope-AtomicWrite
+                tests:
+                  - JobFileAccess_Write_MissingFolders_CreatedAndWritten
+
+              - id: DictionaryMarkCore-JobFileAccess-AtomicOutput
+                title: >-
+                  JobFileAccess shall replace a symbolic link or hard link at the output path with a new regular file,
+                  leaving the file the link names unchanged.
+                justification: |
+                  Writing through a link at an output path would change a file the output does not name; replacing the
+                  file as a whole also means readers never see a partly written output.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-AtomicWrite
+                  - DictionaryMark-OTS-FileScope-WriteReplacesLink
+                tests:
+                  - JobFileAccess_Write_HardLinkAtOutput_ReplacedNotWrittenThrough
+                  - JobFileAccess_Write_SymbolicLinkAtOutput_ReplacedNotWrittenThrough
+
+              - id: DictionaryMarkCore-JobFileAccess-OutputOutsideRootsDenied
+                title: >-
+                  JobFileAccess shall refuse a judged output path outside the allowed folders with a file-access-denied
+                  error, creating neither the file nor any folder.
+                justification: |
+                  A configuration file must not write outside the folders the caller allowed, and a refused output must
+                  leave no trace on disk.
+                tags: [security]
+                tests:
+                  - JobFileAccess_Write_OutsideRoots_ReportsFileAccessDeniedAndCreatesNothing
+
+              - id: DictionaryMarkCore-JobFileAccess-WrittenPathMessages
+                title: >-
+                  JobFileAccess shall name a judged path in its errors as it was written - a glob match, or the folder
+                  where a refused glob walk starts, relative to the job's base directory - and never by a path on the
+                  host that the author did not write.
+                justification: |
+                  The errors may be shown to the untrusted author of a configuration file; they must not reveal the
+                  folders of the machine, and the author already knows the path they wrote.
+                tags: [security]
+                tests:
+                  - JobFileAccess_Read_OutsideRoots_ReportsFileAccessDenied
+                  - JobFileAccess_Read_InputOneByteOverMaxSize_ReportsReadFailed
+                  - JobFileAccess_ResolveInputs_QuestionMarkAndCharacterClass_AreWildcards
+                  - DictionaryGenerator_Generate_ConfigGlobOutsideRoots_DeniedNamingFolderRelativeToBase

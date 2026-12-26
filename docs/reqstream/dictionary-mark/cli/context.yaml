@@ -261,7 +261,7 @@ sections:
               - id: DictionaryMark-Context-ConfigRootTrust
                 title: >-
                   The Context class shall create the command-line job with its relative paths judged by the run's
-                  file-access policy when no --root option is given and the configuration file has a root key.
+                  file-access options when no --root option is given and the configuration file has a root key.
                 justification: |
                   Only a path that an untrusted configuration file moved needs the file-access check, and the root key
                   moves exactly the relative command-line paths.
@@ -341,22 +341,63 @@ sections:
 
               - id: DictionaryMark-Context-FileAccessOptions
                 title: >-
-                  The Context class shall select the run's file-access policy from the --file-access option, using
-                  the value of its last occurrence: any (the default) allows every file, roots confines to folders,
-                  no-symlinks refuses links, and roots,no-symlinks applies both, with the tokens in any order and
-                  letter case.
+                  The Context class shall select the run's file-access mode from the --file-access option, using the
+                  value of its last occurrence: any (the default), roots, no-symlinks, or roots,no-symlinks, with the
+                  tokens in any order and letter case.
                 justification: |
-                  The options must mean exactly what CanvasNet's options of the same name mean.
+                  The person running the tool chooses how far an untrusted configuration file may reach, and a later
+                  option overrides an earlier one, as with every other option.
                 tests:
-                  - Context_ReadFileAccess_WithoutOptions_IsAllowAll
-                  - Context_ReadFileAccess_EachMode_BuildsItsPolicy
-                  - Context_Create_NoFileAccessOptions_IsAllowAll
+                  - Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode
                   - Context_Create_FileAccessRepeated_LastValueWins
+
+              - id: DictionaryMark-Context-FileAccessFollow
+                title: >-
+                  The Context class shall map the any mode, and a run without file-access options, onto the follow link
+                  mode with no allowed folders.
+                justification: |
+                  The default keeps trusted configuration files working as before: every regular local file that passes
+                  the never list may be read, wherever its links lead.
+                children:
+                  - DictionaryMark-OTS-FileScope-TrustedFollowsLinks
+                tests:
+                  - Context_ReadFileAccess_WithoutOptions_IsFollowModeWithoutRoots
+                  - Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode
+                  - Context_Create_NoFileAccessOptions_IsFollowMode
+
+              - id: DictionaryMark-Context-FileAccessWithin
+                title: >-
+                  The Context class shall map the roots mode onto the within link mode with the allowed folders.
+                justification: |
+                  The roots mode confines configuration paths to the allowed folders while still following a link
+                  that stays inside them.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-WithinFollowsInside
+                  - DictionaryMark-OTS-FileScope-WithinRefusesLeaving
+                  - DictionaryMark-OTS-FileScope-HardLinks
+                tests:
+                  - Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode
+
+              - id: DictionaryMark-Context-FileAccessBlock
+                title: >-
+                  The Context class shall map the no-symlinks and roots,no-symlinks modes onto the block link mode with
+                  the allowed folders.
+                justification: |
+                  The no-symlinks modes refuse every symbolic link and junction and confine configuration paths to the
+                  allowed folders.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-BlockRefusesLinks
+                  - DictionaryMark-OTS-FileScope-HardLinks
+                tests:
+                  - Context_ReadFileAccess_EachMode_MapsOntoItsLinkMode
+                  - Context_ReadFileAccess_NoSymlinksWithoutAllowRoot_ConfinesToTheDefaultRoots
 
               - id: DictionaryMark-Context-AllowRoot
                 title: >-
-                  The Context class shall accept a repeatable --allow-root option that, given alone, selects the roots
-                  policy with the named folders (a relative folder taken from the working directory) in place of the
+                  The Context class shall accept a repeatable --allow-root option that, given alone, selects the within
+                  link mode with the named folders (a relative folder taken from the working directory) in place of the
                   default folders.
                 justification: |
                   Users confine a run to the folders they trust, naming them in the most convenient form.
@@ -364,17 +405,55 @@ sections:
                   - Context_ReadFileAccess_AllowRootAlone_ConfinesToTheNamedFolders
                   - Context_Create_AllowRootRepeated_AllFoldersAllowed
 
+              - id: DictionaryMark-Context-AllowRootNoSymlinks
+                title: >-
+                  The Context class shall accept --allow-root together with the no-symlinks mode, selecting the block
+                  link mode with the named folders.
+                justification: |
+                  Refusing links and naming the allowed folders are independent choices, so a person who refuses links
+                  can still name the folders to confine the run to.
+                tags: [security]
+                tests:
+                  - Context_ReadFileAccess_AllowRootWithNoSymlinks_IsBlockModeWithTheNamedFolders
+
               - id: DictionaryMark-Context-FileAccessMistakes
                 title: >-
                   The Context class shall reject with an ArgumentException, whose message names the mistake and how to
-                  fix it, an unknown or repeated --file-access token, --allow-root with any or no-symlinks, and an
+                  fix it, an unknown or repeated --file-access token, --allow-root with the any mode, and an
                   --allow-root folder that does not exist.
                 justification: |
                   A mistake in the choice of mode must never silently weaken the protection asked for.
+                children:
+                  - DictionaryMark-OTS-FileScope-MissingRoot
                 tests:
                   - Context_ReadFileAccess_InvalidMode_IsUsageErrorListingTheModes
-                  - Context_ReadFileAccess_AllowRootWithAnyOrNoSymlinks_IsUsageErrorNamingTheConflict
+                  - Context_ReadFileAccess_AllowRootWithAny_IsUsageErrorNamingTheConflict
                   - Context_ReadFileAccess_AllowRootThatDoesNotExist_IsUsageError
+
+              - id: DictionaryMark-Context-AllowRootNetwork
+                title: >-
+                  The Context class shall reject an --allow-root folder that is a network location with an
+                  ArgumentException that names the folder and says to name a local folder or use --file-access any.
+                justification: |
+                  The contained modes allow only folders on a local file system, so a network folder could allow
+                  nothing; the person running the tool must be told rather than left with a run that refuses every file.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-ClassifyNetwork
+                tests:
+                  - Context_ReadFileAccess_AllowRootNetworkLocation_IsUsageError
+
+              - id: DictionaryMark-Context-AllowRootNotLocal
+                title: >-
+                  The Context class shall reject, in a contained mode, an allowed folder on a file system that is not
+                  known to be local with an ArgumentException that names the folder and says to use a local folder or
+                  --file-access any.
+                justification: |
+                  The contained modes cannot confine references on such a file system, so the run must stop before any
+                  input is read instead of failing every job.
+                tags: [security]
+                tests:
+                  - "ubuntu@Context_ReadFileAccess_AllowRootOnFileSystemNotLocal_IsUsageError"
 
               - id: DictionaryMark-Context-FileAccessBeforeConfig
                 title: >-
@@ -388,12 +467,14 @@ sections:
 
               - id: DictionaryMark-Context-FileAccessDefaultRoots
                 title: >-
-                  The Context class shall, for the roots mode without --allow-root, allow the working directory and
-                  the folder of the configuration file when it is not the working directory or inside it, once each.
+                  The Context class shall, for the roots, no-symlinks and roots,no-symlinks modes without --allow-root,
+                  allow the working directory and the folder of the configuration file when it is not the working
+                  directory or inside it, once each.
                 justification: |
                   A configuration file usually lives in the repository being built; its folder and the folder the
                   user runs from are the natural default boundary.
                 tests:
                   - Context_DefaultRoots_AreTheWorkingDirectoryAndEachInputFolderOutsideIt
                   - Context_ReadFileAccess_RootsWithoutAllowRoot_UsesTheDefaultRoots
+                  - Context_ReadFileAccess_NoSymlinksWithoutAllowRoot_ConfinesToTheDefaultRoots
                   - Context_Create_RootsWithConfig_DefaultRootsIncludeConfigFolder

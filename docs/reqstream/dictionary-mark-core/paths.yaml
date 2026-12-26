@@ -3,56 +3,14 @@
 #
 # These requirements decompose the DictionaryMarkCore system's path requirements into the Paths subsystem's own
 # responsibility: resolving the paths and directories users write against a base directory, with ${VAR} expansion and
-# parent-directory segments (public API), and matching input patterns to files (internal).
+# parent-directory segments, and detecting ${VAR} references without reading the environment (public API). Matching
+# input patterns to files is part of the file access of a table job, in the Dictionary subsystem.
 
 sections:
   - title: DictionaryMarkCore Requirements
     sections:
       - title: Paths Requirements
         requirements:
-          - id: DictionaryMarkCore-Paths-FileMatching
-            title: >-
-              The Paths subsystem shall match literal paths and glob patterns, relative or absolute, to the full paths
-              of existing files against a base directory.
-            justification: |
-              Glob patterns let users name many dictionary files concisely, while literal paths name one file; both are
-              written relative to a directory other than the working directory.
-            children:
-              - DictionaryMarkCore-GlobMatcher-GetFiles
-              - DictionaryMarkCore-GlobMatcher-GetFilesNoMatch
-              - DictionaryMarkCore-GlobMatcher-ResolvePaths
-              - DictionaryMarkCore-GlobMatcher-UncPaths
-              - DictionaryMarkCore-GlobMatcher-NullCollectionRejection
-              - DictionaryMarkCore-GlobMatcher-InvalidPatternRejection
-              - DictionaryMarkCore-GlobMatcher-EnvironmentVariables
-            tests:
-              - PathsSubsystem_FileMatching_LiteralAndGlob_ResolvedAgainstBaseDirectory
-              - PathsSubsystem_GlobMatcher_ResolvesFiles
-
-          - id: DictionaryMarkCore-Paths-FileMatchingOrder
-            title: >-
-              The Paths subsystem shall return each matched file once, in case-insensitive order, whatever the order and
-              overlap of the patterns.
-            justification: |
-              Deterministic results keep generated glossaries reproducible regardless of how the patterns are written.
-            children:
-              - DictionaryMarkCore-GlobMatcher-ResultOrder
-              - DictionaryMarkCore-GlobMatcher-CaseDistinctResults
-            tests:
-              - PathsSubsystem_FileMatching_DuplicatesAndOrder_SortedAndDeduplicated
-
-          - id: DictionaryMarkCore-Paths-FileMatchingNoMatch
-            title: >-
-              The Paths subsystem shall fail strict matching with an error that names the pattern as written when a glob
-              pattern matches no file, and the full path when a literal file does not exist.
-            justification: |
-              A path or glob that matches nothing must never silently produce an empty or partial glossary, and the
-              error must tell the author which entry to fix.
-            children:
-              - DictionaryMarkCore-GlobMatcher-StrictResolve
-            tests:
-              - PathsSubsystem_FileMatching_UnmatchedPattern_FailsNamingThePattern
-
           - id: DictionaryMarkCore-Paths-PathResolution
             title: >-
               The Paths subsystem shall resolve user-written input patterns, output paths and directories against a
@@ -67,11 +25,23 @@ sections:
               - DictionaryMarkCore-PathResolver-NullValidation
               - DictionaryMarkCore-PathResolver-ExistingDirectory
               - DictionaryMarkCore-PathResolver-TextDirectory
-              - DictionaryMarkCore-GlobMatcher-BaseDirectory
             tests:
-              - PathsSubsystem_PathResolution_ParentSegments_ResolvesFiles
-              - PathsSubsystem_PathResolution_RootDirectoryWithParentSegments_ResolvesFiles
-              - PathsSubsystem_EnvironmentVariables_DetectedThenExpandedForMatching
+              - PathsSubsystem_PathResolution_ParentSegments_ResolvedOutsideBase
+              - PathsSubsystem_PathResolution_RootDirectoryWithParentSegments_ServesAsBase
+              - PathsSubsystem_EnvironmentVariables_DetectedWhileUnsetThenExpanded
+              - PathsSubsystem_DirectoryResolution_UntrustedNotProbedTrustedMustExist
+
+          - id: DictionaryMarkCore-Paths-PathForms
+            title: >-
+              On Windows, the Paths subsystem shall refuse a drive-relative path (such as C:docs) and a root-relative
+              path (such as \docs) with an error naming the path.
+            justification: |
+              The meaning of such a path depends on the current folder of a drive or on the current drive, which the
+              author cannot see; refusing it keeps every resolved path predictable.
+            children:
+              - DictionaryMark-OTS-FileScope-ResolvePath
+            tests:
+              - "windows@PathsSubsystem_PathResolution_DriveAndRootRelativeOnWindows_Refused"
 
           - id: DictionaryMarkCore-Paths-EnvironmentReferenceDetection
             title: >-
@@ -83,4 +53,4 @@ sections:
             children:
               - DictionaryMarkCore-PathResolver-EnvironmentReferenceDetection
             tests:
-              - PathsSubsystem_EnvironmentVariables_DetectedThenExpandedForMatching
+              - PathsSubsystem_EnvironmentVariables_DetectedWhileUnsetThenExpanded

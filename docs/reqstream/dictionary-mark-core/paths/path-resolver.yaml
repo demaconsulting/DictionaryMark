@@ -15,6 +15,8 @@ sections:
                 justification: |
                   Callers resolve paths that users wrote relative to different directories (a working directory, a
                   configuration file's folder, a repository root), and such paths commonly climb to shared folders.
+                children:
+                  - DictionaryMark-OTS-FileScope-ResolvePath
                 tests:
                   - PathResolver_ResolvePath_RelativePath_RootedAtBaseDirectory
                   - PathResolver_ResolvePath_ParentSegments_Normalized

@@ -43,9 +43,9 @@ sections:
 
               - id: DictionaryMarkCore-DictionaryGenerator-StrictInputs
                 title: >-
-                  The DictionaryGenerator shall report an error naming the pattern or full path, and
-                  generate no output, when any input pattern matches no file or a literal file or
-                  directory does not exist.
+                  The DictionaryGenerator shall report an error naming the pattern or the literal input, and
+                  generate no output, when any input pattern matches no file or a literal input does not
+                  exist.
                 justification: |
                   A missing input must never silently produce an empty or partial glossary.
                 tests:
@@ -59,6 +59,8 @@ sections:
                 justification: |
                   Linux file systems are case-sensitive, so such names are two different dictionaries; merging them
                   would silently drop the entries of one.
+                children:
+                  - DictionaryMark-OTS-FileScope-PathIdentity
                 tests:
                   - "ubuntu@DictionaryGenerator_Generate_InputsDifferingOnlyInCase_AreBothLoaded"
 
@@ -159,47 +161,41 @@ sections:
               - id: DictionaryMarkCore-DictionaryGenerator-FileAccessInputs
                 title: >-
                   The DictionaryGenerator shall judge every file that a configuration-file table job's input patterns
-                  match by the run's file-access policy, with the configuration file's folder as the trusted base
-                  directory of the judgment.
+                  match by the caller's file-access options, taking the job's relative paths from the job's base
+                  directory and the relative allowed folders from the base folder of the caller's options.
                 justification: |
-                  Every match of a glob is a file the configuration file chose, so the policy must see each one; the
-                  configuration file's folder is the place the caller trusts, wherever the file's root key points.
+                  Every match of a glob is a file the configuration file chose, so the file-access options must see each
+                  one; the allowed folders are the caller's choice and must not move with the configuration file's root
+                  key.
+                children:
+                  - DictionaryMark-OTS-FileScope-TrustedFollowsLinks
+                  - DictionaryMark-OTS-FileScope-WithinFollowsInside
                 tests:
                   - DictionaryGenerator_Generate_ConfigInputOutsideRoots_FileAccessDenied
                   - DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped
-                  - DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkUnderNoSymlinks_FileAccessDenied
+                  - DictionaryGenerator_Generate_ConfigGlobMatchThroughLinkInBlockMode_FileAccessDenied
 
               - id: DictionaryMarkCore-DictionaryGenerator-LiteralBeforeLookup
                 title: >-
                   The DictionaryGenerator shall have a literal input pattern of a configuration-file table job judged
-                  before the file is looked up, reporting a literal input that the policy allows but that does not
-                  exist as an input file that was not found.
+                  before the file is looked up, reporting a literal input that the file-access options allow but that
+                  does not exist as an input file that was not found.
                 justification: |
-                  Looking a literal input up before the policy judges it would reveal whether a file outside the
-                  allowed folders exists.
+                  Looking a literal input up before the file-access options judge it would reveal whether a file
+                  outside the allowed folders exists.
                 tests:
                   - DictionaryGenerator_Generate_ConfigLiteralInputOutsideRoots_DeniedWithoutLookup
                   - DictionaryGenerator_Generate_ConfigLiteralMissingInputInsideRoots_ReportsNotFound
 
-              - id: DictionaryMarkCore-DictionaryGenerator-JudgedBytes
-                title: >-
-                  The DictionaryGenerator shall parse the bytes of the judged input file that was opened, even when the
-                  file is replaced after it was opened.
-                justification: |
-                  The policy must see the file that is actually parsed; reading the file again by name would let a
-                  replacement slip past the check.
-                tests:
-                  - DictionaryGenerator_GenerateJob_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes
-
               - id: DictionaryMarkCore-DictionaryGenerator-RefusalFailsJob
                 title: >-
                   The DictionaryGenerator shall fail a configuration-file table job at its first refused input, never
-                  skipping it, with a file-access-denied error naming the file and the policy when the policy denies it
-                  or cannot be applied, and with a read error for any other refusal, including a file larger than 16
-                  MiB.
+                  skipping it, with a file-access-denied error naming the file as written and the reason when the
+                  file-access options deny it or cannot be applied, and with a read error for any other refusal,
+                  including a file larger than 16 MiB.
                 justification: |
                   Skipping a refused match would silently produce a partial dictionary, and the error kind tells a
-                  policy refusal apart from a file that cannot be read.
+                  refusal by the file-access options apart from a file that cannot be read.
                 tests:
                   - DictionaryGenerator_Generate_ConfigInputOutsideRoots_FileAccessDenied
                   - DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_IsDeniedNotSkipped
@@ -211,15 +207,15 @@ sections:
                   judging them or checking their patterns, except as required by
                   DictionaryMarkCore-DictionaryGenerator-FileAccessConfigRoot.
                 justification: |
-                  A caller's own paths are trusted, so they must work under any policy the caller chose for
-                  configuration content.
+                  A caller's own paths are trusted, so they must work under any file-access options the caller chose
+                  for configuration content.
                 tests:
                   - DictionaryGenerator_Generate_CommandLineJob_IsNeverJudged
 
               - id: DictionaryMarkCore-DictionaryGenerator-FileAccessOutputs
                 title: >-
                   The DictionaryGenerator shall check the output path of a configuration-file table job against the
-                  run's file-access rules before creating any folder or writing the file.
+                  never list and the caller's file-access options before creating any folder or writing the file.
                 justification: |
                   A refused output must leave no trace on disk.
                 tests:
@@ -241,10 +237,11 @@ sections:
               - id: DictionaryMarkCore-DictionaryGenerator-OutputRefusalKinds
                 title: >-
                   The DictionaryGenerator shall fail a configuration-file table job whose output is refused with a
-                  file-access-denied error when the policy denies the output or cannot be applied, and with a write
-                  error for any other refusal.
+                  file-access-denied error when the file-access options deny the output or cannot be applied, and with
+                  a write error for any other refusal.
                 justification: |
-                  The error kind lets a caller tell a policy refusal from an output that cannot be written.
+                  The error kind lets a caller tell a refusal by the file-access options from an output that cannot be
+                  written.
                 tests:
                   - DictionaryGenerator_Generate_ConfigOutputOutsideRoots_DeniedAndNothingCreated
                   - DictionaryGenerator_Generate_ConfigNeverListOutputUnderAny_RefusedWithoutAccess
@@ -258,7 +255,7 @@ sections:
                   pattern as written and the broken rule.
                 justification: |
                   A pattern such as //host/share/*.yaml would contact the host while it is listed, before any match
-                  reaches the policy; refusing it first means no connection is made and no credentials can leak.
+                  is judged; refusing it first means no connection is made and no credentials can leak.
                 tests:
                   - DictionaryGenerator_Generate_ConfigNetworkPatternForwardSlashes_RefusedBeforeListing
                   - "windows@DictionaryGenerator_Generate_ConfigNetworkPatternBackslashesOnWindows_RefusedBeforeListing"
@@ -273,7 +270,7 @@ sections:
                   of a configuration-file table job - each literal input judged before any lookup, every glob match
                   judged, each pattern checked against the never list before any folder is listed, and the output
                   checked before anything is created - shall fail the job with a file-access-denied error and write
-                  nothing when the policy denies a path, and shall keep reading absolute inputs and writing an absolute
+                  nothing when the file-access options deny a path, and shall keep reading absolute inputs and writing an absolute
                   output of the same job by name without judging them.
                 justification: |
                   A relative path that the root key of an untrusted configuration file moved is untrusted content, while
@@ -290,7 +287,7 @@ sections:
                   - DictionaryGenerator_Generate_ConfigRootRelocatedAbsolutePaths_StayTrusted
                   - DictionaryGenerator_Generate_RootFlagWithConfigRoot_PathsStayTrusted
                   - DictionaryGenerator_Generate_ConfigRootRelocatedNetworkRoot_RefusedBeforeNormalization
-                  - DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkUnderNoSymlinks_FileAccessDenied
+                  - DictionaryGenerator_Generate_ConfigRootRelocatedInputThroughLinkInBlockMode_FileAccessDenied
                   - DictionaryGenerator_Generate_ConfigRootRelocatedInputUnderAny_IsRead
 
               - id: DictionaryMarkCore-DictionaryGenerator-WrittenPathMessages
@@ -298,8 +295,8 @@ sections:
                   The DictionaryGenerator shall show a judged path - an input or output of a configuration-file table
                   job, or a relative path of a caller's job that the configuration file's root key relocates - in
                   its messages as written: a literal input as the pattern was written, a glob match relative to the
-                  job's base directory with / separators (in full when the pattern itself is absolute), an output as it
-                  was written, and a pattern refused by a never-list rule as written rather than expanded and rooted;
+                  job's base directory with / separators (in full when the pattern itself is absolute), the folder where
+                  a refused glob walk starts relative to the job's base directory, an output as it was written, and a pattern refused by a never-list rule as written rather than expanded and rooted;
                   shall show that text instead of the full path of a judged file in YAML, conflict and write-failure
                   messages; shall keep the file-access-denied keyword, the hint and the table job label; and shall keep
                   the full path in the messages of a trusted path.
@@ -310,7 +307,7 @@ sections:
                 tags: [security]
                 tests:
                   - DictionaryGenerator_Generate_ConfigInputOutsideRoots_MessageShowsWrittenPath
-                  - DictionaryGenerator_Generate_ConfigGlobMatchOutsideRoots_MessageShowsMatchRelativeToBase
+                  - DictionaryGenerator_Generate_ConfigGlobOutsideRoots_DeniedNamingFolderRelativeToBase
                   - DictionaryGenerator_Generate_ConfigOutputOutsideRoots_MessageShowsWrittenPath
                   - DictionaryGenerator_Generate_ConfigNetworkRootPattern_MessageShowsWrittenPattern
                   - DictionaryGenerator_Generate_RootRelocatedCommandLineInputDenied_MessageShowsWrittenPath
@@ -320,6 +317,20 @@ sections:
                   - DictionaryGenerator_Generate_MalformedYaml_ContinuesWithLaterJob
                   - DictionaryGenerator_Generate_ConfigInputOverSizeLimit_ReadError
                   - DictionaryGenerator_Generate_TrustedAbsoluteInputMissing_MessageKeepsFullPath
+
+              - id: DictionaryMarkCore-DictionaryGenerator-CaseDistinctMessages
+                title: >-
+                  The DictionaryGenerator shall, where letter case tells paths apart, show each of two judged files
+                  whose paths differ only in letter case by its own text as written in the messages that name them.
+                justification: |
+                  On a case-sensitive file system terms.yaml and Terms.yaml are two files; a message that showed one
+                  under the name of the other would send the author to the wrong file.
+                tags: [security]
+                children:
+                  - DictionaryMark-OTS-FileScope-PathIdentity
+                tests:
+                  - DictionaryGenerator_Redact_CaseSensitiveRule_ReplacesEachCaseDistinctPathByItsOwnText
+                  - "ubuntu@DictionaryGenerator_Generate_CaseDistinctJudgedInputsConflict_NamesEachFileAsWritten"
 
               - id: DictionaryMarkCore-DictionaryGenerator-ResultsAsData
                 title: >-
@@ -339,7 +350,7 @@ sections:
               - id: DictionaryMarkCore-DictionaryGenerator-ArgumentValidation
                 title: >-
                   The DictionaryGenerator shall reject a null job list, a null job, a null job inside the list and a
-                  null file-access policy, and shall report an empty job list as a run-level error.
+                  null set of file-access options, and shall report an empty job list as a run-level error.
                 justification: |
                   A programming error must fail at the call that made it, while a run with nothing to do is an outcome
                   the caller reports like any other failure.

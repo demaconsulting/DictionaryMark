@@ -160,12 +160,11 @@ sections:
         tags: [system]
         children:
           - DictionaryMarkCore-Dictionary-TableJobs
+          - DictionaryMarkCore-Dictionary-InputPatterns
           - DictionaryMarkCore-Configuration-TableJobs
-          - DictionaryMarkCore-Paths-FileMatching
-          - DictionaryMarkCore-Paths-FileMatchingOrder
         tests:
           - DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
-          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
 
       - id: DictionaryMarkCore-System-JobOutput
         title: >-
@@ -180,6 +179,19 @@ sections:
         tests:
           - DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
           - DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
+
+      - id: DictionaryMarkCore-System-AtomicOutput
+        title: >-
+          The library shall write each job's output file by replacing it as a whole, so that a symbolic link or hard
+          link at the output path is replaced by a new regular file and the file it named is left unchanged.
+        justification: |
+          Writing through a link at an output path would change a file the output does not name, and readers of a
+          generated file must never see it partly written.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-AtomicOutputs
+        tests:
+          - DictionaryMarkCore_Generate_OutputHardLink_ReplacedNotWrittenThrough
 
       - id: DictionaryMarkCore-System-JobIsolation
         title: The library shall run every job of a run, even when an earlier job fails.
@@ -202,8 +214,7 @@ sections:
           A missing input must never silently produce an empty or partial glossary.
         tags: [system]
         children:
-          - DictionaryMarkCore-Paths-FileMatchingNoMatch
-          - DictionaryMarkCore-Files-MissingFile
+          - DictionaryMarkCore-Dictionary-InputNotFound
           - DictionaryMarkCore-Dictionary-Generation
         tests:
           - DictionaryMarkCore_Generate_FailuresAndSuccesses_WriteNothingToConsole
@@ -220,7 +231,7 @@ sections:
           - DictionaryMarkCore-Configuration-ConfigFile
           - DictionaryMarkCore-Configuration-TableJobs
         tests:
-          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
           - DictionaryMarkCore_FromConfigFile_CallerOverrides_TakePrecedence
 
       - id: DictionaryMarkCore-System-ConfigRoot
@@ -333,29 +344,98 @@ sections:
           - DictionaryMarkCore-Configuration-EnvironmentReferencesExpanded
         tests:
           - DictionaryMarkCore_ConfigFile_EnvironmentReferences_ExpandedOrRefusedWithoutLeak
+          - DictionaryMarkCore_Generate_EnvironmentReferencesInRootAndInput_Expanded
 
-      - id: DictionaryMarkCore-System-FileAccessPolicies
+      - id: DictionaryMarkCore-System-FileAccessOptions
         title: >-
-          The library shall judge every input and output of a configuration-file table by a file-access policy the
-          caller chooses from a closed set: every regular local file, only inside chosen folders, no symbolic link or
-          junction, or a combination of these.
+          The library shall judge every judged input and output of a job by FileScope scope options that the caller
+          chooses: a link mode (follow, within or block) and, for the within and block modes, the allowed folders.
         justification: |
           A configuration file may come from an untrusted source; the caller must be able to choose how far its tables
-          may reach. A closed set of policies keeps every policy reviewed and tested.
+          may reach. Taking the options of the file-access package the library uses keeps every mode reviewed and
+          tested in one place.
         tags: [system, security]
         children:
-          - DictionaryMarkCore-Files-AccessPolicy
           - DictionaryMarkCore-Configuration-JudgedPaths
           - DictionaryMarkCore-Dictionary-FileAccess
           - DictionaryMarkCore-Dictionary-FileAccessOutputs
         tests:
-          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
           - DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated
+
+      - id: DictionaryMarkCore-System-FileAccessFollow
+        title: >-
+          The library shall, in the follow link mode, read every judged input that is a regular file and passes the
+          never list, wherever its symbolic links, junctions and hard links lead.
+        justification: |
+          The follow mode is the default for trusted configuration files, which may use links freely; only what is
+          never safe is refused.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+        tests:
+          - DictionaryMarkCore_ConfigFile_RootKey_RelativeTablePathsResolveAgainstRoot
+          - DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied
+
+      - id: DictionaryMarkCore-System-FileAccessRoots
+        title: >-
+          The library shall, in the within and block link modes, deny a judged input or output outside the allowed
+          folders.
+        justification: |
+          The contained modes confine an untrusted configuration file to the folders the caller allowed, for its
+          inputs and its outputs.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+          - DictionaryMarkCore-Dictionary-FileAccessOutputs
+        tests:
+          - DictionaryMarkCore_Generate_LiteralInputOutsideRoots_DeniedWhetherOrNotItExists
+          - DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated
+
+      - id: DictionaryMarkCore-System-FileAccessWithin
+        title: >-
+          The library shall, in the within link mode, read a judged input reached through a symbolic link or junction
+          whose target lies inside the allowed folders, and deny one whose target leaves them.
+        justification: |
+          A repository may link one of its folders to another, which stays usable, while a link inside an allowed
+          folder must not reach a file outside it.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+        tests:
+          - DictionaryMarkCore_Generate_WithinMode_LinkInsideFollowedLinkLeavingDenied
+          - DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath
+
+      - id: DictionaryMarkCore-System-FileAccessBlock
+        title: >-
+          The library shall, in the block link mode, deny a judged input reached through a symbolic link or junction,
+          whether it is a literal input or a glob match and wherever the link leads.
+        justification: |
+          A caller that does not want links followed at all must be able to refuse every link a configuration file
+          could plant.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+        tests:
+          - DictionaryMarkCore_Generate_BlockMode_LiteralAndGlobLinksDenied
+          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
+
+      - id: DictionaryMarkCore-System-FileAccessHardLinks
+        title: >-
+          The library shall, in the within and block link modes, deny a judged input that has more than one hard link.
+        justification: |
+          A hard link inside an allowed folder can name a file outside it, and a hard link cannot be told from the
+          original, so the contained modes refuse every hard-linked file.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+        tests:
+          - DictionaryMarkCore_Generate_ContainedMode_HardLinkedInputDenied
 
       - id: DictionaryMarkCore-System-FileAccessRelocatedPaths
         title: >-
-          The library shall judge, by the caller's file-access policy, the relative paths of a caller's job whose base
-          directory is a configuration file's root key.
+          The library shall judge, by the caller's file-access options, the relative paths of a caller's job whose
+          base directory is a configuration file's root key.
         justification: |
           A relative path that the root key of an untrusted configuration file moved points wherever the file chose, so
           it is as untrusted as a path the file names itself.
@@ -371,7 +451,7 @@ sections:
           The library shall read and write, without judging them, the paths of a caller's job that no configuration
           file names or relocates, including the absolute paths of a job whose base directory is a root key.
         justification: |
-          The paths a caller chose on purpose must stay usable whatever policy protects the caller from configuration
+          The paths a caller chose on purpose must stay usable whatever options protect the caller from configuration
           content.
         tags: [system, security]
         children:
@@ -384,16 +464,13 @@ sections:
       - id: DictionaryMarkCore-System-FileAccessJudged
         title: >-
           The library shall judge every judged input file - each literal input and every match of a glob pattern - by
-          the file that was actually opened (its real path), not by its name.
+          the file that is opened, wherever its links lead, not by its name.
         justification: |
           A glob or a link can lead a table to a file the caller never intended to expose; judging the opened file
           keeps a link inside an allowed folder from reaching a file outside it.
         tags: [system, security]
         children:
           - DictionaryMarkCore-Dictionary-FileAccess
-          - DictionaryMarkCore-Files-ReferenceResolution
-          - DictionaryMarkCore-Files-AccessPolicy
-          - DictionaryMarkCore-Files-RaceFreeCheck
         tests:
           - DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath
 
@@ -410,22 +487,6 @@ sections:
         tests:
           - DictionaryMarkCore_Generate_LiteralInputOutsideRoots_DeniedWhetherOrNotItExists
 
-      - id: DictionaryMarkCore-System-FileAccessJudgedBytes
-        title: >-
-          The library shall parse exactly the bytes of the judged input file that was opened, even when the file is
-          replaced after it was opened.
-        justification: |
-          A check of one file followed by a read of another would let a process that changes the folder tree slip a
-          file past the policy.
-        tags: [system, security]
-        children:
-          - DictionaryMarkCore-Dictionary-FileAccess
-          - DictionaryMarkCore-Files-RaceFreeBytes
-          - DictionaryMarkCore-Files-CacheOnce
-          - DictionaryMarkCore-Files-CacheCaseDistinct
-        tests:
-          - DictionaryMarkCore_Generate_JudgedInputChangedAfterOpen_ParsesTheJudgedBytes
-
       - id: DictionaryMarkCore-System-FileAccessSizeLimit
         title: >-
           The library shall read at most 16 MiB of each judged input file, failing the job of a longer file with a read
@@ -434,13 +495,13 @@ sections:
           The size limit bounds the memory and work an untrusted configuration file can cause.
         tags: [system, security]
         children:
-          - DictionaryMarkCore-Files-BoundedReading
+          - DictionaryMarkCore-Dictionary-FileAccess
         tests:
           - DictionaryMarkCore_Generate_JudgedInputOverSizeLimit_FailsJobWithReadError
 
       - id: DictionaryMarkCore-System-FileAccessOutputs
         title: >-
-          The library shall judge the output path of a job by the same policy before anything is created, so a
+          The library shall judge the output path of a job by the same options before anything is created, so a
           refused output writes neither the file nor any folder.
         justification: |
           A configuration file that can choose where to write could overwrite files outside the folders the caller
@@ -448,13 +509,12 @@ sections:
         tags: [system, security]
         children:
           - DictionaryMarkCore-Dictionary-FileAccessOutputs
-          - DictionaryMarkCore-Files-OutputPaths
         tests:
           - DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated
 
       - id: DictionaryMarkCore-System-FileAccessNeverList
         title: >-
-          The library shall refuse, under every policy, a judged input or output that names a network location, a
+          The library shall refuse, in every link mode, a judged input or output that names a network location, a
           device (also a reserved device name on Windows), an alternate data stream or a colon outside a Windows
           drive, a control character, or something other than a regular file.
         justification: |
@@ -462,8 +522,8 @@ sections:
           them, so they are refused even when every local file is allowed.
         tags: [system, security]
         children:
-          - DictionaryMarkCore-Files-AlwaysRefused
-          - DictionaryMarkCore-Files-OutputPaths
+          - DictionaryMarkCore-Dictionary-FileAccess
+          - DictionaryMarkCore-Dictionary-FileAccessOutputs
         tests:
           - DictionaryMarkCore_Generate_DeviceInput_Refused
           - "windows@DictionaryMarkCore_Generate_AlternateDataStreamInput_Refused"
@@ -481,24 +541,22 @@ sections:
         tags: [system, security]
         children:
           - DictionaryMarkCore-Dictionary-FileAccessPatternNeverList
-          - DictionaryMarkCore-Files-PatternText
         tests:
           - DictionaryMarkCore_Generate_InvalidPatternText_RefusedBeforeListing
           - DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated
 
       - id: DictionaryMarkCore-System-FileAccessDenial
         title: >-
-          The library shall report a job whose judged path the policy refuses as a file-access-denied error of that
-          job.
+          The library shall report a job whose judged path the file-access options refuse as a file-access-denied
+          error of that job.
         justification: |
-          A caller must be able to tell a policy refusal from an ordinary read or write failure without parsing text.
+          A caller must be able to tell a refusal by the file-access options from an ordinary read or write failure
+          without parsing text.
         tags: [system, security]
         children:
           - DictionaryMarkCore-Dictionary-FileAccess
-          - DictionaryMarkCore-Files-ReferenceFailureReporting
-          - DictionaryMarkCore-Files-UnreadableNotMissing
         tests:
-          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
           - DictionaryMarkCore_Generate_NeverListAndDeniedOutput_RefusedBeforeAnythingIsCreated
 
       - id: DictionaryMarkCore-System-WrittenPathMessages
@@ -513,9 +571,8 @@ sections:
         children:
           - DictionaryMarkCore-Dictionary-FileAccessWrittenPaths
         tests:
-          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
           - DictionaryMarkCore_Generate_GlobMatchThroughLinkLeavingRoots_DeniedByRealPath
-
       - id: DictionaryMarkCore-System-TrustedPathMessages
         title: The library shall name a trusted path in its errors by its full path.
         justification: |
@@ -550,7 +607,7 @@ sections:
         tests:
           - DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
           - DictionaryMarkCore_Generate_DeprecatedTable_CustomHeadersAndWidths
-          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob
 
       - id: DictionaryMarkCore-System-ArgumentExceptionsOnly
         title: >-
@@ -576,6 +633,7 @@ sections:
         tags: [system]
         children:
           - DictionaryMarkCore-Paths-PathResolution
+          - DictionaryMarkCore-Paths-PathForms
         tests:
           - DictionaryMarkCore_PathResolver_ResolvesAgainstBaseDirectory
           - DictionaryMarkCore_PathResolver_UndefinedVariable_Throws
@@ -610,4 +668,4 @@ sections:
         tests:
           - DictionaryMarkCore_LoadAndFormat_TwoGlossaries_SortedTableWithHeading
           - DictionaryMarkCore_Generate_GlobJobWithoutOutput_ReturnsMarkdown
-          - DictionaryMarkCore_Generate_ConfigTablesUnderPolicy_ReportsEachJob
+          - DictionaryMarkCore_Generate_ConfigTablesInContainedScope_ReportsEachJob

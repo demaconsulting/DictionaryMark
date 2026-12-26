@@ -124,8 +124,8 @@ sections:
                   a file that were already read, with the same entries, validation and source as loading the file by
                   its path.
                 justification: |
-                  A caller that judged a file through the file-access policy must parse exactly the bytes it judged,
-                  rather than reading the file again by name.
+                  A caller that opened a file through its file-access options must parse exactly the bytes of the file
+                  it opened, rather than reading the file again by name.
                 tests:
                   - YamlDictionaryLoader_Load_Content_EqualsPathOverload
                   - YamlDictionaryLoader_LoadDeprecated_Content_EqualsPathOverload

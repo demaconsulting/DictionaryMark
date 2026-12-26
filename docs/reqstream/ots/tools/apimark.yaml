@@ -15,11 +15,11 @@ sections:
               XML documentation.
             justification: |
               DemaConsulting.ApiMark.MSBuild generates the API reference of DemaConsulting.DictionaryMark.Core on
-              every build: a landing page, one page per public namespace (Configuration, Dictionary, Files and
-              Paths), and one page per public type and member. Library callers, including automated agents, read the
-              public API from it. FileAssert checks the generated reference in CI: the landing page names the four
-              namespaces, each namespace page exists, the generator page documents GenerateJob, and there are at
-              least 130 pages, proving ApiMark executed and generated the reference.
+              every build: a landing page, one page per public namespace (Configuration, Dictionary and Paths), and
+              one page per public type and member. Library callers, including automated agents, read the public API
+              from it. FileAssert checks the generated reference in CI: the landing page names the three namespaces,
+              each namespace page exists, the generator page documents GenerateJob, and there are at least 130 pages,
+              proving ApiMark executed and generated the reference.
             tags: [ots]
             tests:
               - ApiMark_GeneratesApiReference
@@ -30,8 +30,8 @@ sections:
             justification: |
               The API reference documents the contract that callers may rely on; a page for an internal type would
               present an implementation detail as part of that contract. FileAssert checks in CI that the Paths
-              namespace page exists while no page exists for the internal types GlobMatcher, FileReferenceResolver,
-              FileAccessRequest and RealPath.
+              namespace page exists while no page exists for the internal type JobFileAccess, which performs the file
+              access of the table jobs.
               The completeness of the documentation is not claimed as ApiMark behavior: the library builds with
               GenerateDocumentationFile and TreatWarningsAsErrors, so a public member without XML documentation
               (CS1591) fails the compilation on every build.
