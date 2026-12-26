@@ -40,8 +40,19 @@ replaced by the tool name. This scenario is tested by `HelpCards_HelpCli_Topic_P
 **Unknown topic**: `help no-such-topic` is answered with exit code 2 and a message that names the topic. This scenario
 is tested by `HelpCards_HelpCli_UnknownTopic_ReturnsTwoAndNamesTopic`.
 
-**Search**: `help --search glossary` is answered with exit code 0 and lists the only card that holds the word. This
-scenario is tested by `HelpCards_HelpCli_Search_ListsMatchingCard`.
+**Search**: `help --search glossary` is answered with exit code 0 and lists the options card, the only card that holds
+the word, and not the getting-started card. This scenario is tested by `HelpCards_HelpCli_Search_ListsOnlyMatchingCard`.
+
+**Search with several words**: `help --search "glossary walkthrough"` is answered with exit code 0 and lists both cards,
+each of which holds one of the words. This scenario is tested by
+`HelpCards_HelpCli_SearchSeveralWords_ListsCardOfEachWord`.
+
+**Wrong help argument**: `help --no-such-option` is answered with exit code 2 and an error on the error writer. This
+scenario is tested by `HelpCards_HelpCli_WrongArgument_ReturnsTwo`.
+
+**Defective catalog**: a helper created with `HelpCli.Create` over an in-memory card without a summary answers `help`
+with exit code 70 and an error on the error writer, without throwing. This scenario is tested by
+`HelpCards_HelpCli_DefectiveCatalog_ReturnsSeventy`.
 
 **Other arguments**: a command line that does not start with `help` is not answered and nothing is written. This
 scenario is tested by `HelpCards_HelpCli_OtherArguments_AreNotAnswered`.
@@ -52,16 +63,19 @@ scenario is tested by `HelpCards_HelpCli_OtherArguments_AreNotAnswered`.
 **Validator**: with warnings treated as errors, the embedded cards give no problem and a card without a summary is
 reported by its file. This scenario is tested by `HelpCards_HelpCardValidator_DefectiveCard_ReportsProblem`.
 
-**Expected roots**: an expected root topic that no card provides is reported as `roots-mismatch`. This scenario is
-tested by `HelpCards_HelpCatalogBuilder_ExpectedRootMissing_ReportsRootsMismatch`.
+**Expected roots**: an expected root topic that no card provides, and a root card that is not among the expected roots,
+are each reported as `roots-mismatch`. This scenario is tested by
+`HelpCards_HelpCatalogBuilder_ExpectedRootMissing_ReportsRootsMismatch` and
+`HelpCards_HelpCatalogBuilder_ExtraRoot_ReportsRootsMismatch`.
 
 **Tag vocabulary**: a card with a tag outside the closed vocabulary is reported as `tag-unknown`. This scenario is
 tested by `HelpCards_HelpCatalogBuilder_TagOutsideVocabulary_ReportsUnknownTag`.
 
-**Example runner**: the runner runs the one command example of the cards with its arguments after the tool name and
-succeeds when the stand-in gives the stated exit code and output, and reports a problem naming the card when the exit
-code or the output differs. This scenario is tested by `HelpCards_HelpExampleRunner_StatedResults_Succeeds` and
-`HelpCards_HelpExampleRunner_DifferentResult_ReportsProblem`.
+**Example runner**: the runner runs each of the three command examples of the cards (one on the getting-started card,
+and two on the options card that state exit code 1) once with its arguments after the tool name, and succeeds
+with three commands run and no problem when the stand-in gives the stated exit code and output; it reports a problem
+naming the card when the exit code or the output differs. This scenario is tested by
+`HelpCards_HelpExampleRunner_StatedResults_Succeeds` and `HelpCards_HelpExampleRunner_DifferentResult_ReportsProblem`.
 
 ### Supplemental Evidence
 

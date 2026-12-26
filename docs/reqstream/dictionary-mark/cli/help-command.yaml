@@ -25,6 +25,8 @@ sections:
                   - DictionaryMark-OTS-HelpCards-Topic
                   - DictionaryMark-OTS-HelpCards-UnknownTopic
                   - DictionaryMark-OTS-HelpCards-Search
+                  - DictionaryMark-OTS-HelpCards-WrongArguments
+                  - DictionaryMark-OTS-HelpCards-DefectiveCatalog
                   - DictionaryMark-OTS-HelpCards-OtherArguments
                 tests:
                   - HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero

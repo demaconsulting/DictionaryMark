@@ -76,7 +76,7 @@ sections:
             tags: [ots]
             tests:
               - YamlDotNet_YamlStream_SyntaxError_ThrowsYamlExceptionWithLineAndColumn
-              - YamlDotNet_YamlStream_BadIndentation_ReportsLineOfError
+              - YamlDotNet_YamlStream_BadIndentation_ReportsLineAndColumnOfError
 
           - id: DictionaryMark-OTS-YamlDotNet-EmptyText
             title: >-

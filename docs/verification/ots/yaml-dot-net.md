@@ -48,10 +48,12 @@ tested by `YamlDotNet_YamlScalarNode_NumbersAndBooleans_KeepsTextAsWritten`.
 single-quoted and double-quoted scalars with the text `null`. This scenario is tested by
 `YamlDotNet_YamlScalarNode_UnquotedNullForms_HavePlainStyle` and `YamlDotNet_YamlScalarNode_QuotedNull_HasQuotedStyle`.
 
-**Syntax errors**: an unclosed flow sequence throws `YamlException` with a 1-based line at or after the error and a
-1-based column, and a key indented under a scalar value on the third line is reported on line 3. This scenario is
-tested by `YamlDotNet_YamlStream_SyntaxError_ThrowsYamlExceptionWithLineAndColumn` and
-`YamlDotNet_YamlStream_BadIndentation_ReportsLineOfError`.
+**Syntax errors**: the fixed text `first: ok` / `second: [a, b}`, whose flow sequence is closed by a stray brace,
+throws `YamlException` with a message and a start mark at line 2, column 14 (the stray brace), and the fixed text
+`first: one` / `second: two` / `   third: three`, whose third key is indented under a scalar value, throws
+`YamlException` with a start mark at line 3, column 9 (the colon after the over-indented key). This scenario is tested
+by `YamlDotNet_YamlStream_SyntaxError_ThrowsYamlExceptionWithLineAndColumn` and
+`YamlDotNet_YamlStream_BadIndentation_ReportsLineAndColumnOfError`.
 
 **Empty text**: empty text and text with only a comment load with no document. This scenario is tested by
 `YamlDotNet_YamlStream_NoContent_LoadsNoDocument`.

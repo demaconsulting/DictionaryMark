@@ -101,6 +101,20 @@ public class HelpCardsTests
     }
 
     /// <summary>
+    ///     Reads the card ids listed by the text output of a search: the first word of each result line, skipping the
+    ///     heading lines (which end with a colon, such as the heading of the weaker "Possibly related" results) and
+    ///     the indented continuation lines of a wrapped summary.
+    /// </summary>
+    /// <param name="output">The text output of the search.</param>
+    /// <returns>The listed card ids, in the order of the output.</returns>
+    private static List<string> SearchResultIds(string output) =>
+        output.Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Split('\n')
+            .Where(line => line.Length > 0 && !char.IsWhiteSpace(line[0]) && !line.EndsWith(':'))
+            .Select(line => line.Split(' ')[0])
+            .ToList();
+
+    /// <summary>
     ///     Creates an in-memory source with the source file and the given cards, for a defective card that must not
     ///     be embedded in the assembly.
     /// </summary>
@@ -201,20 +215,87 @@ public class HelpCardsTests
     }
 
     /// <summary>
-    ///     Validates that a search finds the card whose text holds the search word.
+    ///     Validates that a search lists the card whose text holds the search word and no card whose text does not.
     /// </summary>
     [Fact]
-    public void HelpCards_HelpCli_Search_ListsMatchingCard()
+    public void HelpCards_HelpCli_Search_ListsOnlyMatchingCard()
     {
         // Arrange: (the word 'glossary' appears only in the options card)
 
         // Act: search the cards for the word
         var (answered, exitCode, output, _) = Run("help", "--search", "glossary");
 
-        // Assert: answered with exit code 0, listing the options card
+        // Assert: answered with exit code 0, listing the options card alone and not the getting-started card
         Assert.True(answered);
         Assert.Equal(0, exitCode);
-        Assert.Contains("options", output, StringComparison.Ordinal);
+        Assert.Equal(["options"], SearchResultIds(output));
+    }
+
+    /// <summary>
+    ///     Validates that a search for several words lists each card whose text holds one of the words.
+    /// </summary>
+    [Fact]
+    public void HelpCards_HelpCli_SearchSeveralWords_ListsCardOfEachWord()
+    {
+        // Arrange: (the word 'glossary' appears only in the options card, and 'walkthrough' only in the
+        // getting-started card)
+
+        // Act: search the cards for both words
+        var (answered, exitCode, output, _) = Run("help", "--search", "glossary walkthrough");
+
+        // Assert: answered with exit code 0, listing both cards
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        Assert.Equal(["getting-started", "options"], SearchResultIds(output).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Validates that a help command with an option that the helper does not know is answered with exit code 2
+    ///     and an error message.
+    /// </summary>
+    [Fact]
+    public void HelpCards_HelpCli_WrongArgument_ReturnsTwo()
+    {
+        // Arrange: (the helper is configured by the run helper)
+
+        // Act: run the help verb with an option that does not exist
+        var (answered, exitCode, _, error) = Run("help", "--no-such-option");
+
+        // Assert: answered with the usage-error exit code and an error on the error writer
+        Assert.True(answered);
+        Assert.Equal(2, exitCode);
+        Assert.StartsWith("Error:", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that a help command over a defective catalog is answered with exit code 70 and an error message,
+    ///     without throwing.
+    /// </summary>
+    [Fact]
+    public void HelpCards_HelpCli_DefectiveCatalog_ReturnsSeventy()
+    {
+        // Arrange: a helper whose in-memory source holds a card without the required summary
+        var defective = InMemory(
+            ("getting-started.md", Card("Getting started", "tutorial")),
+            ("options.md", "---\ntitle: Options\ntags:\n  - reference\n---\nThe body of the card.\n"));
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var cli = HelpCli.Create(new HelpCliOptions
+        {
+            ToolName = ToolName,
+            Version = "1.2.3",
+            ConfigureCatalog = (builder, _) => Configure(builder, defective, RootCardIds),
+            Output = output,
+            Error = error
+        });
+
+        // Act: run the help verb, which builds the catalog
+        var answered = cli.TryRun(["help"], out var exitCode);
+
+        // Assert: answered with the defective-catalog exit code and an error on the error writer
+        Assert.True(answered);
+        Assert.Equal(70, exitCode);
+        Assert.StartsWith("Error:", error.ToString(), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -292,6 +373,22 @@ public class HelpCardsTests
     }
 
     /// <summary>
+    ///     Validates that a catalog with a root topic that is not among the expected roots is reported as defective.
+    /// </summary>
+    [Fact]
+    public void HelpCards_HelpCatalogBuilder_ExtraRoot_ReportsRootsMismatch()
+    {
+        // Arrange: the embedded cards, whose options root topic is left out of the expected roots
+        string[] expected = ["getting-started"];
+
+        // Act: validate the catalog
+        var problems = HelpCardValidator.Validate(builder => Configure(builder, EmbeddedCards, expected));
+
+        // Assert: the difference between the roots and the expected roots is reported
+        Assert.Contains(problems, problem => problem.RuleId == "roots-mismatch");
+    }
+
+    /// <summary>
     ///     Validates that a card with a tag outside the closed tag vocabulary is reported as defective.
     /// </summary>
     [Fact]
@@ -310,30 +407,48 @@ public class HelpCardsTests
     }
 
     /// <summary>
-    ///     Validates that the example runner runs every command example of the cards and succeeds when each gives the
-    ///     exit code and output that its card states.
+    ///     Validates that the example runner runs every command example of the cards, two of them on one card, once
+    ///     each with its arguments, and succeeds when each gives the exit code and output that its card states.
     /// </summary>
     [Fact]
     public void HelpCards_HelpExampleRunner_StatedResults_Succeeds()
     {
-        // Arrange: the catalog of the embedded cards, and a stand-in for the tool that prints the version
+        // Arrange: the catalog of the embedded cards, whose three command examples are spread over both cards, and a
+        // stand-in for the tool that gives the result each example states
         var catalog = HelpCatalog.Create(builder => Configure(builder, EmbeddedCards, RootCardIds));
-        var invocations = new List<IReadOnlyList<string>>();
+        var invocations = new List<(string Card, string Example, string Arguments, int ExitCode, string Output)>();
 
-        // Act: run every command example against the stand-in
+        // Act: run every command example against the stand-in, recording each invocation and the result given
         var report = HelpExampleRunner.Run(
             catalog,
             invocation =>
             {
-                invocations.Add(invocation.Arguments);
-                return new HelpExampleOutcome(0, "sample 1.2.3");
+                var arguments = string.Join(' ', invocation.Arguments);
+                var (exitCode, output) = arguments switch
+                {
+                    "--version" => (0, "sample 1.2.3"),
+                    "--bogus" => (1, "Unknown option '--bogus'"),
+                    "--version extra" => (1, "Unexpected argument 'extra'"),
+                    _ => (99, string.Empty)
+                };
+                invocations.Add((invocation.Card.Id, invocation.Example.Name, arguments, exitCode, output));
+                return new HelpExampleOutcome(exitCode, output);
             },
             ToolName);
 
-        // Assert: the example ran with its arguments after the tool name, and the run succeeded
-        Assert.Equal(1, report.CommandsRun);
-        Assert.Equal(["--version"], Assert.Single(invocations));
+        // Assert: each example ran once with its arguments after the tool name and gave its stated result, and the
+        // run succeeded
+        Assert.Equal(3, report.CommandsRun);
+        Assert.Equal(
+            [
+                ("getting-started", "version", "--version", 0, "sample 1.2.3"),
+                ("options", "extra-argument", "--version extra", 1, "Unexpected argument 'extra'"),
+                ("options", "unknown-option", "--bogus", 1, "Unknown option '--bogus'")
+            ],
+            invocations.OrderBy(entry => entry.Card, StringComparer.Ordinal)
+                .ThenBy(entry => entry.Example, StringComparer.Ordinal));
         Assert.True(report.Succeeded);
+        Assert.Empty(report.Problems);
     }
 
     /// <summary>

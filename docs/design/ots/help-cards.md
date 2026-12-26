@@ -31,11 +31,13 @@ does not change it. It is therefore classified as an OTS software item.
 | MSBuild targets | Embed `Help/**` as resources of the tool assembly |
 
 The command-line helper answers `help` with the index of the root topics, `help <topic>` with the
-card of the topic (the `{{tool}}` token replaced by the tool name), an unknown topic with exit code 2
-and a message that names it, and `help --search <words>` with the matching cards; it leaves a command
-line that does not start with `help` unanswered. The catalog reports a tag outside the vocabulary and
-a missing or extra root topic as defects, and the example runner reports an example whose exit code
-or output differs from what its card states.
+card of the topic (the `{{tool}}` token replaced by the tool name), an unknown topic or an unknown
+help option with exit code 2 and an error message, a command over a defective catalog with exit
+code 70 and an error message, and `help --search <words>` with the cards that match one or more of
+the words and no other card; it leaves a command line that does not start with `help` unanswered.
+The catalog reports a tag outside the vocabulary and a missing or extra root topic as defects, and
+the example runner runs every command example and reports each one whose exit code or output
+differs from what its card states.
 
 Each feature is qualified by `test/OtsSoftwareTests/HelpCardsTests.cs` (see *OTS Dependencies*),
 which uses stand-in cards that the package build targets embed from the `Help` folder of the OTS test
@@ -55,7 +57,8 @@ the tool. The package version is set in the project file; upgrading it requires 
 
 ### Error Handling
 
-`HelpCli.TryRun` does not throw for user input: it writes a hint to the error writer and returns
-exit code 2 for an unknown topic or a wrong help argument. A defective card catalog gives exit code
-70; the validation test reports every card defect at build time, so a defective catalog is not
-shipped.
+`HelpCli.TryRun` does not throw for user input: it writes an error, with an optional hint, to the
+error writer and returns exit code 2 for an unknown topic or a wrong help argument. It does not throw
+for a defective card catalog either: it catches the catalog exception, writes an error to the error
+writer and returns exit code 70. The validation test reports every card defect at build time, so a
+defective catalog is not shipped.

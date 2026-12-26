@@ -19,3 +19,5 @@ Run the stand-in tool with --version to print its version:
 ```shell
 {{tool}} --version
 ```
+
+The word walkthrough appears only in this card, so a search for it finds this card.

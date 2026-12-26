@@ -230,25 +230,23 @@ public class YamlDotNetTests
     [Fact]
     public void YamlDotNet_YamlStream_SyntaxError_ThrowsYamlExceptionWithLineAndColumn()
     {
-        // Arrange: an unclosed flow sequence on the second line
-        const string text = "first: ok\nsecond: [a, b\n";
+        // Arrange: a flow sequence on the second line closed by a stray brace instead of a bracket
+        const string text = "first: ok\nsecond: [a, b}\n";
 
         // Act: load the text and capture the exception
         var exception = Assert.ThrowsAny<YamlException>(() => Load(text));
 
-        // Assert: the error is placed on a 1-based line at or after the second line, with a 1-based column, and has
-        // a message
-        Assert.True(exception.Start.Line >= 2, $"Line {exception.Start.Line} is before the error.");
-        Assert.True(exception.Start.Column >= 1, $"Column {exception.Start.Column} is not 1-based.");
+        // Assert: the error is placed on the 1-based line and column of the stray brace, and has a message
+        Assert.Equal((2L, 14L), (exception.Start.Line, exception.Start.Column));
         Assert.False(string.IsNullOrWhiteSpace(exception.Message));
     }
 
     /// <summary>
-    ///     Validates that a document whose first lines are correct and whose error is on a known line reports that
-    ///     line exactly.
+    ///     Validates that a document whose first lines are correct and whose error is on a known line reports the line
+    ///     and column of the error exactly.
     /// </summary>
     [Fact]
-    public void YamlDotNet_YamlStream_BadIndentation_ReportsLineOfError()
+    public void YamlDotNet_YamlStream_BadIndentation_ReportsLineAndColumnOfError()
     {
         // Arrange: a mapping whose third line has a key indented deeper than its siblings after a scalar value
         const string text = "first: one\nsecond: two\n   third: three\n";
@@ -256,8 +254,9 @@ public class YamlDotNetTests
         // Act: load the text and capture the exception
         var exception = Assert.ThrowsAny<YamlException>(() => Load(text));
 
-        // Assert: the error is reported on the third line
-        Assert.Equal(3, exception.Start.Line);
+        // Assert: the error is reported on the third line, at the colon after the over-indented key, where a mapping
+        // value is not allowed
+        Assert.Equal((3L, 9L), (exception.Start.Line, exception.Start.Column));
     }
 
     /// <summary>

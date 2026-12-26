@@ -86,7 +86,12 @@ identifying the file and the offending element.
 - Only the `YamlDotNet.RepresentationModel` namespace (and `YamlException` and `ScalarStyle` from
   `YamlDotNet.Core`) is used; the deserializer API is not used, avoiding any reflection-based type
   mapping.
-- The package reference is declared only in the DictionaryMarkCore project.
+- The production package reference is declared only in the DictionaryMarkCore project
+  (`src/DemaConsulting.DictionaryMark.Core/DemaConsulting.DictionaryMark.Core.csproj`); the
+  DictionaryMark tool receives YamlDotNet transitively through its project reference to the library.
+  The OTS qualification project (`test/OtsSoftwareTests/OtsSoftwareTests.csproj`) references the
+  package separately, with the same version, so that its tests qualify the version that ships; it
+  is not shipped.
 - Multi-document YAML files are accepted by the parser but only the first document is processed;
   additional documents are silently ignored.
 - YAML anchors and aliases are resolved transparently by YamlDotNet before `YamlDictionaryLoader`
