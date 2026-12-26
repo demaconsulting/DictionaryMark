@@ -21,8 +21,8 @@
 using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Core.Tests.TestSupport;
 using DemaConsulting.DictionaryMark.Dictionary;
-using DemaConsulting.FileScope;
 using DemaConsulting.DictionaryMark.Paths;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.DictionaryMark.Core.Tests;
 

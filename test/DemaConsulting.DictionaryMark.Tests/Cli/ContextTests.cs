@@ -21,8 +21,8 @@
 using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Configuration;
 using DemaConsulting.DictionaryMark.Dictionary;
-using DemaConsulting.FileScope;
 using DemaConsulting.DictionaryMark.Utilities;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.DictionaryMark.Tests.Cli;
 
