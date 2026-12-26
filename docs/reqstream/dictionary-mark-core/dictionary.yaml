@@ -62,6 +62,7 @@ sections:
               - DictionaryMarkCore-Formatter-Deprecated
               - DictionaryMarkCore-Formatter-LineBreaks
               - DictionaryMarkCore-Formatter-BackslashBeforePipe
+              - DictionaryMarkCore-Formatter-LinearCellEscaping
             tests:
               - DictionarySubsystem_BulletGeneration_ValidYaml_GeneratesBulletMarkdown
               - DictionarySubsystem_TableGeneration_ValidYaml_GeneratesTableMarkdown

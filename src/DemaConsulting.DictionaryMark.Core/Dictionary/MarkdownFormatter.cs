@@ -357,9 +357,59 @@ public static partial class MarkdownFormatter
     ///     <c>\|</c>, and a run of backslashes right before it is doubled, because Markdown reads <c>\\</c> as one
     ///     literal backslash: <c>a|b</c> becomes <c>a\|b</c> and <c>a\|b</c> becomes <c>a\\\|b</c>, so the pipe is
     ///     escaped in both and cannot split the cell. Backslashes elsewhere are kept, so existing output does not change.
+    ///     The text is escaped in one pass that counts each backslash run once, so the work stays linear in the length
+    ///     of the value even for a very long run of backslashes.
     /// </remarks>
-    private static string Cell(string value) =>
-        PipeRegex().Replace(OneLine(value), match => new string('\\', match.Groups[1].Length * 2) + @"\|");
+    private static string Cell(string value) => EscapePipes(OneLine(value));
+
+    /// <summary>
+    ///     Escapes every pipe in a single line of text, doubling the run of backslashes right before each pipe.
+    /// </summary>
+    /// <param name="text">The text, already on one line.</param>
+    /// <returns>The escaped text; the text itself when it holds no pipe.</returns>
+    /// <remarks>
+    ///     One left-to-right scan: a backslash run is counted, then written doubled followed by <c>\|</c> when a pipe
+    ///     comes next, or written unchanged otherwise. Every character is visited once, so the run time is linear.
+    /// </remarks>
+    private static string EscapePipes(string text)
+    {
+        if (!text.Contains('|'))
+        {
+            return text;
+        }
+
+        var sb = new System.Text.StringBuilder(text.Length + 16);
+        var index = 0;
+        while (index < text.Length)
+        {
+            // Count the run of backslashes (possibly empty) that starts here.
+            var runStart = index;
+            while (index < text.Length && text[index] == '\\')
+            {
+                index++;
+            }
+
+            var runLength = index - runStart;
+            if (index < text.Length && text[index] == '|')
+            {
+                // A pipe follows: double the run so each backslash stays literal, then escape the pipe.
+                sb.Append('\\', runLength * 2).Append(@"\|");
+                index++;
+            }
+            else
+            {
+                // No pipe follows: keep the run as is, then copy the next character (if any).
+                sb.Append('\\', runLength);
+                if (index < text.Length)
+                {
+                    sb.Append(text[index]);
+                    index++;
+                }
+            }
+        }
+
+        return sb.ToString();
+    }
 
     /// <summary>
     ///     Replaces each run of white space that contains a line break by one space.
@@ -379,8 +429,4 @@ public static partial class MarkdownFormatter
     /// <summary>Matches a run of white space that contains at least one line break.</summary>
     [GeneratedRegex(@"\s*[\r\n\u0085\u2028\u2029]\s*")]
     private static partial Regex LineBreakRegex();
-
-    /// <summary>Matches a pipe and the run of backslashes right before it (group 1).</summary>
-    [GeneratedRegex(@"(\\*)\|")]
-    private static partial Regex PipeRegex();
 }

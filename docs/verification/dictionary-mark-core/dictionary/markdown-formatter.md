@@ -64,6 +64,18 @@ directly before a pipe in a table cell becomes 2n backslashes followed by `\|` (
 written, so the pipe stays escaped and cannot split the cell. This scenario is tested by
 `MarkdownFormatter_Format_BackslashBeforePipeInTable_PipeStaysEscaped`.
 
+**MarkdownFormatter_Format_BackslashRunsInTable_ExactCellText**: Verifies the exact cell text for backslash runs with
+and without a pipe after them, at the start, in the middle and at the end of a value: a run with no pipe after it
+(`\\\`, `a\\\b`, a trailing `\`, or a run with a space before the pipe) is kept unchanged, while a run directly before a
+pipe is doubled and followed by `\|` (`a\\\|b` is written `a\\\\\\\|b` and `\|\|` is written `\\\|\\\|`). This scenario
+is tested by `MarkdownFormatter_Format_BackslashRunsInTable_ExactCellText`.
+
+**MarkdownFormatter_Format_HugeBackslashRunInTable_EscapedQuicklyAndExactly**: Verifies that a table cell holding a run
+of 4 M backslashes is escaped within a generous 30-second bound that a quadratic escape cannot meet (a backtracking
+regular expression took minutes on 3 MB), and that the output is exact: the run is kept unchanged when no pipe follows
+it and doubled before `\|` when one does. This scenario is tested by
+`MarkdownFormatter_Format_HugeBackslashRunInTable_EscapedQuicklyAndExactly`.
+
 **MarkdownFormatter_Format_MultilineValuesInBullets_StayOnOneLine**: Verifies that an approved term with a CR LF and a
 definition with LF, CR, U+2028 and indentation after a break are written as one bullet line, each break with the white
 space around it replaced by one space. This scenario is tested by

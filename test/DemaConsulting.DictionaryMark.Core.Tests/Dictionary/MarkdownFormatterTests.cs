@@ -667,4 +667,65 @@ public class MarkdownFormatterTests
         // Assert: n backslashes and a pipe become 2n backslashes, a backslash and the pipe
         Assert.Contains(@"| a\\\|b | c\\\\\|d e\|f g\h |", result);
     }
+
+    /// <summary>
+    ///     Test the exact table-cell text for backslash runs with and without a pipe after them, at the start, in the
+    ///     middle and at the end of a value.
+    /// </summary>
+    /// <param name="definition">The definition as written in the dictionary.</param>
+    /// <param name="cell">The expected table cell text.</param>
+    [Theory]
+    [InlineData(@"\\\", @"\\\")]
+    [InlineData(@"a\\\b|c", @"a\\\b\|c")]
+    [InlineData(@"a\\\|b", @"a\\\\\\\|b")]
+    [InlineData(@"\|start", @"\\\|start")]
+    [InlineData(@"end\\|", @"end\\\\\|")]
+    [InlineData(@"||", @"\|\|")]
+    [InlineData(@"\|\|", @"\\\|\\\|")]
+    [InlineData(@"|end\", @"\|end\")]
+    [InlineData(@"a\\ |b", @"a\\ \|b")]
+    public void MarkdownFormatter_Format_BackslashRunsInTable_ExactCellText(string definition, string cell)
+    {
+        // Arrange
+        var entries = new[] { new DictionaryEntry("T", definition) };
+        var options = new MarkdownOptions { Format = OutputFormat.Table };
+
+        // Act
+        var result = MarkdownFormatter.Format(entries, options);
+
+        // Assert: the data row holds exactly the expected cell text
+        var lines = result.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal($"| T | {cell} |", lines[2]);
+    }
+
+    /// <summary>
+    ///     Test that a table cell holding a run of several million backslashes is escaped in linear time and with the
+    ///     exact expected text, both when no pipe follows the run and when one does.
+    /// </summary>
+    [Fact]
+    public void MarkdownFormatter_Format_HugeBackslashRunInTable_EscapedQuicklyAndExactly()
+    {
+        // Arrange: 4 M backslashes after a pipe with no pipe after them, and 4 M backslashes followed by a pipe. A
+        // backtracking escape took minutes on 3 MB of backslashes; the linear escape takes well under a second.
+        const int runLength = 4 * 1024 * 1024;
+        var run = new string('\\', runLength);
+        var entries = new[]
+        {
+            new DictionaryEntry("NoPipeAfter", "|" + run + "x"),
+            new DictionaryEntry("PipeAfter", run + "|")
+        };
+        var options = new MarkdownOptions { Format = OutputFormat.Table };
+
+        // Act
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var result = MarkdownFormatter.Format(entries, options);
+        stopwatch.Stop();
+
+        // Assert: a generous bound that a quadratic escape cannot meet, and the exact cell text of both rows
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), $"Escaping took {stopwatch.Elapsed}.");
+        var lines = result.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(4, lines.Length);
+        Assert.Equal($"| NoPipeAfter | \\|{run}x |", lines[2]);
+        Assert.Equal($"| PipeAfter | {run}{run}\\| |", lines[3]);
+    }
 }

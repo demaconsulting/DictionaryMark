@@ -52,6 +52,19 @@ sections:
                   output does not change.
                 tests:
                   - MarkdownFormatter_Format_BackslashBeforePipeInTable_PipeStaysEscaped
+                  - MarkdownFormatter_Format_BackslashRunsInTable_ExactCellText
+
+              - id: DictionaryMarkCore-Formatter-LinearCellEscaping
+                title: >-
+                  The MarkdownFormatter class shall escape a table cell in time linear in the length of its value,
+                  including a value that holds a very long run of backslashes.
+                justification: |
+                  Dictionary files may be untrusted and are only bounded in size; a size limit bounds the work only
+                  when every step is linear, so a crafted run of backslashes must not make the escaping backtrack for
+                  minutes or hours.
+                tests:
+                  - MarkdownFormatter_Format_HugeBackslashRunInTable_EscapedQuicklyAndExactly
+
               - id: DictionaryMarkCore-Formatter-Sorting
                 title: The MarkdownFormatter class shall sort entries alphabetically when requested.
                 justification: |

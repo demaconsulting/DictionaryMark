@@ -137,10 +137,23 @@ the first width of zero or less, before any separator is built. Bullet output ne
 - *Preconditions*: None.
 - *Postconditions*: The text is on one line (`OneLine` is applied first) and every pipe is escaped.
 
-Algorithm: after `OneLine`, each match of `(\\*)\|` (a pipe and the run of n backslashes right before it, n ≥ 0)
-is replaced by 2n backslashes followed by `\|`. Markdown reads `\\` as one literal backslash, so the pipe stays
+Algorithm: after `OneLine`, `EscapePipes` replaces each pipe and the run of n backslashes right before it (n ≥ 0) by
+2n backslashes followed by `\|`. Markdown reads `\\` as one literal backslash, so the pipe stays
 escaped whatever precedes it: `a|b` becomes `a\|b`, `a\|b` becomes `a\\\|b` and `a\\|b` becomes `a\\\\\|b`.
 Backslashes that are not directly before a pipe are kept as written, so output without such a pipe does not change.
+
+**EscapePipes** *(private)*: Escapes the pipes of one line of text in a single left-to-right pass.
+
+- *Parameters*: `string text` — the text, already on one line.
+- *Returns*: `string` — the escaped text; the text itself when it holds no pipe.
+- *Preconditions*: None.
+- *Postconditions*: Every pipe is preceded by an odd number of backslashes.
+
+Algorithm: the scan counts a run of backslashes (possibly empty); when a pipe follows, it writes the run doubled and
+then `\|`, otherwise it writes the run unchanged and copies the next character. Each character is visited once, so the
+work is linear in the length of the text. A regular expression such as `(\\*)\|` is not used because it backtracks
+over a long run of backslashes that no pipe follows, which takes quadratic time and would let a crafted dictionary
+within the input size limit run for hours.
 
 **OneLine** *(private)*: Keeps a value on one line.
 
