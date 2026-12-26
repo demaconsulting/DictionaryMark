@@ -149,7 +149,7 @@ jobs:
           JOB_ID="build-${OS_SHORT}"
           dotnet versionmark --capture --job-id "${JOB_ID}" \
             --output "artifacts/versionmark-${JOB_ID}.json" -- \
-            dotnet git dotnet-sonarscanner versionmark fileassert sbommark
+            dotnet git dotnet-sonarscanner versionmark fileassert apimark-msbuild sbommark
           echo "✓ Tool versions captured"
 
       # === CAPTURE OTS SELF-VALIDATION RESULTS ===
@@ -199,6 +199,15 @@ jobs:
           --no-restore
           --configuration Release
           --property:Version="$VERSION"
+
+      # ApiMark generated the Markdown API reference of the Core library during the build
+      # (src/DemaConsulting.DictionaryMark.Core/generated/api). FileAssert asserts the index and the
+      # namespace pages (OTS evidence for ApiMark).
+      - name: Assert API reference with FileAssert
+        run: >
+          dotnet fileassert
+          --results artifacts/fileassert-apimark-${{ matrix.os }}.trx
+          apimark
 
       - name: Test
         env:

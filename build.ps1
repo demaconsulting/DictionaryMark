@@ -71,14 +71,16 @@ param(
 Import-Module (Join-Path $PSScriptRoot 'scripts/ProjectScripts.psm1') -Force
 
 # [PROJECT-SPECIFIC] Repository files that tests read at run time (through the repository root, not through a
-# project item), mapped to the test project that reads them. Keep in step with the tests. DictionaryMark's tests read
-# none (they work in temporary directories).
+# project item), mapped to the test project that reads them. Keep in step with the tests. DictionaryMark's tests (both
+# the Core library's and the tool's) read none (they work in temporary directories).
 $RuntimeReads = [ordered]@{}
 
 # [PROJECT-SPECIFIC] Short -Project names that no resolution rule can derive (exact name, unique dot-segment suffix,
 # Core), as data: alias = project name. Empty by default. Example:
 #   $ProjectAliases = @{ Ots = 'OtsSoftwareTests'; App = 'DemaConsulting.Foo' }
-$ProjectAliases = @{}
+# DictionaryMark has the Core library (-Project Core, Core.Tests) and the dotnet tool; Tool and ToolTests name the
+# tool's projects, whose short names (DictionaryMark, Tests) are also accepted.
+$ProjectAliases = @{ Tool = 'DemaConsulting.DictionaryMark'; ToolTests = 'DemaConsulting.DictionaryMark.Tests' }
 
 # [PROJECT-SPECIFIC] Folders scanned for projects. List every root once here when projects live outside src/, test/,
 # and tools/ (for example demo, samples, benchmarks); leave out folders of fixture projects that are test inputs.
@@ -124,7 +126,7 @@ function Show-Usage {
         }) `
         -ChecksLabel 'Projects and aliases (-Project names; short names such as DictionaryMark or Tests also work)' `
         -Checks @(try { Get-ProjectNameList (Get-ProjectGraph -Root $ProjectRoots) $ProjectAliases } catch { }) `
-        -Examples @('-Changed', '-Project DictionaryMark', '-Changed -DryRun', '-Changed -Property Version=0.0.0-run.123', '-All')
+        -Examples @('-Changed', '-Project Core', '-Project Tool', '-Changed -DryRun', '-Changed -Property Version=0.0.0-run.123', '-All')
 }
 
 if ($Help) { Show-Usage; exit 0 }

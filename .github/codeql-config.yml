@@ -16,8 +16,8 @@ query-filters:
     paths:
       - src/DemaConsulting.DictionaryMark/Cli/Context.cs
       - src/DemaConsulting.DictionaryMark/Cli/Validation.cs
-  # Exclude path-combine warnings in PathHelpers (validated safe usage)
+  # Exclude path-combine warnings in GlobMatcher (validated safe usage)
   - exclude:
       id: cs/path-combine
     paths:
-      - src/DemaConsulting.DictionaryMark/Utilities/GlobMatcher.cs
+      - src/DemaConsulting.DictionaryMark.Core/Paths/GlobMatcher.cs
