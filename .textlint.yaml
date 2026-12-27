@@ -51,15 +51,21 @@ words:
   - dcterms
   - deduplicator
   - DEMA
+  - Dema
   - demaconsulting
   - distinguishability
   - doctitle
   - docversion
+  - fileshare
   - lintmark
   - ncipollo
   - nestings
   - netstandard
+  - newpage
+  - nullglob
   - pagetitle
+  - pdfa
+  - printmark
   - Qube
   - Sarif
   - SARIF
@@ -79,6 +85,7 @@ words:
   - unidirectionality
   - unopenable
   - venv
+  - Visio
   - yamldotnet
   - yamlfix
   # File-access terms (operating-system calls, flags and device names), from CanvasNet's dictionary
