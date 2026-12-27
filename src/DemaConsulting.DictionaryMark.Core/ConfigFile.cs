@@ -65,7 +65,25 @@ public sealed class ConfigFile
     /// <param name="Inputs">The input patterns as written (at least one, each non-empty).</param>
     /// <param name="Output">The output path as written (non-empty).</param>
     /// <param name="Settings">The formatting keys given in the job.</param>
-    public sealed record ConfigTable(int Index, IReadOnlyList<string> Inputs, string Output, FormattingSettings Settings);
+    /// <remarks>The record keeps a read-only copy of <paramref name="Inputs"/>, so it stays immutable.</remarks>
+    public sealed record ConfigTable(int Index, IReadOnlyList<string> Inputs, string Output, FormattingSettings Settings)
+    {
+        /// <summary>The read-only copy of the input patterns.</summary>
+        private readonly IReadOnlyList<string> _inputs = ReadOnlyCopy(Inputs);
+
+        /// <summary>Gets the input patterns as written, as a read-only copy of the given patterns.</summary>
+        public IReadOnlyList<string> Inputs
+        {
+            get => _inputs;
+            init => _inputs = ReadOnlyCopy(value);
+        }
+
+        /// <summary>Copies the input patterns into a read-only list.</summary>
+        /// <param name="inputs">The input patterns, or null.</param>
+        /// <returns>A read-only copy of the patterns, or null when <paramref name="inputs"/> is null.</returns>
+        private static IReadOnlyList<string> ReadOnlyCopy(IReadOnlyList<string> inputs) =>
+            inputs == null ? null! : Array.AsReadOnly([.. inputs]);
+    }
 
     /// <summary>Gets the full path of the configuration file.</summary>
     public string FilePath { get; }
@@ -114,7 +132,7 @@ public sealed class ConfigFile
         RootDirectory = root?.Directory;
         RootText = root?.Text;
         Defaults = defaults;
-        Tables = tables;
+        Tables = Array.AsReadOnly([.. tables]);
     }
 
     /// <summary>

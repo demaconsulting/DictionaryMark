@@ -187,8 +187,8 @@ public sealed class TableJob
     /// <returns>The validated job.</returns>
     /// <exception cref="ArgumentNullException">Thrown when a required argument is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="inputPatterns"/> is empty, or the column-width count does not
-    ///     match the effective table shape; the message names the job when it has a label.
+    ///     Thrown when <paramref name="inputPatterns"/> is empty, a column width is not positive, or the column-width
+    ///     count does not match the effective table shape; the message names the job when it has a label.
     /// </exception>
     public static TableJob Create(
         int? index,
@@ -225,7 +225,8 @@ public sealed class TableJob
         var kind = merged.Kind ?? InputKind.Terms;
         var termHeader = merged.TermHeader ?? (kind == InputKind.Deprecated ? DeprecatedTermHeader : "Term");
 
-        // Check the column-width count against the table shape; bullets ignore the widths
+        // Check the column widths are positive, then their count against the table shape; bullets ignore the widths
+        ValidateColumnWidthValues(merged.ColumnWidths, label);
         var widths = format == OutputFormat.Table ? merged.ColumnWidths : null;
         ValidateColumnWidthCount(widths, kind, label);
 
@@ -299,6 +300,22 @@ public sealed class TableJob
         }
 
         return jobs;
+    }
+
+    /// <summary>
+    ///     Requires every column width to be a positive integer, the rule the tool applies to its options.
+    /// </summary>
+    /// <param name="widths">The widths to check, or null when none are given.</param>
+    /// <param name="label">The job label for the error message, or null.</param>
+    /// <exception cref="ArgumentException">Thrown when a width is zero or negative.</exception>
+    private static void ValidateColumnWidthValues(IReadOnlyList<int>? widths, string? label)
+    {
+        var invalid = widths?.Where(width => width <= 0).Select(width => (int?)width).FirstOrDefault();
+        if (invalid != null)
+        {
+            var prefix = label != null ? $"{label}: " : string.Empty;
+            throw new ArgumentException($"{prefix}Column widths must be positive integers, but {invalid} was given.");
+        }
     }
 
     /// <summary>

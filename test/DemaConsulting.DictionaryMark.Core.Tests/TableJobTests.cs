@@ -19,12 +19,14 @@
 // SOFTWARE.
 
 using DemaConsulting.DictionaryMark.Dictionary;
+using DemaConsulting.DictionaryMark.Utilities;
 
 namespace DemaConsulting.DictionaryMark.Core.Tests;
 
 /// <summary>
 ///     Unit tests for the TableJob class and its FormattingSettings layers.
 /// </summary>
+[Collection("Sequential")]
 public class TableJobTests
 {
     /// <summary>Base directory used by the tests; never accessed on disk.</summary>
@@ -255,5 +257,92 @@ public class TableJobTests
         Assert.Equal("Seen", merged.WhereHeader);
         Assert.Equal([1, 2], merged.ColumnWidths!);
         Assert.Null(merged.TermHeader);
+    }
+
+    /// <summary>Test that a layer keeps a read-only copy of the column widths it was given.</summary>
+    [Fact]
+    public void FormattingSettings_ColumnWidths_MutableSource_KeepsReadOnlyCopy()
+    {
+        // Arrange: a layer built from a list the caller still holds
+        var source = new List<int> { 1, 2 };
+        var layer = new FormattingSettings { ColumnWidths = source };
+
+        // Act: change the caller's list after the layer was built
+        source[0] = 9;
+
+        // Assert: the layer is unchanged and its widths cannot be cast back to a mutable list
+        Assert.NotNull(layer.ColumnWidths);
+        Assert.Equal([1, 2], layer.ColumnWidths);
+        Assert.False(layer.ColumnWidths is List<int>);
+        Assert.True(((ICollection<int>)layer.ColumnWidths).IsReadOnly);
+    }
+
+    /// <summary>Test that a zero or negative column width is rejected even when the count matches.</summary>
+    [Fact]
+    public void TableJob_Create_NonPositiveWidth_Throws()
+    {
+        // Arrange: a terms table with a zero width and one with a negative width
+        var zero = new FormattingSettings { Format = OutputFormat.Table, ColumnWidths = [0, 75] };
+        var negative = new FormattingSettings { Format = OutputFormat.Table, ColumnWidths = [25, -1] };
+
+        // Act: create the jobs
+        var zeroEx = Assert.Throws<ArgumentException>(() => TableJob.Create(3, ["a.yaml"], "out.md", BaseDirectory, [zero]));
+        var negativeEx = Assert.Throws<ArgumentException>(() => TableJob.Create(null, ["a.yaml"], null, BaseDirectory, [negative]));
+
+        // Assert: the messages name the job when it has a label and the offending width
+        Assert.Equal("table job 3 ('out.md'): Column widths must be positive integers, but 0 was given.", zeroEx.Message);
+        Assert.Equal("Column widths must be positive integers, but -1 was given.", negativeEx.Message);
+    }
+
+    /// <summary>
+    ///     Test that a configuration file becomes one job per table, layered as overrides, table and defaults, with the
+    ///     configuration root key as the base directory unless a root directory is given.
+    /// </summary>
+    [Fact]
+    public void TableJob_FromConfigFile_Tables_CreatesJobPerTableWithLayersAndRoot()
+    {
+        // Arrange: a configuration with defaults, a root key and two tables, one of which sets its own format
+        using var tmpDir = new TemporaryDirectory();
+        var path = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
+        File.WriteAllText(path,
+            "root: ../data\nsection: Defaults\nsort: alpha\n" +
+            "tables:\n  - input: a.yaml\n    output: a.md\n    format: table\n    section: Table\n" +
+            "  - input: b.yaml\n    output: b.md\n");
+        var config = ConfigFile.Load(path);
+        var overrides = new FormattingSettings { SectionHeading = "Override" };
+        var other = tmpDir.GetFilePath("other");
+
+        // Act: create the jobs with and without a root directory
+        var jobs = TableJob.FromConfigFile(config, overrides);
+        var rooted = TableJob.FromConfigFile(config, rootDirectory: other);
+
+        // Assert: one labeled job per table; overrides win over the table, which wins over the defaults
+        Assert.Equal(2, jobs.Count);
+        Assert.Equal("table job 1 ('a.md')", jobs[0].Label);
+        Assert.Equal("table job 2 ('b.md')", jobs[1].Label);
+        Assert.Equal(OutputFormat.Table, jobs[0].Options.Format);
+        Assert.Equal(OutputFormat.Bullets, jobs[1].Options.Format);
+        Assert.All(jobs, job => Assert.Equal("Override", job.Options.SectionHeading));
+        Assert.All(jobs, job => Assert.Equal(SortOrder.Alphabetical, job.Options.SortOrder));
+        Assert.All(jobs, job => Assert.Equal(config.RootDirectory, job.BaseDirectory));
+        Assert.Equal("Table", rooted[0].Options.SectionHeading);
+        Assert.All(rooted, job => Assert.Equal(other, job.BaseDirectory));
+    }
+
+    /// <summary>Test that a table job error from a configuration file is prefixed with the configuration file path.</summary>
+    [Fact]
+    public void TableJob_FromConfigFile_InvalidTable_PrefixesConfigPath()
+    {
+        // Arrange: a table whose column-width count does not match its table shape
+        using var tmpDir = new TemporaryDirectory();
+        var path = tmpDir.GetFilePath("dictionarymark.yaml");
+        File.WriteAllText(path, "tables:\n  - input: a.yaml\n    output: a.md\n    format: table\n    column-widths: [1, 2, 3]\n");
+        var config = ConfigFile.Load(path);
+
+        // Act: create the jobs
+        var ex = Assert.Throws<ArgumentException>(() => TableJob.FromConfigFile(config));
+
+        // Assert: the message names the configuration file and the job
+        Assert.StartsWith($"Config file '{config.FilePath}': table job 1 ('a.md'): ", ex.Message);
     }
 }

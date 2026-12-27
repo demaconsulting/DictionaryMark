@@ -65,10 +65,18 @@ public sealed record FormattingSettings
     /// <summary>Gets the "where used" column header, or null when not specified.</summary>
     public string? WhereHeader { get; init; }
 
+    /// <summary>The read-only copy of the column widths, or null.</summary>
+    private readonly IReadOnlyList<int>? _columnWidths;
+
     /// <summary>
     ///     Gets the relative table column widths (2 or 3 positive integers), or null when not specified.
     /// </summary>
-    public IReadOnlyList<int>? ColumnWidths { get; init; }
+    /// <remarks>The layer keeps a read-only copy of the given widths, so it stays immutable.</remarks>
+    public IReadOnlyList<int>? ColumnWidths
+    {
+        get => _columnWidths;
+        init => _columnWidths = value == null ? null : Array.AsReadOnly([.. value]);
+    }
 
     /// <summary>
     ///     Merges this layer over a lower-precedence layer.

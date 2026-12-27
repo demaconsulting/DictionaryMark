@@ -683,4 +683,27 @@ public class ConfigFileTests
         // Assert: no root directory
         Assert.Null(config.RootDirectory);
     }
+
+    /// <summary>
+    ///     Test that the tables of a loaded file, and the inputs of a table built from a caller's list, are read-only
+    ///     copies that a caller cannot change.
+    /// </summary>
+    [Fact]
+    public void ConfigFile_Tables_ReadOnlyCopies_CannotBeChanged()
+    {
+        // Arrange: a loaded config, and a table built from a list the caller still holds
+        using var tmpDir = new TemporaryDirectory();
+        var config = ConfigFile.Load(WriteConfig(tmpDir, MinimalTables));
+        var inputs = new List<string> { "a.yaml" };
+        var table = new ConfigFile.ConfigTable(1, inputs, "a.md", FormattingSettings.Empty);
+
+        // Act: change the caller's list after the table was built
+        inputs[0] = "changed.yaml";
+
+        // Assert: the table kept its own copy, and no list can be cast back to a mutable list
+        Assert.Equal(["a.yaml"], table.Inputs);
+        Assert.True(((ICollection<string>)table.Inputs).IsReadOnly);
+        Assert.True(((ICollection<ConfigFile.ConfigTable>)config.Tables).IsReadOnly);
+        Assert.True(((ICollection<string>)Assert.Single(config.Tables).Inputs).IsReadOnly);
+    }
 }
