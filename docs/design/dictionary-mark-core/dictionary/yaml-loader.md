@@ -5,7 +5,7 @@
 #### Purpose
 
 `YamlDictionaryLoader.Load` reads and parses a YAML file of approved terms, verifies the root node is a
-`YamlMappingNode`, and converts each key-value pair to a `DictionaryEntry`. A value is either a
+`YamlMapping`, and converts each key-value pair to a `DictionaryEntry`. A value is either a
 definition string or an object with `definition`, `pos`, `variants` and `visible`. `LoadDeprecated`
 does the same for deprecated terms (objects with `use` and optional `where`). Terms are
 whitespace-normalized and duplicate keys within a file are detected case-insensitively.
@@ -58,10 +58,31 @@ and the entry parsers.
 The caller (`DictionaryGenerator`) catches `IOException` and `InvalidOperationException`, adds their
 messages to the errors of the job's `JobResult`, and returns that result without generating output.
 
+#### YAML Reading
+
+All YAML text of the library, that of the dictionary files and that of the configuration file, is loaded by the
+`YamlDictionaryLoader.Yaml.cs` part of this unit, so that everything that depends on how SharpYaml loads text is in one
+place. The text is read as YAML 1.2 within fixed bounds, and the part keeps the old behavior where the library differs:
+
+- The whole text is first read as parsing events, in the order of the text, to find a syntax error or a character
+  outside the YAML character set in any document, an alias of an anchor that its document did not define
+  (`The anchor '{name}' does not exists`), and a key that a mapping holds twice (`Duplicate key {key}`). Keys are
+  the same when their text and tag are the same, whether plain or quoted, and an alias of a scalar key counts as that
+  scalar; sequence keys are the same when their elements are; a mapping key is the same key only as itself.
+- The tree of the first document is then built with the bounded deserializer: nesting of 64 levels (the root mapping
+  is the first level) and alias expansion of 100,000 nodes, both stated explicitly. A deeper or larger document, and a
+  collection that contains itself through an alias, are a `YamlException` instead of a stack overflow or an exhausted
+  memory. Later documents are checked but not used.
+- Scalars are read as the text that was written, and the style tells an unquoted empty or null value from a quoted one;
+  `<<` is an ordinary key, not a merge.
+- Every failure leaves as a `YamlException` whose message is the SharpYaml reason alone (the message of SharpYaml starts
+  with a zero-based position that this tool has never shown), with the SharpYaml failure as its inner exception.
+  `DictionaryGenerator` reports it as `Invalid YAML in file '{file}': {reason}`.
+
 #### Dependencies
 
-- **YamlDotNet** — OTS package; `YamlStream`, `YamlMappingNode`, and `YamlScalarNode` APIs used to
-  parse the YAML input file.
+- **SharpYaml** — OTS package; the bounded node tree (`YamlMapping`, `YamlSequence`, `YamlValue`) and the parsing events
+  used to parse the YAML input file, in the `YamlDictionaryLoader.Yaml.cs` part of the unit.
 - **DictionaryEntry**, **DeprecatedEntry** — Dictionary subsystem data models; output types
   constructed for each valid entry.
 

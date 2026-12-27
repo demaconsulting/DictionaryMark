@@ -59,8 +59,8 @@ written.
 
 ## Dependencies
 
-- **YamlDotNet**: used for YAML parsing in `YamlDictionaryLoader` and `ConfigFile`; `DictionaryGenerator` reports its
-  `YamlException` as a job error — see *YamlDotNet*
+- **SharpYaml**: used for YAML parsing in `YamlDictionaryLoader` and `ConfigFile`; `DictionaryGenerator` reports its
+  `YamlException` as a job error — see *SharpYaml*
 - **Microsoft.Extensions.FileSystemGlobbing**: used for glob-pattern file matching in `GlobMatcher` — see
   *FileSystemGlobbing*
 

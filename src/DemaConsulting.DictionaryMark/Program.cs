@@ -22,7 +22,7 @@ using System.Reflection;
 using DemaConsulting.DictionaryMark.Cli;
 using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.SelfTest;
-using YamlDotNet.Core;
+using SharpYaml;
 
 namespace DemaConsulting.DictionaryMark;
 
@@ -122,7 +122,7 @@ internal static class Program
     /// <remarks>
     ///     These failures come from what the user supplied (arguments, files, YAML data), so a one-line
     ///     <c>Error:</c> message and exit code 1 serve the user better than a stack trace and a runtime
-    ///     crash code. DictionaryMark parses YAML with YamlDotNet and uses no network, so
+    ///     crash code. DictionaryMark parses YAML with SharpYaml and uses no network, so
     ///     <see cref="YamlException"/> is its only parser exception and no HTTP exception applies.
     ///     Stateless and thread-safe.
     /// </remarks>

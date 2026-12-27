@@ -3,9 +3,9 @@
 #### Verification Approach
 
 `YamlDictionaryLoader` is a `static` class whose behavior depends on the file system and the
-`YamlDotNet` library. Tests create temporary YAML files with controlled content using
+`SharpYaml` library. Tests create temporary YAML files with controlled content using
 `Path.GetTempFileName`, invoke `YamlDictionaryLoader.Load`, and assert on the returned entry list or the
-expected exception type. The file system and `YamlDotNet` run with their real implementations; no
+expected exception type. The file system and `SharpYaml` run with their real implementations; no
 mocking or stubbing is used.
 
 #### Test Environment
@@ -109,3 +109,25 @@ gives the same entries as loading the file by path, for each supported encoding.
 **YamlDictionaryLoader_LoadDeprecated_Content_EqualsPathOverload**: Test that loading deprecated terms from the bytes of
 a file gives the same entries as loading the file by path, for each supported encoding. This scenario is tested by
 `YamlDictionaryLoader_LoadDeprecated_Content_EqualsPathOverload`.
+
+**SharpYaml_YamlRules (dictionary files)**: A syntax error is a `YamlException` whose message is the reason alone and
+whose inner exception is the SharpYaml failure; a key repeated in a mapping (plain, quoted, nested, in a flow mapping,
+through an alias, in a later document, or as a sequence key) is a `YamlException` that begins `Duplicate key`; keys that
+differ by tag or by shape are not repeated keys; an alias of an undefined anchor (as a value, as a key, or from another
+document) is a `YamlException`; aliases read as the node they name; scalars keep the text that was written; `<<` is an
+ordinary key; only the first document is read, and a malformed later document still fails the load; and a control
+character outside the YAML character set is a `YamlException`. These scenarios are tested by
+`YamlDictionaryLoader_Load_SyntaxError_ThrowsYamlExceptionWithReasonOnly`,
+`YamlDictionaryLoader_Load_RepeatedKey_ThrowsYamlException`,
+`YamlDictionaryLoader_Load_KeysThatDiffer_AreNotRepeatedKeys`,
+`YamlDictionaryLoader_Load_UnknownAnchor_ThrowsYamlException`, `YamlDictionaryLoader_Load_Aliases_ShareTheNamedNode`,
+`YamlDictionaryLoader_Load_ScalarValues_KeepWrittenText`, `YamlDictionaryLoader_Load_MergeKey_IsNotExpanded`,
+`YamlDictionaryLoader_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest` and
+`YamlDictionaryLoader_Load_ControlCharacter_ThrowsYamlException`.
+
+**SharpYaml_YamlLimits (dictionary files)**: A document nested so that it is 64 levels deep is read and one that is 65
+levels deep is a `YamlException` that names the limit; seven levels of aliases that expand to millions of nodes are a
+`YamlException` that names 100,000; a collection that contains itself through an alias is a `YamlException`. These
+scenarios are tested by `YamlDictionaryLoader_Load_NestingBeyondLimit_ThrowsYamlException`,
+`YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException` and
+`YamlDictionaryLoader_Load_RecursiveAlias_ThrowsYamlException`.

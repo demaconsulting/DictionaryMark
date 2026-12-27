@@ -23,7 +23,7 @@ Local items:
 
 OTS items:
 
-- **YamlDotNet**: integration and usage design.
+- **SharpYaml**: integration and usage design.
 - **Microsoft.Extensions.FileSystemGlobbing**: integration and usage design.
 - **DemaConsulting.TestResults**: integration and usage design.
 - **DemaConsulting.HelpCards**: integration and usage design.

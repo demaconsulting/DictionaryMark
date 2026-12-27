@@ -20,8 +20,9 @@
 
 using System.Text;
 using System.Text.RegularExpressions;
-using YamlDotNet.Core;
-using YamlDotNet.RepresentationModel;
+using SharpYaml;
+using SharpYaml.Model;
+using Path = System.IO.Path;
 
 namespace DemaConsulting.DictionaryMark.Dictionary;
 
@@ -64,7 +65,7 @@ public static partial class YamlDictionaryLoader
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
     /// <exception cref="IOException">Thrown when the file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Thrown when access to the file is denied.</exception>
-    /// <exception cref="YamlException">Thrown when the file is not syntactically valid YAML.</exception>
+    /// <exception cref="YamlException">Thrown when the file is not valid YAML: a syntax error, an unknown anchor, a repeated key, nesting beyond 64 levels, or aliases that expand to more than 100,000 nodes.</exception>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
     /// </exception>
@@ -92,7 +93,7 @@ public static partial class YamlDictionaryLoader
     /// <param name="content">The bytes of the file.</param>
     /// <returns>The entries, as for <see cref="Load(string)"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the content is not syntactically valid YAML.</exception>
+    /// <exception cref="YamlException">Thrown when the content is not valid YAML, as for <see cref="Load(string)"/>.</exception>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
     /// </exception>
@@ -118,7 +119,7 @@ public static partial class YamlDictionaryLoader
         var seenTerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var entries = new List<DictionaryEntry>();
 
-        foreach (var child in mapping.Children)
+        foreach (var child in EntriesOf(mapping))
         {
             var term = ReadTerm(child.Key, source, "Glossary");
             if (!seenTerms.Add(term))
@@ -145,7 +146,7 @@ public static partial class YamlDictionaryLoader
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
     /// <exception cref="IOException">Thrown when the file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Thrown when access to the file is denied.</exception>
-    /// <exception cref="YamlException">Thrown when the file is not syntactically valid YAML.</exception>
+    /// <exception cref="YamlException">Thrown when the file is not valid YAML: a syntax error, an unknown anchor, a repeated key, nesting beyond 64 levels, or aliases that expand to more than 100,000 nodes.</exception>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
     /// </exception>
@@ -172,7 +173,7 @@ public static partial class YamlDictionaryLoader
     /// <param name="content">The bytes of the file.</param>
     /// <returns>The entries, as for <see cref="LoadDeprecated(string)"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the content is not syntactically valid YAML.</exception>
+    /// <exception cref="YamlException">Thrown when the content is not valid YAML, as for <see cref="Load(string)"/>.</exception>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
     /// </exception>
@@ -198,7 +199,7 @@ public static partial class YamlDictionaryLoader
         var seenTerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var entries = new List<DeprecatedEntry>();
 
-        foreach (var child in mapping.Children)
+        foreach (var child in EntriesOf(mapping))
         {
             var term = ReadTerm(child.Key, source, "Deprecated-terms file");
             if (!seenTerms.Add(term))
@@ -225,43 +226,41 @@ public static partial class YamlDictionaryLoader
     /// <summary>
     ///     Parses the text of a file and returns its root mapping node, or null for an empty file.
     /// </summary>
-    private static YamlMappingNode? ReadRootMapping(string content, string source)
+    private static YamlMapping? ReadRootMapping(string content, string source)
     {
-        var yaml = new YamlStream();
-        using var reader = new StringReader(content);
-        yaml.Load(reader);
+        var root = LoadDocument(content);
 
-        if (yaml.Documents.Count == 0)
+        // No document at all (an empty or comment-only file): no entries
+        if (root is null)
         {
             return null;
         }
 
-        var root = yaml.Documents[0].RootNode;
-        if (root is YamlMappingNode mappingNode)
+        if (root is YamlMapping mappingNode)
         {
             return mappingNode;
         }
 
         // An empty document parses as a null scalar; treat as no entries
-        if (root is YamlScalarNode { Value: null or "" } scalar && scalar.Style == ScalarStyle.Plain)
+        if (root is YamlValue scalar && IsPlainEmpty(scalar))
         {
             return null;
         }
 
-        throw new InvalidOperationException($"File '{source}' must contain a YAML mapping of terms, but found {root.NodeType}.");
+        throw new InvalidOperationException($"File '{source}' must contain a YAML mapping of terms, but found {NodeType(root)}.");
     }
 
     /// <summary>
     ///     Reads and whitespace-normalizes a term key.
     /// </summary>
-    private static string ReadTerm(YamlNode key, string source, string fileDescription)
+    private static string ReadTerm(YamlElement key, string source, string fileDescription)
     {
-        if (key is not YamlScalarNode keyNode)
+        if (key is not YamlValue keyNode)
         {
             throw new InvalidOperationException($"File '{source}' contains a non-scalar key.");
         }
 
-        var term = Normalize(keyNode.Value);
+        var term = Normalize(TextOf(keyNode));
         if (term.Length == 0)
         {
             throw new InvalidOperationException($"{fileDescription} in '{source}' contains an empty term.");
@@ -273,17 +272,17 @@ public static partial class YamlDictionaryLoader
     /// <summary>
     ///     Parses an approved-term value (definition string or object).
     /// </summary>
-    private static DictionaryEntry ParseEntry(string term, YamlNode value, string source)
+    private static DictionaryEntry ParseEntry(string term, YamlElement value, string source)
     {
         switch (value)
         {
-            case YamlScalarNode scalar:
+            case YamlValue scalar:
                 {
-                    var definition = RequireDefinition(term, source, IsNull(scalar) ? null : scalar.Value);
+                    var definition = RequireDefinition(term, source, IsNull(scalar) ? null : TextOf(scalar));
                     return new DictionaryEntry(term, definition, null, null, true, source);
                 }
 
-            case YamlMappingNode map:
+            case YamlMapping map:
                 return ParseObjectEntry(term, map, source);
 
             default:
@@ -294,7 +293,7 @@ public static partial class YamlDictionaryLoader
     /// <summary>
     ///     Parses the object form of an approved-term entry.
     /// </summary>
-    private static DictionaryEntry ParseObjectEntry(string term, YamlMappingNode map, string source)
+    private static DictionaryEntry ParseObjectEntry(string term, YamlMapping map, string source)
     {
         string? definition = null;
         var pos = new List<string>();
@@ -302,9 +301,9 @@ public static partial class YamlDictionaryLoader
         var visible = true;
         var seenKeys = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var field in map.Children)
+        foreach (var field in EntriesOf(map))
         {
-            var key = (field.Key as YamlScalarNode)?.Value ?? string.Empty;
+            var key = field.Key is YamlValue keyScalar ? TextOf(keyScalar) : string.Empty;
             if (!TermKeys.Contains(key) || !seenKeys.Add(key))
             {
                 throw new InvalidOperationException(
@@ -314,12 +313,12 @@ public static partial class YamlDictionaryLoader
             switch (key)
             {
                 case "definition":
-                    if (field.Value is not YamlScalarNode defNode || IsNull(defNode))
+                    if (field.Value is not YamlValue defNode || IsNull(defNode))
                     {
                         throw Invalid(term, source, "'definition' must be a string");
                     }
 
-                    definition = defNode.Value;
+                    definition = TextOf(defNode);
                     break;
 
                 case "pos":
@@ -357,7 +356,7 @@ public static partial class YamlDictionaryLoader
     /// <summary>
     ///     Parses the <c>pos</c> field: one string or a list of strings.
     /// </summary>
-    private static List<string> ParsePos(string term, string source, YamlNode node)
+    private static List<string> ParsePos(string term, string source, YamlElement node)
     {
         var raw = ReadStringOrList(term, source, "pos", node, "a string or a list of strings");
         var result = new List<string>();
@@ -386,7 +385,7 @@ public static partial class YamlDictionaryLoader
     /// <summary>
     ///     Parses the <c>variants</c> field: whitespace-normalized, de-duplicated case-insensitively.
     /// </summary>
-    private static List<string> ParseVariants(string term, string source, YamlNode node)
+    private static List<string> ParseVariants(string term, string source, YamlElement node)
     {
         var raw = ReadStringOrList(term, source, "variants", node, "a list of strings");
         var result = new List<string>();
@@ -405,11 +404,11 @@ public static partial class YamlDictionaryLoader
     /// <summary>
     ///     Parses the <c>visible</c> field: a boolean or the strings true/false.
     /// </summary>
-    private static bool ParseVisible(string term, string source, YamlNode node)
+    private static bool ParseVisible(string term, string source, YamlElement node)
     {
-        if (node is YamlScalarNode scalar && !IsNull(scalar))
+        if (node is YamlValue scalar && !IsNull(scalar))
         {
-            var text = (scalar.Value ?? string.Empty).Trim();
+            var text = TextOf(scalar).Trim();
             if (text.Equals("true", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
@@ -427,23 +426,23 @@ public static partial class YamlDictionaryLoader
     /// <summary>
     ///     Reads a node that must be a single string or a list of strings.
     /// </summary>
-    private static List<string> ReadStringOrList(string term, string source, string field, YamlNode node, string expected)
+    private static List<string> ReadStringOrList(string term, string source, string field, YamlElement node, string expected)
     {
         switch (node)
         {
-            case YamlScalarNode scalar when !IsNull(scalar):
-                return [scalar.Value ?? string.Empty];
+            case YamlValue scalar when !IsNull(scalar):
+                return [TextOf(scalar)];
 
-            case YamlSequenceNode sequence:
+            case YamlSequence sequence:
                 var items = new List<string>();
-                foreach (var child in sequence.Children)
+                foreach (var child in sequence)
                 {
-                    if (child is not YamlScalarNode item || IsNull(item))
+                    if (child is not YamlValue item || IsNull(item))
                     {
                         throw Invalid(term, source, $"'{field}' must be {expected}");
                     }
 
-                    items.Add(item.Value ?? string.Empty);
+                    items.Add(TextOf(item));
                 }
 
                 return items;
@@ -456,9 +455,9 @@ public static partial class YamlDictionaryLoader
     /// <summary>
     ///     Parses a deprecated-term value.
     /// </summary>
-    private static DeprecatedEntry ParseDeprecated(string term, YamlNode value, string source)
+    private static DeprecatedEntry ParseDeprecated(string term, YamlElement value, string source)
     {
-        if (value is not YamlMappingNode map)
+        if (value is not YamlMapping map)
         {
             throw new InvalidOperationException(
                 $"Deprecated term '{term}' in '{source}' is invalid: a deprecated entry must be an object with 'use' and optional 'where'.");
@@ -468,16 +467,16 @@ public static partial class YamlDictionaryLoader
         string? where = null;
         var seenKeys = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var field in map.Children)
+        foreach (var field in EntriesOf(map))
         {
-            var key = (field.Key as YamlScalarNode)?.Value ?? string.Empty;
+            var key = field.Key is YamlValue keyScalar ? TextOf(keyScalar) : string.Empty;
             if (!DeprecatedKeys.Contains(key) || !seenKeys.Add(key))
             {
                 throw new InvalidOperationException(
                     $"Deprecated term '{term}' in '{source}' has unknown key '{key}'; allowed keys are {string.Join(", ", DeprecatedKeys)}.");
             }
 
-            if (field.Value is not YamlScalarNode scalar || IsNull(scalar))
+            if (field.Value is not YamlValue scalar || IsNull(scalar))
             {
                 if (key == "where")
                 {
@@ -489,11 +488,11 @@ public static partial class YamlDictionaryLoader
 
             if (key == "use")
             {
-                use = scalar.Value?.Trim();
+                use = TextOf(scalar).Trim();
             }
             else
             {
-                where = scalar.Value?.Trim();
+                where = TextOf(scalar).Trim();
             }
         }
 
@@ -508,15 +507,15 @@ public static partial class YamlDictionaryLoader
     /// <summary>
     ///     Determines whether a scalar is a YAML null (empty or an unquoted null token).
     /// </summary>
-    private static bool IsNull(YamlScalarNode scalar)
+    private static bool IsNull(YamlValue scalar)
     {
-        if (scalar.Style != ScalarStyle.Plain)
+        if (scalar.Scalar.Style != ScalarStyle.Plain)
         {
             return false;
         }
 
-        return scalar.Value is null or "" or "~"
-            || string.Equals(scalar.Value, "null", StringComparison.OrdinalIgnoreCase);
+        var text = TextOf(scalar);
+        return text is "" or "~" || string.Equals(text, "null", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

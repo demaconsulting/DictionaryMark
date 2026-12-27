@@ -138,15 +138,19 @@ the key. Examples:
   `Config file '{path}': invalid path: {reason}`, and a path-validation exception while reading
   the file is reported as `cannot be read: {reason}`.
 
-File-system and YAML parser exceptions are wrapped, so callers only handle
-`InvalidOperationException`. `Program.Main` reports it as `Error: {message}` with exit code 1.
+File-system and YAML parser exceptions are wrapped, so callers only handle `InvalidOperationException`. A key given
+twice in a mapping, an alias of an undefined anchor, a document nested deeper than 64 levels, aliases that expand to
+more than 100,000 nodes and a character outside the YAML character set are `invalid YAML` errors with the reason of the
+YAML loader (see *YamlDictionaryLoader*). `Program.Main` reports it as `Error: {message}` with exit code 1.
 
 ### Dependencies
 
 - **FormattingSettings** — supporting value type of `TableJob`; the defaults and job layers.
 - **PathResolver** — Utilities unit; resolves the `root` key and detects `${VAR}` references.
-- **YamlDotNet** — OTS library; `YamlStream`, `YamlMappingNode`, `YamlSequenceNode`,
-  `YamlScalarNode` and `YamlException`.
+- **YamlDictionaryLoader** — Dictionary subsystem; its `YamlDictionaryLoader.Yaml.cs` part loads the YAML text into
+  SharpYaml's bounded node tree and supplies the readers of the tree that `ConfigFile` shares.
+- **SharpYaml** — OTS library; `YamlMapping`, `YamlSequence`, `YamlValue` and `YamlException`, reached through
+  `YamlDictionaryLoader`.
 
 ### Callers
 

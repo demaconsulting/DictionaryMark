@@ -26,7 +26,7 @@ package DictionaryMark {
         part cli : CliSubsystem;
         part selfTest : SelfTestSubsystem;
         part utilities : UtilitiesSubsystem;
-        part yamlDotNet : YamlDotNet;
+        part sharpYaml : SharpYaml;
         part testResults : TestResults;
         part helpCards : HelpCards;
     }

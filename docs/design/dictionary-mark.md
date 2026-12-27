@@ -106,8 +106,8 @@ directory, and optional table jobs.
 
 - **DictionaryMark Core**: the `DemaConsulting.DictionaryMark.Core` library, referenced as a project and bundled in
   the tool package; the tool uses its public API only — see *DictionaryMark Core*
-- **YamlDotNet**: used for YAML parsing by DictionaryMark Core (its `YamlDictionaryLoader` and `ConfigFile` units, not
-  part of this system); `Program` reports its `YamlException` as an error — see *YamlDotNet*
+- **SharpYaml**: used for YAML parsing by DictionaryMark Core (its `YamlDictionaryLoader` and `ConfigFile` units, not
+  part of this system); `Program` reports its `YamlException` as an error — see *SharpYaml*
 - **DemaConsulting.TestResults**: used for structured test-result reporting in `Validation` —
   see *DemaConsulting.TestResults*
 - **DemaConsulting.HelpCards**: used for loading, validating, and serving the built-in help cards

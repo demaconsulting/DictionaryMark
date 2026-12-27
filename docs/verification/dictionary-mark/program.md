@@ -112,7 +112,7 @@ This scenario is tested by `Program_Main_WithBlockedLogFolder_ReportsErrorAndRet
 
 **Program_IsExpectedError_ExpectedFailure_ReturnsTrue**: `Program.IsExpectedError` is called with
 one exception of every expected kind (argument, operation, I/O and its subclasses, access, format,
-invalid data, and YamlDotNet's `YamlException`). Each must be classed as expected. Only the
+invalid data, and SharpYaml's `YamlException`). Each must be classed as expected. Only the
 classification is verified here; the report and exit code are verified end to end by the
 `Program_Main_*` scenarios.
 This scenario is tested by `Program_IsExpectedError_ExpectedFailure_ReturnsTrue`.

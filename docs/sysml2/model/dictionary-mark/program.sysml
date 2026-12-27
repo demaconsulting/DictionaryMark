@@ -15,7 +15,7 @@ package DictionaryMark_Program {
     }
 
     // Program reports YAML parser errors that reach it as expected errors
-    dependency Program to OtsDependencies::YamlDotNet;
+    dependency Program to OtsDependencies::SharpYaml;
 
     // Program runs the generation jobs with the library and prints each job result as it finishes
     dependency Program to DictionaryGenerator;

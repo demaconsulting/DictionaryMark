@@ -328,6 +328,7 @@ reviews:
       - "src/**/Dictionary/DictionaryEntry.cs"
       - "src/**/Dictionary/DeprecatedEntry.cs"
       - "src/**/Dictionary/YamlDictionaryLoader.cs"
+      - "src/**/Dictionary/YamlDictionaryLoader.Yaml.cs"
       - "test/**/Dictionary/DictionaryEntryTests.cs"
       - "test/**/Dictionary/YamlDictionaryLoaderTests.cs"
 
@@ -614,12 +615,12 @@ reviews:
       - "docs/verification/ots/tools/yamllint.md"
 
   # Runtime OTS Items
-  - id: OTS-YamlDotNet
-    title: Review that YamlDotNet Provides Required Functionality
+  - id: OTS-SharpYaml
+    title: Review that SharpYaml Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/yaml-dot-net.yaml"
-      - "docs/design/ots/yaml-dot-net.md"
-      - "docs/verification/ots/yaml-dot-net.md"
+      - "docs/reqstream/ots/sharp-yaml.yaml"
+      - "docs/design/ots/sharp-yaml.md"
+      - "docs/verification/ots/sharp-yaml.md"
 
   - id: OTS-FileSystemGlobbing
     title: Review that FileSystemGlobbing Provides Required Functionality

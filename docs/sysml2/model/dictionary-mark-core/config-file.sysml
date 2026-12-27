@@ -17,6 +17,6 @@ package DictionaryMarkCore_ConfigFile {
 
     // ConfigFile builds formatting layers, parses YAML, and resolves the root key against the file's directory
     dependency ConfigFile to FormattingSettings;
-    dependency ConfigFile to OtsDependencies::YamlDotNet;
+    dependency ConfigFile to OtsDependencies::SharpYaml;
     dependency ConfigFile to PathResolver;
 }

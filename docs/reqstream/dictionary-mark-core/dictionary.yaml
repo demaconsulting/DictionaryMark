@@ -21,6 +21,8 @@ sections:
               - DictionaryMarkCore-YamlLoader-DefinitionRequired
               - DictionaryMarkCore-YamlLoader-FieldValidation
               - DictionaryMarkCore-YamlLoader-Deprecated
+              - DictionaryMarkCore-YamlLoader-YamlRules
+              - DictionaryMarkCore-YamlLoader-YamlLimits
             tests:
               - DictionarySubsystem_Pipeline_YamlFiles_GeneratesBulletsAndSizedTable
 

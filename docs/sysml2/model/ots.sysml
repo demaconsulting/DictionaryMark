@@ -3,13 +3,13 @@ package OtsDependencies {
 
     doc /* Off-the-shelf (OTS) dependencies used by DictionaryMark. */
 
-    part def YamlDotNet {
-        doc /* OTS: YAML parsing library used to load dictionary files. */
+    part def SharpYaml {
+        doc /* OTS: YAML parsing library used to load dictionary files and the configuration file. */
 
         metadata info : SoftwareInfo {
-            designFiles = ("docs/design/ots/yaml-dot-net.md");
-            verificationFiles = ("docs/verification/ots/yaml-dot-net.md");
-            requirementFiles = ("docs/reqstream/ots/yaml-dot-net.yaml");
+            designFiles = ("docs/design/ots/sharp-yaml.md");
+            verificationFiles = ("docs/verification/ots/sharp-yaml.md");
+            requirementFiles = ("docs/reqstream/ots/sharp-yaml.yaml");
         }
     }
 

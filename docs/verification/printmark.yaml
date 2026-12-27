@@ -43,7 +43,7 @@ parts:
       - ots/file-system-globbing.md
       - ots/test-results.md
       - ots/help-cards.md
-      - ots/yaml-dot-net.md
+      - ots/sharp-yaml.md
       - ots/tools/apimark.md
       - ots/tools/buildmark.md
       - ots/tools/canvasnet.md

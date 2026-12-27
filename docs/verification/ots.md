@@ -8,7 +8,7 @@ Runtime OTS items, which ship with the tool:
 - **DemaConsulting.HelpCards**: `docs/verification/ots/help-cards.md`
 - **DemaConsulting.TestResults**: `docs/verification/ots/test-results.md`
 - **Microsoft.Extensions.FileSystemGlobbing**: `docs/verification/ots/file-system-globbing.md`
-- **YamlDotNet**: `docs/verification/ots/yaml-dot-net.md`
+- **SharpYaml**: `docs/verification/ots/sharp-yaml.md`
 
 OTS tools, which build, test, lint, and document the tool but never ship:
 

@@ -542,6 +542,24 @@ Error: Conflict: term 'API' differs in definition between C:\a\one.yaml and C:\a
 This behavior enables automated scripts and CI/CD pipelines to detect and surface misconfiguration
 failures automatically.
 
+### YAML Rules and Limits
+
+Dictionary files and the configuration file are read as YAML 1.2 within fixed limits. A file that breaks
+one of these rules is reported as invalid YAML, naming the file, and fails the job (or, for the
+configuration file, the run):
+
+- A key given twice in one mapping is an error, however it is spelled (`a` and `'a'` are the same key) and
+  at any depth, in any document of the file.
+- An alias (`*name`) must name an anchor (`&name`) that its own document defined earlier.
+- A document nested more than 64 levels deep, aliases that expand to more than 100,000 nodes, and a
+  collection that contains itself through an alias are errors rather than a crash.
+- A control character outside the YAML character set (for example U+0001 or U+007F) is an error, and a
+  file that is not valid YAML is reported with the reason that the parser gives (its wording can differ
+  from earlier versions).
+- Only the first document of a file is used; a later document must still be valid YAML.
+- Values are used as written: `yes` and `0x1F` are text, and the `<<` merge key is an ordinary key, not a
+  merge.
+
 ## Self-Validation
 
 DictionaryMark includes a built-in self-validation mode for use in regulated environments where tool

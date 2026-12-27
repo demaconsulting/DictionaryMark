@@ -40,7 +40,7 @@ parts:
       - dictionary-mark-core/utilities/glob-matcher.md
       - dictionary-mark-core/utilities/path-resolver.md
       - ots.md
-      - ots/yaml-dot-net.md
+      - ots/sharp-yaml.md
       - ots/file-system-globbing.md
       - ots/test-results.md
       - ots/help-cards.md
