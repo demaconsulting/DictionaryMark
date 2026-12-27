@@ -8,8 +8,8 @@ complementary layers of evidence. First, the CI pipeline runs
 `sarifmark --validate --results artifacts/sarifmark-self-validation.trx`, exercising SarifMark's
 built-in self-validation suite against mock SARIF data and recording results for ReqStream. Second,
 the pipeline invokes SarifMark with the CodeQL SARIF output to generate
-`docs/code_quality/generated/codeql-quality.md`. Pandoc converts this file to HTML; WeasyPrint
-renders the result to PDF; and FileAssert asserts the PDF contains expected content. A CI build
+`docs/code_quality/generated/codeql-quality.md`. PrintMark compiles this file to a PDF;
+and FileAssert asserts the PDF contains expected content. A CI build
 failure at any step is evidence that SarifMark did not produce the required output. When this OTS
 dependency is updated, the full CI pipeline is re-executed and all test scenarios must continue to
 pass before the update is accepted.

@@ -178,7 +178,7 @@ sections:
 
               - id: DictionaryMark-Context-RootOption
                 title: >-
-                  The Context class shall accept --root <dir> at most once and with a non-empty value, and shall
+                  The Context class shall accept `--root <dir>` at most once and with a non-empty value, and shall
                   resolve it against the working directory, expanding ${VAR} and normalizing parent-directory
                   segments, rejecting a directory that does not exist.
                 justification: |

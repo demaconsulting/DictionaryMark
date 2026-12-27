@@ -10,7 +10,7 @@ the CI pipeline runs `reqstream --validate --results artifacts/reqstream-self-va
 exercising ReqStream's built-in self-validation suite against internal test requirements and
 recording results. Second, the pipeline invokes `reqstream --enforce` with `requirements.yaml` and
 all TRX test-evidence files accumulated during the build. If ReqStream failed or produced no
-output, the subsequent Pandoc step would fail, breaking the CI build. Additionally, `--enforce`
+output, the subsequent PrintMark step would fail, breaking the CI build. Additionally, `--enforce`
 exits non-zero if any requirement lacks test evidence, which would also fail the build. A passing
 CI build proves ReqStream correctly processed the project's real requirements and found complete
 test coverage. When this OTS dependency is updated, the full CI pipeline is re-executed and all

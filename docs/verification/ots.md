@@ -17,7 +17,7 @@ OTS tools, which build, test, lint, and document the tool but never ship:
 - **CanvasNet**: `docs/verification/ots/tools/canvasnet.md`
 - **FileAssert**: `docs/verification/ots/tools/fileassert.md`
 - **LintMark**: `docs/verification/ots/tools/lintmark.md`
-- **Pandoc**: `docs/verification/ots/tools/pandoc.md`
+- **PrintMark**: `docs/verification/ots/tools/printmark.md`
 - **ReqStream**: `docs/verification/ots/tools/reqstream.md`
 - **ReviewMark**: `docs/verification/ots/tools/reviewmark.md`
 - **SarifMark**: `docs/verification/ots/tools/sarifmark.md`
@@ -27,7 +27,6 @@ OTS tools, which build, test, lint, and document the tool but never ship:
 - **SysML2Tools**: `docs/verification/ots/tools/sysml2tools.md`
 - **TextLint**: `docs/verification/ots/tools/textlint.md`
 - **VersionMark**: `docs/verification/ots/tools/versionmark.md`
-- **WeasyPrint**: `docs/verification/ots/tools/weasyprint.md`
 - **xUnit**: `docs/verification/ots/tools/xunit.md`
 - **YamlLint**: `docs/verification/ots/tools/yamllint.md`
 
@@ -42,7 +41,7 @@ CI pipeline execution logs, self-validation output, and artifact assertions.
 Tools that ship with a built-in self-validation suite (BuildMark, CanvasNet, FileAssert, LintMark,
 ReqStream, ReviewMark, SarifMark, SbomMark, SonarMark, SysML2Tools, TextLint, VersionMark, and YamlLint) are run with
 `--validate --results <trx-file>` in CI. The CI pipeline chains tool outputs through
-downstream validators (Pandoc → FileAssert → WeasyPrint → FileAssert → ReqStream), providing
+downstream validators (PrintMark → FileAssert → ReqStream), providing
 transitive evidence that each tool in the chain produced correct output. xUnit is verified by
 the CI test run itself; every test discovered, executed, and reported by xUnit provides
 evidence that the framework is functioning correctly.
@@ -57,7 +56,7 @@ Evidence is collected for each OTS item through one or more of the following mec
   are run with `--validate --results <trx-file>` in CI. The resulting TRX files are collected as CI artifacts and
   consumed by ReqStream to provide requirements coverage evidence.
 - **Transitive pipeline evidence**: The CI pipeline chains tool outputs through downstream
-  validators (Pandoc → FileAssert → WeasyPrint → FileAssert → ReqStream). A passing pipeline
+  validators (PrintMark → FileAssert → ReqStream). A passing pipeline
   run constitutes transitive evidence that each tool in the chain produced correct output at
   every stage.
 - **FileAssert assertions on tool output**: SonarScanner has no self-validation, so FileAssert
@@ -79,8 +78,8 @@ On an OTS version upgrade the following steps are performed:
 
 1. The CI pipeline is re-executed with the new version. All self-validation TRX files are
    reviewed for regressions against the previously passing baseline.
-2. The transitive pipeline evidence chain (Pandoc → FileAssert → WeasyPrint → FileAssert →
-   ReqStream) is verified to remain passing end-to-end.
+2. The transitive pipeline evidence chain (PrintMark → FileAssert → ReqStream) is verified to remain passing
+   end-to-end.
 3. The release notes for the upgraded tool are reviewed; new or changed features that affect
    documented requirements trigger a requirements review before the upgrade is accepted.
 4. The per-item verification evidence documented in `docs/verification/ots/` and

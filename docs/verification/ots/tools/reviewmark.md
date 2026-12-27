@@ -8,9 +8,9 @@ is verified by two complementary layers of evidence. First, the CI pipeline runs
 `reviewmark --validate --results artifacts/reviewmark-self-validation.trx`, exercising ReviewMark's
 built-in self-validation suite against test review configurations and recording results for
 ReqStream. Second, the pipeline invokes ReviewMark to generate
-`docs/code_review_plan/generated/plan.md` and `docs/code_review_report/generated/report.md`. Pandoc
-converts each to HTML; if either file were absent or malformed, Pandoc would fail. WeasyPrint
-renders both to PDF and FileAssert asserts their content. A CI build failure at any step is evidence
+`docs/code_review_plan/generated/plan.md` and `docs/code_review_report/generated/report.md`. PrintMark
+compiles each to a PDF; if either file were absent or malformed, PrintMark would fail. FileAssert
+asserts the content of both PDFs. A CI build failure at any step is evidence
 that ReviewMark did not produce the required review documents. When this OTS dependency is updated,
 the full CI pipeline is re-executed and all test scenarios must continue to pass before the update
 is accepted.

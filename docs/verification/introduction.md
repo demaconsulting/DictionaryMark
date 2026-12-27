@@ -54,10 +54,10 @@ OTS tools:
 
 - **ApiMark**: Markdown API reference generator of the library.
 - **BuildMark**: build-notes documentation tool.
-- **CanvasNet**: diagram and image rendering tool.
+- **CanvasNet**: hero image rendering and comparison tool.
 - **FileAssert**: document assertion tool.
 - **LintMark**: Markdown lint and auto-fix tool.
-- **Pandoc**: Markdown-to-HTML conversion tool.
+- **PrintMark**: Markdown-to-PDF document compiler.
 - **ReqStream**: requirements traceability tool.
 - **ReviewMark**: file review enforcement tool.
 - **SarifMark**: SARIF report conversion tool.
@@ -67,7 +67,6 @@ OTS tools:
 - **SysML2Tools**: architecture model validation and diagram rendering tool.
 - **TextLint**: spell-checking tool.
 - **VersionMark**: tool-version documentation tool.
-- **WeasyPrint**: HTML-to-PDF conversion tool.
 - **xUnit**: unit-testing framework.
 - **YamlLint**: YAML lint and auto-fix tool.
 
