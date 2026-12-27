@@ -78,10 +78,10 @@ SharpYaml presents the text of each scalar rather than a converted value. This s
 `YamlDictionaryLoader_Load_ScalarValues_KeepWrittenText` and `ConfigFile_Load_DepthWrittenAnotherWay_IsRefused`
 (requirement `DictionaryMark-OTS-SharpYaml-ParseYaml`).
 
-**SharpYaml_MergeKeyIsOrdinaryKey**: An entry whose only field is `<<: *base` is not expanded: the key is an ordinary
-key and is refused as an unknown key, in a dictionary file and in a configuration file. This scenario is verified by
-`YamlDictionaryLoader_Load_MergeKey_IsNotExpanded` and `ConfigFile_Load_MergeKey_IsNotExpanded` (requirement
-`DictionaryMark-OTS-SharpYaml-ParseYaml`).
+**SharpYaml_MergeKeyIsOrdinaryKey**: An entry whose first field is `<<: *base` is not expanded: the key is an ordinary
+key and is refused as an unknown key, in a dictionary file and as an unknown job key in a configuration file. This
+scenario is verified by `YamlDictionaryLoader_Load_MergeKey_IsNotExpanded` and `ConfigFile_Load_MergeKey_IsNotExpanded`
+(requirement `DictionaryMark-OTS-SharpYaml-ParseYaml`).
 
 **ConfigFile_Load_DefaultsAndTables_ParsesAllKeys**: `ConfigFile.Load` is called with a configuration file that has
 every formatting key and a table, confirming that SharpYaml parses the mappings, sequences and scalars of a

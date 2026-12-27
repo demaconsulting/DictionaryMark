@@ -761,13 +761,13 @@ public class ConfigFileTests
     [Fact]
     public void ConfigFile_Load_MergeKey_IsNotExpanded()
     {
-        // Arrange: a merge of an anchored mapping at the top level
+        // Arrange: a second job that merges the first, which is anchored, and is otherwise valid
         using var tmpDir = new TemporaryDirectory();
-        var path = WriteConfig(tmpDir, "base: &b\n  format: table\n<<: *b\n" + MinimalTables);
+        var path = WriteConfig(tmpDir, "tables:\n  - &job\n    input: a.yaml\n    output: a.md\n  - <<: *job\n    output: b.md\n");
 
-        // Act / Assert: the first key is unknown before the merge key is reached
+        // Act / Assert: the merge key is an ordinary key, so it is an unknown job key rather than a merge
         var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
-        Assert.Equal($"Config file '{path}': unknown key 'base'", ex.Message);
+        Assert.Equal($"Config file '{path}': table job 2: unknown key '<<'", ex.Message);
     }
 
     /// <summary>Test that only the first document is read, and that a later document must still be valid YAML.</summary>

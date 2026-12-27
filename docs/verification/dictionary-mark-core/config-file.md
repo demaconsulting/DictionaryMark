@@ -144,7 +144,7 @@ an alias of an undefined anchor, and a control character outside the YAML charac
 **ConfigFile_Load_Aliases_ReadAsTheNamedNode**, **ConfigFile_Load_DepthWrittenAnotherWay_IsRefused** and
 **ConfigFile_Load_MergeKey_IsNotExpanded**: A scalar alias and a whole job named twice read as the node they name; a
 depth written as `0x3`, `0o3`, `1_0`, `3.0` or `+3` is refused because scalars keep the text that was written; `<<` is
-an ordinary key, so the first key before it is reported as unknown. These scenarios are tested by the tests of the same
+an ordinary key, so it is reported as an unknown job key. These scenarios are tested by the tests of the same
 names.
 
 **ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest**: Only the first document is used, and a malformed
