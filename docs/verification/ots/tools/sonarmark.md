@@ -8,8 +8,8 @@ layers of evidence. First, the CI pipeline runs
 `sonarmark --validate --results artifacts/sonarmark-self-validation.trx`, exercising SonarMark's
 built-in self-validation suite against mock SonarCloud data and recording results for ReqStream.
 Second, the pipeline invokes SonarMark against the live SonarCloud API to generate
-`docs/code_quality/generated/sonar-quality.md`. Pandoc converts this file to HTML; WeasyPrint
-renders the result to PDF; and FileAssert asserts the PDF contains expected content. A CI build
+`docs/code_quality/generated/sonar-quality.md`. PrintMark compiles this file to a PDF;
+and FileAssert asserts the PDF contains expected content. A CI build
 failure at any step is evidence that SonarMark did not retrieve and render quality data correctly.
 When this OTS dependency is updated, the full CI pipeline is re-executed and all test scenarios
 must continue to pass before the update is accepted.

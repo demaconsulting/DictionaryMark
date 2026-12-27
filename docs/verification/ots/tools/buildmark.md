@@ -8,8 +8,8 @@ complementary layers of evidence. First, the CI pipeline runs
 `buildmark --validate --results artifacts/buildmark-self-validation.trx`, exercising BuildMark's
 built-in self-validation suite against mock data and recording results for ReqStream. Second, the
 pipeline invokes BuildMark with live GitHub Actions metadata to generate
-`docs/build_notes/generated/build_notes.md`. Pandoc converts this file to HTML; WeasyPrint renders
-the HTML to a PDF artifact; and FileAssert asserts the PDF exists, has content, and contains
+`docs/build_notes/generated/build_notes.md`. PrintMark compiles this file to a PDF artifact,
+and FileAssert asserts the PDF exists, has content, and contains
 expected text. A CI build failure at any step is evidence that BuildMark did not produce the
 required output. When this OTS dependency is updated, the full CI pipeline is re-executed and all
 test scenarios must continue to pass before the update is accepted.

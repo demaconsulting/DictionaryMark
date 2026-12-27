@@ -9,9 +9,9 @@ two complementary layers of evidence. First, each CI job runs
 VersionMark's built-in self-validation suite and recording results for ReqStream. Second, each CI
 job runs `versionmark --capture` to collect tool-version JSON files, and the build-docs job runs
 `versionmark --publish` to produce `docs/build_notes/generated/versions.md`. This file is included
-in the Build Notes document compiled by Pandoc. If VersionMark failed to produce the versions
-document, the Build Notes compilation would be incomplete. WeasyPrint renders the result to PDF and
-FileAssert asserts its content. A CI build failure at any step is evidence that VersionMark did not
+in the Build Notes document compiled by PrintMark. If VersionMark failed to produce the versions
+document, the Build Notes compilation would be incomplete. FileAssert asserts the content of the
+PDF. A CI build failure at any step is evidence that VersionMark did not
 execute correctly. When this OTS dependency is updated, the full CI pipeline is re-executed and all
 test scenarios must continue to pass before the update is accepted.
 

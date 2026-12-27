@@ -2,7 +2,7 @@
 
 ### Verification Approach
 
-DemaConsulting.FileAssert validates HTML and PDF documents produced during the build, asserting that
+DemaConsulting.FileAssert validates PDF documents produced during the build, asserting that
 each document exists, has a non-trivial size, is structurally valid, and contains expected content.
 FileAssert is verified by two complementary layers of evidence. First, the CI pipeline runs
 `fileassert --validate --results artifacts/fileassert-self-validation.trx` after all documents have
