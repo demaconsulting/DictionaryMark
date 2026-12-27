@@ -47,7 +47,8 @@ public sealed class GenerationResult
     /// <summary>
     ///     Gets the errors of the run as a whole, after those of the jobs: <c>No input files found matching the
     ///     specified patterns.</c> when there were no jobs, and <c>{n} of {m} table jobs failed.</c> when
-    ///     configuration-file jobs failed; empty otherwise. The <c>dictionarymark</c> tool writes each one as
+    ///     configuration-file jobs failed, counting only the configuration-file jobs (those with a
+    ///     <see cref="TableJob.Index"/>); empty otherwise. The <c>dictionarymark</c> tool writes each one as
     ///     <c>Error: {message}</c>.
     /// </summary>
     public IReadOnlyList<string> Errors { get; }

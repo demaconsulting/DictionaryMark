@@ -278,6 +278,29 @@ public class DictionaryGeneratorTests
     }
 
     /// <summary>
+    ///     Test that when configuration-file jobs and a command-line job run together, the failure summary counts only
+    ///     the configuration-file jobs, both in the failed count and in the total.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_Generate_MixedJobKinds_SummaryCountsOnlyTableJobs()
+    {
+        // Arrange: two configuration-file jobs (the first fails) and a failing command-line job
+        using var tmpDir = new TemporaryDirectory();
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "b.yaml")), "Beta: Second\n");
+        var config = LoadConfig(tmpDir,
+            "tables:\n  - input: none*.yaml\n    output: a.md\n  - input: b.yaml\n    output: b.md\n");
+        var commandLine = CommandLineJob(["missing*.yaml"], null, tmpDir.DirectoryPath);
+        TableJob[] jobs = [.. TableJob.FromConfigFile(config), commandLine];
+
+        // Act: generate the mixed jobs
+        var result = DictionaryGenerator.Generate(jobs, FileAccessOptions.Any, config.FilePath);
+
+        // Assert: the command-line job failed too, but the summary counts one of the two configuration-file jobs
+        Assert.False(result.Jobs[2].Succeeded);
+        Assert.Equal(["1 of 2 table jobs failed."], result.Errors);
+    }
+
+    /// <summary>
     ///     Test that a configuration-file input outside the allowed roots is denied by the policy, with a message that
     ///     names the path as written and the hint, and no host path.
     /// </summary>

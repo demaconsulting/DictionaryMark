@@ -38,9 +38,9 @@ store read-only copies of their collections, so they stay immutable.
 - *Preconditions*: `jobs` and `fileAccess` are non-null; `configFilePath` is non-null when any job has judged paths
   (`HasJudgedPaths`), otherwise `ArgumentException` is thrown before any job runs.
 - *Postconditions*: Every job has run. When there are no jobs, the run error
-  `No input files found matching the specified patterns.` is returned. When any job has an `Index` (the jobs come
-  from configuration tables) and at least one job failed, the run error `{failed} of {total} table jobs failed.` is
-  returned.
+  `No input files found matching the specified patterns.` is returned. When at least one job with an `Index` (a
+  configuration-table job) failed, the run error `{failed} of {total} table jobs failed.` is returned, where
+  `{failed}` and `{total}` count only the jobs with an `Index`; a job without one is never counted.
 
 **GenerateJob** *(internal)*: Runs one job and returns its `JobResult`.
 

@@ -55,10 +55,12 @@ public static class DictionaryGenerator
     ///     Every job runs, even after an earlier job fails, so a single run reports every problem. A job either
     ///     produces its Markdown or reports errors, never both: a job with an <see cref="TableJob.OutputFile"/> writes
     ///     the file (creating missing parent folders), and a job without one only returns the Markdown. The messages of
-    ///     configuration-file jobs start with the job label, which names the job index and output. When any job has
-    ///     an <see cref="TableJob.Index"/> (the jobs come from configuration-file tables) and any job failed, the run
-    ///     reports how many failed. When there are no jobs, the run reports an error. Expected failures (missing or
-    ///     unreadable files, invalid YAML, conflicts, refused files) are reported in the result, not thrown.
+    ///     configuration-file jobs start with the job label, which names the job index and output. When any
+    ///     configuration-file table job (one with an <see cref="TableJob.Index"/>) failed, the run reports
+    ///     <c>{failed} of {total} table jobs failed.</c>, where both counts include only the jobs with an index; a job
+    ///     without an index is never counted, and its failure alone adds no run error. When there are no jobs, the run
+    ///     reports an error. Expected failures (missing or unreadable files, invalid YAML, conflicts, refused files) are
+    ///     reported in the result, not thrown.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="jobs"/> or <paramref name="fileAccess"/> is null.</exception>
     /// <exception cref="ArgumentException">
@@ -95,10 +97,12 @@ public static class DictionaryGenerator
             jobCompleted?.Invoke(result);
         }
 
-        // Summarize failures of config-file table jobs
-        var failed = results.Count(result => !result.Succeeded);
-        return jobs.Any(job => job.Index != null) && failed > 0
-            ? new GenerationResult(results, [$"{failed} of {jobs.Count} table jobs failed."])
+        // Summarize failures of config-file table jobs, counting only those jobs so a command-line job in the same
+        // list never inflates the count or the total
+        var tableResults = results.Where(result => result.Job.Index != null).ToList();
+        var failed = tableResults.Count(result => !result.Succeeded);
+        return failed > 0
+            ? new GenerationResult(results, [$"{failed} of {tableResults.Count} table jobs failed."])
             : new GenerationResult(results, []);
     }
 

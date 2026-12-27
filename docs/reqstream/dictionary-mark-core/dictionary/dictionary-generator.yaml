@@ -90,6 +90,7 @@ sections:
                   Reporting every failure in one run, attributed to its job, saves repeated fix-and-retry cycles.
                 tests:
                   - DictionaryGenerator_Generate_OneJobFails_OtherJobsRunAndResultsReported
+                  - DictionaryGenerator_Generate_MixedJobKinds_SummaryCountsOnlyTableJobs
 
               - id: DictionaryMarkCore-DictionaryGenerator-JobPaths
                 title: >-

@@ -73,6 +73,11 @@ configuration-file jobs matches no file, the second still runs and writes its ou
 run reports `1 of 2 table jobs failed.`; and that the callback received every job result in job order, equal to the
 returned results. This scenario is tested by `DictionaryGenerator_Generate_OneJobFails_OtherJobsRunAndResultsReported`.
 
+**DictionaryGenerator_Generate_MixedJobKinds_SummaryCountsOnlyTableJobs**: Verifies that when two configuration-file
+jobs (the first matching no file) run in one list with a command-line job that also fails, the run reports
+`1 of 2 table jobs failed.`, counting only the configuration-file jobs in both the failed count and the total. This
+scenario is tested by `DictionaryGenerator_Generate_MixedJobKinds_SummaryCountsOnlyTableJobs`.
+
 **DictionaryGenerator_Generate_ConfigInputOutsideRoots_DeniedNamingWrittenPath**: Verifies that, with the configuration
 folder as the only allowed root, a configuration-file input `../shared/terms.yaml` fails its job with
 `file-access-denied`, naming the path as written, adding the file-access hint, naming no part of the temporary folder,
