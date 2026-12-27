@@ -40,14 +40,10 @@
     <AnalysisLevel>latest</AnalysisLevel>
 
     <!-- SBOM Configuration: SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package on 'dotnet pack';
-         the package identity comes from the properties above and the supplier defaults to the authors.
-         Pack evaluates the NTIA 2021 profile, the same gate that CI applies with 'sbommark check'; CI reports the
-         BSI TR-03183-2 status separately, for information only. -->
-    <SbomMarkConformance>ntia-2021</SbomMarkConformance>
+         the package identity comes from the properties above and the supplier defaults to the authors. The settings
+         that both packages share are in ..\Directory.Build.props. -->
     <!-- Credits the author of Polyfill, which the nuspec of that package does not name. -->
     <SbomMarkDecorationFile>sbom-decoration.yaml</SbomMarkDecorationFile>
-    <!-- A stale license review (SBM3046, SBM3049) stays a visible warning, so a dependency bump is not a failed build. -->
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>
 
     <!-- API Documentation Configuration -->
     <!-- ApiMark turns this project's XML doc comments into a Markdown API reference (api.md index -> namespace ->
@@ -71,20 +67,12 @@
   <!-- Build Tool Dependencies -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.8.0" PrivateAssets="All" />
-    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.3" PrivateAssets="all" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.2.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
     <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
   </ItemGroup>
 
-  <!-- SBOM license conclusions of the shipped third-party packages -->
-  <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
-    <SbomMarkConclude Include="Microsoft.Extensions.FileSystemGlobbing" Version="[10.0.0, 11.0.0)" Declared="MIT"
-                      License="MIT" Reason="nuspec MIT expression; upstream LICENSE.TXT (MIT); notices are repo-wide, N/A reviewed 2026-12-13" />
-    <SbomMarkConclude Include="Polyfill" Version="[11.0.0, 12.0.0)" Declared="MIT"
-                      License="MIT" Reason="nuspec MIT expression; upstream license.txt at 11.4.5 (MIT text); source-only reviewed 2026-12-13" />
-    <SbomMarkConclude Include="YamlDotNet" Version="[18.0.0, 19.0.0)" Declared="MIT"
-                      License="MIT" Reason="nuspec MIT expression; upstream LICENSE.txt and LICENSE-libyaml both MIT reviewed 2026-12-13" />
-  </ItemGroup>
+  <!-- The license conclusions of the shipped third-party packages are in ..\Directory.Build.props -->
 
   <!-- Code Analysis Dependencies -->
   <ItemGroup>

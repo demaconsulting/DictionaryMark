@@ -1,0 +1,29 @@
+<Project>
+
+  <!-- SBOM settings shared by both packages: SbomMark (DemaConsulting.SbomMark.MSBuild) embeds a CycloneDX 1.6 and an
+       SPDX 2.3 SBOM in each package on 'dotnet pack' and follows the project reference of the tool into the library. -->
+  <PropertyGroup>
+    <!-- Pack evaluates the NTIA 2021 profile, the same gate that CI applies with 'sbommark check' -->
+    <SbomMarkConformance>ntia-2021</SbomMarkConformance>
+
+    <!-- Every pack gets a random SPDX document namespace and CycloneDX serial number under a namespace base that
+         this project owns: the identity derived from the name and version alone would be shared by the packages of
+         the three CI operating systems and by every rebuild of a version, although their contents differ. -->
+    <SbomMarkRandomIdentity>true</SbomMarkRandomIdentity>
+    <SbomMarkNamespaceBaseUri>https://github.com/demaconsulting/DictionaryMark/sbom</SbomMarkNamespaceBaseUri>
+
+    <!-- A stale license review (SBM3046, SBM3049) stays a visible warning, not a failed build on a dependency bump -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>
+  </PropertyGroup>
+
+  <!-- Reviewed license conclusions of the third-party packages that ship in both SBOMs -->
+  <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
+    <SbomMarkConclude Include="Microsoft.Extensions.FileSystemGlobbing" Version="[10.0.0, 11.0.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression; upstream LICENSE.TXT (MIT); notices are repo-wide, N/A reviewed 2026-12-13" />
+    <SbomMarkConclude Include="Polyfill" Version="[11.0.0, 12.0.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression; upstream license.txt at 11.4.5 (MIT text); source-only reviewed 2026-12-13" />
+    <SbomMarkConclude Include="YamlDotNet" Version="[18.0.0, 19.0.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression; upstream LICENSE.txt and LICENSE-libyaml both MIT reviewed 2026-12-13" />
+  </ItemGroup>
+
+</Project>
