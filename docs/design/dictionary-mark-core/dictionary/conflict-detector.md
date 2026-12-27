@@ -36,8 +36,8 @@ Thread-safe — all state is method-local.
 - `ArgumentNullException` — thrown when `entries` is null; the caller must supply a non-null
   enumerable.
 - Conflicts are not thrown as exceptions; they are returned as strings in the result list. The
-  caller (`DictionaryGenerator`) iterates the list, calls `context.WriteError` for each message, and
-  returns early without generating output.
+  caller (`DictionaryGenerator`) adds each message to the errors of the job's `JobResult` and returns
+  that result without generating output.
 
 #### Dependencies
 
@@ -47,5 +47,5 @@ Thread-safe — all state is method-local.
 #### Callers
 
 - **DictionaryGenerator.Generate** — calls `ConflictDetector.Detect(approved, deprecated)` after all
-  YAML files have been loaded; iterates the returned list and calls `context.WriteError` for each
-  message, then returns early without generating output.
+  YAML files have been loaded; adds each returned message to the errors of the job's `JobResult`, then
+  returns that result without generating output.

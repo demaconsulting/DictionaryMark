@@ -76,8 +76,9 @@ inputs and judge config-job outputs](architecture.svg)
     - **SelfTest/** - SelfTest subsystem tests
     - **Utilities/** - Utilities subsystem tests
     - **TestData/HelpExamples/** - input files that the help-card examples read
-  - **DemaConsulting.DictionaryMark.Core.Tests/** - DictionaryMark Core test source
-    - **Dictionary/** - Dictionary subsystem unit tests
+  - **DemaConsulting.DictionaryMark.Core.Tests/** - DictionaryMark Core test source, with the system tests
+    (`DictionaryMarkCoreTests.cs`) and the `ConfigFile` and `TableJob` unit tests at its root
+    - **Dictionary/** - Dictionary subsystem and unit tests, calling the library directly
     - **Files/** - Files subsystem tests
     - **Utilities/** - Utilities subsystem tests
 
@@ -86,15 +87,20 @@ inputs and judge config-job outputs](architecture.svg)
 Each local software item has corresponding artifacts in parallel directory trees:
 
 - Requirements: `docs/reqstream/{system}.yaml`,
-  `docs/reqstream/{system}/{subsystem}/{item}.yaml`
+  `docs/reqstream/{system}/{subsystem}/{item}.yaml`, and `docs/reqstream/{system}/{item}.yaml` for a unit at the
+  system root
 - Design: `docs/design/{system}.md`,
-  `docs/design/{system}/{subsystem}/{item}.md`
+  `docs/design/{system}/{subsystem}/{item}.md`, and `docs/design/{system}/{item}.md` for a unit at the system root
 - Verification design: `docs/verification/{system}.md`,
-  `docs/verification/{system}/{subsystem}/{item}.md`
+  `docs/verification/{system}/{subsystem}/{item}.md`, and `docs/verification/{system}/{item}.md` for a unit at the
+  system root
 - Source code: `src/DemaConsulting.DictionaryMark/{Subsystem}/{Item}.cs` (tool) and
-  `src/DemaConsulting.DictionaryMark.Core/{Subsystem}/{Item}.cs` (library)
+  `src/DemaConsulting.DictionaryMark.Core/{Subsystem}/{Item}.cs` (library); a unit at the system root has its source
+  at the project root (`Program.cs`; `ConfigFile.cs`, `TableJob.cs`, `FormattingSettings.cs`)
 - Tests: `test/DemaConsulting.DictionaryMark.Tests/{Subsystem}/{Item}Tests.cs` and
-  `test/DemaConsulting.DictionaryMark.Core.Tests/{Subsystem}/{Item}Tests.cs`
+  `test/DemaConsulting.DictionaryMark.Core.Tests/{Subsystem}/{Item}Tests.cs`; the tests of a unit at the system root
+  and the system tests are at the test project root (`ProgramTests.cs` and `IntegrationTests.cs`;
+  `ConfigFileTests.cs`, `TableJobTests.cs` and `DictionaryMarkCoreTests.cs`)
 
 where `{system}` is `dictionary-mark` (the tool) or `dictionary-mark-core` (the library).
 

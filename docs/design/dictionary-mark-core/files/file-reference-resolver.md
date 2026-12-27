@@ -30,7 +30,7 @@ path to a network share) and the byte limit, which hold under every policy. The 
 the open handle, so it cannot be raced by another process that changes the directory tree between a check and the
 open.
 
-The unit's behavior is specified by the `DictionaryMark-FileReferenceResolver-*` requirements (`Candidates`,
+The unit's behavior is specified by the `DictionaryMarkCore-FileReferenceResolver-*` requirements (`Candidates`,
 `PathText`, `MissingFiles`, `PolicyEvaluation`, `NetworkTarget`, `RaceFree`, `RealPathUnavailable`, `RegularFile`,
 `Reading`, `Limits`, `Cache`, `Failures`, and `OutputPath`) in
 `docs/reqstream/dictionary-mark-core/files/file-reference-resolver.yaml`.
@@ -48,8 +48,9 @@ and `MaxFileBytes` (default `DefaultMaxFileBytes`, 16 MiB; positive).
 **`FileReferenceException`** (immutable): `Kind`, `Reference` (as written, control characters replaced by `?`),
 `Reason` (the broken text rule or the policy's reason), `RequestedPath`, `RealPath`, `PolicyName`, `Hint`, and the
 cause as the inner exception. `Message` is computed from the kind, the reference and the policy name only; it never
-contains a host directory nor a policy reason, which may name host paths. The exception and its kind are public
-because the code analysis requires exceptions to be public; every other type of the subsystem is internal.
+contains a host directory nor a policy reason, which may name host paths. Like every type of the subsystem except
+`FileAccessOptions`, the exception and its kind are internal: a library caller sees a failure only as the message in a
+job's errors.
 
 **`FileReferenceFailureKind`**: `EmptyPath`, `ControlCharacter`, `InvalidPath`, `NetworkPath` (the path itself;
 `NetworkPath` also for a Windows link from a local path to a share), `AccessDenied`, `RealPathUnavailable`,

@@ -2,8 +2,9 @@
 
 ### Verification Approach
 
-SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in the DictionaryMark tool package during `dotnet pack`, and its
-`sbommark` command verifies that the SBOMs describe the files of the package and checks them against a conformance
+SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in each DictionaryMark package during `dotnet pack` - the tool
+package `DemaConsulting.DictionaryMark` and the library package `DemaConsulting.DictionaryMark.Core` - and its
+`sbommark` command verifies that the SBOMs describe the files of each package and checks them against a conformance
 profile. SbomMark is verified by three complementary layers of evidence. First, the CI build job runs
 `dotnet sbommark --validate --results artifacts/sbommark-self-validation-{os}.trx`, exercising SbomMark's built-in
 self-validation suite and recording the results for ReqStream.
@@ -30,7 +31,7 @@ This scenario is tested by `SbomMarkTool_GenerateBothFormats`.
 SbomMark is expected to report that the package matches its SBOMs.
 This scenario is tested by `SbomMarkTool_VerifyPackage`.
 
-**SbomMark_PackageSboms**: After `dotnet pack`, FileAssert checks the entries of the tool package. The
-package is expected to contain one `_manifest/cyclonedx_1.6/manifest.cdx.json` entry that names CycloneDX
-and one `_manifest/spdx_2.3/manifest.spdx.json` entry that names SPDX-2.3.
-This scenario is tested by `SbomMark_PackageSboms`.
+**SbomMark_PackageSboms**: After `dotnet pack`, FileAssert checks the entries of both packages, the library and the tool
+package. Each package is expected to contain one `_manifest/cyclonedx_1.6/manifest.cdx.json` entry that names CycloneDX
+and one `_manifest/spdx_2.3/manifest.spdx.json` entry that names SPDX-2.3. This scenario is tested by
+`SbomMark_PackageSboms`.

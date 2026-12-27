@@ -55,8 +55,8 @@ and the entry parsers.
   present, a definition or `use` is missing, or a duplicate key is found within the same file. The
   message names the term and the file.
 
-The caller (`DictionaryGenerator`) catches `IOException` and `InvalidOperationException`, reports
-them via `context.WriteError`, and returns without generating output.
+The caller (`DictionaryGenerator`) catches `IOException` and `InvalidOperationException`, adds their
+messages to the errors of the job's `JobResult`, and returns that result without generating output.
 
 #### Dependencies
 

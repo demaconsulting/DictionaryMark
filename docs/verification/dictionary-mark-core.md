@@ -14,7 +14,8 @@ library through the `dictionarymark` command (see *DictionaryMark*).
 - **Test framework**: xUnit v3 with `[Collection("Sequential")]` to prevent parallel execution.
 - **Temporary files**: the tool's `TemporaryDirectory` helper, compiled into the library test project, creates a
   unique subdirectory under `Environment.CurrentDirectory` and deletes it on disposal.
-- **External dependencies**: None.
+- **External dependencies**: no external service or installed tool; the library runs with its NuGet dependencies
+  (YamlDotNet and Microsoft.Extensions.FileSystemGlobbing) copied beside the tests by the build.
 
 ## Acceptance Criteria
 

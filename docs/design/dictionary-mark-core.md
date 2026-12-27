@@ -7,7 +7,7 @@ jobs of a configuration file. The tool is built on its public API.
 
 ## Architecture
 
-DictionaryMark Core is organized into three subsystems and two top-level units.
+DictionaryMark Core is organized into three subsystems and three top-level units.
 
 ![DictionaryMark Core Structure](DictionaryMarkCoreView.svg)
 
@@ -15,8 +15,11 @@ DictionaryMark Core is organized into three subsystems and two top-level units.
 optional table jobs.
 
 **TableJob** is one resolved generation job (inputs, output, base directory and effective Markdown options);
-`TableJob.FromConfigFile` makes one job per table of a configuration file. Its supporting value type
-`FormattingSettings` is one precedence layer of formatting settings.
+`TableJob.FromConfigFile` makes one job per table of a configuration file.
+
+**FormattingSettings** is one precedence layer of formatting settings (command line, configuration table or
+configuration defaults) that `TableJob` merges; it is described with *TableJob* because it has no behavior of its own
+beyond the merge.
 
 **Dictionary Subsystem** contains `YamlDictionaryLoader`, `ConflictDetector`, `MarkdownFormatter`,
 `DictionaryGenerator`, and supporting data-model types. It reads YAML files, detects term conflicts, renders Markdown

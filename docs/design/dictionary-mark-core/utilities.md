@@ -13,7 +13,7 @@ on any other library subsystem.
 
 **GlobMatcher.GetFiles**: Resolves glob patterns to file paths.
 
-- *Type*: In-process .NET public API
+- *Type*: In-process .NET internal API (`GlobMatcher` is internal to the library)
 - *Role*: Provider — `DictionaryGenerator` consumes this to resolve input patterns
 - *Contract*: `GetFiles(IEnumerable<string> patterns)` returns a sorted, deduplicated
   `IReadOnlyList<string>` of absolute file paths. Throws `ArgumentNullException` when `patterns`
@@ -22,7 +22,7 @@ on any other library subsystem.
 
 **GlobMatcher.Resolve**: Strictly resolves input patterns against a base directory.
 
-- *Type*: In-process .NET public API
+- *Type*: In-process .NET internal API (`GlobMatcher` is internal to the library)
 - *Role*: Provider — `DictionaryGenerator` consumes this to resolve each job's input patterns
 - *Contract*: `Resolve(IEnumerable<string> patterns, string baseDirectory)` (and
   `Resolve(patterns)`, which uses the working directory) returns the sorted, deduplicated absolute
@@ -32,7 +32,7 @@ on any other library subsystem.
 
 **PathResolver**: Resolves user-supplied paths against a base directory.
 
-- *Type*: In-process .NET public API
+- *Type*: In-process .NET API: `ResolvePath` and `ResolveExistingDirectory` are public; the other members are internal
 - *Role*: Provider — `GlobMatcher`, `DictionaryGenerator` and `ConfigFile` consume this; the tool's `Context`
   uses the public `ResolvePath` and `ResolveExistingDirectory`
 - *Contract*: `ExpandEnvironmentVariables(path, description)`, `Combine(path, baseDirectory,

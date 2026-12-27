@@ -106,6 +106,17 @@ using DemaConsulting.DictionaryMark.Files;
 // Load and merge dictionary files, check them for conflicts, and format a table
 var entries = YamlDictionaryLoader.Load("a.yaml").Concat(YamlDictionaryLoader.Load("b.yaml")).ToList();
 var conflicts = ConflictDetector.Detect(entries);
+if (conflicts.Count > 0)
+{
+    // Report every conflict and stop: a glossary with conflicting definitions is not generated
+    foreach (var conflict in conflicts)
+    {
+        Console.Error.WriteLine(conflict);
+    }
+
+    return 1;
+}
+
 var table = MarkdownFormatter.Format(entries, new MarkdownOptions { Format = OutputFormat.Table });
 
 // Run the table jobs of a configuration file, confined to the repository folder

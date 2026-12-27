@@ -8,6 +8,8 @@ package DictionaryMarkDesignViews {
 
     view SoftwareStructureView : InterconnectionView {
         expose DictionaryMark::DictionaryMarkSystem;
+        expose DictionaryMarkCore::DictionaryMarkCoreSystem;
+        filter not (@SysML::Documentation);
     }
 
     view DictionaryMarkView {
