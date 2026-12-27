@@ -8,7 +8,7 @@ loaded defaults, root directory and table jobs, or on the exception message.
 
 `ConfigFile` reads real files and uses its documented dependencies directly:
 
-- **YamlDotNet** — the real parser is used, so malformed YAML produces the real `YamlException`
+- **SharpYaml** — the real parser is used, so malformed YAML produces the real `YamlException`
   that `ConfigFile` must wrap.
 - **PathResolver** — the real resolver is used for the `root` key, so the root tests confirm
   `${VAR}` expansion, `..` normalization and that the key is resolved as text only (a folder that
@@ -135,3 +135,23 @@ as written, including `$NAME/b.yaml` and `%NAME%.md`, which are not references. 
 **ConfigFile_Load_EnvironmentReferencesAllowed_RootReferenceExpanded**: With `allowEnvironmentVariables: true`, a
 `root` reference is expanded and a job input keeps its reference as written. This scenario is tested by
 `ConfigFile_Load_EnvironmentReferencesAllowed_RootReferenceExpanded`.
+
+**ConfigFile_Load_RepeatedKey_ThrowsInvalidYaml**, **ConfigFile_Load_UnknownAnchor_ThrowsInvalidYaml** and
+**ConfigFile_Load_ControlCharacter_ThrowsInvalidYaml**: A key repeated at the top level or in a job (plain or quoted),
+an alias of an undefined anchor, and a control character outside the YAML character set are each reported as
+`Config file '{path}': invalid YAML: {reason}`. These scenarios are tested by the tests of the same names.
+
+**ConfigFile_Load_Aliases_ReadAsTheNamedNode**, **ConfigFile_Load_DepthWrittenAnotherWay_IsRefused** and
+**ConfigFile_Load_MergeKey_IsNotExpanded**: A scalar alias and a whole job named twice read as the node they name; a
+depth written as `0x3`, `0o3`, `1_0`, `3.0` or `+3` is refused because scalars keep the text that was written; `<<` is
+an ordinary key, so it is reported as an unknown job key. These scenarios are tested by the tests of the same
+names.
+
+**ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest**: Only the first document is used, and a malformed
+later document is reported as invalid YAML. This scenario is tested by
+`ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest`.
+
+**ConfigFile_Load_NestingBeyondLimit_ThrowsInvalidYaml** and **ConfigFile_Load_AliasBomb_ThrowsInvalidYaml**: A
+configuration that is 64 levels deep is read and one that is 65 levels deep is reported as invalid YAML that names the
+limit; forty levels of aliases that would expand to far more than 100,000 nodes are reported as invalid YAML that names
+that limit, without being expanded. These scenarios are tested by the tests of the same names.

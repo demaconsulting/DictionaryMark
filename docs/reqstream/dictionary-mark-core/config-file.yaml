@@ -15,7 +15,7 @@ sections:
               The configuration file is the single place where a project records its glossary formatting
               and the tables to generate.
             children:
-              - DictionaryMark-OTS-YamlDotNet
+              - DictionaryMark-OTS-SharpYaml-ParseYaml
             tests:
               - ConfigFile_Load_DefaultsAndTables_ParsesAllKeys
               - ConfigFile_Load_DefinitionHeaderAlias_IsAccepted
@@ -130,3 +130,38 @@ sections:
               - ConfigFile_Load_EnvironmentReferencesNotAllowed_OutputReference_ThrowsNamingJobAndKey
               - ConfigFile_Load_EnvironmentReferencesNotAllowed_NoReferences_Loads
               - ConfigFile_Load_EnvironmentReferencesAllowed_RootReferenceExpanded
+
+          - id: DictionaryMarkCore-ConfigFile-YamlRules
+            title: >-
+              The ConfigFile unit shall report, as invalid YAML naming the file, a key repeated in a mapping, an alias of
+              an anchor that its document does not define, a syntax error or a character outside the YAML character set
+              in any document, and shall otherwise read aliases as the node they name, scalars as the text that was
+              written, a merge key as an ordinary key, and only the first document.
+            justification: |
+              A configuration that repeats a key would silently use one of the values, and a misspelled alias would
+              silently lose one, so both stop the run with a message that identifies the file. Scalars keep the text the
+              author wrote, so a depth written as `0x3` is refused rather than read as a number, and `<<` is not a
+              merge, so a misspelled key is still reported as an unknown key.
+            children:
+              - DictionaryMark-OTS-SharpYaml-Events
+            tests:
+              - ConfigFile_Load_RepeatedKey_ThrowsInvalidYaml
+              - ConfigFile_Load_UnknownAnchor_ThrowsInvalidYaml
+              - ConfigFile_Load_ControlCharacter_ThrowsInvalidYaml
+              - ConfigFile_Load_Aliases_ReadAsTheNamedNode
+              - ConfigFile_Load_DepthWrittenAnotherWay_IsRefused
+              - ConfigFile_Load_MergeKey_IsNotExpanded
+              - ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest
+
+          - id: DictionaryMarkCore-ConfigFile-YamlLimits
+            title: >-
+              The ConfigFile unit shall report a configuration nested more than 64 levels deep, or whose aliases expand to
+              more than 100,000 nodes, as invalid YAML naming the file, instead of exhausting the stack or memory.
+            justification: |
+              The configuration file's content is untrusted. A file nested thousands of levels deep would overflow the
+              stack and end the process, so it is refused as an ordinary error.
+            children:
+              - DictionaryMark-OTS-SharpYaml-Limits
+            tests:
+              - ConfigFile_Load_NestingBeyondLimit_ThrowsInvalidYaml
+              - ConfigFile_Load_AliasBomb_ThrowsInvalidYaml

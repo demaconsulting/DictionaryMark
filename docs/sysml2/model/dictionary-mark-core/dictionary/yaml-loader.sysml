@@ -5,7 +5,10 @@ package DictionaryMarkCore_YamlDictionaryLoader {
         doc /* Loads YAML approved-term and deprecated-term files. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.DictionaryMark.Core/Dictionary/YamlDictionaryLoader.cs");
+            sourceFiles = (
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/YamlDictionaryLoader.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/YamlDictionaryLoader.Yaml.cs"
+            );
             testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/YamlDictionaryLoaderTests.cs");
             designFiles = ("docs/design/dictionary-mark-core/dictionary/yaml-loader.md");
             verificationFiles = ("docs/verification/dictionary-mark-core/dictionary/yaml-loader.md");
@@ -14,5 +17,5 @@ package DictionaryMarkCore_YamlDictionaryLoader {
     }
 
     // YamlDictionaryLoader parses approved-term and deprecated-term files as YAML documents
-    dependency YamlDictionaryLoader to OtsDependencies::YamlDotNet;
+    dependency YamlDictionaryLoader to OtsDependencies::SharpYaml;
 }

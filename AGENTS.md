@@ -6,7 +6,7 @@
 - **description**: A .NET command-line tool that reads YAML dictionary files and generates formatted Markdown output as
   bullet lists or tables
 - **languages**: C#
-- **technologies**: .NET 10/11, YamlDotNet, Microsoft.Extensions.FileSystemGlobbing, DemaConsulting.TestResults
+- **technologies**: .NET 10/11, SharpYaml, Microsoft.Extensions.FileSystemGlobbing, DemaConsulting.TestResults
 - **packages**: `DemaConsulting.DictionaryMark` → `dictionarymark` (tool); `DemaConsulting.DictionaryMark.Core`
   (library the tool is built on)
 - **dotnet**: `net10.0;net11.0`, .NET 10 or later (`RollForward` `LatestMajor`)

@@ -72,7 +72,7 @@ tests:
 
   # --- SBOM EMBEDDED IN THE PACKAGES ---
   # SbomMark reads the restore graph of each packed project, so both SBOMs list the packages that the package brings
-  # in (YamlDotNet and the file-globbing library), not only the direct references.
+  # in (SharpYaml and the file-globbing library), not only the direct references.
 
   - name: SbomMark_PackageSboms
     description: "SbomMark embedded a CycloneDX 1.6 and an SPDX 2.3 SBOM in the library and the tool package"
@@ -86,7 +86,7 @@ tests:
               count: 1
               text:
                 - contains: "CycloneDX"
-                - contains: "pkg:nuget/YamlDotNet@"
+                - contains: "pkg:nuget/SharpYaml@"
                 - contains: "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@"
             - pattern: "_manifest/spdx_2.3/manifest.spdx.json"
               count: 1

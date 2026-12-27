@@ -1,6 +1,6 @@
 # OTS Dependencies
 
-DictionaryMark depends on four runtime OTS packages: YamlDotNet,
+DictionaryMark depends on four runtime OTS packages: SharpYaml,
 Microsoft.Extensions.FileSystemGlobbing, DemaConsulting.TestResults, and DemaConsulting.HelpCards.
 Each is covered by a dedicated integration design file in the `ots/` sub-folder. The OTS tools
 that build and document DictionaryMark are listed under *OTS Tools* below.
@@ -27,7 +27,7 @@ SBOM generated during each build is the authoritative source for currently pinne
 ## General Integration Approach
 
 All four OTS packages are consumed through their published NuGet APIs without wrapper or adapter layers, keeping
-integration code minimal and direct. Each integration point is contained within a few units: YamlDotNet in
+integration code minimal and direct. Each integration point is contained within a few units: SharpYaml in
 `YamlDictionaryLoader` and `ConfigFile` (parsing), with `DictionaryGenerator` and `Program` only catching its
 `YamlException`; Microsoft.Extensions.FileSystemGlobbing in `GlobMatcher`; DemaConsulting.TestResults in `Validation`;
 and DemaConsulting.HelpCards in `HelpCommand`. Each unit declares its dependency in the SysML2 model, so a future

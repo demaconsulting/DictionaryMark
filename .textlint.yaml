@@ -86,7 +86,7 @@ words:
   - unopenable
   - venv
   - Visio
-  - yamldotnet
+  - sharpyaml
   - yamlfix
   # File-access terms (operating-system calls, flags and device names), from CanvasNet's dictionary
   - APFS

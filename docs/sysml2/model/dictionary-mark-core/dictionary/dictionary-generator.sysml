@@ -27,5 +27,5 @@ package DictionaryMarkCore_DictionaryGenerator {
     dependency DictionaryGenerator to FileReferenceResolver;
 
     // DictionaryGenerator reports the YAML parser's syntax errors in dictionary files as job errors
-    dependency DictionaryGenerator to OtsDependencies::YamlDotNet;
+    dependency DictionaryGenerator to OtsDependencies::SharpYaml;
 }

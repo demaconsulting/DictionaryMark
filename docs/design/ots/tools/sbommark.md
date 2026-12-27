@@ -8,7 +8,7 @@ SbomMark (`DemaConsulting.SbomMark.MSBuild` and `DemaConsulting.SbomMark.Tool`) 
 DictionaryMark tool package and the DictionaryMark.Core library package their software bills of materials (SBOMs):
 a CycloneDX 1.6 and an SPDX 2.3 document that describe each package, the components it contains, and the files it
 ships. Consumers of the package can use them to inventory its dependencies and match them against vulnerability
-data. The tool ships the runtime packages it references (HelpCards, TestResults, YamlDotNet, and the file-globbing
+data. The tool ships the runtime packages it references (HelpCards, TestResults, SharpYaml, and the file-globbing
 library) together with their transitive dependencies, and the DictionaryMark.Core assembly that it bundles, so its
 SBOMs list each of them; the build-time packages are listed only as components that do not ship.
 

@@ -15,7 +15,7 @@ library through the `dictionarymark` command (see *DictionaryMark*).
 - **Temporary files**: the tool's `TemporaryDirectory` helper, compiled into the library test project, creates a
   unique subdirectory under `Environment.CurrentDirectory` and deletes it on disposal.
 - **External dependencies**: no external service or installed tool; the library runs with its NuGet dependencies
-  (YamlDotNet and Microsoft.Extensions.FileSystemGlobbing) copied beside the tests by the build.
+  (SharpYaml and Microsoft.Extensions.FileSystemGlobbing) copied beside the tests by the build.
 
 ## Acceptance Criteria
 

@@ -60,7 +60,10 @@
 
   <!-- Runtime Dependencies -->
   <ItemGroup>
-    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    <!-- SharpYaml 3.x changes behavior between minor releases (nesting limit, merge keys, flow indentation): the
+         reference is an exact pin and is bumped deliberately, in the same change as its OTS requirements, design,
+         and verification evidence. -->
+    <PackageReference Include="SharpYaml" Version="[3.19.1]" />
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.14" />
   </ItemGroup>
 

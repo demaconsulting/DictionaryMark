@@ -100,7 +100,7 @@ sections:
               failure and a file failure; the `Program_IsExpectedError_*` tests verify which failure
               types take that same path.
             children:
-              - DictionaryMark-OTS-YamlDotNet
+              - DictionaryMark-OTS-SharpYaml-Events
             tests:
               - Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName
               - Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne

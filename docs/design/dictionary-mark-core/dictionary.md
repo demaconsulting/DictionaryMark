@@ -83,13 +83,14 @@ everything from resolving input file paths through formatting the final Markdown
 - *Constraints*: The resolver's base directory is the configuration file's folder; the policy of the run's
   `FileAccessOptions` is its policy.
 
-**YamlDotNet**: OTS YAML parsing library.
+**SharpYaml**: OTS YAML parsing library.
 
 - *Type*: In-process .NET public API (NuGet package)
-- *Role*: Consumer — used by `YamlDictionaryLoader` to parse YAML streams
-- *Contract*: `YamlStream`, `YamlMappingNode`, `YamlScalarNode` APIs from the
-  `YamlDotNet.RepresentationModel` namespace.
-- *Constraints*: See *YamlDotNet Integration Design*.
+- *Role*: Consumer — used by `YamlDictionaryLoader` to parse YAML text
+- *Contract*: `YamlSerializer.Deserialize<YamlElement>`, `YamlMapping`, `YamlSequence`, `YamlValue`, the parsing events
+  of `Parser.CreateParser`, and `YamlException`, from the `SharpYaml`, `SharpYaml.Model` and `SharpYaml.Events`
+  namespaces.
+- *Constraints*: See *SharpYaml Integration Design*.
 
 ### Design
 

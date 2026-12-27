@@ -1,0 +1,92 @@
+---
+# SharpYaml OTS Software Requirements
+#
+# Requirements for the SharpYaml functionality DictionaryMark relies on to read dictionary files and the
+# configuration file: the node tree with the written text of each scalar, the parsing events that find what the tree
+# does not check, and the nesting and alias limits that make an untrusted file safe to read. SharpYaml is a runtime
+# dependency with an exact version pin; its evidence is the YamlDictionaryLoader and ConfigFile tests that exercise it
+# (see the SharpYaml verification document).
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: SharpYaml Requirements
+        requirements:
+          - id: DictionaryMark-OTS-SharpYaml-ParseYaml
+            title: >-
+              SharpYaml shall parse YAML text into a node tree of mappings, sequences, and scalars that exposes the
+              written text and style of each scalar, resolving anchors and aliases and keeping key and value pairs in
+              document order.
+            justification: |
+              DemaConsulting.DictionaryMark dictionary files are YAML mappings of terms to entries. An
+              approved-term entry is either a plain definition string or a nested mapping of fields whose pos and
+              variants values may be sequences; a deprecated-term entry is a nested mapping with a use field and an
+              optional where field. The configuration file is a mapping of formatting keys and a sequence of table
+              jobs. DictionaryMark reads the node tree by hand, without reflection, so block and flow collections,
+              quoted and unquoted scalars, and aliases must all be presented correctly, and a value such as `123`,
+              `yes` or `~` must stay the text that the author wrote, with its plain or quoted style, because an unquoted
+              empty or null value and a quoted one mean different things. A merge key must stay an ordinary key.
+              Correct parsing is verified through the YamlDictionaryLoaderTests and ConfigFileTests unit tests.
+            tags: [ots]
+            tests:
+              - YamlDictionaryLoader_Load_ValidFlatYaml_ReturnsEntries
+              - YamlDictionaryLoader_Load_SingleEntry_ReturnsOneEntry
+              - YamlDictionaryLoader_Load_EmptyFile_ReturnsEmptyList
+              - YamlDictionaryLoader_Load_ObjectEntry_ReadsAllFields
+              - YamlDictionaryLoader_Load_NestedYaml_ThrowsInvalidOperationException
+              - YamlDictionaryLoader_Load_SequenceValue_Throws
+              - YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException
+              - YamlDictionaryLoader_Load_DuplicateKey_ThrowsInvalidOperationException
+              - YamlDictionaryLoader_LoadDeprecated_ValidEntries_ReturnsEntries
+              - YamlDictionaryLoader_Load_Aliases_ShareTheNamedNode
+              - YamlDictionaryLoader_Load_ScalarValues_KeepWrittenText
+              - YamlDictionaryLoader_Load_MergeKey_IsNotExpanded
+              - ConfigFile_Load_DefaultsAndTables_ParsesAllKeys
+              - ConfigFile_Load_Aliases_ReadAsTheNamedNode
+              - ConfigFile_Load_DepthWrittenAnotherWay_IsRefused
+              - ConfigFile_Load_MergeKey_IsNotExpanded
+
+          - id: DictionaryMark-OTS-SharpYaml-Events
+            title: >-
+              SharpYaml shall report, as a failure that carries a reason, a syntax error and a character outside the
+              YAML character set in any document of a text, and shall present the parsing events (scalars, aliases, and
+              the starts and ends of mappings and sequences, with their anchors and tags) so that a repeated key and
+              an alias of an anchor that is not defined can be found, and the first document can be told from the
+              rest.
+            justification: |
+              The tree built for the first document accepts a repeated key and ignores every later document, so
+              DictionaryMark also reads the whole text as parsing events. A key given twice in a mapping, an alias
+              that names no anchor of its document, and a syntax error in a later document must each fail the load as
+              a YAML error, as they always have. An alias is a separate event, so it must be presented in a form that
+              lets an alias used as a mapping key take part in the repeated-key check.
+            tags: [ots]
+            tests:
+              - YamlDictionaryLoader_Load_SyntaxError_ThrowsYamlExceptionWithReasonOnly
+              - YamlDictionaryLoader_Load_RepeatedKey_ThrowsYamlException
+              - YamlDictionaryLoader_Load_KeysThatDiffer_AreNotRepeatedKeys
+              - YamlDictionaryLoader_Load_UnknownAnchor_ThrowsYamlException
+              - YamlDictionaryLoader_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest
+              - YamlDictionaryLoader_Load_ControlCharacter_ThrowsYamlException
+              - ConfigFile_Load_InvalidYaml_ThrowsNamingFile
+              - ConfigFile_Load_RepeatedKey_ThrowsInvalidYaml
+              - ConfigFile_Load_UnknownAnchor_ThrowsInvalidYaml
+              - ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest
+              - ConfigFile_Load_ControlCharacter_ThrowsInvalidYaml
+
+          - id: DictionaryMark-OTS-SharpYaml-Limits
+            title: >-
+              SharpYaml shall refuse, with a failure that carries a reason and without exhausting the stack or memory, a
+              text nested beyond the configured depth limit, a document whose aliases expand to more nodes than the
+              configured limit, and a collection that contains itself through an alias.
+            justification: |
+              A file nested a hundred thousand levels deep overflows the stack of the process, which ends it and cannot
+              be caught, and an alias bomb of a few hundred bytes expands to millions of nodes. DictionaryMark reads
+              files that it does not control, so both must be refused by the library as an ordinary error. The limits
+              are passed explicitly, never taken from the defaults of the library.
+            tags: [ots]
+            tests:
+              - YamlDictionaryLoader_Load_NestingBeyondLimit_ThrowsYamlException
+              - YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException
+              - YamlDictionaryLoader_Load_RecursiveAlias_ThrowsYamlException
+              - ConfigFile_Load_NestingBeyondLimit_ThrowsInvalidYaml
+              - ConfigFile_Load_AliasBomb_ThrowsInvalidYaml

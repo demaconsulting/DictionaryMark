@@ -48,7 +48,7 @@ Runtime OTS items:
 - **DemaConsulting.HelpCards**: built-in help library.
 - **DemaConsulting.TestResults**: TRX and JUnit XML test results library.
 - **Microsoft.Extensions.FileSystemGlobbing**: glob pattern matching for file system paths.
-- **YamlDotNet**: YAML parsing library.
+- **SharpYaml**: YAML parsing library.
 
 OTS tools:
 

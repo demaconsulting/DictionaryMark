@@ -39,13 +39,13 @@ re-throws it.
 - *Parameters*: `Exception ex` — the exception; not null.
 - *Returns*: `bool` — true for `ArgumentException`, `InvalidOperationException`, `IOException`
   (and its subclasses, such as `FileNotFoundException`), `UnauthorizedAccessException`,
-  `FormatException`, `InvalidDataException`, and YamlDotNet's `YamlException`; false otherwise.
+  `FormatException`, `InvalidDataException`, and SharpYaml's `YamlException`; false otherwise.
 - *Preconditions*: None.
 - *Postconditions*: None; the method has no side effects.
 
 The listed failures are caused by what the user supplied (arguments, files, or YAML data), so
 they are reported as a plain error rather than as a defect. DictionaryMark parses YAML with
-YamlDotNet and has no network code, so `YamlException` is its only parser exception and no
+SharpYaml and has no network code, so `YamlException` is its only parser exception and no
 HTTP exception applies.
 
 **Run**: Internal execution entry point. Performs priority-ordered dispatch based on context flags.
@@ -126,7 +126,7 @@ creating a `Context`.
 - **Validation** — SelfTest subsystem; invoked when `--validate` is specified.
 - **DictionaryGenerator** — Dictionary subsystem of the DictionaryMark Core library; invoked by `Generate` when
   `--input` patterns or configuration-file tables are specified.
-- **YamlDotNet** — runtime OTS; `YamlException` is classed as an expected error.
+- **SharpYaml** — runtime OTS; `YamlException` is classed as an expected error.
 
 ### Callers
 

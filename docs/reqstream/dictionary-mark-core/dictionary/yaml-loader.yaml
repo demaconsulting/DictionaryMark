@@ -14,7 +14,7 @@ sections:
                   YAML is a human-friendly format for maintaining dictionary data. The loader must
                   handle a mapping of terms to entries and report structural errors clearly.
                 children:
-                  - DictionaryMark-OTS-YamlDotNet
+                  - DictionaryMark-OTS-SharpYaml-ParseYaml
                 tests:
                   - YamlDictionaryLoader_Load_ValidFlatYaml_ReturnsEntries
                   - YamlDictionaryLoader_Load_EmptyFile_ReturnsEmptyList
@@ -123,3 +123,44 @@ sections:
                 tests:
                   - YamlDictionaryLoader_Load_Content_EqualsPathOverload
                   - YamlDictionaryLoader_LoadDeprecated_Content_EqualsPathOverload
+
+              - id: DictionaryMarkCore-YamlLoader-YamlRules
+                title: >-
+                  The YamlDictionaryLoader class shall throw YamlException, with the reason as its message, when the
+                  text has a syntax error or a character outside the YAML character set in any document, repeats a key
+                  in a mapping (however the key is spelled, and through an alias), or has an alias of an anchor that its
+                  document does not define, and shall otherwise read aliases as the node they name, scalars as the
+                  text that was written, a merge key as an ordinary key, and only the first document.
+                justification: |
+                  A file that is not valid YAML, or that gives a key twice, must fail the load as a YAML error, in any
+                  document of the file, rather than lose data silently. Scalars keep the text the author wrote, so a
+                  term such as `yes` or `0x1F` stays what it says, and `<<` is not a merge, so a misspelled field is
+                  still reported as an unknown key.
+                children:
+                  - DictionaryMark-OTS-SharpYaml-Events
+                tests:
+                  - YamlDictionaryLoader_Load_SyntaxError_ThrowsYamlExceptionWithReasonOnly
+                  - YamlDictionaryLoader_Load_RepeatedKey_ThrowsYamlException
+                  - YamlDictionaryLoader_Load_KeysThatDiffer_AreNotRepeatedKeys
+                  - YamlDictionaryLoader_Load_UnknownAnchor_ThrowsYamlException
+                  - YamlDictionaryLoader_Load_ControlCharacter_ThrowsYamlException
+                  - YamlDictionaryLoader_Load_Aliases_ShareTheNamedNode
+                  - YamlDictionaryLoader_Load_ScalarValues_KeepWrittenText
+                  - YamlDictionaryLoader_Load_MergeKey_IsNotExpanded
+                  - YamlDictionaryLoader_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest
+
+              - id: DictionaryMarkCore-YamlLoader-YamlLimits
+                title: >-
+                  The YamlDictionaryLoader class shall throw YamlException, instead of exhausting the stack or memory,
+                  when the text is nested more than 64 levels deep, its aliases expand to more than 100,000 nodes, or a
+                  collection contains itself through an alias.
+                justification: |
+                  Dictionary files may come from sources the user does not control. A file nested thousands of levels
+                  deep would overflow the stack and end the process, and a few hundred bytes of aliases would expand to
+                  millions of nodes, so both are refused as ordinary errors.
+                children:
+                  - DictionaryMark-OTS-SharpYaml-Limits
+                tests:
+                  - YamlDictionaryLoader_Load_NestingBeyondLimit_ThrowsYamlException
+                  - YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException
+                  - YamlDictionaryLoader_Load_RecursiveAlias_ThrowsYamlException

@@ -706,4 +706,153 @@ public class ConfigFileTests
         Assert.True(((ICollection<ConfigFile.ConfigTable>)config.Tables).IsReadOnly);
         Assert.True(((ICollection<string>)Assert.Single(config.Tables).Inputs).IsReadOnly);
     }
+
+    /// <summary>Test that a key repeated in the file or in a job is an invalid-YAML error naming the key.</summary>
+    /// <param name="content">The YAML content.</param>
+    /// <param name="key">The repeated key.</param>
+    [Theory]
+    [InlineData("format: table\nformat: bullets\n", "format")]
+    [InlineData("tables:\n  - input: a\n    input: b\n    output: c\n", "input")]
+    [InlineData("tables:\n  - input: a\n    \"input\": b\n    output: c\n", "input")]
+    public void ConfigFile_Load_RepeatedKey_ThrowsInvalidYaml(string content, string key)
+    {
+        // Arrange
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, content);
+
+        // Act / Assert: the repeated key is reported as invalid YAML, naming the file and the key
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.Equal($"Config file '{path}': invalid YAML: Duplicate key {key}", ex.Message);
+    }
+
+    /// <summary>Test that an alias of an unknown anchor is an invalid-YAML error.</summary>
+    [Fact]
+    public void ConfigFile_Load_UnknownAnchor_ThrowsInvalidYaml()
+    {
+        // Arrange
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, "term-header: *nope\n" + MinimalTables);
+
+        // Act / Assert
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.Equal($"Config file '{path}': invalid YAML: The anchor 'nope' does not exists", ex.Message);
+    }
+
+    /// <summary>Test that aliases read as the node they name.</summary>
+    [Fact]
+    public void ConfigFile_Load_Aliases_ReadAsTheNamedNode()
+    {
+        // Arrange: a scalar alias and a whole table job named twice
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, "term-header: &h Term\ndef-header: *h\ntables:\n  - &t\n    input: a.yaml\n    output: a.md\n  - *t\n");
+
+        // Act
+        var config = ConfigFile.Load(path);
+
+        // Assert: both headers carry the anchored text, and both jobs are the same job
+        Assert.Equal("Term", config.Defaults.TermHeader);
+        Assert.Equal("Term", config.Defaults.DefinitionHeader);
+        Assert.Equal(2, config.Tables.Count);
+        Assert.Equal(config.Tables[0].Output, config.Tables[1].Output);
+        Assert.Equal(config.Tables[0].Inputs, config.Tables[1].Inputs);
+    }
+
+    /// <summary>Test that a merge key is an ordinary key, not a merge.</summary>
+    [Fact]
+    public void ConfigFile_Load_MergeKey_IsNotExpanded()
+    {
+        // Arrange: a second job that merges the first, which is anchored, and is otherwise valid
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, "tables:\n  - &job\n    input: a.yaml\n    output: a.md\n  - <<: *job\n    output: b.md\n");
+
+        // Act / Assert: the merge key is an ordinary key, so it is an unknown job key rather than a merge
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.Equal($"Config file '{path}': table job 2: unknown key '<<'", ex.Message);
+    }
+
+    /// <summary>Test that only the first document is read, and that a later document must still be valid YAML.</summary>
+    [Fact]
+    public void ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest()
+    {
+        // Arrange: a valid first document followed by an ignored one, then by a malformed one
+        using var tmpDir = new TemporaryDirectory();
+        var ignored = WriteConfig(tmpDir, MinimalTables + "---\nother: x\n");
+
+        // Act
+        var config = ConfigFile.Load(ignored);
+        File.WriteAllText(ignored, MinimalTables + "---\na: [\n");
+
+        // Assert: the first document is used; a malformed later document is invalid YAML
+        Assert.Single(config.Tables);
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(ignored));
+        Assert.StartsWith($"Config file '{ignored}': invalid YAML", ex.Message);
+    }
+
+    /// <summary>Test that scalars keep the text that was written, so a number written another way is not a number.</summary>
+    /// <param name="depth">The depth, as written.</param>
+    [Theory]
+    [InlineData("0x3")]
+    [InlineData("0o3")]
+    [InlineData("1_0")]
+    [InlineData("3.0")]
+    [InlineData("+3")]
+    public void ConfigFile_Load_DepthWrittenAnotherWay_IsRefused(string depth)
+    {
+        // Arrange
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, $"depth: {depth}\n" + MinimalTables);
+
+        // Act / Assert: only plain decimal digits are a depth
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.Equal($"Config file '{path}': key 'depth' must be an integer between 1 and 6", ex.Message);
+    }
+
+    /// <summary>Test that nesting beyond 64 levels is an invalid-YAML error, and that 64 levels still load.</summary>
+    [Fact]
+    public void ConfigFile_Load_NestingBeyondLimit_ThrowsInvalidYaml()
+    {
+        // Arrange: the root mapping is the first level, so 63 nested sequences are 64 levels, and 64 are 65
+        using var tmpDir = new TemporaryDirectory();
+        string Nested(int levels) => $"section: {new string('[', levels)}{new string(']', levels)}\n" + MinimalTables;
+
+        // Act / Assert: 64 levels are read (the key is then invalid on its own terms); 65 levels are invalid YAML
+        var atLimit = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(WriteConfig(tmpDir, Nested(63))));
+        Assert.EndsWith("key 'section' must be a string value", atLimit.Message);
+        var beyond = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(WriteConfig(tmpDir, Nested(64))));
+        Assert.Contains("invalid YAML", beyond.Message);
+        Assert.Contains("64", beyond.Message);
+    }
+
+    /// <summary>Test that a control character outside the YAML character set is an invalid-YAML error.</summary>
+    [Fact]
+    public void ConfigFile_Load_ControlCharacter_ThrowsInvalidYaml()
+    {
+        // Arrange
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, "section: x\u0001y\n" + MinimalTables);
+
+        // Act / Assert
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.Contains("invalid YAML", ex.Message);
+    }
+
+    /// <summary>Test that aliases that expand to more than 100,000 nodes are an invalid-YAML error.</summary>
+    [Fact]
+    public void ConfigFile_Load_AliasBomb_ThrowsInvalidYaml()
+    {
+        // Arrange: forty levels of ten aliases each, which would expand to 10^40 nodes
+        var yaml = new System.Text.StringBuilder("l0: &l0 [x, x, x, x, x, x, x, x, x, x]\n");
+        for (var level = 1; level <= 40; level++)
+        {
+            yaml.Append($"l{level}: &l{level} [{string.Join(", ", Enumerable.Repeat($"*l{level - 1}", 10))}]\n");
+        }
+
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, yaml + MinimalTables);
+
+        // Act / Assert: the expansion is refused instead of exhausting memory
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.StartsWith($"Config file '{path}': invalid YAML", ex.Message);
+        Assert.Contains("100000", ex.Message);
+    }
 }

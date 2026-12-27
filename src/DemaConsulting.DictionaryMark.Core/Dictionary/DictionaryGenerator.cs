@@ -20,7 +20,7 @@
 
 using DemaConsulting.DictionaryMark.Files;
 using DemaConsulting.DictionaryMark.Utilities;
-using YamlDotNet.Core;
+using SharpYaml;
 
 namespace DemaConsulting.DictionaryMark.Dictionary;
 

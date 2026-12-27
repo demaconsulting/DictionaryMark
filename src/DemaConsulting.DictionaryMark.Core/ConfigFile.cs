@@ -21,8 +21,9 @@
 using System.Globalization;
 using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.Utilities;
-using YamlDotNet.Core;
-using YamlDotNet.RepresentationModel;
+using SharpYaml;
+using SharpYaml.Model;
+using Path = System.IO.Path;
 
 namespace DemaConsulting.DictionaryMark;
 
@@ -189,7 +190,7 @@ public sealed class ConfigFile
         var defaults = FormattingSettings.Empty;
         IReadOnlyList<ConfigTable> tables = [];
         string? rawRoot = null;
-        foreach (var (keyNode, value) in root.Children)
+        foreach (var (keyNode, value) in YamlDictionaryLoader.EntriesOf(root))
         {
             var key = ReadKey(keyNode, prefix);
             switch (key)
@@ -275,7 +276,7 @@ public sealed class ConfigFile
     /// <param name="prefix">The error-message prefix naming the file.</param>
     /// <returns>The root mapping node.</returns>
     /// <exception cref="InvalidOperationException">Thrown for read, parse, empty or non-mapping errors.</exception>
-    private static YamlMappingNode ReadRootMapping(string fullPath, string prefix)
+    private static YamlMapping ReadRootMapping(string fullPath, string prefix)
     {
         // Read the file, reporting a missing file separately from other read failures
         string content;
@@ -293,11 +294,10 @@ public sealed class ConfigFile
         }
 
         // Parse the YAML text
-        var yaml = new YamlStream();
+        YamlElement? root;
         try
         {
-            using var reader = new StringReader(content);
-            yaml.Load(reader);
+            root = YamlDictionaryLoader.LoadDocument(content);
         }
         catch (YamlException ex)
         {
@@ -305,14 +305,13 @@ public sealed class ConfigFile
         }
 
         // Require a non-empty document whose root is a mapping
-        if (yaml.Documents.Count == 0 || IsEmptyScalar(yaml.Documents[0].RootNode))
+        if (root is null || IsEmptyScalar(root))
         {
             throw new InvalidOperationException($"{prefix}file is empty");
         }
 
-        var root = yaml.Documents[0].RootNode;
-        return root as YamlMappingNode
-            ?? throw new InvalidOperationException($"{prefix}root must be a YAML mapping, but found {root.NodeType}");
+        return root as YamlMapping
+            ?? throw new InvalidOperationException($"{prefix}root must be a YAML mapping, but found {YamlDictionaryLoader.NodeType(root)}");
     }
 
     /// <summary>
@@ -322,17 +321,17 @@ public sealed class ConfigFile
     /// <param name="prefix">The error-message prefix naming the file.</param>
     /// <returns>The table jobs in file order.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the value or any job is invalid.</exception>
-    private static List<ConfigTable> ReadTables(YamlNode value, string prefix)
+    private static List<ConfigTable> ReadTables(YamlElement value, string prefix)
     {
-        if (value is not YamlSequenceNode sequence || sequence.Children.Count == 0)
+        if (value is not YamlSequence sequence || sequence.Count == 0)
         {
             throw new InvalidOperationException($"{prefix}key 'tables' must be a non-empty sequence of table jobs");
         }
 
         var tables = new List<ConfigTable>();
-        for (var i = 0; i < sequence.Children.Count; i++)
+        for (var i = 0; i < sequence.Count; i++)
         {
-            tables.Add(ReadTable(sequence.Children[i], i + 1, prefix));
+            tables.Add(ReadTable(sequence[i], i + 1, prefix));
         }
 
         return tables;
@@ -346,19 +345,19 @@ public sealed class ConfigFile
     /// <param name="filePrefix">The error-message prefix naming the file.</param>
     /// <returns>The table job.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the job is invalid.</exception>
-    private static ConfigTable ReadTable(YamlNode node, int index, string filePrefix)
+    private static ConfigTable ReadTable(YamlElement node, int index, string filePrefix)
     {
         var prefix = $"{filePrefix}table job {index}: ";
-        if (node is not YamlMappingNode mapping)
+        if (node is not YamlMapping mapping)
         {
-            throw new InvalidOperationException($"{prefix}must be a mapping, but found {node.NodeType}");
+            throw new InvalidOperationException($"{prefix}must be a mapping, but found {YamlDictionaryLoader.NodeType(node)}");
         }
 
         // Interpret each job key
         IReadOnlyList<string>? inputs = null;
         string? output = null;
         var settings = FormattingSettings.Empty;
-        foreach (var (keyNode, value) in mapping.Children)
+        foreach (var (keyNode, value) in YamlDictionaryLoader.EntriesOf(mapping))
         {
             var key = ReadKey(keyNode, prefix);
             switch (key)
@@ -402,28 +401,28 @@ public sealed class ConfigFile
     /// <param name="prefix">The error-message prefix naming the file and job.</param>
     /// <returns>The input patterns.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the value has the wrong shape.</exception>
-    private static List<string> ReadInputs(YamlNode value, string prefix)
+    private static List<string> ReadInputs(YamlElement value, string prefix)
     {
         var error = $"{prefix}key 'input' must be a non-empty string or a non-empty sequence of non-empty strings";
-        if (value is YamlScalarNode scalar)
+        if (value is YamlValue scalar)
         {
-            return string.IsNullOrWhiteSpace(scalar.Value) ? throw new InvalidOperationException(error) : [scalar.Value];
+            return string.IsNullOrWhiteSpace(YamlDictionaryLoader.TextOf(scalar)) ? throw new InvalidOperationException(error) : [YamlDictionaryLoader.TextOf(scalar)];
         }
 
-        if (value is not YamlSequenceNode sequence || sequence.Children.Count == 0)
+        if (value is not YamlSequence sequence || sequence.Count == 0)
         {
             throw new InvalidOperationException(error);
         }
 
         var inputs = new List<string>();
-        foreach (var item in sequence.Children)
+        foreach (var item in sequence)
         {
-            if (item is not YamlScalarNode itemScalar || string.IsNullOrWhiteSpace(itemScalar.Value))
+            if (item is not YamlValue itemScalar || string.IsNullOrWhiteSpace(YamlDictionaryLoader.TextOf(itemScalar)))
             {
                 throw new InvalidOperationException(error);
             }
 
-            inputs.Add(itemScalar.Value);
+            inputs.Add(YamlDictionaryLoader.TextOf(itemScalar));
         }
 
         return inputs;
@@ -438,7 +437,7 @@ public sealed class ConfigFile
     /// <param name="prefix">The error-message prefix naming the file and job.</param>
     /// <returns>The extended layer, or null when <paramref name="key"/> is not a formatting key.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the value is invalid for the key.</exception>
-    private static FormattingSettings? ApplyFormattingKey(FormattingSettings settings, string key, YamlNode value, string prefix) =>
+    private static FormattingSettings? ApplyFormattingKey(FormattingSettings settings, string key, YamlElement value, string prefix) =>
         key switch
         {
             "format" => settings with
@@ -479,9 +478,9 @@ public sealed class ConfigFile
     /// <param name="choices">The allowed names and their values.</param>
     /// <returns>The value of the matching choice.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the value matches no choice.</exception>
-    private static T ReadChoice<T>(YamlNode value, string key, string prefix, params (string Name, T Value)[] choices)
+    private static T ReadChoice<T>(YamlElement value, string key, string prefix, params (string Name, T Value)[] choices)
     {
-        var text = value is YamlScalarNode scalar ? scalar.Value : null;
+        var text = value is YamlValue scalar ? YamlDictionaryLoader.TextOf(scalar) : null;
         foreach (var (name, choice) in choices)
         {
             if (string.Equals(text, name, StringComparison.OrdinalIgnoreCase))
@@ -501,10 +500,10 @@ public sealed class ConfigFile
     /// <param name="prefix">The error-message prefix.</param>
     /// <returns>The heading depth.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the value is not an integer from 1 to 6.</exception>
-    private static int ReadDepth(YamlNode value, string prefix)
+    private static int ReadDepth(YamlElement value, string prefix)
     {
-        if (value is YamlScalarNode scalar &&
-            int.TryParse(scalar.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var depth) &&
+        if (value is YamlValue scalar &&
+            int.TryParse(YamlDictionaryLoader.TextOf(scalar), NumberStyles.None, CultureInfo.InvariantCulture, out var depth) &&
             depth is >= 1 and <= 6)
         {
             return depth;
@@ -520,19 +519,19 @@ public sealed class ConfigFile
     /// <param name="prefix">The error-message prefix.</param>
     /// <returns>The column widths.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the value has the wrong shape or values.</exception>
-    private static List<int> ReadColumnWidths(YamlNode value, string prefix)
+    private static List<int> ReadColumnWidths(YamlElement value, string prefix)
     {
         var error = $"{prefix}key 'column-widths' must be a sequence of 2 or 3 positive integers (e.g. [25, 75])";
-        if (value is not YamlSequenceNode sequence || sequence.Children.Count is < 2 or > 3)
+        if (value is not YamlSequence sequence || sequence.Count is < 2 or > 3)
         {
             throw new InvalidOperationException(error);
         }
 
         var widths = new List<int>();
-        foreach (var item in sequence.Children)
+        foreach (var item in sequence)
         {
-            if (item is not YamlScalarNode scalar ||
-                !int.TryParse(scalar.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var width) ||
+            if (item is not YamlValue scalar ||
+                !int.TryParse(YamlDictionaryLoader.TextOf(scalar), NumberStyles.None, CultureInfo.InvariantCulture, out var width) ||
                 width <= 0)
             {
                 throw new InvalidOperationException(error);
@@ -552,14 +551,14 @@ public sealed class ConfigFile
     /// <param name="prefix">The error-message prefix.</param>
     /// <returns>The scalar text.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the value is missing or not a scalar.</exception>
-    private static string ReadRequiredScalar(YamlNode value, string key, string prefix)
+    private static string ReadRequiredScalar(YamlElement value, string key, string prefix)
     {
-        if (value is not YamlScalarNode scalar || scalar.Value == null || IsEmptyScalar(scalar))
+        if (value is not YamlValue scalar || IsEmptyScalar(scalar))
         {
             throw new InvalidOperationException($"{prefix}key '{key}' must be a string value");
         }
 
-        return scalar.Value;
+        return YamlDictionaryLoader.TextOf(scalar);
     }
 
     /// <summary>
@@ -570,14 +569,14 @@ public sealed class ConfigFile
     /// <param name="prefix">The error-message prefix.</param>
     /// <returns>The scalar text.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the value is missing, empty or not a scalar.</exception>
-    private static string ReadRequiredString(YamlNode value, string key, string prefix)
+    private static string ReadRequiredString(YamlElement value, string key, string prefix)
     {
-        if (value is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value))
+        if (value is not YamlValue scalar || string.IsNullOrWhiteSpace(YamlDictionaryLoader.TextOf(scalar)))
         {
             throw new InvalidOperationException($"{prefix}key '{key}' must be a non-empty string");
         }
 
-        return scalar.Value;
+        return YamlDictionaryLoader.TextOf(scalar);
     }
 
     /// <summary>
@@ -587,9 +586,9 @@ public sealed class ConfigFile
     /// <param name="prefix">The error-message prefix.</param>
     /// <returns>The key text.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the key is not a scalar.</exception>
-    private static string ReadKey(YamlNode keyNode, string prefix) =>
-        keyNode is YamlScalarNode { Value: not null } scalar
-            ? scalar.Value
+    private static string ReadKey(YamlElement keyNode, string prefix) =>
+        keyNode is YamlValue scalar
+            ? YamlDictionaryLoader.TextOf(scalar)
             : throw new InvalidOperationException($"{prefix}contains a non-scalar key");
 
     /// <summary>
@@ -632,7 +631,8 @@ public sealed class ConfigFile
     /// </summary>
     /// <param name="node">The node to test.</param>
     /// <returns>True when the node is an unquoted empty or null scalar.</returns>
-    private static bool IsEmptyScalar(YamlNode node) =>
-        node is YamlScalarNode { Style: ScalarStyle.Plain } scalar &&
-        (string.IsNullOrEmpty(scalar.Value) || scalar.Value == "~" || scalar.Value == "null");
+    private static bool IsEmptyScalar(YamlElement node) =>
+        node is YamlValue scalar &&
+        scalar.Scalar.Style == ScalarStyle.Plain &&
+        YamlDictionaryLoader.TextOf(scalar) is "" or "~" or "null";
 }

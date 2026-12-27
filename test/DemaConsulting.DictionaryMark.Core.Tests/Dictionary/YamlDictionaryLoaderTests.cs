@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.DictionaryMark.Dictionary;
+using SharpYaml;
 
 namespace DemaConsulting.DictionaryMark.Core.Tests.Dictionary;
 
@@ -470,5 +471,159 @@ public class YamlDictionaryLoaderTests
         {
             File.Delete(tmpFile);
         }
+    }
+
+    /// <summary>Test that a syntax error is a YamlException whose message is the reason alone, with the position inside.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_SyntaxError_ThrowsYamlExceptionWithReasonOnly()
+    {
+        // Act: load text that is not valid YAML
+        var ex = Assert.Throws<YamlException>(() => LoadText("Alpha: [unclosed\n"));
+
+        // Assert: the message is the reason, without the parser's own zero-based position, which the inner exception keeps
+        Assert.False(string.IsNullOrWhiteSpace(ex.Message));
+        Assert.DoesNotContain("Lin:", ex.Message);
+        var inner = Assert.IsAssignableFrom<YamlException>(ex.InnerException);
+        Assert.Equal(ex.Message, inner.Reason);
+    }
+
+    /// <summary>Test that a key repeated in a mapping, at any level and in any spelling, is a YamlException.</summary>
+    /// <param name="yaml">The YAML text.</param>
+    [Theory]
+    [InlineData("a: one\na: two\n")]
+    [InlineData("a: one\n'a': two\n")]
+    [InlineData("1: one\n\"1\": two\n")]
+    [InlineData("&k a: one\n*k : two\n")]
+    [InlineData("t:\n  definition: D\n  definition: E\n")]
+    [InlineData("t: {definition: D, definition: E}\n")]
+    [InlineData("a: one\n---\nb: 1\nb: 2\n")]
+    [InlineData("? [a, b]\n: one\n? [a, b]\n: two\n")]
+    [InlineData("? &s [a]\n: one\n? *s\n: two\n")]
+    public void YamlDictionaryLoader_Load_RepeatedKey_ThrowsYamlException(string yaml)
+    {
+        // Act / Assert: the repeated key is a YAML error, whatever its spelling or depth
+        var ex = Assert.Throws<YamlException>(() => LoadText(yaml));
+        Assert.StartsWith("Duplicate key", ex.Message);
+    }
+
+    /// <summary>Test that keys that differ by tag or by shape are not repeated keys.</summary>
+    /// <param name="yaml">The YAML text.</param>
+    [Theory]
+    [InlineData("!!str a: one\na: two\n")]
+    [InlineData("? [a, b]\n: one\n? [b, a]\n: two\n")]
+    [InlineData("? {a: 1}\n: one\n? {a: 1}\n: two\n")]
+    [InlineData("? [a]\n: one\na: two\n")]
+    public void YamlDictionaryLoader_Load_KeysThatDiffer_AreNotRepeatedKeys(string yaml)
+    {
+        // Act / Assert: no YAML error; the entries are rejected later, as before, by the checks of the loader
+        Assert.Throws<InvalidOperationException>(() => LoadText(yaml));
+    }
+
+    /// <summary>Test that an alias of an anchor that the document did not define is a YamlException.</summary>
+    /// <param name="yaml">The YAML text.</param>
+    [Theory]
+    [InlineData("a: *nope\n")]
+    [InlineData("*nope : x\n")]
+    [InlineData("a: &x 1\n---\nb: *x\n")]
+    public void YamlDictionaryLoader_Load_UnknownAnchor_ThrowsYamlException(string yaml)
+    {
+        // Act / Assert: the alias names no anchor of its document
+        var ex = Assert.Throws<YamlException>(() => LoadText(yaml));
+        Assert.Contains("anchor", ex.Message);
+    }
+
+    /// <summary>Test that an alias of a scalar and of a mapping stands for the node it names.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_Aliases_ShareTheNamedNode()
+    {
+        // Act: load a scalar anchor and a mapping anchor, each used twice
+        var entries = LoadText("base: &x Shared definition\nother: *x\ntmpl: &m\n  definition: D\n  pos: verb\ncopy: *m\n");
+
+        // Assert: each alias reads as the node it names
+        Assert.Equal(["Shared definition", "Shared definition", "D", "D"], entries.Select(e => e.Definition));
+        Assert.Equal(["verb"], entries[3].Pos);
+    }
+
+    /// <summary>Test that a merge key is an ordinary key, not a merge.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_MergeKey_IsNotExpanded()
+    {
+        // Act / Assert: the merge key is an unknown field of the entry, so the entry is invalid
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            LoadText("base: &b\n  definition: D\nderived:\n  <<: *b\n  visible: false\n"));
+        Assert.Contains("unknown key '<<'", ex.Message);
+    }
+
+    /// <summary>Test that only the first document is read, and that a later document must still be valid YAML.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest()
+    {
+        // Act: the first document is used, and the later one is ignored
+        var entries = LoadText("a: one\n---\nb: two\n");
+
+        // Assert: one entry, from the first document
+        Assert.Equal("a", Assert.Single(entries).Term);
+        Assert.Throws<YamlException>(() => LoadText("a: one\n---\nb: [\n"));
+    }
+
+    /// <summary>Test that scalars keep the text that was written, whatever their type.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_ScalarValues_KeepWrittenText()
+    {
+        // Act: keys and definitions that other schemas would turn into numbers and booleans
+        var entries = LoadText("123: 0x1F\ntrue: yes\n'null': 1_000\nx: 1e3\n");
+
+        // Assert: the written text is kept
+        Assert.Equal(["123", "true", "null", "x"], entries.Select(e => e.Term));
+        Assert.Equal(["0x1F", "yes", "1_000", "1e3"], entries.Select(e => e.Definition));
+    }
+
+    /// <summary>Test that a control character outside the YAML character set is a YamlException.</summary>
+    /// <param name="character">The character.</param>
+    [Theory]
+    [InlineData('\u0001')]
+    [InlineData('\u007F')]
+    public void YamlDictionaryLoader_Load_ControlCharacter_ThrowsYamlException(char character)
+    {
+        // Act / Assert: the character is refused, in plain text and in a quoted scalar
+        Assert.Throws<YamlException>(() => LoadText($"a: x{character}y\n"));
+        Assert.Throws<YamlException>(() => LoadText($"a: \"x{character}y\"\n"));
+    }
+
+    /// <summary>Test that the nesting limit of 64 levels is a YamlException, and that 64 levels still load.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_NestingBeyondLimit_ThrowsYamlException()
+    {
+        // Arrange: the root mapping is the first level, so 63 nested sequences are 64 levels, and 64 are 65
+        static string Nested(int levels) => $"a: {new string('[', levels)}{new string(']', levels)}\n";
+
+        // Act / Assert: 64 levels are read (the entry is then invalid on its own terms); 65 levels are a YAML error
+        Assert.Throws<InvalidOperationException>(() => LoadText(Nested(63)));
+        var ex = Assert.Throws<YamlException>(() => LoadText(Nested(64)));
+        Assert.Contains("64", ex.Message);
+    }
+
+    /// <summary>Test that aliases that expand to more than 100,000 nodes are a YamlException.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException()
+    {
+        // Arrange: forty levels of ten aliases each, which would expand to 10^40 nodes, and must not be spelled out while checking
+        var yaml = new System.Text.StringBuilder("l0: &l0 [x, x, x, x, x, x, x, x, x, x]\n");
+        for (var level = 1; level <= 40; level++)
+        {
+            yaml.Append($"l{level}: &l{level} [{string.Join(", ", Enumerable.Repeat($"*l{level - 1}", 10))}]\n");
+        }
+
+        // Act / Assert: the expansion is refused instead of exhausting memory
+        var ex = Assert.Throws<YamlException>(() => LoadText(yaml.ToString()));
+        Assert.Contains("100000", ex.Message);
+    }
+
+    /// <summary>Test that a collection that contains itself through an alias is a YamlException.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_RecursiveAlias_ThrowsYamlException()
+    {
+        // Act / Assert: the recursive reference is refused
+        Assert.Throws<YamlException>(() => LoadText("a: &x [*x]\n"));
     }
 }

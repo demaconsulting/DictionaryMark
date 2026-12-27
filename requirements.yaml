@@ -31,7 +31,7 @@ includes:
   - docs/reqstream/dictionary-mark-core/files/file-reference-resolver.yaml
   - docs/reqstream/dictionary-mark-core/files/file-access-policy.yaml
   - docs/reqstream/dictionary-mark-core/files/real-path.yaml
-  - docs/reqstream/ots/yaml-dot-net.yaml
+  - docs/reqstream/ots/sharp-yaml.yaml
   - docs/reqstream/ots/file-system-globbing.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/help-cards.yaml

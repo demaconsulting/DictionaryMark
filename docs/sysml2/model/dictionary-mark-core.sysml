@@ -31,7 +31,7 @@ package DictionaryMarkCore {
         part dictionary : DictionarySubsystem;
         part files : FilesSubsystem;
         part utilities : UtilitiesSubsystem;
-        part yamlDotNet : YamlDotNet;
+        part sharpYaml : SharpYaml;
         part fileSystemGlobbing : FileSystemGlobbing;
     }
 }
