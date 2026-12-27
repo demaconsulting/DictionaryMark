@@ -19,6 +19,7 @@ sections:
               - TableJob_Create_NoLayers_UsesBuiltInDefaults
               - FormattingSettings_Over_NonNullWins
               - FormattingSettings_ColumnWidths_MutableSource_KeepsReadOnlyCopy
+              - TableJob_Create_MutableSource_KeepsReadOnlyInputPatterns
 
           - id: DictionaryMarkCore-TableJob-ColumnWidthsCount
             title: >-

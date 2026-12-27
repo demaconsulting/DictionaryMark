@@ -40,7 +40,8 @@ public sealed class JobResult
     {
         Job = job;
         Markdown = markdown;
-        Errors = errors;
+        // Keep a read-only copy so the result stays immutable
+        Errors = Array.AsReadOnly([.. errors]);
     }
 
     /// <summary>Gets the job.</summary>

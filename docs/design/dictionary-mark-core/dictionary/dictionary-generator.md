@@ -23,7 +23,8 @@ was written to the output file, `null` on failure; `Errors` (`IReadOnlyList<stri
 the `Error: ` prefix, empty on success; `Succeeded` (`Markdown != null`).
 
 **GenerationResult**: `Jobs` (`IReadOnlyList<JobResult>`) in job order; `Errors` (`IReadOnlyList<string>`) — the
-run-level messages without the `Error: ` prefix; `Succeeded` (no run error and every job succeeded).
+run-level messages without the `Error: ` prefix; `Succeeded` (no run error and every job succeeded). Both result types
+store read-only copies of their collections, so they stay immutable.
 
 #### Key Methods
 
@@ -34,7 +35,8 @@ run-level messages without the `Error: ` prefix; `Succeeded` (no run error and e
   the judged paths; `Action<JobResult>? jobCompleted` — called with each job's result in job order, before the next
   job starts.
 - *Returns*: `GenerationResult`.
-- *Preconditions*: `jobs` and `fileAccess` are non-null.
+- *Preconditions*: `jobs` and `fileAccess` are non-null; `configFilePath` is non-null when any job has judged paths
+  (`HasJudgedPaths`), otherwise `ArgumentException` is thrown before any job runs.
 - *Postconditions*: Every job has run. When there are no jobs, the run error
   `No input files found matching the specified patterns.` is returned. When any job has an `Index` (the jobs come
   from configuration tables) and at least one job failed, the run error `{failed} of {total} table jobs failed.` is

@@ -82,6 +82,10 @@ with the job label when the job has one. This scenario is tested by `TableJob_Cr
 must keep its original widths in a read-only list. This scenario is tested by
 `FormattingSettings_ColumnWidths_MutableSource_KeepsReadOnlyCopy`.
 
+**TableJob_Create_MutableSource_KeepsReadOnlyInputPatterns**: A job built from an array the caller then changes must
+keep its original input patterns in a read-only list that cannot be cast back to an array. This scenario is tested by
+`TableJob_Create_MutableSource_KeepsReadOnlyInputPatterns`.
+
 **TableJob_FromConfigFile_Tables_CreatesJobPerTableWithLayersAndRoot**: A configuration file with defaults, a `root`
 key and two tables must become two labeled jobs in table order, in which the overrides layer wins over the table,
 which wins over the defaults, with the `root` key as base directory, and with a given root directory as base

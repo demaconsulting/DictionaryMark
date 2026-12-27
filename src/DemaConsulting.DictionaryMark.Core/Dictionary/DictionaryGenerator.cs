@@ -61,6 +61,10 @@ public static class DictionaryGenerator
     ///     unreadable files, invalid YAML, conflicts, refused files) are reported in the result, not thrown.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="jobs"/> or <paramref name="fileAccess"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="configFilePath"/> is null but a job has judged paths
+    ///     (<see cref="TableJob.HasJudgedPaths"/>), because those paths have no trusted base directory.
+    /// </exception>
     public static GenerationResult Generate(
         IReadOnlyList<TableJob> jobs,
         FileAccessOptions fileAccess,
@@ -70,6 +74,11 @@ public static class DictionaryGenerator
         // Validate input
         ArgumentNullException.ThrowIfNull(jobs);
         ArgumentNullException.ThrowIfNull(fileAccess);
+        if (configFilePath == null && jobs.Any(job => job.HasJudgedPaths))
+        {
+            throw new ArgumentException(
+                "A configuration file path is required when a job has judged paths.", nameof(configFilePath));
+        }
 
         // Nothing to generate is an error
         if (jobs.Count == 0)

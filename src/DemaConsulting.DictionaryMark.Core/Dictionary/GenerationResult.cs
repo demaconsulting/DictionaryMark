@@ -36,8 +36,9 @@ public sealed class GenerationResult
     /// <param name="errors">The errors of the run.</param>
     internal GenerationResult(IReadOnlyList<JobResult> jobs, IReadOnlyList<string> errors)
     {
-        Jobs = jobs;
-        Errors = errors;
+        // Keep read-only copies so the result stays immutable
+        Jobs = Array.AsReadOnly([.. jobs]);
+        Errors = Array.AsReadOnly([.. errors]);
     }
 
     /// <summary>Gets the result of every job, in job order.</summary>

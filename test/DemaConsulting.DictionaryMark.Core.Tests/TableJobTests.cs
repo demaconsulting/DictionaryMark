@@ -277,6 +277,23 @@ public class TableJobTests
         Assert.True(((ICollection<int>)layer.ColumnWidths).IsReadOnly);
     }
 
+    /// <summary>Test that a job keeps a read-only copy of the input patterns it was given.</summary>
+    [Fact]
+    public void TableJob_Create_MutableSource_KeepsReadOnlyInputPatterns()
+    {
+        // Arrange: a job built from an array the caller still holds
+        var source = new[] { "a.yaml" };
+        var job = TableJob.Create(null, source, null, BaseDirectory, []);
+
+        // Act: change the caller's array after the job was built
+        source[0] = "b.yaml";
+
+        // Assert: the job is unchanged and its patterns cannot be cast back to a mutable array
+        Assert.Equal(["a.yaml"], job.InputPatterns);
+        Assert.False(job.InputPatterns is string[]);
+        Assert.True(((ICollection<string>)job.InputPatterns).IsReadOnly);
+    }
+
     /// <summary>Test that a zero or negative column width is rejected even when the count matches.</summary>
     [Fact]
     public void TableJob_Create_NonPositiveWidth_Throws()

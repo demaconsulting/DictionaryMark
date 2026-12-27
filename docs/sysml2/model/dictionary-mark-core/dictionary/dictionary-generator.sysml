@@ -12,7 +12,7 @@ package DictionaryMarkCore_DictionaryGenerator {
                 "src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryGenerator.cs",
                 "src/DemaConsulting.DictionaryMark.Core/Dictionary/JobResult.cs",
                 "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationResult.cs");
-            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/Dictionary/DictionaryGeneratorTests.cs");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionaryGeneratorTests.cs");
             designFiles = ("docs/design/dictionary-mark-core/dictionary/dictionary-generator.md");
             verificationFiles = ("docs/verification/dictionary-mark-core/dictionary/dictionary-generator.md");
             requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary/dictionary-generator.yaml");

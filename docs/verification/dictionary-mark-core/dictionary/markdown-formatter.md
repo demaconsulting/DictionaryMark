@@ -140,3 +140,8 @@ Where column the third weight is dropped and 20:50 is rescaled to 29:71. This sc
 **MarkdownFormatter_Format_ColumnWidthCountMismatch_ThrowsArgumentException**: Verifies the defensive
 contract: three widths for a terms table and two for a deprecated table throw `ArgumentException`. This
 scenario is tested by `MarkdownFormatter_Format_ColumnWidthCountMismatch_ThrowsArgumentException`.
+
+**MarkdownFormatter_Format_NonPositiveWidth_ThrowsArgumentException**: Verifies that a terms table with zero widths and
+a deprecated table with a negative width throw `ArgumentException` with `Column widths must be positive integers, but
+{width} was given.`, rather than dividing by an invalid total. This scenario is tested by
+`MarkdownFormatter_Format_NonPositiveWidth_ThrowsArgumentException`.

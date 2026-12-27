@@ -86,8 +86,8 @@ sections:
                 title: >-
                   The MarkdownFormatter class shall size table separator dashes in proportion to the column
                   weights, scaled to about 100 in total with at least 3 per column and the left-alignment colon
-                  kept, shall keep the default separator when no widths are given, and shall not change bullet
-                  output.
+                  kept, shall keep the default separator when no widths are given, shall reject a zero or negative
+                  weight in table output, and shall not change bullet output.
                 justification: |
                   Renderers derive column widths from the separator dash counts, so proportional dashes give
                   proportional columns while the output stays a valid pipe table.
@@ -97,6 +97,7 @@ sections:
                   - MarkdownFormatter_Format_TableWithoutColumnWidths_UsesDefaultSeparator
                   - MarkdownFormatter_Format_BulletsWithColumnWidths_Unchanged
                   - MarkdownFormatter_Format_ColumnWidthCountMismatch_ThrowsArgumentException
+                  - MarkdownFormatter_Format_NonPositiveWidth_ThrowsArgumentException
 
               - id: DictionaryMarkCore-Formatter-ColumnWidthsDeprecated
                 title: >-

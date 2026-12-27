@@ -505,4 +505,19 @@ public class MarkdownFormatterTests
         Assert.Throws<ArgumentException>(
             () => MarkdownFormatter.FormatDeprecated(DeprecatedEntries, new MarkdownOptions { Format = OutputFormat.Table, ColumnWidths = [1, 2] }));
     }
+
+    /// <summary>Test that a zero or negative column width in table output is rejected rather than divided by.</summary>
+    [Fact]
+    public void MarkdownFormatter_Format_NonPositiveWidth_ThrowsArgumentException()
+    {
+        // Act: format a terms table with all-zero widths and a deprecated table with a negative width
+        var zeroEx = Assert.Throws<ArgumentException>(
+            () => MarkdownFormatter.Format(TwoEntries, new MarkdownOptions { Format = OutputFormat.Table, ColumnWidths = [0, 0] }));
+        var negativeEx = Assert.Throws<ArgumentException>(
+            () => MarkdownFormatter.FormatDeprecated(DeprecatedEntries, new MarkdownOptions { Format = OutputFormat.Table, ColumnWidths = [20, -5, 30] }));
+
+        // Assert: the messages name the offending width with the TableJob wording
+        Assert.Equal("Column widths must be positive integers, but 0 was given.", zeroEx.Message);
+        Assert.Equal("Column widths must be positive integers, but -5 was given.", negativeEx.Message);
+    }
 }

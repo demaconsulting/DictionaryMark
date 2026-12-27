@@ -29,6 +29,11 @@ tests. No other environment setup is required beyond the standard test runner.
 `No input files found matching the specified patterns.` and no job results. This scenario is tested by
 `DictionaryGenerator_Generate_NoJobs_ReportsError`.
 
+**DictionaryGenerator_Generate_JudgedJobsWithoutConfigPath_ThrowsArgumentException**: Verifies that configuration-file
+table jobs, which have judged paths, are rejected with an `ArgumentException` naming `configFilePath` when no
+configuration file path is given, and that no output is written. This scenario is tested by
+`DictionaryGenerator_Generate_JudgedJobsWithoutConfigPath_ThrowsArgumentException`.
+
 **DictionaryGenerator_Generate_NoOutputFile_ReturnsMarkdownOfMatchedFiles**: Verifies that a job without an output file
 loads both files its glob matches and returns their entries as Markdown without writing any file. This scenario is
 tested by `DictionaryGenerator_Generate_NoOutputFile_ReturnsMarkdownOfMatchedFiles`.

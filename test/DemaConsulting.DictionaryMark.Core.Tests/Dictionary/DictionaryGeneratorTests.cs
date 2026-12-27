@@ -71,6 +71,26 @@ public class DictionaryGeneratorTests
     }
 
     /// <summary>
+    ///     Test that jobs with judged paths are rejected when no configuration file path gives them a trusted base
+    ///     directory.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_Generate_JudgedJobsWithoutConfigPath_ThrowsArgumentException()
+    {
+        // Arrange: configuration-file table jobs, which have judged paths
+        using var tmpDir = new TemporaryDirectory();
+        var config = LoadConfig(tmpDir, "tables:\n  - input: a.yaml\n    output: a.md\n");
+        var jobs = TableJob.FromConfigFile(config);
+
+        // Act: generate the jobs without the configuration file path
+        var ex = Assert.Throws<ArgumentException>(() => DictionaryGenerator.Generate(jobs, FileAccessOptions.Any));
+
+        // Assert: the missing path is named and nothing was written
+        Assert.Equal("configFilePath", ex.ParamName);
+        Assert.False(File.Exists(tmpDir.GetFilePath(Path.Combine("config", "a.md"))));
+    }
+
+    /// <summary>
     ///     Test that a job without an output file loads every file its patterns match and returns the Markdown without
     ///     writing a file.
     /// </summary>

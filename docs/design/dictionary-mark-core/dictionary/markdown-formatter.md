@@ -93,7 +93,7 @@ values. When the entry list is empty, emits a single `| N/A | N/A |` row.
   table columns.
 - *Returns*: `string` — the separator row.
 - *Preconditions*: When `widths` is non-null, its count equals `columns` (otherwise
-  `ArgumentException`); every weight is positive (guaranteed by the Cli subsystem).
+  `ArgumentException`); every weight is positive (checked by `Format` and `FormatDeprecated`).
 - *Postconditions*: Without widths, returns the fixed `| :--- | :--- |` (or three-column) row, so
   default output is byte-for-byte unchanged. With widths, returns `|` followed by ` :{dashes} |`
   per column, which is always a valid pipe-table separator with the left-alignment `:` kept.
@@ -129,6 +129,9 @@ cells.
 - `ArgumentException` — thrown when table format is used with a column-width count that does not
   match the table (2 for terms, 3 for deprecated). `TableJob` validates the count first, so
   this is a defensive contract check.
+- `ArgumentException` — thrown when table format is used with a zero or negative column weight:
+  `Column widths must be positive integers, but {width} was given.` (the `TableJob` rule and wording), instead of
+  dividing by an invalid total.
 
 #### Dependencies
 

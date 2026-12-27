@@ -108,6 +108,6 @@ public sealed class FileAccessOptions
         var folders = allowedRoots.ToList();
         var underRoots = FileAccessPolicy.UnderRoots(folders);
         var policy = noSymlinks ? FileAccessPolicy.Combine(underRoots, FileAccessPolicy.NoSymlinks) : underRoots;
-        return new FileAccessOptions(policy, [.. folders.Select(Path.GetFullPath)], noSymlinks);
+        return new FileAccessOptions(policy, Array.AsReadOnly([.. folders.Select(Path.GetFullPath)]), noSymlinks);
     }
 }

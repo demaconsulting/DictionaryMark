@@ -53,12 +53,16 @@ public static class MarkdownFormatter
     ///     This method is thread-safe; all state is local to each invocation.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="entries"/> or <paramref name="options"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when table format is used with a column-width count other than 2.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when table format is used with a column width that is zero or negative, or with a column-width count
+    ///     other than 2.
+    /// </exception>
     public static string Format(IReadOnlyList<DictionaryEntry> entries, MarkdownOptions options)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(options);
+        ValidateColumnWidthValues(options);
 
         // Omit invisible entries, then deduplicate (first occurrence wins, case-insensitive)
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -100,12 +104,16 @@ public static class MarkdownFormatter
     ///     weights rescaled over their own total. This method is thread-safe.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="entries"/> or <paramref name="options"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when table format is used with a column-width count other than 3.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when table format is used with a column width that is zero or negative, or with a column-width count
+    ///     other than 3.
+    /// </exception>
     public static string FormatDeprecated(IReadOnlyList<DeprecatedEntry> entries, MarkdownOptions options)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(options);
+        ValidateColumnWidthValues(options);
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var deduped = entries.Where(e => seen.Add(e.Term)).ToList();
@@ -155,6 +163,26 @@ public static class MarkdownFormatter
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    ///     Requires every column width to be a positive integer when table format is used, the rule
+    ///     <see cref="TableJob.Create"/> applies; bullet output ignores the widths.
+    /// </summary>
+    /// <param name="options">The formatting options.</param>
+    /// <exception cref="ArgumentException">Thrown when table format is used with a zero or negative width.</exception>
+    private static void ValidateColumnWidthValues(MarkdownOptions options)
+    {
+        if (options.Format != OutputFormat.Table)
+        {
+            return;
+        }
+
+        var invalid = options.ColumnWidths?.Where(width => width <= 0).Select(width => (int?)width).FirstOrDefault();
+        if (invalid != null)
+        {
+            throw new ArgumentException($"Column widths must be positive integers, but {invalid} was given.");
+        }
     }
 
     /// <summary>

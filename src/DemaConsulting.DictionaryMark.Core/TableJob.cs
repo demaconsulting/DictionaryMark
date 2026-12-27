@@ -244,7 +244,7 @@ public sealed class TableJob
             ColumnWidths = widths
         };
 
-        return new TableJob(index, [.. inputPatterns], outputFile, baseDirectory, baseDirectoryText ?? baseDirectory, label, options, baseIsConfigRoot);
+        return new TableJob(index, Array.AsReadOnly([.. inputPatterns]), outputFile, baseDirectory, baseDirectoryText ?? baseDirectory, label, options, baseIsConfigRoot);
     }
 
     /// <summary>
@@ -266,8 +266,8 @@ public sealed class TableJob
     /// <returns>The jobs in table order; empty when the file has no tables.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="config"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when a table's column-width count does not match its table shape; the message starts with
-    ///     <c>Config file '{path}': </c> and names the job.
+    ///     Thrown when a table's column width is zero or negative, or its column-width count does not match its table
+    ///     shape; the message starts with <c>Config file '{path}': </c> and names the job.
     /// </exception>
     public static IReadOnlyList<TableJob> FromConfigFile(
         ConfigFile config,

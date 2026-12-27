@@ -9,7 +9,7 @@ package DictionaryMarkCore_DictionarySubsystem {
         doc /* Loads, validates, and formats dictionary data. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.DictionaryMark.Tests/Dictionary/DictionarySubsystemTests.cs");
+            testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionarySubsystemTests.cs");
             designFiles = ("docs/design/dictionary-mark-core/dictionary.md");
             verificationFiles = ("docs/verification/dictionary-mark-core/dictionary.md");
             requirementFiles = ("docs/reqstream/dictionary-mark-core/dictionary.yaml");

@@ -16,7 +16,7 @@ column-width count is checked against the effective table shape. Instances are i
 **Index**: `int?` — 1-based position of the job in the configuration file; `null` for the
 command-line job. A non-null index identifies a configuration-table job, which is always judged.
 
-**InputPatterns**: `IReadOnlyList<string>` — Input patterns exactly as written; at least one.
+**InputPatterns**: `IReadOnlyList<string>` — Input patterns exactly as written (a read-only copy); at least one.
 
 **OutputFile**: `string?` — Output path as written; `null` to write to stdout.
 
@@ -101,10 +101,10 @@ config.Defaults], baseDirectoryText)`, where `baseDirectory` is `rootDirectory`,
 ### Error Handling
 
 - `ArgumentNullException` — a required argument is null (also `IsJudged`).
-- `ArgumentException` — `inputPatterns` is empty, or the column-width count does not match:
-  `{label}: Column widths for terms tables require exactly 2 values, but 3 were given.` (the label
-  prefix is omitted for the command-line job). `FromConfigFile` adds the configuration file prefix
-  for configuration jobs; `Program.Main` reports it as `Error: {message}` with exit code 1.
+- `ArgumentException` — `inputPatterns` is empty, a column width is zero or negative, or the column-width count does not
+  match: `{label}: Column widths for terms tables require exactly 2 values, but 3 were given.` (the label prefix is
+  omitted for the command-line job). `FromConfigFile` adds the configuration file prefix for configuration jobs;
+  `Program.Main` reports it as `Error: {message}` with exit code 1.
 
 ### Dependencies
 

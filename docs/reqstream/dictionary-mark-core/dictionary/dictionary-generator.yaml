@@ -202,9 +202,12 @@ sections:
                 title: >-
                   The DictionaryGenerator shall return the result of every job (its Markdown, or its errors without
                   an Error: prefix) and the errors of the run, shall pass each job result to an optional callback in
-                  job order before the next job starts, and shall write nothing to the console.
+                  job order before the next job starts, shall write nothing to the console, and shall reject with an
+                  argument error a run in which a job has judged paths but no configuration file path is given.
                 justification: |
                   A library caller decides how to show the outcome; the tool prints each job result as it finishes,
-                  exactly as it did when the generator wrote to the console itself.
+                  exactly as it did when the generator wrote to the console itself. Judged paths without the
+                  configuration file's folder would have no trusted base directory and would fail misleadingly.
                 tests:
                   - DictionaryGenerator_Generate_OneJobFails_OtherJobsRunAndResultsReported
+                  - DictionaryGenerator_Generate_JudgedJobsWithoutConfigPath_ThrowsArgumentException
