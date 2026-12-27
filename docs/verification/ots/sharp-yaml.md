@@ -120,9 +120,10 @@ deep is read and a value that makes it 65 levels deep fails with a reason that n
 verified by `YamlDictionaryLoader_Load_NestingBeyondLimit_ThrowsYamlException` and
 `ConfigFile_Load_NestingBeyondLimit_ThrowsInvalidYaml` (requirement `DictionaryMark-OTS-SharpYaml-Limits`).
 
-**SharpYaml_RefusesAliasExpansionBeyondLimit**: Seven levels of aliases, each repeating the level below ten times, fail
+**SharpYaml_RefusesAliasExpansionBeyondLimit**: Forty levels of aliases, each repeating the level below ten times, fail
 with a reason that names the limit of 100,000 nodes instead of building millions of nodes. This scenario is verified by
-`YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException` (requirement `DictionaryMark-OTS-SharpYaml-Limits`).
+`YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException` and `ConfigFile_Load_AliasBomb_ThrowsInvalidYaml` (requirement
+`DictionaryMark-OTS-SharpYaml-Limits`).
 
 **SharpYaml_RefusesRecursiveAlias**: A collection that contains itself through an alias fails instead of recursing. This
 scenario is verified by `YamlDictionaryLoader_Load_RecursiveAlias_ThrowsYamlException` (requirement

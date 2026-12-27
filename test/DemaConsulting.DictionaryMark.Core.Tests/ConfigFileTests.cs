@@ -835,4 +835,24 @@ public class ConfigFileTests
         var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
         Assert.Contains("invalid YAML", ex.Message);
     }
+
+    /// <summary>Test that aliases that expand to more than 100,000 nodes are an invalid-YAML error.</summary>
+    [Fact]
+    public void ConfigFile_Load_AliasBomb_ThrowsInvalidYaml()
+    {
+        // Arrange: forty levels of ten aliases each, which would expand to 10^40 nodes
+        var yaml = new System.Text.StringBuilder("l0: &l0 [x, x, x, x, x, x, x, x, x, x]\n");
+        for (var level = 1; level <= 40; level++)
+        {
+            yaml.Append($"l{level}: &l{level} [{string.Join(", ", Enumerable.Repeat($"*l{level - 1}", 10))}]\n");
+        }
+
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, yaml + MinimalTables);
+
+        // Act / Assert: the expansion is refused instead of exhausting memory
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.StartsWith($"Config file '{path}': invalid YAML", ex.Message);
+        Assert.Contains("100000", ex.Message);
+    }
 }

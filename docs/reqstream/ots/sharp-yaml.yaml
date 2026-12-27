@@ -89,3 +89,4 @@ sections:
               - YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException
               - YamlDictionaryLoader_Load_RecursiveAlias_ThrowsYamlException
               - ConfigFile_Load_NestingBeyondLimit_ThrowsInvalidYaml
+              - ConfigFile_Load_AliasBomb_ThrowsInvalidYaml

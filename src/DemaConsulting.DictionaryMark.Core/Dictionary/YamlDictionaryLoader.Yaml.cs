@@ -172,6 +172,7 @@ public static partial class YamlDictionaryLoader
         var parser = Parser.CreateParser(reader, MaxNestingDepth);
         var anchors = new Dictionary<string, KeyForm>(StringComparer.Ordinal);
         var open = new Stack<OpenCollection>();
+        var identities = new Identities();
         var nextId = 0;
 
         while (parser.MoveNext())
@@ -195,27 +196,30 @@ public static partial class YamlDictionaryLoader
                     break;
 
                 case Scalar scalar:
-                    var text = scalar.Value ?? string.Empty;
-                    var form = new KeyForm("S" + (scalar.Tag ?? string.Empty) + "\u0000" + text, text);
-                    if (scalar.Anchor is { Length: > 0 } scalarAnchor)
+                    // A scalar is compared only as a key, or as a part of one, or through an anchor
+                    var anchored = scalar.Anchor is { Length: > 0 };
+                    var form = anchored || (open.Count > 0 && open.Peek().Captures())
+                        ? FormOf(scalar, identities)
+                        : KeyForm.None;
+                    if (anchored)
                     {
-                        anchors[scalarAnchor] = form;
+                        anchors[scalar.Anchor!] = form;
                     }
 
                     Deliver(open, form, scalar.Start, scalar.End);
                     break;
 
                 case MappingStart mappingStart:
-                    open.Push(Begin(mappingStart, true, ++nextId, open, anchors));
+                    open.Push(Begin(mappingStart, true, ++nextId, open, anchors, identities));
                     break;
 
                 case SequenceStart sequenceStart:
-                    open.Push(Begin(sequenceStart, false, ++nextId, open, anchors));
+                    open.Push(Begin(sequenceStart, false, ++nextId, open, anchors, identities));
                     break;
 
                 case MappingEnd or SequenceEnd:
                     var closed = open.Pop();
-                    var closedForm = closed.Close();
+                    var closedForm = closed.Close(identities);
                     if (closed.Anchor is not null)
                     {
                         anchors[closed.Anchor] = closedForm;
@@ -242,23 +246,37 @@ public static partial class YamlDictionaryLoader
     /// <param name="id">A number that identifies the collection within one read.</param>
     /// <param name="open">The collections that are open; the innermost is on top.</param>
     /// <param name="anchors">The anchors of the document so far.</param>
+    /// <param name="identities">The identities of the nodes compared so far.</param>
     /// <returns>The open collection.</returns>
     private static OpenCollection Begin(
         NodeEvent start,
         bool isMapping,
         int id,
         Stack<OpenCollection> open,
-        Dictionary<string, KeyForm> anchors)
+        Dictionary<string, KeyForm> anchors,
+        Identities identities)
     {
         var capture = start.Anchor is { Length: > 0 } || (open.Count > 0 && open.Peek().Captures());
         var collection = new OpenCollection(isMapping, start.Tag, id, capture, start.Start, start.End);
         if (start.Anchor is { Length: > 0 } anchor)
         {
-            anchors[anchor] = new KeyForm("P" + id, "[ ... ]");
+            anchors[anchor] = new KeyForm(identities.Of("P" + id), "[ ... ]");
             collection.Anchor = anchor;
         }
 
         return collection;
+    }
+
+    /// <summary>
+    ///     Gives the comparable form of a scalar.
+    /// </summary>
+    /// <param name="scalar">The scalar event.</param>
+    /// <param name="identities">The identities of the nodes compared so far.</param>
+    /// <returns>The form of the scalar: its identity is that of its tag and text.</returns>
+    private static KeyForm FormOf(Scalar scalar, Identities identities)
+    {
+        var text = scalar.Value ?? string.Empty;
+        return new KeyForm(identities.Of("S" + (scalar.Tag ?? string.Empty) + "\u0000" + text), text);
     }
 
     /// <summary>
@@ -291,14 +309,54 @@ public static partial class YamlDictionaryLoader
     ///     How a node compares as a mapping key, and how it is named in a message.
     /// </summary>
     /// <remarks>
-    ///     Two scalars are the same key when their text and their tag are the same, whether they are plain or
-    ///     quoted, so <c>a</c> and <c>'a'</c> repeat each other; two sequences are the same key when their elements
-    ///     are, in order; a mapping is the same key only as itself, through an alias. A sequence that names itself,
-    ///     through an alias inside it, compares as itself.
+    ///     <para>
+    ///         Two scalars are the same key when their text and their tag are the same, whether they are plain or
+    ///         quoted, so <c>a</c> and <c>'a'</c> repeat each other; two sequences are the same key when their elements
+    ///         are, in order; a mapping is the same key only as itself, through an alias. A sequence that names itself,
+    ///         through an alias inside it, compares as itself.
+    ///     </para>
+    ///     <para>
+    ///         The identity of a node is a number that is the same for nodes that compare equal. The identity of a
+    ///         sequence is made of the identities of its elements, not of their text, so the size of what is kept for a
+    ///         node does not grow with the aliases inside it: a chain of aliases that expands to millions of nodes costs
+    ///         no more than the text that spells it. The text of a collection that a message names is cut short.
+    ///     </para>
     /// </remarks>
-    /// <param name="Identity">The text that is equal for equal keys.</param>
+    /// <param name="Identity">The number that is equal for equal keys.</param>
     /// <param name="Text">The text of the node as a message names it.</param>
-    private sealed record KeyForm(string Identity, string Text);
+    private sealed record KeyForm(int Identity, string Text)
+    {
+        /// <summary>The form of a node that is never compared.</summary>
+        public static readonly KeyForm None = new(-1, string.Empty);
+    }
+
+    /// <summary>
+    ///     The numbers that stand for the identities of the nodes of one read.
+    /// </summary>
+    /// <remarks>
+    ///     Not thread-safe; one instance serves one read.
+    /// </remarks>
+    private sealed class Identities
+    {
+        /// <summary>The number of each identity seen so far.</summary>
+        private readonly Dictionary<string, int> _numbers = new(StringComparer.Ordinal);
+
+        /// <summary>
+        ///     Gives the number of an identity, assigning the next one when it has not been seen.
+        /// </summary>
+        /// <param name="identity">The identity text.</param>
+        /// <returns>The number, which is equal for equal identity texts.</returns>
+        public int Of(string identity)
+        {
+            if (!_numbers.TryGetValue(identity, out var number))
+            {
+                number = _numbers.Count;
+                _numbers.Add(identity, number);
+            }
+
+            return number;
+        }
+    }
 
     /// <summary>
     ///     A mapping or sequence whose end has not been read yet.
@@ -309,7 +367,7 @@ public static partial class YamlDictionaryLoader
     private sealed class OpenCollection
     {
         /// <summary>The keys seen so far, when this is a mapping.</summary>
-        private readonly HashSet<string> _keys = new(StringComparer.Ordinal);
+        private readonly HashSet<int> _keys = [];
 
         /// <summary>The nodes held so far, kept only when the collection is compared as a key or an anchor.</summary>
         private readonly List<KeyForm> _items = [];
@@ -319,6 +377,9 @@ public static partial class YamlDictionaryLoader
 
         /// <summary>The tag of the collection, or null.</summary>
         private readonly string? _tag;
+
+        /// <summary>The length after which the text that names a collection stops growing.</summary>
+        private const int MaxNameLength = 200;
 
         /// <summary>Whether the next node of a mapping is a key.</summary>
         private bool _nextIsKey = true;
@@ -389,22 +450,23 @@ public static partial class YamlDictionaryLoader
         /// <summary>
         ///     Closes the collection and gives its comparable form.
         /// </summary>
+        /// <param name="identities">The identities of the nodes compared so far.</param>
         /// <returns>The comparable form of the whole collection.</returns>
-        public KeyForm Close()
+        public KeyForm Close(Identities identities)
         {
             // A mapping is only ever the same key as itself
             if (_isMapping)
             {
-                return new KeyForm("M" + Id, Name(_items, pairs: true));
+                return new KeyForm(identities.Of("M" + Id), Name(_items, pairs: true));
             }
 
             var identity = new StringBuilder("Q").Append(_tag ?? string.Empty).Append('\u0000');
-            foreach (var itemIdentity in _items.Select(item => item.Identity))
+            foreach (var item in _items)
             {
-                identity.Append(itemIdentity.Length).Append(':').Append(itemIdentity);
+                identity.Append(item.Identity).Append(',');
             }
 
-            return new KeyForm(identity.ToString(), Name(_items, pairs: false));
+            return new KeyForm(identities.Of(identity.ToString()), Name(_items, pairs: false));
         }
 
         /// <summary>
@@ -415,18 +477,26 @@ public static partial class YamlDictionaryLoader
         /// <returns>The nodes in flow style.</returns>
         private static string Name(List<KeyForm> items, bool pairs)
         {
-            if (!pairs)
+            // The text is cut short, so that naming a collection of collections stays small
+            var text = new StringBuilder(pairs ? "{ " : "[ ");
+            for (var i = 0; i < items.Count; i++)
             {
-                return "[ " + string.Join(", ", items.Select(i => i.Text)) + " ]";
+                if (text.Length > MaxNameLength)
+                {
+                    text.Append("...");
+                    break;
+                }
+
+                // A mapping names a key and its value as one entry
+                if (i > 0)
+                {
+                    text.Append(pairs && i % 2 == 1 ? ": " : ", ");
+                }
+
+                text.Append(items[i].Text);
             }
 
-            var entries = new List<string>();
-            for (var i = 0; i < items.Count; i += 2)
-            {
-                entries.Add(items[i].Text + (i + 1 < items.Count ? ": " + items[i + 1].Text : string.Empty));
-            }
-
-            return "{ " + string.Join(", ", entries) + " }";
+            return text.Append(pairs ? " }" : " ]").ToString();
         }
     }
 }

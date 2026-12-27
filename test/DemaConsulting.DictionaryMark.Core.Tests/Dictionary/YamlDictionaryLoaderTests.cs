@@ -607,9 +607,9 @@ public class YamlDictionaryLoaderTests
     [Fact]
     public void YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException()
     {
-        // Arrange: seven levels of ten aliases each expand to ten million nodes
+        // Arrange: forty levels of ten aliases each, which would expand to 10^40 nodes, and must not be spelled out while checking
         var yaml = new System.Text.StringBuilder("l0: &l0 [x, x, x, x, x, x, x, x, x, x]\n");
-        for (var level = 1; level <= 7; level++)
+        for (var level = 1; level <= 40; level++)
         {
             yaml.Append($"l{level}: &l{level} [{string.Join(", ", Enumerable.Repeat($"*l{level - 1}", 10))}]\n");
         }

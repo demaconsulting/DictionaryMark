@@ -126,7 +126,7 @@ character outside the YAML character set is a `YamlException`. These scenarios a
 `YamlDictionaryLoader_Load_ControlCharacter_ThrowsYamlException`.
 
 **SharpYaml_YamlLimits (dictionary files)**: A document nested so that it is 64 levels deep is read and one that is 65
-levels deep is a `YamlException` that names the limit; seven levels of aliases that expand to millions of nodes are a
+levels deep is a `YamlException` that names the limit; forty levels of aliases that would expand to far more nodes are a
 `YamlException` that names 100,000; a collection that contains itself through an alias is a `YamlException`. These
 scenarios are tested by `YamlDictionaryLoader_Load_NestingBeyondLimit_ThrowsYamlException`,
 `YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException` and

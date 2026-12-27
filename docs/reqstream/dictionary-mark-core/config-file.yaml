@@ -164,3 +164,4 @@ sections:
               - DictionaryMark-OTS-SharpYaml-Limits
             tests:
               - ConfigFile_Load_NestingBeyondLimit_ThrowsInvalidYaml
+              - ConfigFile_Load_AliasBomb_ThrowsInvalidYaml
