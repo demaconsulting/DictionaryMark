@@ -12,7 +12,8 @@
 - **dotnet**: `net10.0;net11.0`, .NET 10 or later (`RollForward` `LatestMajor`)
 - **tests**: `xUnit v3`, `Microsoft.Testing.Platform`, `{Subsystem}/{Unit}Tests.cs`,
   `{Subsystem}/{Subsystem}SubsystemTests.cs`, `ProgramTests.cs`, `IntegrationTests.cs`
-- **naming**: `DictionaryMark-{Item}-{Feature}`; `{Class}_{Method}_{Scenario}_{Result}`
+- **naming**: `DictionaryMark-{Item}-{Feature}` (tool), `DictionaryMarkCore-{Item}-{Feature}` (library);
+  `{Class}_{Method}_{Scenario}_{Result}`
 
 # Project Structure
 

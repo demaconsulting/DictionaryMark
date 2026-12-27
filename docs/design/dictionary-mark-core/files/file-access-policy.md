@@ -3,7 +3,7 @@
 ![Files Subsystem Structure](FilesView.svg)
 
 The `FileAccessPolicy` unit is the rule through which the person running DictionaryMark decides which files a
-configuration file's tables may read and write. It is adapted from CanvasNet's `FileAccessPolicy` and comprises four
+configuration file's tables may read and write. It is adapted from CanvasNet's `FileAccessPolicy` and comprises five
 source files in the `DemaConsulting.DictionaryMark.Files` namespace:
 
 - `FileAccessPolicy.cs` - `FileAccessPolicy` (internal abstract partial class): the contract, the factories, and the
@@ -13,6 +13,8 @@ source files in the `DemaConsulting.DictionaryMark.Files` namespace:
 - `FileAccessRequest.cs` - `FileAccessRequest` (internal sealed record): the facts a policy decides about, and the
   internal `PreOpenSnapshot` record
 - `FileAccessDecision.cs` - `FileAccessDecision` (internal sealed record): the answer
+- `FileAccessOptions.cs` - `FileAccessOptions` (public sealed class): the library's way to choose a policy, mirroring
+  the tool's `--file-access` modes
 
 #### Purpose
 
@@ -22,7 +24,7 @@ refuse links. `FileAccessPolicy` expresses that rule once, as an immutable, thre
 `FileReferenceResolver` asks after it opened a file and before it reads it (or, for an output, before anything is
 written). The built-in policies cover the four modes of `--file-access` and compose.
 
-The unit's behavior is specified by the `DictionaryMark-FileAccessPolicy-*` requirements (`AllowAll`, `UnderRoots`,
+The unit's behavior is specified by the `DictionaryMarkCore-FileAccessPolicy-*` requirements (`AllowAll`, `UnderRoots`,
 `NoSymlinks`, `Combine`, and `Decision`) in `docs/reqstream/dictionary-mark-core/files/file-access-policy.yaml`.
 
 #### Data Model

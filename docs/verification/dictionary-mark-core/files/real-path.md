@@ -26,7 +26,7 @@ duration is asserted: an open that blocked would never return, which the time li
 #### Acceptance Criteria
 
 - All tests in `RealPathTests.cs` that run on an operating system pass there with zero failures.
-- Every `DictionaryMark-RealPath-*` requirement has at least one passing test scenario on each system it names.
+- Every `DictionaryMarkCore-RealPath-*` requirement has at least one passing test scenario on each system it names.
 - A wrong or missing real path where the system can tell it, a real path for a deleted file, a device or pipe reported
   as a regular file, or a blocked open constitutes a failure.
 

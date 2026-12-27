@@ -23,7 +23,7 @@ a directory link or, on Windows, a junction. The combination scenario uses named
 #### Acceptance Criteria
 
 - All tests in `FileAccessPolicyTests.cs` and `FileAccessOptionsTests.cs` pass with zero failures.
-- Every `DictionaryMark-FileAccessPolicy-*` requirement has at least one passing test scenario.
+- Every `DictionaryMarkCore-FileAccessPolicy-*` requirement has at least one passing test scenario.
 - An allowed file outside a root, a denied file whose real path equals its written path below the anchor, a wrong
   name, or an accepted invalid argument constitutes a failure.
 

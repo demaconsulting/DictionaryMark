@@ -29,7 +29,7 @@ derived from `FileAccessPolicy`). The documented dependencies `FileAccessPolicy`
 #### Acceptance Criteria
 
 - All tests in the five test files pass with zero failures on each operating system of the CI matrix.
-- Every `DictionaryMark-FileReferenceResolver-*` requirement has at least one passing test scenario.
+- Every `DictionaryMarkCore-FileReferenceResolver-*` requirement has at least one passing test scenario.
 - A byte read before the policy allowed the file, a path opened that the pre-check or the text rules should have
   refused, a host directory in a message, or anything created by the output check constitutes a failure.
 

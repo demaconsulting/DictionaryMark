@@ -3,7 +3,7 @@
 #
 # The DictionaryMarkCore system is the DemaConsulting.DictionaryMark.Core library: the public API through which a
 # .NET program does in-process what the dictionarymark tool does. Its subsystems and units keep the
-# DictionaryMark-{Item}-{Feature} requirement IDs they had in the tool.
+# DictionaryMarkCore-{Item}-{Feature} requirement IDs.
 
 sections:
   - title: DictionaryMarkCore Requirements
@@ -14,7 +14,7 @@ sections:
           A program that generates glossaries in-process reads the same YAML files as the tool.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-YamlLoading
+          - DictionaryMarkCore-Dictionary-YamlLoading
         tests:
           - DictionaryMarkCore_LoadAndFormat_DictionaryFiles_ProducesBulletsAndTable
           - DictionaryMarkCore_FormatDeprecated_DeprecatedFile_ProducesTable
@@ -25,7 +25,7 @@ sections:
           Merged glossaries must be consistent, as they are when the tool merges them.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-ConflictDetection
+          - DictionaryMarkCore-Dictionary-ConflictDetection
         tests:
           - DictionaryMarkCore_DetectConflicts_ConflictingFiles_ReturnsConflict
 
@@ -37,8 +37,8 @@ sections:
           A program in-process produces the same Markdown as the tool.
         tags: [system]
         children:
-          - DictionaryMark-Dictionary-MarkdownFormatting
-          - DictionaryMark-Dictionary-ColumnWidths
+          - DictionaryMarkCore-Dictionary-MarkdownFormatting
+          - DictionaryMarkCore-Dictionary-ColumnWidths
         tests:
           - DictionaryMarkCore_LoadAndFormat_DictionaryFiles_ProducesBulletsAndTable
           - DictionaryMarkCore_FormatDeprecated_DeprecatedFile_ProducesTable
@@ -49,12 +49,23 @@ sections:
           A program in-process runs the configuration files that the tool runs with --config.
         tags: [system]
         children:
-          - DictionaryMark-ConfigFile-Load
-          - DictionaryMark-TableJob-FromConfigFile
-          - DictionaryMark-Dictionary-Generation
-          - DictionaryMark-Dictionary-TableJobs
-          - DictionaryMark-Utilities-FileMatching
-          - DictionaryMark-Utilities-PathResolution
+          - DictionaryMarkCore-ConfigFile-Load
+          - DictionaryMarkCore-TableJob-FromConfigFile
+          - DictionaryMarkCore-Dictionary-Generation
+          - DictionaryMarkCore-Dictionary-TableJobs
+          - DictionaryMarkCore-Utilities-FileMatching
+          - DictionaryMarkCore-Utilities-PathResolution
+          - DictionaryMarkCore-ConfigFile-EnvironmentReferences
+          - DictionaryMarkCore-ConfigFile-FileErrors
+          - DictionaryMarkCore-ConfigFile-InputForms
+          - DictionaryMarkCore-ConfigFile-KeyValidation
+          - DictionaryMarkCore-ConfigFile-Root
+          - DictionaryMarkCore-ConfigFile-TablesStructure
+          - DictionaryMarkCore-ConfigFile-ValueValidation
+          - DictionaryMarkCore-TableJob-ColumnWidthsCount
+          - DictionaryMarkCore-TableJob-DeprecatedTermHeader
+          - DictionaryMarkCore-TableJob-Identity
+          - DictionaryMarkCore-TableJob-Precedence
         tests:
           - DictionaryMarkCore_Generate_ConfigFileJobs_WritesEachOutput
 
@@ -66,9 +77,19 @@ sections:
           A configuration file is untrusted content; a program in-process confines it as the tool does.
         tags: [system, security]
         children:
-          - DictionaryMark-Dictionary-FileAccess
-          - DictionaryMark-Files-AccessPolicy
-          - DictionaryMark-FileAccessPolicy-Options
+          - DictionaryMarkCore-Dictionary-FileAccess
+          - DictionaryMarkCore-Files-AccessPolicy
+          - DictionaryMarkCore-FileAccessPolicy-Options
+          - DictionaryMarkCore-Dictionary-FileAccessConfigRoot
+          - DictionaryMarkCore-Dictionary-FileAccessWrittenPaths
+          - DictionaryMarkCore-Files-AlwaysRefused
+          - DictionaryMarkCore-Files-BoundedReading
+          - DictionaryMarkCore-Files-OutputPaths
+          - DictionaryMarkCore-Files-PatternText
+          - DictionaryMarkCore-Files-RaceFreeCheck
+          - DictionaryMarkCore-Files-ReferenceFailureReporting
+          - DictionaryMarkCore-Files-ReferenceResolution
+          - DictionaryMarkCore-TableJob-JudgedPaths
         tests:
           - DictionaryMarkCore_Generate_RootsDenyOutside_ReportsErrorsInResult
 
@@ -80,6 +101,6 @@ sections:
           The calling program decides how to show errors; the tool prints them exactly as before.
         tags: [system]
         children:
-          - DictionaryMark-DictionaryGenerator-Results
+          - DictionaryMarkCore-DictionaryGenerator-Results
         tests:
           - DictionaryMarkCore_Generate_RootsDenyOutside_ReportsErrorsInResult

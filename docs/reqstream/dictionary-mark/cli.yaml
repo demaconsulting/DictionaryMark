@@ -79,7 +79,7 @@ sections:
               so invalid values are reported before any output is written.
             children:
               - DictionaryMark-Context-ColumnWidthsOption
-              - DictionaryMark-TableJob-ColumnWidthsCount
+              - DictionaryMarkCore-System-ConfigTableJobs
             tests:
               - CliSubsystem_ColumnWidthsFlow_ContextAndProgram_WritesProportionalTable
               - CliSubsystem_ColumnWidthsFlow_InvalidValue_ExitsNonZero
@@ -94,14 +94,7 @@ sections:
               settings, so it must read, validate and turn the file into generation jobs.
             children:
               - DictionaryMark-Context-ConfigOption
-              - DictionaryMark-ConfigFile-Load
-              - DictionaryMark-ConfigFile-InputForms
-              - DictionaryMark-ConfigFile-FileErrors
-              - DictionaryMark-ConfigFile-TablesStructure
-              - DictionaryMark-ConfigFile-KeyValidation
-              - DictionaryMark-ConfigFile-ValueValidation
-              - DictionaryMark-ConfigFile-Root
-              - DictionaryMark-TableJob-Identity
+              - DictionaryMarkCore-System-ConfigTableJobs
             tests:
               - CliSubsystem_ConfigFlow_TableJobs_GeneratesEachOutput
               - CliSubsystem_ConfigFlow_InvalidConfig_ExitsNonZero
@@ -116,9 +109,7 @@ sections:
               each job refine the shared defaults.
             children:
               - DictionaryMark-Context-ExplicitOptions
-              - DictionaryMark-TableJob-Precedence
-              - DictionaryMark-TableJob-DeprecatedTermHeader
-              - DictionaryMark-TableJob-ColumnWidthsCount
+              - DictionaryMarkCore-System-ConfigTableJobs
             tests:
               - CliSubsystem_ConfigFlow_CommandLineOverride_AppliesToEveryJob
 
@@ -136,7 +127,7 @@ sections:
             children:
               - DictionaryMark-Context-RootOption
               - DictionaryMark-Context-BaseDirectorySelection
-              - DictionaryMark-ConfigFile-Root
+              - DictionaryMarkCore-System-ConfigTableJobs
             tests:
               - CliSubsystem_RootFlow_CommandLineRoot_ResolvesInputsAndOutput
               - CliSubsystem_RootFlow_ConfigRoot_ResolvesTableJobs
@@ -174,7 +165,7 @@ sections:
             tags: [security]
             children:
               - DictionaryMark-Context-ConfigRootTrust
-              - DictionaryMark-TableJob-JudgedPaths
+              - DictionaryMarkCore-System-FileAccess
             tests:
               - CliSubsystem_FileAccessFlow_ConfigRootRelocatedCommandLinePaths_AreJudged
               - CliSubsystem_FileAccessFlow_RootFlagOrAbsolutePaths_StayTrustedUnderConfigRoot
@@ -194,7 +185,7 @@ sections:
             tags: [security]
             children:
               - DictionaryMark-Context-ConfigEnvironmentMode
-              - DictionaryMark-ConfigFile-EnvironmentReferences
+              - DictionaryMarkCore-System-ConfigTableJobs
             tests:
               - CliSubsystem_RestrictiveModeConfigEnvironment_RefusedAndNothingCreated
               - CliSubsystem_AnyModeConfigEnvironment_ExpandedAsBefore

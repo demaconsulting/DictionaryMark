@@ -46,6 +46,10 @@ written (`../shared/*.yaml`); a sequence input gives every pattern in order; job
 and giving both aliases in one mapping is an error naming both keys. These scenarios are tested by
 the tests of the same names.
 
+**ConfigFile_Tables_ReadOnlyCopies_CannotBeChanged**: The tables of a loaded file and the inputs of a table built from a
+list the caller then changes must be read-only copies that keep their original values. This scenario is tested by
+`ConfigFile_Tables_ReadOnlyCopies_CannotBeChanged`.
+
 **ConfigFile_Load_MissingFile_ThrowsNamingFile**, **ConfigFile_Load_InvalidYaml_ThrowsNamingFile**,
 **ConfigFile_Load_NonMappingRoot_Throws** and **ConfigFile_Load_EmptyFile_Throws**: A missing
 file, malformed YAML, a sequence root and an empty file are each rejected with a message that

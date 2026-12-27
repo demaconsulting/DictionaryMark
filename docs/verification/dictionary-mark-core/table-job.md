@@ -74,9 +74,20 @@ This scenario is tested by `TableJob_Create_NoInputs_Throws`.
 fill the rest from the lower layer, leaving members unset by both as `null`. This scenario is
 tested by `FormattingSettings_Over_NonNullWins`.
 
-**DictionaryMarkCore_Generate_ConfigFileJobs_WritesEachOutput**: `TableJob.FromConfigFile` is verified through the
-library system test that loads a configuration file with two tables, builds its jobs and runs them; both outputs must
-be written, which needs one job per table with the table's formatting and the configuration file's folder as base
-directory. The CLI scenarios of `Context` (`ContextTests.cs`) cover the precedence of the command line and `--root`
-and the `Config file '{path}': ` prefix through the same method. This scenario is tested by
-`DictionaryMarkCore_Generate_ConfigFileJobs_WritesEachOutput`.
+**TableJob_Create_NonPositiveWidth_Throws**: A table with a zero width and one with a negative width, though their
+counts match, must each be rejected with `Column widths must be positive integers, but {width} was given.`, prefixed
+with the job label when the job has one. This scenario is tested by `TableJob_Create_NonPositiveWidth_Throws`.
+
+**FormattingSettings_ColumnWidths_MutableSource_KeepsReadOnlyCopy**: A layer built from a list the caller then changes
+must keep its original widths in a read-only list. This scenario is tested by
+`FormattingSettings_ColumnWidths_MutableSource_KeepsReadOnlyCopy`.
+
+**TableJob_FromConfigFile_Tables_CreatesJobPerTableWithLayersAndRoot**: A configuration file with defaults, a `root`
+key and two tables must become two labeled jobs in table order, in which the overrides layer wins over the table,
+which wins over the defaults, with the `root` key as base directory, and with a given root directory as base
+directory instead when one is passed. This scenario is tested by
+`TableJob_FromConfigFile_Tables_CreatesJobPerTableWithLayersAndRoot`.
+
+**TableJob_FromConfigFile_InvalidTable_PrefixesConfigPath**: A table whose column-width count does not match its shape
+must be rejected with a message that starts with `Config file '{path}': ` and the job label. This scenario is tested
+by `TableJob_FromConfigFile_InvalidTable_PrefixesConfigPath`.

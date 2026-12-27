@@ -6,7 +6,7 @@ sections:
     sections:
       - title: TableJob Requirements
         requirements:
-          - id: DictionaryMark-TableJob-Precedence
+          - id: DictionaryMarkCore-TableJob-Precedence
             title: >-
               The TableJob unit shall take each formatting setting from the highest-precedence layer that
               specifies it (command line, then job, then configuration defaults) and otherwise from the
@@ -18,21 +18,25 @@ sections:
               - TableJob_Create_JobLayer_OverridesDefaults
               - TableJob_Create_NoLayers_UsesBuiltInDefaults
               - FormattingSettings_Over_NonNullWins
+              - FormattingSettings_ColumnWidths_MutableSource_KeepsReadOnlyCopy
 
-          - id: DictionaryMark-TableJob-ColumnWidthsCount
+          - id: DictionaryMarkCore-TableJob-ColumnWidthsCount
             title: >-
-              The TableJob unit shall require exactly 2 column widths for terms tables and exactly 3 for
-              deprecated tables, and shall ignore column widths for bullet output.
+              The TableJob unit shall reject a column width that is not a positive integer, shall require exactly
+              2 column widths for terms tables and exactly 3 for deprecated tables, and shall ignore column widths
+              for bullet output.
             justification: |
               The width count can only be checked once the effective kind and format are known, and bullet
-              output has no columns to size.
+              output has no columns to size; a library caller is held to the same positive-width rule as the
+              tool's options.
             tests:
               - TableJob_Create_TermsWithThreeWidths_Throws
               - TableJob_Create_DeprecatedWithTwoWidths_Throws
               - TableJob_Create_BulletsWithMismatchedWidths_IgnoresWidths
               - TableJob_Create_TableWithMatchingWidths_SetsColumnWidths
+              - TableJob_Create_NonPositiveWidth_Throws
 
-          - id: DictionaryMark-TableJob-DeprecatedTermHeader
+          - id: DictionaryMarkCore-TableJob-DeprecatedTermHeader
             title: >-
               The TableJob unit shall use the term header "Not used" for deprecated tables when no layer
               specifies a term header.
@@ -42,7 +46,7 @@ sections:
             tests:
               - TableJob_Create_DeprecatedWithoutTermHeader_UsesNotUsed
 
-          - id: DictionaryMark-TableJob-Identity
+          - id: DictionaryMarkCore-TableJob-Identity
             title: >-
               The TableJob unit shall label each configuration-file job with its 1-based index and its output
               as written, and shall leave the command-line job unlabeled.
@@ -52,7 +56,7 @@ sections:
             tests:
               - TableJob_Create_Label_NamesIndexAndOutput
 
-          - id: DictionaryMark-TableJob-JudgedPaths
+          - id: DictionaryMarkCore-TableJob-JudgedPaths
             title: >-
               The TableJob unit shall report every path of a configuration-table job as judged by the file-access
               policy, only the relative paths (those not rooted after variable expansion) of a command-line job
@@ -66,7 +70,7 @@ sections:
               - TableJob_IsJudged_CommandLineJobUnderConfigRoot_JudgesRelativePathsOnly
               - TableJob_IsJudged_CommandLineJobWithoutConfigRoot_JudgesNothing
 
-          - id: DictionaryMark-TableJob-FromConfigFile
+          - id: DictionaryMarkCore-TableJob-FromConfigFile
             title: >-
               The TableJob unit shall create one job per table of a configuration file, with the formatting layers
               overrides, table and configuration defaults, the base directory of the given root directory, else the
@@ -75,4 +79,5 @@ sections:
             justification: |
               The tool and library callers turn a configuration file into the same jobs from one place.
             tests:
-              - DictionaryMarkCore_Generate_ConfigFileJobs_WritesEachOutput
+              - TableJob_FromConfigFile_Tables_CreatesJobPerTableWithLayersAndRoot
+              - TableJob_FromConfigFile_InvalidTable_PrefixesConfigPath

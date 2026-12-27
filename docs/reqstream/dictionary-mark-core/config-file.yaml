@@ -6,7 +6,7 @@ sections:
     sections:
       - title: ConfigFile Requirements
         requirements:
-          - id: DictionaryMark-ConfigFile-Load
+          - id: DictionaryMarkCore-ConfigFile-Load
             title: >-
               The ConfigFile unit shall load a YAML configuration file whose root mapping holds top-level
               formatting defaults and an optional tables sequence of jobs, each with input, output and
@@ -19,8 +19,9 @@ sections:
             tests:
               - ConfigFile_Load_DefaultsAndTables_ParsesAllKeys
               - ConfigFile_Load_DefinitionHeaderAlias_IsAccepted
+              - ConfigFile_Tables_ReadOnlyCopies_CannotBeChanged
 
-          - id: DictionaryMark-ConfigFile-InputForms
+          - id: DictionaryMarkCore-ConfigFile-InputForms
             title: >-
               The ConfigFile unit shall accept a job input as either a single string or a sequence of
               strings, keeping each pattern as written.
@@ -31,7 +32,7 @@ sections:
               - ConfigFile_Load_InputAsString_ReturnsSinglePattern
               - ConfigFile_Load_InputAsSequence_ReturnsAllPatterns
 
-          - id: DictionaryMark-ConfigFile-FileErrors
+          - id: DictionaryMarkCore-ConfigFile-FileErrors
             title: >-
               The ConfigFile unit shall report a missing, unreadable, empty or invalid YAML file, or a root
               that is not a mapping, with an error naming the file.
@@ -43,7 +44,7 @@ sections:
               - ConfigFile_Load_NonMappingRoot_Throws
               - ConfigFile_Load_EmptyFile_Throws
 
-          - id: DictionaryMark-ConfigFile-TablesStructure
+          - id: DictionaryMarkCore-ConfigFile-TablesStructure
             title: >-
               The ConfigFile unit shall require tables to be a non-empty sequence of mappings, each with
               input and output, reporting errors that name the job by its 1-based index.
@@ -57,7 +58,7 @@ sections:
               - ConfigFile_Load_JobMissingInput_ThrowsNamingJob
               - ConfigFile_Load_JobMissingOutput_ThrowsNamingJob
 
-          - id: DictionaryMark-ConfigFile-KeyValidation
+          - id: DictionaryMarkCore-ConfigFile-KeyValidation
             title: >-
               The ConfigFile unit shall reject unknown keys, the keys input, output, log, results, validate,
               silent, version and help at the top level, and both definition-header aliases in one mapping,
@@ -70,7 +71,7 @@ sections:
               - ConfigFile_Load_UnknownJobKey_ThrowsNamingKeyAndJob
               - ConfigFile_Load_BothDefHeaderAliases_Throws
 
-          - id: DictionaryMark-ConfigFile-ValueValidation
+          - id: DictionaryMarkCore-ConfigFile-ValueValidation
             title: >-
               The ConfigFile unit shall validate formatting values with the same rules as the command line,
               requiring column-widths to be a sequence of 2 or 3 positive integers.
@@ -82,7 +83,7 @@ sections:
               - ConfigFile_Load_ColumnWidthsNotSequence_Throws
               - ConfigFile_Load_ColumnWidthsInvalidValues_Throws
 
-          - id: DictionaryMark-ConfigFile-Root
+          - id: DictionaryMarkCore-ConfigFile-Root
             title: >-
               The ConfigFile unit shall accept an optional top-level non-empty root string, resolve it
               relative to the configuration file's directory with ${VAR} expansion (unless the caller does not
@@ -107,7 +108,7 @@ sections:
               - ConfigFile_Load_RootInTableJob_ThrowsNamingJob
               - ConfigFile_Load_NoRoot_RootDirectoryIsNull
 
-          - id: DictionaryMark-ConfigFile-EnvironmentReferences
+          - id: DictionaryMarkCore-ConfigFile-EnvironmentReferences
             title: >-
               The ConfigFile unit shall, when told that environment references are not allowed, refuse a ${VAR}
               reference in the root key, in any input pattern and in the output path of a table job, in file
@@ -122,7 +123,7 @@ sections:
               decides whether references are allowed.
             tags: [security]
             children:
-              - DictionaryMark-PathResolver-EnvironmentReferenceDetection
+              - DictionaryMarkCore-PathResolver-EnvironmentReferenceDetection
             tests:
               - ConfigFile_Load_EnvironmentReferencesNotAllowed_RootReference_ThrowsNamingFileAndKeyWithoutLeak
               - ConfigFile_Load_EnvironmentReferencesNotAllowed_InputReference_ThrowsNamingJobAndKey

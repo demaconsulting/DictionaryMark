@@ -24,7 +24,7 @@ from the open handle rather than from the name. .NET has no API for this (`FileS
 system. It also opens files without blocking on Linux and macOS and tells a regular file from a directory, a device or
 a named pipe, which .NET cannot do for an open handle either.
 
-The unit's behavior is specified by the `DictionaryMark-RealPath-*` requirements (`FinalPath`, `Unavailable`,
+The unit's behavior is specified by the `DictionaryMarkCore-RealPath-*` requirements (`FinalPath`, `Unavailable`,
 `RegularFile`, `NonBlockingOpen`, `CanonicalDirectory`, `NetworkLocation`, `Comparison`, and `ExactCase`) in
 `docs/reqstream/dictionary-mark-core/files/real-path.yaml`.
 
