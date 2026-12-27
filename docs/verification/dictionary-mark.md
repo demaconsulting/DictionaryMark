@@ -31,7 +31,9 @@ compares the exit code and the output with the `exit` and `expect` values of the
 - **Temporary files**: `TemporaryDirectory` helper creates a unique subdirectory under
   `Environment.CurrentDirectory` and deletes it on disposal (see
   *DictionaryMark Test Helpers Verification Design*).
-- **External dependencies**: None — the tool is self-contained.
+- **External dependencies**: no external service or installed tool; the tool runs with the DictionaryMark Core library
+  and its NuGet dependencies (YamlDotNet, Microsoft.Extensions.FileSystemGlobbing, DemaConsulting.TestResults,
+  DemaConsulting.HelpCards) copied beside it by the build.
 
 ## Acceptance Criteria
 

@@ -1145,7 +1145,7 @@ public class ContextTests
             Assert.Equal(Path.GetFullPath(tmpDir.DirectoryPath), context.RootDirectory);
             var job = Assert.Single(context.Jobs);
             Assert.Equal(["${" + VariableName + "}/a.yaml"], job.InputPatterns);
-            Assert.NotSame(FileAccessPolicy.AllowAll, context.FileAccess);
+            Assert.NotSame(FileAccessOptions.Any, context.FileAccess);
         }
         finally
         {
@@ -1494,47 +1494,39 @@ public class ContextTests
     /// <param name="mode">The value of <c>--file-access</c>, or <see langword="null"/>.</param>
     /// <param name="allowRoots">The values of <c>--allow-root</c>.</param>
     /// <returns>The policy.</returns>
-    private static FileAccessPolicy ReadFileAccess(string workingDirectory, string input, string? mode, params string[] allowRoots) =>
+    private static FileAccessOptions ReadFileAccess(string workingDirectory, string input, string? mode, params string[] allowRoots) =>
         Context.ReadFileAccess(mode, allowRoots, [input], workingDirectory);
 
     /// <summary>
-    ///     Determines whether a policy allows a file, read by its own path (no link of its own).
+    ///     Gets the name of the file-access mode of the options: <c>any</c>, <c>roots</c>, <c>no-symlinks</c> or
+    ///     <c>roots+no-symlinks</c>.
     /// </summary>
-    /// <param name="policy">The policy.</param>
-    /// <param name="baseDirectory">The folder the lookup started from.</param>
-    /// <param name="path">The full path of the file.</param>
-    /// <returns><see langword="true"/> when the policy allows it.</returns>
-    private static bool Allows(FileAccessPolicy policy, string baseDirectory, string path)
-    {
-        return policy.Check(new FileAccessRequest
+    /// <param name="fileAccess">The options.</param>
+    /// <returns>The name.</returns>
+    private static string NameOf(FileAccessOptions fileAccess) =>
+        (fileAccess.ConfinesToRoots, fileAccess.RefusesSymlinks) switch
         {
-            BaseDirectory = baseDirectory,
-            RequestedPath = path,
-            RealPath = RealPathOf(path)
-        }).IsAllowed;
-    }
+            (false, false) => "any",
+            (true, false) => "roots",
+            (false, true) => "no-symlinks",
+            _ => "roots+no-symlinks"
+        };
 
     /// <summary>
-    ///     Gets the path a file would be opened at, with every link among its existing folders followed: the temporary
-    ///     folder is behind a link on macOS (/var is /private/var), and a policy compares the real path with the real
-    ///     location of its roots.
+    ///     Determines whether the options allow a file by its path: whether the path lies inside one of the allowed
+    ///     folders.
     /// </summary>
-    /// <param name="path">The full path.</param>
-    /// <returns>The path with the links of its existing folders resolved.</returns>
-    private static string RealPathOf(string path)
+    /// <param name="fileAccess">The options.</param>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns><see langword="true"/> when the path lies inside an allowed folder.</returns>
+    private static bool Allows(FileAccessOptions fileAccess, string path)
     {
+        var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
         var full = Path.GetFullPath(path);
-        var current = Path.GetPathRoot(full)!;
-        foreach (var part in full[current.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
-        {
-            current = Path.Combine(current, part);
-            if (Directory.Exists(current) && new DirectoryInfo(current).ResolveLinkTarget(returnFinalTarget: true) is { } target)
-            {
-                current = target.FullName;
-            }
-        }
-
-        return current;
+        return fileAccess.AllowedRoots.Any(root =>
+            full.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, comparison));
     }
 
     /// <summary>
@@ -1550,7 +1542,7 @@ public class ContextTests
         var policy = ReadFileAccess(directory.DirectoryPath, "in.yaml", null);
 
         // Assert
-        Assert.Same(FileAccessPolicy.AllowAll, policy);
+        Assert.Same(FileAccessOptions.Any, policy);
     }
 
     /// <summary>
@@ -1573,14 +1565,14 @@ public class ContextTests
         var policy = ReadFileAccess(directory.DirectoryPath, "in.yaml", mode);
 
         // Assert: the name, and the shared instances for the modes without folders
-        Assert.Equal(expected, policy.Name);
+        Assert.Equal(expected, NameOf(policy));
         if (expected == "any")
         {
-            Assert.Same(FileAccessPolicy.AllowAll, policy);
+            Assert.Same(FileAccessOptions.Any, policy);
         }
         else if (expected == "no-symlinks")
         {
-            Assert.Same(FileAccessPolicy.NoSymlinks, policy);
+            Assert.Same(FileAccessOptions.NoSymlinks, policy);
         }
     }
 
@@ -1629,11 +1621,11 @@ public class ContextTests
 
         // Assert: the mode is roots; files in both folders are allowed; the folder of the input and the working
         // directory are not default folders any more
-        Assert.Equal("roots", policy.Name);
-        Assert.True(Allows(policy, directory.DirectoryPath, Path.Combine(a, "x.yaml")));
-        Assert.True(Allows(policy, directory.DirectoryPath, Path.Combine(b, "y.yaml")));
-        Assert.False(Allows(policy, directory.DirectoryPath, Path.Combine(inputFolder, "z.yaml")));
-        Assert.False(Allows(policy, directory.DirectoryPath, Path.Combine(directory.DirectoryPath, "w.yaml")));
+        Assert.Equal("roots", NameOf(policy));
+        Assert.True(Allows(policy, Path.Combine(a, "x.yaml")));
+        Assert.True(Allows(policy, Path.Combine(b, "y.yaml")));
+        Assert.False(Allows(policy, Path.Combine(inputFolder, "z.yaml")));
+        Assert.False(Allows(policy, Path.Combine(directory.DirectoryPath, "w.yaml")));
     }
 
     /// <summary>
@@ -1726,10 +1718,10 @@ public class ContextTests
         var policy = ReadFileAccess(work, input, "roots");
 
         // Assert
-        Assert.Equal("roots", policy.Name);
-        Assert.True(Allows(policy, work, Path.Combine(work, "x.yaml")));
-        Assert.True(Allows(policy, work, Path.Combine(site, "y.yaml")));
-        Assert.False(Allows(policy, work, Path.Combine(directory.DirectoryPath, "z.yaml")));
+        Assert.Equal("roots", NameOf(policy));
+        Assert.True(Allows(policy, Path.Combine(work, "x.yaml")));
+        Assert.True(Allows(policy, Path.Combine(site, "y.yaml")));
+        Assert.False(Allows(policy, Path.Combine(directory.DirectoryPath, "z.yaml")));
     }
 
     /// <summary>Test that without --file-access and --allow-root the context's policy allows every file.</summary>
@@ -1740,7 +1732,7 @@ public class ContextTests
         using var context = Context.Create(["--input", "a.yaml"]);
 
         // Assert
-        Assert.Same(FileAccessPolicy.AllowAll, context.FileAccess);
+        Assert.Same(FileAccessOptions.Any, context.FileAccess);
     }
 
     /// <summary>Test that a repeated --file-access keeps the value of its last occurrence.</summary>
@@ -1751,7 +1743,7 @@ public class ContextTests
         using var context = Context.Create(["--file-access", "roots", "--file-access", "no-symlinks"]);
 
         // Assert
-        Assert.Same(FileAccessPolicy.NoSymlinks, context.FileAccess);
+        Assert.Same(FileAccessOptions.NoSymlinks, context.FileAccess);
     }
 
     /// <summary>Test that a repeated --allow-root allows every folder it names.</summary>
@@ -1767,10 +1759,10 @@ public class ContextTests
         using var context = Context.Create(["--allow-root", a, "--allow-root", b]);
 
         // Assert
-        Assert.Equal("roots", context.FileAccess.Name);
-        Assert.True(Allows(context.FileAccess, a, Path.Combine(a, "x.yaml")));
-        Assert.True(Allows(context.FileAccess, b, Path.Combine(b, "y.yaml")));
-        Assert.False(Allows(context.FileAccess, tmpDir.DirectoryPath, Path.Combine(tmpDir.DirectoryPath, "z.yaml")));
+        Assert.Equal("roots", NameOf(context.FileAccess));
+        Assert.True(Allows(context.FileAccess, Path.Combine(a, "x.yaml")));
+        Assert.True(Allows(context.FileAccess, Path.Combine(b, "y.yaml")));
+        Assert.False(Allows(context.FileAccess, Path.Combine(tmpDir.DirectoryPath, "z.yaml")));
     }
 
     /// <summary>Test that a mistake in the file-access options is reported before the config file is loaded.</summary>
@@ -1803,10 +1795,10 @@ public class ContextTests
         using var context = Context.Create(["--config", path, "--file-access", "roots"]);
 
         // Assert
-        Assert.Equal("roots", context.FileAccess.Name);
-        Assert.True(Allows(context.FileAccess, configFolder, Path.Combine(configFolder, "a.yaml")));
-        Assert.True(Allows(context.FileAccess, configFolder, Path.Combine(Environment.CurrentDirectory, "b.yaml")));
-        Assert.False(Allows(context.FileAccess, configFolder, Path.Combine(other, "c.yaml")));
+        Assert.Equal("roots", NameOf(context.FileAccess));
+        Assert.True(Allows(context.FileAccess, Path.Combine(configFolder, "a.yaml")));
+        Assert.True(Allows(context.FileAccess, Path.Combine(Environment.CurrentDirectory, "b.yaml")));
+        Assert.False(Allows(context.FileAccess, Path.Combine(other, "c.yaml")));
     }
 
     /// <summary>

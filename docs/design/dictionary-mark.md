@@ -6,35 +6,32 @@ formatted Markdown output as bullet lists or tables.
 
 ## Architecture
 
-DictionaryMark is organized into five subsystems and one top-level Program unit.
+DictionaryMark is organized into three subsystems and one top-level Program unit, and runs the dictionary
+generation of the DictionaryMark Core library (see *DictionaryMark Core*) through its public API.
 
 ![System Structure](DictionaryMarkView.svg)
 
 **Program** is the entry point and execution orchestrator. It first offers the arguments to
 `HelpCommand`, which answers the `help` command. Otherwise it creates a `Context` from the
 command-line arguments, dispatches to version display, help display, self-validation, or
-Dictionary generation based on the parsed flags, and returns the exit code.
+Dictionary generation based on the parsed flags, and returns the exit code. For Dictionary generation it runs the jobs
+with the library's `DictionaryGenerator` and prints each job's errors and Markdown as the job finishes.
 
 **Cli Subsystem** contains `Context`, which handles all command-line argument parsing and owns
-the output streams for logging and results; `ConfigFile`, which loads the optional YAML
-configuration file; `TableJob`, which represents one generation job with its effective
-formatting; and `HelpCommand`, which answers the built-in `help` command from embedded help cards.
-
-**Dictionary Subsystem** contains `YamlDictionaryLoader`, `ConflictDetector`, `MarkdownFormatter`,
-`DictionaryGenerator`, and supporting data-model types. It reads YAML files, detects term
-conflicts, and renders Markdown output.
+the output streams for logging and results, loading the optional YAML configuration file with the library's
+`ConfigFile` and building the generation jobs (`TableJob`); and `HelpCommand`, which answers the built-in `help`
+command from embedded help cards.
 
 **SelfTest Subsystem** contains `Validation`, which runs in-process self-tests when the user
 invokes the tool with `--validate`.
 
-**Files Subsystem** contains `FileReferenceResolver`, `FileAccessPolicy`, and `RealPath`, adapted from
-CanvasNet. It decides which local files the tables of a configuration file may read and write, reads the input files
-it allows from the handle it judged, and checks every output path before anything is written. `Context` builds the
-policy of a run and `DictionaryGenerator` reads and checks each configuration-table job's files through it.
+**Utilities Subsystem** contains `PathHelpers` and `TemporaryDirectory`, providing shared path-safety and
+temporary-folder services consumed by the Cli and SelfTest subsystems.
 
-**Utilities Subsystem** contains `GlobMatcher`, `PathResolver`, `PathHelpers`, and
-`TemporaryDirectory`, providing shared file-matching, path-resolution and path-safety services
-consumed by the Cli, Dictionary and SelfTest subsystems.
+**DictionaryMark Core** (a separate system, the `DemaConsulting.DictionaryMark.Core` library) contains `ConfigFile`,
+`TableJob`, the Dictionary subsystem (YAML loading, conflict detection, Markdown formatting and `DictionaryGenerator`),
+the Files subsystem (file-access confinement of configuration-file tables) and the path and glob utilities. `Context`
+builds the run's `FileAccessOptions` and the jobs with it.
 
 ## External Interfaces
 
@@ -107,10 +104,10 @@ directory, and optional table jobs.
 
 ## Dependencies
 
-- **YamlDotNet**: used for YAML parsing in `YamlDictionaryLoader` and `ConfigFile`; `DictionaryGenerator`
-  and `Program` report its `YamlException` as an error — see *YamlDotNet*
-- **Microsoft.Extensions.FileSystemGlobbing**: used for glob-pattern file matching in `GlobMatcher` —
-  see *FileSystemGlobbing*
+- **DictionaryMark Core**: the `DemaConsulting.DictionaryMark.Core` library, referenced as a project and bundled in
+  the tool package; the tool uses its public API only — see *DictionaryMark Core*
+- **YamlDotNet**: used for YAML parsing by DictionaryMark Core (its `YamlDictionaryLoader` and `ConfigFile` units, not
+  part of this system); `Program` reports its `YamlException` as an error — see *YamlDotNet*
 - **DemaConsulting.TestResults**: used for structured test-result reporting in `Validation` —
   see *DemaConsulting.TestResults*
 - **DemaConsulting.HelpCards**: used for loading, validating, and serving the built-in help cards
@@ -132,33 +129,33 @@ The system has two security boundaries:
   everything it names reaches the disk only through `FileReferenceResolver` and `CheckOutputPath`. Its `root:` key is
   resolved as text only (never probed) and only moves where relative table paths point; it never widens the allowed
   folders. Every input and output its tables name is judged by the file-access policy chosen with `--file-access` and
-  `--allow-root` (Files subsystem). The policy is built before any input is read; every literal input is handed to
-  `FileReferenceResolver` without being looked up first, and every glob match is read through it; the resolver decides
-  about the opened file and parses the bytes it judged; every output is checked with `CheckOutputPath` before any folder
-  is created. Network, device and alternate-data-stream paths, control characters and non-regular files are refused
-  under every mode, including the default `any`. Paths named on the command line are trusted and not judged, except a
-  relative `--input` pattern or `--output` path that the configuration file's `root` key moves (no `--root` given, the
-  file has a `root` key and no tables): that path is untrusted content and is judged exactly like a table path. Absolute
-  command-line paths, every path when `--root` is given, every path when the file has no `root` key, and `--config`,
-  `--log` and `--results` stay trusted. Because the file's content is untrusted, a `${VAR}` environment-variable
-  reference in its `root`, table `input` or table `output` would let it read the process environment (for example a
-  secret) and leak it through a created file name or a message; so under every mode except `any` (`roots`,
-  `no-symlinks`, `roots,no-symlinks`, and `--allow-root`, which implies `roots`) `ConfigFile.Load` refuses such a
-  reference before anything is expanded, read or created, with an error that names the file, the job and the key and
-  that reveals neither the name nor the value of the variable nor whether it is defined; the paths typed on the command
-  line keep expanding `${VAR}` in every mode, and the default and `any` modes are unchanged. A message about a judged
-  path (a table path, or a relative command-line path moved by `root`) shows the path as written, a glob match relative
-  to the base directory, never the absolute host path, so a message shown to the author of the file does not reveal the
-  layout of the machine; the Files subsystem's contract (its message echoes only the reference it was given) is
-  unchanged, and `DictionaryGenerator` chooses which text to give it. A denial
-  by the file-access mode fails only its table job with `file-access-denied`; any other refusal (a never-list path, a
-  non-regular file, an input over 16 MiB) fails only its table job with the ordinary read or write error. Known limits:
-  the write that follows the output check goes by name, so it is not free of races; each table input pattern is checked
-  against the never list before anything is listed, so a network, device or URL-like pattern is refused without
-  contacting a host, but glob matching of a wildcard pattern under local folders enumerates folder and file names before
-  each match is judged (the one accepted access outside the resolver), so names outside the allowed folders can be
-  learned, although no content is read; a hard link cannot be told apart from its file; a judged input is limited to 16
-  MiB; and a root that does not exist when the run starts allows nothing.
+  `--allow-root` (Files subsystem of DictionaryMark Core). The policy is built before any input is read; every literal
+  input is handed to `FileReferenceResolver` without being looked up first, and every glob match is read through it; the
+  resolver decides about the opened file and parses the bytes it judged; every output is checked with `CheckOutputPath`
+  before any folder is created. Network, device and alternate-data-stream paths, control characters and non-regular
+  files are refused under every mode, including the default `any`. Paths named on the command line are trusted and not
+  judged, except a relative `--input` pattern or `--output` path that the configuration file's `root` key moves (no
+  `--root` given, the file has a `root` key and no tables): that path is untrusted content and is judged exactly like a
+  table path. Absolute command-line paths, every path when `--root` is given, every path when the file has no `root`
+  key, and `--config`, `--log` and `--results` stay trusted. Because the file's content is untrusted, a `${VAR}`
+  environment-variable reference in its `root`, table `input` or table `output` would let it read the process
+  environment (for example a secret) and leak it through a created file name or a message; so under every mode except
+  `any` (`roots`, `no-symlinks`, `roots,no-symlinks`, and `--allow-root`, which implies `roots`) `ConfigFile.Load`
+  refuses such a reference before anything is expanded, read or created, with an error that names the file, the job and
+  the key and that reveals neither the name nor the value of the variable nor whether it is defined; the paths typed on
+  the command line keep expanding `${VAR}` in every mode, and the default and `any` modes are unchanged. A message about
+  a judged path (a table path, or a relative command-line path moved by `root`) shows the path as written, a glob match
+  relative to the base directory, never the absolute host path, so a message shown to the author of the file does not
+  reveal the layout of the machine; the Files subsystem's contract (its message echoes only the reference it was given)
+  is unchanged, and Core's `DictionaryGenerator` chooses which text to give it. A denial by the file-access mode fails
+  only its table job with `file-access-denied`; any other refusal (a never-list path, a non-regular file, an input over
+  16 MiB) fails only its table job with the ordinary read or write error. Known limits: the write that follows the
+  output check goes by name, so it is not free of races; each table input pattern is checked against the never list
+  before anything is listed, so a network, device or URL-like pattern is refused without contacting a host, but glob
+  matching of a wildcard pattern under local folders enumerates folder and file names before each match is judged (the
+  one accepted access outside the resolver), so names outside the allowed folders can be learned, although no content is
+  read; a hard link cannot be told apart from its file; a judged input is limited to 16 MiB; and a root that does not
+  exist when the run starts allows nothing.
 
 ## Data Flow
 
@@ -179,19 +176,22 @@ The system has two security boundaries:
    code 1; any other exception is written as `Unexpected error: {message}` and re-thrown.
 3. If `--validate` is present, `Validation.Run` executes in-process self-tests and the tool exits.
    `context.HeadingDepth` controls the Markdown heading level of the validation report header.
-4. `DictionaryGenerator` runs every job in turn, continuing after a failed job. For each job:
+4. `Program.Generate` has the library's `DictionaryGenerator` run every job in turn, continuing after a failed job, and
+   writes each job's result as the job finishes. Steps 5 to 10 take place inside DictionaryMark Core (its units are
+   described in *DictionaryMark Core*, not in this system); for each job:
 5. The job's input patterns are resolved against its base directory: `GlobMatcher.Resolve` resolves every trusted
    pattern and the judged wildcard patterns; a judged literal pattern (a configuration-table pattern, or a relative
    command-line pattern the configuration `root` key moves) is only expanded, rooted and normalized as text.
 6. `YamlDictionaryLoader.Load` reads each resolved YAML file and produces a `DictionaryEntry` list. For a
    judged file, each file is first read through the job's `FileReferenceResolver`, which judges the
    opened file by the policy, and the loader parses the bytes it returned.
-7. `ConflictDetector.Detect` scans the job's combined entry list; any conflict is reported via
-   `context.WriteError` and halts output generation for that job.
+7. `ConflictDetector.Detect` scans the job's combined entry list; any conflict is returned as an error in the job's
+   result, which `Program` writes via `context.WriteError`, and halts output generation for that job.
 8. `MarkdownFormatter.Format` renders the validated entries as a Markdown string, sizing table
    columns by the job's column widths when given.
 9. The formatted Markdown is written to the job's output file (resolved against its base
-   directory, creating missing parent directories), or to stdout if no output file was specified. For a
+   directory, creating missing parent directories), or returned in the job's result, which `Program` writes to stdout,
+   if no output file was specified. For a
    judged output path (a configuration-table output, or a relative command-line output moved by the configuration `root`
    key), the output path is first checked with `CheckOutputPath`.
 10. Errors of configuration jobs are prefixed with `table job {n} ('{output}')`; when any
@@ -215,9 +215,10 @@ Base directory for relative input patterns and output paths:
   read up to 16 MiB.
 - **Output size**: no enforced limit; formatted output is buffered in memory before writing.
 - **Encoding**: all file I/O uses UTF-8 without BOM.
-- **Output folders**: every output path (Markdown output, log file, results file) is passed to
-  `PathHelpers.CreateParentDirectory` before the file is written, so a missing folder is created the same way for
-  every output, and a folder that cannot be created is reported as an error with exit code 1.
+- **Output folders**: the missing folder of every output path (Markdown output, log file, results file) is created
+  before the file is written (`PathHelpers.CreateParentDirectory` for the log and results files, the same steps in
+  `DictionaryGenerator` for the Markdown output), and a folder that cannot be created is reported as an error with exit
+  code 1.
 - **Exit-code contract**: exit code 0 means no errors recorded; exit code 1 means at least one
   error was written via `context.WriteError`. The `help` command has its own exit codes; see
   *Help Command*.

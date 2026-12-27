@@ -1,0 +1,36 @@
+---
+# ApiMark OTS requirements
+#
+# Requirements for the ApiMark API reference generation tool, which documents the public API of the
+# DemaConsulting.DictionaryMark.Core library.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: ApiMark Requirements
+        requirements:
+          - id: DictionaryMark-OTS-ApiMark
+            title: >-
+              ApiMark shall generate a Markdown API reference of the public API of the library from its assembly and
+              XML documentation.
+            justification: |
+              DemaConsulting.ApiMark.MSBuild generates the API reference of DemaConsulting.DictionaryMark.Core on
+              every build: a landing page, one page per public namespace (the root DemaConsulting.DictionaryMark and
+              its child namespaces Dictionary, Files and Utilities), and one page per public type and member.
+              Library callers, including automated agents, read the public API from it. FileAssert checks the
+              generated reference in CI: the landing page names the child namespaces, each namespace page exists, and
+              the generator page documents Generate, proving ApiMark executed and generated the reference.
+            tags: [ots]
+            tests:
+              - ApiMark_GeneratesApiReference
+
+          - id: DictionaryMark-OTS-ApiMark-PublicOnly
+            title: >-
+              ApiMark shall generate no page for a type of the library that is not public.
+            justification: |
+              The API reference documents the contract that callers may rely on; a page for an internal type would
+              present an implementation detail as part of that contract. FileAssert checks in CI that no page exists
+              for the internal types FileAccessPolicy and GlobMatcher.
+            tags: [ots]
+            tests:
+              - ApiMark_DocumentsOnlyPublicApi

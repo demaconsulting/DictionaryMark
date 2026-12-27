@@ -82,13 +82,13 @@ internal sealed partial class Context
     /// <param name="allowRoots">The values of every <c>--allow-root</c>, in order.</param>
     /// <param name="inputs">The inputs whose folders the default roots include: the configuration file, when given.</param>
     /// <param name="workingDirectory">The folder a relative input or <c>--allow-root</c> folder is taken from.</param>
-    /// <returns>The policy: <see cref="FileAccessPolicy.AllowAll"/> when neither option is given.</returns>
+    /// <returns>The file access: <see cref="FileAccessOptions.Any"/> when neither option is given.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown (a usage error) for a mode that is not one of the four, for <c>--allow-root</c> with
     ///     <c>--file-access any</c> or <c>no-symlinks</c>, and for an <c>--allow-root</c> folder that does not exist.
     /// </exception>
-    internal static FileAccessPolicy ReadFileAccess(
+    internal static FileAccessOptions ReadFileAccess(
         string? modeText, IReadOnlyList<string> allowRoots, IReadOnlyList<string> inputs, string workingDirectory)
     {
         ArgumentNullException.ThrowIfNull(allowRoots);
@@ -110,15 +110,14 @@ internal sealed partial class Context
 
         if (!roots)
         {
-            return noSymlinks ? FileAccessPolicy.NoSymlinks : FileAccessPolicy.AllowAll;
+            return noSymlinks ? FileAccessOptions.NoSymlinks : FileAccessOptions.Any;
         }
 
         // The folders named replace the default ones; every folder is checked now, before any input is opened
         var folders = allowRoots.Count > 0
             ? allowRoots.Select(text => ResolveRoot(text, workingDirectory)).ToList()
             : DefaultRoots(inputs, workingDirectory);
-        var underRoots = FileAccessPolicy.UnderRoots(folders);
-        return noSymlinks ? FileAccessPolicy.Combine(underRoots, FileAccessPolicy.NoSymlinks) : underRoots;
+        return FileAccessOptions.Roots(folders, noSymlinks);
     }
 
     /// <summary>

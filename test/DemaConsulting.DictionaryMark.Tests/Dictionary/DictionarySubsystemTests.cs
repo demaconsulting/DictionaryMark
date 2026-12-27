@@ -123,7 +123,7 @@ public class DictionarySubsystemTests
             using var context = Context.Create(["--input", tmpFile]);
 
             // Act: invoke the full generation pipeline end-to-end
-            DictionaryGenerator.Generate(context);
+            Program.Generate(context);
 
             // Assert: generated output contains both entries; exit code indicates success
             var output = outWriter.ToString();
@@ -175,7 +175,7 @@ public class DictionarySubsystemTests
         using var context = Context.Create(["--silent", "--config", config]);
 
         // Act: invoke the full generation pipeline for every job
-        DictionaryGenerator.Generate(context);
+        Program.Generate(context);
 
         // Assert: both outputs exist with their own format; exit code indicates success
         Assert.Equal(0, context.ExitCode);
@@ -202,7 +202,7 @@ public class DictionarySubsystemTests
         using var context = Context.Create(["--silent", "--config", config, "--allow-root", root]);
 
         // Act
-        DictionaryGenerator.Generate(context);
+        Program.Generate(context);
 
         // Assert: the denied table wrote nothing; the other table ran; the exit code reports the failure
         Assert.Equal(1, context.ExitCode);
@@ -228,7 +228,7 @@ public class DictionarySubsystemTests
         using var context = Context.Create(["--silent", "--config", config]);
 
         // Act
-        DictionaryGenerator.Generate(context);
+        Program.Generate(context);
 
         // Assert: the refused table wrote nothing; the other table ran; the exit code reports the failure
         Assert.Equal(1, context.ExitCode);
@@ -259,7 +259,7 @@ public class DictionarySubsystemTests
             using var context = Context.Create(["--config", config, "--allow-root", root]);
 
             // Act
-            DictionaryGenerator.Generate(context);
+            Program.Generate(context);
 
             // Assert: denied outside, not found inside, and the valid table ran
             var err = errWriter.ToString();
@@ -300,7 +300,7 @@ public class DictionarySubsystemTests
             using var context = Context.Create(["--config", config, "--allow-root", root]);
 
             // Act
-            DictionaryGenerator.Generate(context);
+            Program.Generate(context);
 
             // Assert: every denial names the path as written and nothing of the host layout
             var err = errWriter.ToString();
@@ -338,8 +338,8 @@ public class DictionarySubsystemTests
             ["--silent", "--config", config, "--allow-root", root, "--input", inside, "--output", "result.md"]);
 
         // Act
-        DictionaryGenerator.Generate(inputContext);
-        DictionaryGenerator.Generate(outputContext);
+        Program.Generate(inputContext);
+        Program.Generate(outputContext);
 
         // Assert: both are denied and nothing is written
         Assert.Equal(1, inputContext.ExitCode);

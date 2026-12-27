@@ -1,0 +1,84 @@
+---
+# DictionaryMark TableJob unit requirements
+
+sections:
+  - title: DictionaryMarkCore Requirements
+    sections:
+      - title: TableJob Requirements
+        requirements:
+          - id: DictionaryMarkCore-TableJob-Precedence
+            title: >-
+              The TableJob unit shall take each formatting setting from the highest-precedence layer that
+              specifies it (command line, then job, then configuration defaults) and otherwise from the
+              built-in default.
+            justification: |
+              Merging the layers in one place guarantees the same precedence for every job.
+            tests:
+              - TableJob_Create_CommandLineLayer_OverridesJobAndDefaults
+              - TableJob_Create_JobLayer_OverridesDefaults
+              - TableJob_Create_NoLayers_UsesBuiltInDefaults
+              - FormattingSettings_Over_NonNullWins
+              - FormattingSettings_ColumnWidths_MutableSource_KeepsReadOnlyCopy
+              - TableJob_Create_MutableSource_KeepsReadOnlyInputPatterns
+
+          - id: DictionaryMarkCore-TableJob-ColumnWidthsCount
+            title: >-
+              The TableJob unit shall reject a column width that is not a positive integer, shall require exactly
+              2 column widths for terms tables and exactly 3 for deprecated tables, and shall ignore column widths
+              for bullet output.
+            justification: |
+              The width count can only be checked once the effective kind and format are known, and bullet
+              output has no columns to size; a library caller is held to the same positive-width rule as the
+              tool's options.
+            tests:
+              - TableJob_Create_TermsWithThreeWidths_Throws
+              - TableJob_Create_DeprecatedWithTwoWidths_Throws
+              - TableJob_Create_BulletsWithMismatchedWidths_IgnoresWidths
+              - TableJob_Create_TableWithMatchingWidths_SetsColumnWidths
+              - TableJob_Create_NonPositiveWidth_Throws
+
+          - id: DictionaryMarkCore-TableJob-DeprecatedTermHeader
+            title: >-
+              The TableJob unit shall use the term header "Not used" for deprecated tables when no layer
+              specifies a term header.
+            justification: |
+              Deprecated tables list terms not to use, so the default first-column header must say so, while
+              an explicit header from any layer still wins.
+            tests:
+              - TableJob_Create_DeprecatedWithoutTermHeader_UsesNotUsed
+
+          - id: DictionaryMarkCore-TableJob-Identity
+            title: >-
+              The TableJob unit shall label each configuration-file job with its 1-based index and its output
+              as written, and shall leave the command-line job unlabeled.
+            justification: |
+              Error messages must name the failing job so users can find it, while command-line messages stay
+              unchanged.
+            tests:
+              - TableJob_Create_Label_NamesIndexAndOutput
+
+          - id: DictionaryMarkCore-TableJob-JudgedPaths
+            title: >-
+              The TableJob unit shall report every path of a configuration-table job as judged by the file-access
+              policy, only the relative paths (those not rooted after variable expansion) of a command-line job
+              whose base directory is the configuration file's root key, and no path of any other command-line job.
+            justification: |
+              A rooted path ignores the base directory, so only a relative path is moved by the root key; stating
+              this in one place gives the pipeline one answer to which paths are untrusted content.
+            tags: [security]
+            tests:
+              - TableJob_IsJudged_ConfigTableJob_JudgesEveryPath
+              - TableJob_IsJudged_CommandLineJobUnderConfigRoot_JudgesRelativePathsOnly
+              - TableJob_IsJudged_CommandLineJobWithoutConfigRoot_JudgesNothing
+
+          - id: DictionaryMarkCore-TableJob-FromConfigFile
+            title: >-
+              The TableJob unit shall create one job per table of a configuration file, with the formatting layers
+              overrides, table and configuration defaults, the base directory of the given root directory, else the
+              configuration root key, else the configuration file's folder, and shall prefix a job error with the
+              configuration file path.
+            justification: |
+              The tool and library callers turn a configuration file into the same jobs from one place.
+            tests:
+              - TableJob_FromConfigFile_Tables_CreatesJobPerTableWithLayersAndRoot
+              - TableJob_FromConfigFile_InvalidTable_PrefixesConfigPath

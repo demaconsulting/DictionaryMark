@@ -1,0 +1,41 @@
+---
+# DictionaryMark Core Utilities subsystem requirements
+
+sections:
+  - title: DictionaryMarkCore Requirements
+    sections:
+      - title: Utilities Requirements
+        requirements:
+          - id: DictionaryMarkCore-Utilities-FileMatching
+            title: The Utilities subsystem shall provide shared file-matching utilities.
+            justification: |
+              Shared file-matching utilities prevent duplication and ensure consistent glob
+              pattern resolution across all tool subsystems.
+            children:
+              - DictionaryMarkCore-GlobMatcher-GetFiles
+              - DictionaryMarkCore-GlobMatcher-NullCollectionRejection
+              - DictionaryMarkCore-GlobMatcher-InvalidPatternRejection
+              - DictionaryMarkCore-GlobMatcher-StrictResolve
+              - DictionaryMarkCore-GlobMatcher-EnvironmentVariables
+            tests:
+              - UtilitiesSubsystem_GlobMatcher_ResolvesFiles
+
+          - id: DictionaryMarkCore-Utilities-PathResolution
+            title: >-
+              The Utilities subsystem shall resolve user-supplied input patterns, output paths and directories
+              against a base directory, expanding ${VAR} references and supporting parent-directory segments.
+            justification: |
+              Paths come from the command line and from configuration files, relative to different directories;
+              shared resolution ensures they behave the same everywhere.
+            children:
+              - DictionaryMarkCore-PathResolver-ResolvePath
+              - DictionaryMarkCore-PathResolver-EnvironmentVariables
+              - DictionaryMarkCore-PathResolver-EnvironmentReferenceDetection
+              - DictionaryMarkCore-PathResolver-GlobCombine
+              - DictionaryMarkCore-PathResolver-NullValidation
+              - DictionaryMarkCore-PathResolver-ExistingDirectory
+              - DictionaryMarkCore-PathResolver-TextDirectory
+              - DictionaryMarkCore-GlobMatcher-BaseDirectory
+            tests:
+              - UtilitiesSubsystem_PathResolution_ParentSegments_ResolvesFiles
+              - UtilitiesSubsystem_PathResolution_RootDirectoryWithParentSegments_ResolvesFiles

@@ -1,0 +1,106 @@
+---
+# DictionaryMark Core system-level requirements
+#
+# The DictionaryMarkCore system is the DemaConsulting.DictionaryMark.Core library: the public API through which a
+# .NET program does in-process what the dictionarymark tool does. Its subsystems and units keep the
+# DictionaryMarkCore-{Item}-{Feature} requirement IDs.
+
+sections:
+  - title: DictionaryMarkCore Requirements
+    requirements:
+      - id: DictionaryMarkCore-System-LoadDictionaries
+        title: The library shall load dictionary and deprecated-terms files.
+        justification: |
+          A program that generates glossaries in-process reads the same YAML files as the tool.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-YamlLoading
+        tests:
+          - DictionaryMarkCore_LoadAndFormat_DictionaryFiles_ProducesBulletsAndTable
+          - DictionaryMarkCore_FormatDeprecated_DeprecatedFile_ProducesTable
+
+      - id: DictionaryMarkCore-System-DetectConflicts
+        title: The library shall detect conflicting definitions among merged dictionary entries.
+        justification: |
+          Merged glossaries must be consistent, as they are when the tool merges them.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-ConflictDetection
+        tests:
+          - DictionaryMarkCore_DetectConflicts_ConflictingFiles_ReturnsConflict
+
+      - id: DictionaryMarkCore-System-FormatMarkdown
+        title: >-
+          The library shall format dictionary entries as Markdown bullets or tables, and deprecated entries as
+          deprecated tables or bullets, with the tool's formatting options.
+        justification: |
+          A program in-process produces the same Markdown as the tool.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-Dictionary-MarkdownFormatting
+          - DictionaryMarkCore-Dictionary-ColumnWidths
+        tests:
+          - DictionaryMarkCore_LoadAndFormat_DictionaryFiles_ProducesBulletsAndTable
+          - DictionaryMarkCore_FormatDeprecated_DeprecatedFile_ProducesTable
+
+      - id: DictionaryMarkCore-System-ConfigTableJobs
+        title: The library shall load a configuration file and run its table jobs, writing each output file.
+        justification: |
+          A program in-process runs the configuration files that the tool runs with --config.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-ConfigFile-Load
+          - DictionaryMarkCore-TableJob-FromConfigFile
+          - DictionaryMarkCore-Dictionary-Generation
+          - DictionaryMarkCore-Dictionary-TableJobs
+          - DictionaryMarkCore-Utilities-FileMatching
+          - DictionaryMarkCore-Utilities-PathResolution
+          - DictionaryMarkCore-ConfigFile-EnvironmentReferences
+          - DictionaryMarkCore-ConfigFile-FileErrors
+          - DictionaryMarkCore-ConfigFile-InputForms
+          - DictionaryMarkCore-ConfigFile-KeyValidation
+          - DictionaryMarkCore-ConfigFile-Root
+          - DictionaryMarkCore-ConfigFile-TablesStructure
+          - DictionaryMarkCore-ConfigFile-ValueValidation
+          - DictionaryMarkCore-TableJob-ColumnWidthsCount
+          - DictionaryMarkCore-TableJob-DeprecatedTermHeader
+          - DictionaryMarkCore-TableJob-Identity
+          - DictionaryMarkCore-TableJob-Precedence
+        tests:
+          - DictionaryMarkCore_Generate_ConfigFileJobs_WritesEachOutput
+
+      - id: DictionaryMarkCore-System-FileAccess
+        title: >-
+          The library shall judge the files of configuration-file table jobs with the file-access modes of the tool
+          (any, roots, no-symlinks, roots,no-symlinks) and their allowed folders.
+        justification: |
+          A configuration file is untrusted content; a program in-process confines it as the tool does.
+        tags: [system, security]
+        children:
+          - DictionaryMarkCore-Dictionary-FileAccess
+          - DictionaryMarkCore-Files-AccessPolicy
+          - DictionaryMarkCore-FileAccessPolicy-Options
+          - DictionaryMarkCore-Dictionary-FileAccessConfigRoot
+          - DictionaryMarkCore-Dictionary-FileAccessWrittenPaths
+          - DictionaryMarkCore-Files-AlwaysRefused
+          - DictionaryMarkCore-Files-BoundedReading
+          - DictionaryMarkCore-Files-OutputPaths
+          - DictionaryMarkCore-Files-PatternText
+          - DictionaryMarkCore-Files-RaceFreeCheck
+          - DictionaryMarkCore-Files-ReferenceFailureReporting
+          - DictionaryMarkCore-Files-ReferenceResolution
+          - DictionaryMarkCore-TableJob-JudgedPaths
+        tests:
+          - DictionaryMarkCore_Generate_RootsDenyOutside_ReportsErrorsInResult
+
+      - id: DictionaryMarkCore-System-ErrorResults
+        title: >-
+          The library shall report the errors of generation jobs in its results instead of writing them to the
+          console.
+        justification: |
+          The calling program decides how to show errors; the tool prints them exactly as before.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-DictionaryGenerator-Results
+        tests:
+          - DictionaryMarkCore_Generate_RootsDenyOutside_ReportsErrorsInResult

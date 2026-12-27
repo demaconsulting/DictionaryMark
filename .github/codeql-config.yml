@@ -20,4 +20,4 @@ query-filters:
   - exclude:
       id: cs/path-combine
     paths:
-      - src/DemaConsulting.DictionaryMark/Utilities/GlobMatcher.cs
+      - src/DemaConsulting.DictionaryMark.Core/Utilities/GlobMatcher.cs

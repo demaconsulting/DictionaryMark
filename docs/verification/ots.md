@@ -12,6 +12,7 @@ Runtime OTS items, which ship with the tool:
 
 OTS tools, which build, test, lint, and document the tool but never ship:
 
+- **ApiMark**: `docs/verification/ots/tools/apimark.md`
 - **BuildMark**: `docs/verification/ots/tools/buildmark.md`
 - **CanvasNet**: `docs/verification/ots/tools/canvasnet.md`
 - **FileAssert**: `docs/verification/ots/tools/fileassert.md`

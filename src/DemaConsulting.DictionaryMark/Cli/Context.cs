@@ -138,11 +138,11 @@ internal sealed partial class Context : IDisposable
     public bool UsesConfigTables { get; private init; }
 
     /// <summary>
-    ///     Gets the file-access policy that judges the inputs and outputs of config-file table jobs and the relative
+    ///     Gets the file access that judges the inputs and outputs of config-file table jobs and the relative
     ///     command-line paths a config <c>root</c> key relocates, built from
-    ///     --file-access and --allow-root; <see cref="FileAccessPolicy.AllowAll"/> when neither was given.
+    ///     --file-access and --allow-root; <see cref="FileAccessOptions.Any"/> when neither was given.
     /// </summary>
-    public FileAccessPolicy FileAccess { get; private init; } = FileAccessPolicy.AllowAll;
+    public FileAccessOptions FileAccess { get; private init; } = FileAccessOptions.Any;
 
     /// <summary>
     ///     Gets the proposed exit code for the application (0 for success, 1 for errors).
@@ -215,10 +215,10 @@ internal sealed partial class Context : IDisposable
             Environment.CurrentDirectory);
 
         // Load the config file; its content is untrusted, so ${VAR} in its paths is expanded only when no restrictive
-        // file-access mode is in effect (the policy is exactly AllowAll for no options and for --file-access any).
+        // file-access mode is in effect (the file access is exactly Any for no options and for --file-access any).
         // Command-line paths are trusted and are expanded in every mode by the resolver calls above and in the jobs
         var config = configPath != null
-            ? ConfigFile.Load(configPath, allowEnvironmentVariables: ReferenceEquals(fileAccess, FileAccessPolicy.AllowAll))
+            ? ConfigFile.Load(configPath, allowEnvironmentVariables: ReferenceEquals(fileAccess, FileAccessOptions.Any))
             : null;
 
         // Select the effective root (and its text before normalization) and the effective top-level formatting settings
@@ -230,7 +230,7 @@ internal sealed partial class Context : IDisposable
         // Build the generation jobs; a command-line path that the config root key relocates is untrusted content
         // (no --root option, the config file has a root key), so the command-line job is told its base is that key
         var rootFromConfig = commandLineRoot == null && config?.RootDirectory != null;
-        var jobs = BuildJobs(parser, config, rootDirectory, rootText, rootFromConfig);
+        var jobs = BuildJobs(parser, config, commandLineRoot, rootDirectory, rootText, rootFromConfig);
 
         var result = new Context
         {
@@ -275,9 +275,10 @@ internal sealed partial class Context : IDisposable
     ///     Builds the generation jobs from the config file tables or the command-line inputs.
     /// </summary>
     /// <remarks>
-    ///     When the config file defines tables, each table becomes a job whose formatting layers are, in
-    ///     precedence order, the command line, the job, and the config defaults, and whose base directory is
-    ///     the root or else the config file's directory. Otherwise, when --input was given, a single
+    ///     When the config file defines tables, <see cref="TableJob.FromConfigFile"/> makes each table a job whose
+    ///     formatting layers are, in precedence order, the command line, the job, and the config defaults, and whose
+    ///     base directory is --root, else the config <c>root</c> key, else the config file's directory. Otherwise, when
+    ///     --input was given, a single
     ///     command-line job is created with the command line and config defaults as layers and the root or
     ///     else the working directory as base directory. A config table job also receives the root's text before
     ///     normalization, so the file-access resolver's text rules see its paths as written; the command-line job
@@ -286,6 +287,7 @@ internal sealed partial class Context : IDisposable
     /// </remarks>
     /// <param name="parser">The parsed arguments.</param>
     /// <param name="config">The loaded config file, or null.</param>
+    /// <param name="commandLineRoot">The resolved --root directory, or null.</param>
     /// <param name="rootDirectory">The effective root directory, or null.</param>
     /// <param name="rootText">The effective root directory as text before normalization, or null.</param>
     /// <param name="rootFromConfig">True when the effective root is the config file's <c>root</c> key.</param>
@@ -294,9 +296,10 @@ internal sealed partial class Context : IDisposable
     ///     Thrown when --input or --output is combined with config tables, or a job's column-width count does
     ///     not match its table shape.
     /// </exception>
-    private static List<TableJob> BuildJobs(
+    private static IReadOnlyList<TableJob> BuildJobs(
         ArgumentParser parser,
         ConfigFile? config,
+        string? commandLineRoot,
         string? rootDirectory,
         string? rootText,
         bool rootFromConfig)
@@ -318,28 +321,7 @@ internal sealed partial class Context : IDisposable
                     $"--output cannot be used with config file '{config.FilePath}' because it defines table jobs");
             }
 
-            var baseDirectory = SelectBaseDirectory(rootDirectory, config.BaseDirectory);
-            var baseDirectoryText = SelectBaseDirectory(rootText, config.BaseDirectory);
-            var jobs = new List<TableJob>();
-            foreach (var table in config.Tables)
-            {
-                try
-                {
-                    jobs.Add(TableJob.Create(
-                        table.Index,
-                        table.Inputs,
-                        table.Output,
-                        baseDirectory,
-                        [commandLine, table.Settings, config.Defaults],
-                        baseDirectoryText));
-                }
-                catch (ArgumentException ex)
-                {
-                    throw new ArgumentException($"Config file '{config.FilePath}': {ex.Message}", ex);
-                }
-            }
-
-            return jobs;
+            return TableJob.FromConfigFile(config, commandLine, commandLineRoot);
         }
 
         // Command-line job: inputs and output come from --input and --output

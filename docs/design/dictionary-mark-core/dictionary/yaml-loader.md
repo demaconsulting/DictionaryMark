@@ -1,0 +1,75 @@
+### YamlDictionaryLoader
+
+![Dictionary Subsystem Structure](DictionaryView.svg)
+
+#### Purpose
+
+`YamlDictionaryLoader.Load` reads and parses a YAML file of approved terms, verifies the root node is a
+`YamlMappingNode`, and converts each key-value pair to a `DictionaryEntry`. A value is either a
+definition string or an object with `definition`, `pos`, `variants` and `visible`. `LoadDeprecated`
+does the same for deprecated terms (objects with `use` and optional `where`). Terms are
+whitespace-normalized and duplicate keys within a file are detected case-insensitively.
+`YamlDictionaryLoader` is a static class.
+
+#### Data Model
+
+N/A - static class with no instance state.
+
+#### Key Methods
+
+**Load**: Reads the file at `filePath`, parses the YAML, and returns the entries in file order.
+
+- *Parameters*: `string filePath` — absolute or relative path to a YAML file.
+- *Returns*: `IReadOnlyList<DictionaryEntry>` — ordered list of immutable `DictionaryEntry` objects
+  holding `Term`, `Definition`, `Pos` (default `noun`), `Variants`, `Visible` (default true) and
+  `Source` (full path).
+- *Preconditions*: `filePath` is non-null.
+- *Postconditions*: Returns a list of all entries from the file in document order; throws on any
+  structural, validation or I/O error.
+
+`definition` is required for every approved term, regardless of `visible`: a plain-string value must
+be non-empty, and an object value must have a non-empty `definition`. Null values and missing or
+empty definitions are errors naming the term and file. `pos` is one string or a list drawn from
+`noun`, `verb`, `adjective`, `adverb` and `proper-noun` (case-insensitive); `variants` is a list of
+strings (whitespace-normalized, de-duplicated case-insensitively); `visible` is a boolean or the
+strings `true`/`false`. Unknown keys are errors.
+
+**LoadDeprecated**: Same structure for deprecated terms: each value must be an object with a
+required non-empty `use` and an optional `where`; no definition. Returns
+`IReadOnlyList<DeprecatedEntry>`.
+
+**Load(filePath, content)** and **LoadDeprecated(filePath, content)**: The same parsing and validation as the path
+overloads, applied to the bytes of a file that were already read, so a caller that judged a file through the
+file-access resolver parses exactly the bytes it judged. The bytes are decoded as `File.ReadAllText` decodes a file
+(UTF-8 unless a byte order mark names another encoding, via `StreamReader` with
+`detectEncodingFromByteOrderMarks`). `filePath` is used only as the entry `Source` (made full) and in messages. The
+path overloads read the file with `File.ReadAllText`; all four share the private `ReadRootMapping(content, source)`
+and the entry parsers.
+
+#### Error Handling
+
+- `ArgumentNullException` — thrown when `filePath` is null; must be supplied by the caller.
+- `IOException` — thrown by the path overloads when the file cannot be read (not found, access denied, etc.).
+- `InvalidOperationException` — thrown when the YAML root is not a mapping node, a key is
+  non-scalar or empty, a value is not a string or object, a field is invalid, an unknown key is
+  present, a definition or `use` is missing, or a duplicate key is found within the same file. The
+  message names the term and the file.
+
+The caller (`DictionaryGenerator`) catches `IOException` and `InvalidOperationException`, adds their
+messages to the errors of the job's `JobResult`, and returns that result without generating output.
+
+#### Dependencies
+
+- **YamlDotNet** — OTS package; `YamlStream`, `YamlMappingNode`, and `YamlScalarNode` APIs used to
+  parse the YAML input file.
+- **DictionaryEntry**, **DeprecatedEntry** — Dictionary subsystem data models; output types
+  constructed for each valid entry.
+
+#### Callers
+
+- **DictionaryGenerator.Generate** — calls `YamlDictionaryLoader.Load(filePath)` (or `LoadDeprecated`) once per
+  resolved input file of a job read by name (a command-line job, except the relative inputs a configuration `root` key
+  moves), and the content overloads once per judged input file (a configuration-table job, or a relative command-line
+  input moved by the configuration `root` key), with the bytes returned by the job's `FileReferenceResolver`;
+  accumulates the returned lists for conflict
+  detection.

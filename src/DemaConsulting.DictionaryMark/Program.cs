@@ -20,6 +20,7 @@
 
 using System.Reflection;
 using DemaConsulting.DictionaryMark.Cli;
+using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.SelfTest;
 using YamlDotNet.Core;
 
@@ -233,7 +234,7 @@ internal static class Program
     }
 
     /// <summary>
-    ///     Implements the default dispatch path: delegates to <see cref="Dictionary.DictionaryGenerator"/>
+    ///     Implements the default dispatch path: runs <see cref="Generate"/>
     ///     when there are generation jobs (from input patterns or config-file tables), or writes a usage
     ///     hint when there are none.
     /// </summary>
@@ -247,12 +248,47 @@ internal static class Program
         // If there are generation jobs, run dictionary generation
         if (context.Jobs.Count > 0)
         {
-            Dictionary.DictionaryGenerator.Generate(context);
+            Generate(context);
             return;
         }
 
         // No action specified - show help hint
         context.WriteLine("No input files specified. Use --input (-i) to specify input YAML files.");
         context.WriteLine("Run with --help for usage information.");
+    }
+
+    /// <summary>
+    ///     Runs the generation jobs of the context with <see cref="DictionaryGenerator"/> and writes the outcome.
+    /// </summary>
+    /// <param name="context">The context containing the jobs and output channels. Must not be null.</param>
+    /// <remarks>
+    ///     As each job finishes, its errors are written to <c>context.WriteError</c> as <c>Error: {message}</c> (which
+    ///     sets the exit code to 1), or, for a job without an output file, its Markdown is written to
+    ///     <c>context.WriteLine</c>. The errors of the run follow, in the same form.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/> is null.</exception>
+    internal static void Generate(Context context)
+    {
+        // Validate input
+        ArgumentNullException.ThrowIfNull(context);
+
+        // Write the outcome of each job as it finishes, then the errors of the run
+        var result = DictionaryGenerator.Generate(context.Jobs, context.FileAccess, context.ConfigFilePath, job =>
+        {
+            foreach (var error in job.Errors)
+            {
+                context.WriteError($"Error: {error}");
+            }
+
+            if (job.Succeeded && job.Job.OutputFile == null)
+            {
+                context.WriteLine(job.Markdown!);
+            }
+        });
+
+        foreach (var error in result.Errors)
+        {
+            context.WriteError($"Error: {error}");
+        }
     }
 }

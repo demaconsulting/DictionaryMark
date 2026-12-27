@@ -17,6 +17,10 @@ directly:
   file-system behavior is stubbed or replaced.
 - **ConfigFile, TableJob, PathResolver** — documented dependencies of `Context`; they run their
   real logic, so the configuration and root tests confirm how `Context` combines them.
+- **FileAccessOptions** — the file-access tests assert the mode the options report (`ConfinesToRoots`,
+  `RefusesSymlinks`, named `any`, `roots`, `no-symlinks` or `roots+no-symlinks`) and whether a path lies inside one of
+  its `AllowedRoots`. The policy the options build is internal to the library; its enforcement is verified by the
+  library's `FileAccessPolicyTests.cs` and, end to end, by the CLI and integration tests.
 
 #### Test Environment
 
