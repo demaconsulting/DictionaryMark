@@ -31,8 +31,10 @@ N/A - static class with no instance state.
 be non-empty, and an object value must have a non-empty `definition`. Null values and missing or
 empty definitions are errors naming the term and file. `pos` is one string or a list drawn from
 `noun`, `verb`, `adjective`, `adverb` and `proper-noun` (case-insensitive); `variants` is a list of
-strings (whitespace-normalized, de-duplicated case-insensitively); `visible` is a boolean or the
-strings `true`/`false`. Unknown keys are errors.
+strings (whitespace-normalized, de-duplicated case-insensitively); `visible` is a boolean of the YAML Core schema
+(`true`, `True`, `TRUE`, `false`, `False` or `FALSE`), written plain, with no tag or the `!!bool` tag, read by
+`YamlDictionaryLoader.TryReadBool`: a quoted value (`"false"`), a padded value, another spelling (`tRuE`, `yes`, `on`)
+and a value with another tag are refused. Unknown keys are errors.
 
 **LoadDeprecated**: Same structure for deprecated terms: each value must be an object with a
 required non-empty `use` and an optional `where`; no definition. Returns
@@ -62,19 +64,26 @@ messages to the errors of the job's `JobResult`, and returns that result without
 
 All YAML text of the library, that of the dictionary files and that of the configuration file, is loaded by the
 `YamlDictionaryLoader.Yaml.cs` part of this unit, so that everything that depends on how SharpYaml loads text is in one
-place. The text is read as YAML 1.2 within fixed bounds, and the part keeps the old behavior where the library differs:
+place. The text is read as strict YAML 1.2 with the Core schema within fixed bounds. The input is never relaxed or
+pre-processed:
 
 - The whole text is first read as parsing events, in the order of the text, to find a syntax error or a character
-  outside the YAML character set in any document, an alias of an anchor that its document did not define
+  outside the YAML character set, a second document (refused where it starts, `Expected 'StreamEnd', got
+  'DocumentStart'`, so a file is exactly one document), a tag outside the Core schema (`Encountered an unresolved tag
+  '{tag}'`), a Core tag that does not match the node it is on (`The tag '{tag}' does not match the value`: `!!int abc`,
+  `!!bool yes`, `!!int 1_000`, `!!null x`, `!!seq` on a mapping), an alias of an unknown anchor
   (`The anchor '{name}' does not exists`), and a key that a mapping holds twice (`Duplicate key {key}`). Keys are
   the same when their text and tag are the same, whether plain or quoted, and an alias of a scalar key counts as that
   scalar; sequence keys are the same when their elements are; a mapping key is the same key only as itself.
-- The tree of the first document is then built with the bounded deserializer: nesting of 64 levels (the root mapping
+- The tree of the document is then built with the bounded deserializer: nesting of 64 levels (the root mapping
   is the first level) and alias expansion of 100,000 nodes, both stated explicitly. A deeper or larger document, and a
   collection that contains itself through an alias, are a `YamlException` instead of a stack overflow or an exhausted
-  memory. Later documents are checked but not used.
+  memory.
 - Scalars are read as the text that was written, and the style tells an unquoted empty or null value from a quoted one;
-  `<<` is an ordinary key, not a merge.
+  a tag never converts a value. `<<` is an ordinary key, not a merge, so it is reported as an unknown key.
+- The typed readers accept only a scalar written plain, with no tag or the tag of the type, and matching the Core
+  schema exactly: `TryReadBool` (the six Core booleans), `TryReadInt` (decimal digits) and `IsCoreNull` (`~`, `null`,
+  `Null`, `NULL` or empty). A quoted scalar is text even when tagged, so `!!str true` and `"true"` are text.
 - Every failure leaves as a `YamlException` whose message is the SharpYaml reason alone (the message of SharpYaml starts
   with a zero-based position that this tool has never shown), with the SharpYaml failure as its inner exception.
   `DictionaryGenerator` reports it as `Invalid YAML in file '{file}': {reason}`.

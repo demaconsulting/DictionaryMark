@@ -49,28 +49,33 @@ sections:
           - id: DictionaryMark-OTS-SharpYaml-Events
             title: >-
               SharpYaml shall report, as a failure that carries a reason, a syntax error and a character outside the
-              YAML character set in any document of a text, and shall present the parsing events (scalars, aliases, and
-              the starts and ends of mappings and sequences, with their anchors and tags) so that a repeated key and
-              an alias of an anchor that is not defined can be found, and the first document can be told from the
-              rest.
+              YAML character set in a text, and shall present the parsing events (scalars, aliases, and the starts and
+              ends of mappings and sequences and of documents, with their anchors, resolved tags and positions) so
+              that a repeated key, an alias of an anchor that is not defined, a second document, a tag outside the Core
+              schema and a Core tag that does not match its value can be found.
             justification: |
-              The tree built for the first document accepts a repeated key and ignores every later document, so
-              DictionaryMark also reads the whole text as parsing events. A key given twice in a mapping, an alias
-              that names no anchor of its document, and a syntax error in a later document must each fail the load as
-              a YAML error, as they always have. An alias is a separate event, so it must be presented in a form that
-              lets an alias used as a mapping key take part in the repeated-key check.
+              The tree built for the first document accepts a repeated key, ignores every later document and does not
+              check tags, so DictionaryMark also reads the whole text as parsing events, as strict YAML 1.2 with the
+              Core schema. A key given twice in a mapping, an alias that names no anchor, a second document, and a tag
+              that is not in the Core schema or does not fit its value must each fail the load as a YAML error. An alias
+              is a separate event, so it must be presented in a form that lets an alias used as a mapping key take part
+              in the repeated-key check.
             tags: [ots]
             tests:
               - YamlDictionaryLoader_Load_SyntaxError_ThrowsYamlExceptionWithReasonOnly
               - YamlDictionaryLoader_Load_RepeatedKey_ThrowsYamlException
               - YamlDictionaryLoader_Load_KeysThatDiffer_AreNotRepeatedKeys
               - YamlDictionaryLoader_Load_UnknownAnchor_ThrowsYamlException
-              - YamlDictionaryLoader_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest
+              - YamlDictionaryLoader_Load_SecondDocument_ThrowsYamlExceptionAtItsStart
+              - YamlDictionaryLoader_Load_TagOutsideCoreSchema_ThrowsYamlException
+              - YamlDictionaryLoader_Load_CoreTagNotMatchingValue_ThrowsYamlException
               - YamlDictionaryLoader_Load_ControlCharacter_ThrowsYamlException
               - ConfigFile_Load_InvalidYaml_ThrowsNamingFile
               - ConfigFile_Load_RepeatedKey_ThrowsInvalidYaml
               - ConfigFile_Load_UnknownAnchor_ThrowsInvalidYaml
-              - ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest
+              - ConfigFile_Load_SecondDocument_ThrowsInvalidYaml
+              - ConfigFile_Load_TagOutsideCoreSchema_ThrowsInvalidYaml
+              - ConfigFile_Load_CoreTagNotMatchingValue_ThrowsInvalidYaml
               - ConfigFile_Load_ControlCharacter_ThrowsInvalidYaml
 
           - id: DictionaryMark-OTS-SharpYaml-Limits

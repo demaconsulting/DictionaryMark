@@ -770,41 +770,210 @@ public class ConfigFileTests
         Assert.Equal($"Config file '{path}': table job 2: unknown key '<<'", ex.Message);
     }
 
-    /// <summary>Test that only the first document is read, and that a later document must still be valid YAML.</summary>
-    [Fact]
-    public void ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest()
+    /// <summary>Test that a second document is an invalid-YAML error, whatever it holds.</summary>
+    /// <param name="second">The text after the first document.</param>
+    /// <param name="line">The zero-based line where the second document starts.</param>
+    [Theory]
+    [InlineData("---\nother: x\n", 3)]
+    [InlineData("...\n---\nother: x\n", 4)]
+    [InlineData("---\n", 3)]
+    [InlineData("---\na: [\n", 3)]
+    public void ConfigFile_Load_SecondDocument_ThrowsInvalidYaml(string second, int line)
     {
-        // Arrange: a valid first document followed by an ignored one, then by a malformed one
+        // Arrange: a valid first document followed by a second one
         using var tmpDir = new TemporaryDirectory();
-        var ignored = WriteConfig(tmpDir, MinimalTables + "---\nother: x\n");
+        var path = WriteConfig(tmpDir, MinimalTables + second);
 
-        // Act
-        var config = ConfigFile.Load(ignored);
-        File.WriteAllText(ignored, MinimalTables + "---\na: [\n");
-
-        // Assert: the first document is used; a malformed later document is invalid YAML
-        Assert.Single(config.Tables);
-        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(ignored));
-        Assert.StartsWith($"Config file '{ignored}': invalid YAML", ex.Message);
+        // Act / Assert: the second document is refused where it starts
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.Equal($"Config file '{path}': invalid YAML: Expected 'StreamEnd', got 'DocumentStart'", ex.Message);
+        var reason = Assert.IsAssignableFrom<SharpYaml.YamlException>(ex.InnerException);
+        var original = Assert.IsAssignableFrom<SharpYaml.YamlException>(reason.InnerException);
+        Assert.Equal(line, original.Start.Line);
     }
 
-    /// <summary>Test that scalars keep the text that was written, so a number written another way is not a number.</summary>
+    /// <summary>Test that document markers around the one document are accepted.</summary>
+    [Fact]
+    public void ConfigFile_Load_DocumentMarkers_AreOneDocument()
+    {
+        // Arrange: one document with an explicit start and end marker
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, "---\n" + MinimalTables + "...\n");
+
+        // Act / Assert: the document is read
+        Assert.Single(ConfigFile.Load(path).Tables);
+    }
+
+    /// <summary>Test that a tag outside the Core schema is an invalid-YAML error that names the tag.</summary>
+    /// <param name="content">The YAML content.</param>
+    /// <param name="tag">The resolved tag that the message names.</param>
+    [Theory]
+    [InlineData("section: !foo x\n", "!foo")]
+    [InlineData("section: !!timestamp 2001-01-01\n", "tag:yaml.org,2002:timestamp")]
+    [InlineData("depth: !!octal 3\n", "tag:yaml.org,2002:octal")]
+    [InlineData("tables: !custom\n  - input: a.yaml\n    output: a.md\n", "!custom")]
+    [InlineData("!!set\nsection: x\n", "tag:yaml.org,2002:set")]
+    public void ConfigFile_Load_TagOutsideCoreSchema_ThrowsInvalidYaml(string content, string tag)
+    {
+        // Arrange
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, content + MinimalTables);
+
+        // Act / Assert: the tag is refused, naming the file and the tag
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.Equal($"Config file '{path}': invalid YAML: Encountered an unresolved tag '{tag}'", ex.Message);
+    }
+
+    /// <summary>Test that a Core tag that does not match its value is an invalid-YAML error.</summary>
+    /// <param name="value">The tagged value of <c>depth</c>.</param>
+    [Theory]
+    [InlineData("!!int abc")]
+    [InlineData("!!int 1_000")]
+    [InlineData("!!int 0b11")]
+    [InlineData("!!int 1.5")]
+    [InlineData("!!bool yes")]
+    [InlineData("!!float abc")]
+    [InlineData("!!null x")]
+    [InlineData("!!seq x")]
+    [InlineData("!!map [a]")]
+    public void ConfigFile_Load_CoreTagNotMatchingValue_ThrowsInvalidYaml(string value)
+    {
+        // Arrange
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, $"depth: {value}\n" + MinimalTables);
+
+        // Act / Assert: a tag never converts a value
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.StartsWith($"Config file '{path}': invalid YAML: The tag 'tag:yaml.org,2002:", ex.Message);
+        Assert.EndsWith("does not match the value", ex.Message);
+    }
+
+    /// <summary>Test that Core tags that match their values are accepted, and tagged text stays text.</summary>
+    [Fact]
+    public void ConfigFile_Load_CoreTagMatchingValue_IsAccepted()
+    {
+        // Arrange: matching tags on an integer, a string that looks like a number, a sequence and a mapping
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir,
+            "!!map\ndepth: !!int 3\nsection: !!str 123\ncolumn-widths: !!seq [!!int 25, 75]\n" +
+            "tables: !!seq\n  - !!map\n    input: a.yaml\n    output: a.md\n");
+
+        // Act
+        var config = ConfigFile.Load(path);
+
+        // Assert: the integer is read, and the string keeps its written text
+        Assert.Equal(3, config.Defaults.HeadingDepth);
+        Assert.Equal("123", config.Defaults.SectionHeading);
+        Assert.Equal([25, 75], config.Defaults.ColumnWidths!);
+    }
+
+    /// <summary>Test that an integer setting is read only as a plain decimal Core integer.</summary>
     /// <param name="depth">The depth, as written.</param>
     [Theory]
     [InlineData("0x3")]
     [InlineData("0o3")]
+    [InlineData("0b11")]
     [InlineData("1_0")]
     [InlineData("3.0")]
     [InlineData("+3")]
+    [InlineData("1:30")]
+    [InlineData("\"3\"")]
+    [InlineData("'3'")]
+    [InlineData("\" 3\"")]
+    [InlineData("!!str 3")]
+    [InlineData("!!int \"3\"")]
+    [InlineData("null")]
+    [InlineData("''")]
     public void ConfigFile_Load_DepthWrittenAnotherWay_IsRefused(string depth)
     {
         // Arrange
         using var tmpDir = new TemporaryDirectory();
         var path = WriteConfig(tmpDir, $"depth: {depth}\n" + MinimalTables);
 
-        // Act / Assert: only plain decimal digits are a depth
+        // Act / Assert: only a plain decimal integer is a depth; a quoted or text-tagged value is text
         var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
         Assert.Equal($"Config file '{path}': key 'depth' must be an integer between 1 and 6", ex.Message);
+    }
+
+    /// <summary>Test that a column width is read only as a plain decimal Core integer.</summary>
+    /// <param name="widths">The widths, as written.</param>
+    [Theory]
+    [InlineData("['25', 75]")]
+    [InlineData("[25, \"75\"]")]
+    [InlineData("[0x19, 75]")]
+    [InlineData("[25, 7_5]")]
+    [InlineData("[25, !!str 75]")]
+    [InlineData("[25, !!int '75']")]
+    public void ConfigFile_Load_ColumnWidthNotPlainInteger_IsRefused(string widths)
+    {
+        // Arrange
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, $"column-widths: {widths}\n" + MinimalTables);
+
+        // Act / Assert
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.StartsWith($"Config file '{path}': key 'column-widths' must be a sequence of 2 or 3 positive integers", ex.Message);
+    }
+
+    /// <summary>Test that Null and NULL are nulls of the Core schema, so they are not a heading.</summary>
+    /// <param name="spelling">The spelling of null.</param>
+    [Theory]
+    [InlineData("Null")]
+    [InlineData("NULL")]
+    public void ConfigFile_Load_NullSpellings_AreNullNotText(string spelling)
+    {
+        // Arrange
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, $"section: {spelling}\n" + MinimalTables);
+
+        // Act / Assert
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.Equal($"Config file '{path}': key 'section' must be a string value", ex.Message);
+    }
+
+    /// <summary>Test that a null of the Core schema is not a path, so `root`, `input` and `output` refuse it.</summary>
+    /// <param name="spelling">The spelling of null.</param>
+    [Theory]
+    [InlineData("~")]
+    [InlineData("null")]
+    [InlineData("Null")]
+    [InlineData("NULL")]
+    public void ConfigFile_Load_NullSpellingsAsPaths_AreRefused(string spelling)
+    {
+        // Arrange: a null as the root, as an output, as an input, and as an item of an input list
+        using var tmpDir = new TemporaryDirectory();
+        const string inputError = "key 'input' must be a non-empty string or a non-empty sequence of non-empty strings";
+        (string Content, string Error)[] cases =
+        [
+            ($"root: {spelling}\n" + MinimalTables, "key 'root' must be a non-empty string"),
+            ($"tables:\n  - input: a.yaml\n    output: {spelling}\n", "table job 1: key 'output' must be a non-empty string"),
+            ($"tables:\n  - input: {spelling}\n    output: a.md\n", inputError),
+            ($"tables:\n  - input: [a.yaml, {spelling}]\n    output: a.md\n", inputError),
+        ];
+
+        // Act / Assert: each is a null, not the text of a path
+        foreach (var (content, error) in cases)
+        {
+            var path = WriteConfig(tmpDir, content);
+            var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+            Assert.Contains(error, ex.Message);
+        }
+    }
+
+    /// <summary>Test that a merge key at the top level is an unknown key, never silently ignored.</summary>
+    [Fact]
+    public void ConfigFile_Load_TopLevelMergeKey_IsUnknownKey()
+    {
+        // Arrange: a merge key at the top level
+        using var tmpDir = new TemporaryDirectory();
+        var path = WriteConfig(tmpDir, "base: &b\n  depth: 2\n<<: *b\n" + MinimalTables);
+
+        // Act / Assert: the first key that is not a setting is the one reported
+        var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.Equal($"Config file '{path}': unknown key 'base'", ex.Message);
+        File.WriteAllText(path, "<<: {depth: 2}\n" + MinimalTables);
+        ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+        Assert.Equal($"Config file '{path}': unknown key '<<'", ex.Message);
     }
 
     /// <summary>Test that nesting beyond 64 levels is an invalid-YAML error, and that 64 levels still load.</summary>
