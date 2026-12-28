@@ -148,9 +148,11 @@ only a plain decimal integer is an integer; `<<` is an ordinary key, so it is re
 scenarios are tested by the tests of the same names. **ConfigFile_Load_TopLevelMergeKey_IsUnknownKey** shows the same
 at the top level.
 
-**ConfigFile_Load_ColumnWidthNotPlainInteger_IsRefused** and **ConfigFile_Load_NullSpellings_AreNullNotText**: A column
-width that is quoted, written as `0x19` or `7_5`, or tagged `!!str` or `!!int` while quoted is refused, and `Null` and
-`NULL` are nulls of the Core schema, so a heading written that way is refused like an empty one. These scenarios are
+**ConfigFile_Load_ColumnWidthNotPlainInteger_IsRefused**, **ConfigFile_Load_NullSpellings_AreNullNotText** and
+**ConfigFile_Load_NullSpellingsAsPaths_AreRefused**: A column
+width that is quoted, written as `0x19` or `7_5`, or tagged `!!str` or `!!int` while quoted is refused, `Null` and
+`NULL` are nulls of the Core schema, so a heading written that way is refused like an empty one, and `~`, `null`, `Null`
+and `NULL` are refused as the `root`, as an `input` (alone or in a list) and as an `output`. These scenarios are
 tested by the tests of the same names.
 
 **ConfigFile_Load_SecondDocument_ThrowsInvalidYaml** and **ConfigFile_Load_DocumentMarkers_AreOneDocument**: A second

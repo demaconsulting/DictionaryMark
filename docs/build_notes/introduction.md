@@ -45,6 +45,9 @@ file. No real dictionary or configuration file known to DEMA Consulting uses any
 - **A `depth` or `column-widths` value that is not a plain decimal integer** (section 10.3.2). It used to be read from
   the text of any scalar, so `"3"` and `'25'` were accepted; they are now an error, as is a value tagged `!!str`.
   `0x3`, `0o3`, `1_0`, `3.0`, and `+3` were already refused.
+- **A null spelled `~`, `null`, `Null` or `NULL` as a path** (`root`, `input`, `output`). It used to be taken as the
+  text of a path; a plain null of the Core schema (section 10.3.2) is not a string, so it is now refused like an empty
+  value.
 - **A null spelled `Null` or `NULL`** is a null of the Core schema (section 10.3.2), as `null` and `~` always were. It
   used to be text in a configuration file (`section: Null`), and `nULL` was a null in a dictionary file; now the
   Core spellings are nulls and `nULL` is text.

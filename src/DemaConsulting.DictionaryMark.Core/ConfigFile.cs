@@ -405,7 +405,7 @@ public sealed class ConfigFile
         var error = $"{prefix}key 'input' must be a non-empty string or a non-empty sequence of non-empty strings";
         if (value is YamlValue scalar)
         {
-            return string.IsNullOrWhiteSpace(YamlDictionaryLoader.TextOf(scalar)) ? throw new InvalidOperationException(error) : [YamlDictionaryLoader.TextOf(scalar)];
+            return IsBlankString(scalar) ? throw new InvalidOperationException(error) : [YamlDictionaryLoader.TextOf(scalar)];
         }
 
         if (value is not YamlSequence sequence || sequence.Count == 0)
@@ -416,7 +416,7 @@ public sealed class ConfigFile
         var inputs = new List<string>();
         foreach (var item in sequence)
         {
-            if (item is not YamlValue itemScalar || string.IsNullOrWhiteSpace(YamlDictionaryLoader.TextOf(itemScalar)))
+            if (item is not YamlValue itemScalar || IsBlankString(itemScalar))
             {
                 throw new InvalidOperationException(error);
             }
@@ -558,22 +558,31 @@ public sealed class ConfigFile
     }
 
     /// <summary>
-    ///     Reads a scalar value that must be a non-empty, non-whitespace string.
+    ///     Reads a scalar value that must be a non-empty, non-whitespace string (and not a null of the Core schema).
     /// </summary>
     /// <param name="value">The value node.</param>
     /// <param name="key">The key name.</param>
     /// <param name="prefix">The error-message prefix.</param>
     /// <returns>The scalar text.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when the value is missing, empty or not a scalar.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the value is missing, empty, null or not a scalar.</exception>
     private static string ReadRequiredString(YamlElement value, string key, string prefix)
     {
-        if (value is not YamlValue scalar || string.IsNullOrWhiteSpace(YamlDictionaryLoader.TextOf(scalar)))
+        if (value is not YamlValue scalar || IsBlankString(scalar))
         {
             throw new InvalidOperationException($"{prefix}key '{key}' must be a non-empty string");
         }
 
         return YamlDictionaryLoader.TextOf(scalar);
     }
+
+    /// <summary>
+    ///     Determines whether a scalar is not a usable string: a null of the Core schema (a plain <c>~</c>,
+    ///     <c>null</c>, <c>Null</c> or <c>NULL</c>, or nothing), or text that is empty or only white space.
+    /// </summary>
+    /// <param name="scalar">The scalar node.</param>
+    /// <returns>True when the scalar is a null or blank.</returns>
+    private static bool IsBlankString(YamlValue scalar) =>
+        YamlDictionaryLoader.IsCoreNull(scalar) || string.IsNullOrWhiteSpace(YamlDictionaryLoader.TextOf(scalar));
 
     /// <summary>
     ///     Reads a mapping key, which must be a scalar.

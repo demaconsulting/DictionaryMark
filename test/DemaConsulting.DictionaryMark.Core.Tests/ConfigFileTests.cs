@@ -931,6 +931,35 @@ public class ConfigFileTests
         Assert.Equal($"Config file '{path}': key 'section' must be a string value", ex.Message);
     }
 
+    /// <summary>Test that a null of the Core schema is not a path, so `root`, `input` and `output` refuse it.</summary>
+    /// <param name="spelling">The spelling of null.</param>
+    [Theory]
+    [InlineData("~")]
+    [InlineData("null")]
+    [InlineData("Null")]
+    [InlineData("NULL")]
+    public void ConfigFile_Load_NullSpellingsAsPaths_AreRefused(string spelling)
+    {
+        // Arrange: a null as the root, as an output, as an input, and as an item of an input list
+        using var tmpDir = new TemporaryDirectory();
+        const string inputError = "key 'input' must be a non-empty string or a non-empty sequence of non-empty strings";
+        (string Content, string Error)[] cases =
+        [
+            ($"root: {spelling}\n" + MinimalTables, "key 'root' must be a non-empty string"),
+            ($"tables:\n  - input: a.yaml\n    output: {spelling}\n", "table job 1: key 'output' must be a non-empty string"),
+            ($"tables:\n  - input: {spelling}\n    output: a.md\n", inputError),
+            ($"tables:\n  - input: [a.yaml, {spelling}]\n    output: a.md\n", inputError),
+        ];
+
+        // Act / Assert: each is a null, not the text of a path
+        foreach (var (content, error) in cases)
+        {
+            var path = WriteConfig(tmpDir, content);
+            var ex = Assert.Throws<InvalidOperationException>(() => ConfigFile.Load(path));
+            Assert.Contains(error, ex.Message);
+        }
+    }
+
     /// <summary>Test that a merge key at the top level is an unknown key, never silently ignored.</summary>
     [Fact]
     public void ConfigFile_Load_TopLevelMergeKey_IsUnknownKey()
