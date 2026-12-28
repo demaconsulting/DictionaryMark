@@ -66,9 +66,14 @@ This scenario is tested by `YamlDictionaryLoader_Load_DuplicateKey_ThrowsInvalid
 **YamlDictionaryLoader_Load_ObjectEntry_ReadsAllFields**: An object entry's fields are read. This
 scenario is tested by `YamlDictionaryLoader_Load_ObjectEntry_ReadsAllFields`.
 
-**YamlDictionaryLoader_Load_PosString_VisibleString_Accepted**: A single-string `pos` and a string
-`visible` are accepted. This scenario is tested by
-`YamlDictionaryLoader_Load_PosString_VisibleString_Accepted`.
+**YamlDictionaryLoader_Load_PosString_Accepted**: A single-string `pos` and a plain boolean `visible` are accepted.
+This scenario is tested by `YamlDictionaryLoader_Load_PosString_Accepted`.
+
+**YamlDictionaryLoader_Load_VisibleCoreBoolean_IsRead**, **YamlDictionaryLoader_Load_VisibleNotCoreBoolean_Throws**
+and **YamlDictionaryLoader_Load_NullSpellings_FollowTheCoreSchema**: `visible` is read only when it is plain and one of
+`true`, `True`, `TRUE`, `false`, `False`, `FALSE` (with no tag or `!!bool`); `tRuE`, `yes`, `on`, `1`, a quoted value,
+a padded value, a `!!str` tagged value, and a null are refused naming the term and file; `Null` and `NULL` are nulls
+(so refused as a definition) and `nULL` is text. These scenarios are tested by the tests of the same names.
 
 **YamlDictionaryLoader_Load_Term_IsWhitespaceNormalized**: Terms are whitespace-normalized. This
 scenario is tested by `YamlDictionaryLoader_Load_Term_IsWhitespaceNormalized`.
@@ -112,17 +117,26 @@ a file gives the same entries as loading the file by path, for each supported en
 
 **SharpYaml_YamlRules (dictionary files)**: A syntax error is a `YamlException` whose message is the reason alone and
 whose inner exception is the SharpYaml failure; a key repeated in a mapping (plain, quoted, nested, in a flow mapping,
-through an alias, in a later document, or as a sequence key) is a `YamlException` that begins `Duplicate key`; keys that
-differ by tag or by shape are not repeated keys; an alias of an undefined anchor (as a value, as a key, or from another
-document) is a `YamlException`; aliases read as the node they name; scalars keep the text that was written; `<<` is an
-ordinary key; only the first document is read, and a malformed later document still fails the load; and a control
+through an alias, or as a sequence key) is a `YamlException` that begins `Duplicate key`; keys that
+differ by tag or by shape are not repeated keys; an alias of an undefined anchor (as a value or as a key) is a
+`YamlException`; aliases read as the node they name; scalars keep the text that was written; `<<` is an
+ordinary key; a second document, whether valid, empty, malformed, repeating a key or aliasing the first, is a
+`YamlException` `Expected 'StreamEnd', got 'DocumentStart'` at the line where it starts, and `---` and `...` markers
+around one document are not a second document; a tag outside the Core schema is a `YamlException` that names it
+(`Encountered an unresolved tag`); a Core tag that does not match its value is a `YamlException` saying that the tag
+does not match the value, while one that matches is accepted and keeps the written text; and a control
 character outside the YAML character set is a `YamlException`. These scenarios are tested by
 `YamlDictionaryLoader_Load_SyntaxError_ThrowsYamlExceptionWithReasonOnly`,
 `YamlDictionaryLoader_Load_RepeatedKey_ThrowsYamlException`,
 `YamlDictionaryLoader_Load_KeysThatDiffer_AreNotRepeatedKeys`,
 `YamlDictionaryLoader_Load_UnknownAnchor_ThrowsYamlException`, `YamlDictionaryLoader_Load_Aliases_ShareTheNamedNode`,
 `YamlDictionaryLoader_Load_ScalarValues_KeepWrittenText`, `YamlDictionaryLoader_Load_MergeKey_IsNotExpanded`,
-`YamlDictionaryLoader_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest` and
+`YamlDictionaryLoader_Load_SecondDocument_ThrowsYamlExceptionAtItsStart`,
+`YamlDictionaryLoader_Load_DocumentMarkers_AreOneDocument`,
+`YamlDictionaryLoader_Load_TagOutsideCoreSchema_ThrowsYamlException`,
+`YamlDictionaryLoader_Load_CoreTagNotMatchingValue_ThrowsYamlException`,
+`YamlDictionaryLoader_Load_CoreTagMatchingValue_KeepsWrittenText`,
+`YamlDictionaryLoader_Load_CoreTagsOnCollectionsAndKeys_AreAccepted` and
 `YamlDictionaryLoader_Load_ControlCharacter_ThrowsYamlException`.
 
 **SharpYaml_YamlLimits (dictionary files)**: A document nested so that it is 64 levels deep is read and one that is 65

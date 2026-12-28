@@ -18,7 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using System.Globalization;
 using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.Utilities;
 using SharpYaml;
@@ -270,7 +269,7 @@ public sealed class ConfigFile
     }
 
     /// <summary>
-    ///     Reads the file and returns the root mapping of its first YAML document.
+    ///     Reads the file and returns the root mapping of its one YAML document.
     /// </summary>
     /// <param name="fullPath">The full path of the file.</param>
     /// <param name="prefix">The error-message prefix naming the file.</param>
@@ -494,7 +493,7 @@ public sealed class ConfigFile
     }
 
     /// <summary>
-    ///     Reads the <c>depth</c> value: an integer from 1 to 6.
+    ///     Reads the <c>depth</c> value: an integer from 1 to 6, written as a plain decimal Core integer.
     /// </summary>
     /// <param name="value">The value node.</param>
     /// <param name="prefix">The error-message prefix.</param>
@@ -502,9 +501,7 @@ public sealed class ConfigFile
     /// <exception cref="InvalidOperationException">Thrown when the value is not an integer from 1 to 6.</exception>
     private static int ReadDepth(YamlElement value, string prefix)
     {
-        if (value is YamlValue scalar &&
-            int.TryParse(YamlDictionaryLoader.TextOf(scalar), NumberStyles.None, CultureInfo.InvariantCulture, out var depth) &&
-            depth is >= 1 and <= 6)
+        if (YamlDictionaryLoader.TryReadInt(value, out var depth) && depth is >= 1 and <= 6)
         {
             return depth;
         }
@@ -513,7 +510,8 @@ public sealed class ConfigFile
     }
 
     /// <summary>
-    ///     Reads the <c>column-widths</c> value: a sequence of 2 or 3 positive integers.
+    ///     Reads the <c>column-widths</c> value: a sequence of 2 or 3 positive integers, each a plain decimal Core
+    ///     integer.
     /// </summary>
     /// <param name="value">The value node.</param>
     /// <param name="prefix">The error-message prefix.</param>
@@ -530,9 +528,7 @@ public sealed class ConfigFile
         var widths = new List<int>();
         foreach (var item in sequence)
         {
-            if (item is not YamlValue scalar ||
-                !int.TryParse(YamlDictionaryLoader.TextOf(scalar), NumberStyles.None, CultureInfo.InvariantCulture, out var width) ||
-                width <= 0)
+            if (!YamlDictionaryLoader.TryReadInt(item, out var width) || width <= 0)
             {
                 throw new InvalidOperationException(error);
             }
@@ -627,12 +623,10 @@ public sealed class ConfigFile
     }
 
     /// <summary>
-    ///     Determines whether a node is a plain scalar with no value (for example <c>key:</c> or <c>~</c>).
+    ///     Determines whether a node is a null of the Core schema, written plain (for example <c>key:</c> or <c>~</c>).
     /// </summary>
     /// <param name="node">The node to test.</param>
     /// <returns>True when the node is an unquoted empty or null scalar.</returns>
     private static bool IsEmptyScalar(YamlElement node) =>
-        node is YamlValue scalar &&
-        scalar.Scalar.Style == ScalarStyle.Plain &&
-        YamlDictionaryLoader.TextOf(scalar) is "" or "~" or "null";
+        node is YamlValue scalar && YamlDictionaryLoader.IsCoreNull(scalar);
 }

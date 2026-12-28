@@ -68,7 +68,7 @@ sections:
                 tests:
                   - YamlDictionaryLoader_Load_PlainString_HasDefaultMetadata
                   - YamlDictionaryLoader_Load_ObjectEntry_ReadsAllFields
-                  - YamlDictionaryLoader_Load_PosString_VisibleString_Accepted
+                  - YamlDictionaryLoader_Load_PosString_Accepted
                   - YamlDictionaryLoader_Load_Term_IsWhitespaceNormalized
 
               - id: DictionaryMarkCore-YamlLoader-DefinitionRequired
@@ -126,16 +126,18 @@ sections:
 
               - id: DictionaryMarkCore-YamlLoader-YamlRules
                 title: >-
-                  The YamlDictionaryLoader class shall throw YamlException, with the reason as its message, when the
-                  text has a syntax error or a character outside the YAML character set in any document, repeats a key
-                  in a mapping (however the key is spelled, and through an alias), or has an alias of an anchor that its
-                  document does not define, and shall otherwise read aliases as the node they name, scalars as the
-                  text that was written, a merge key as an ordinary key, and only the first document.
+                  The YamlDictionaryLoader class shall read dictionary files as strict YAML 1.2 with the Core schema and
+                  throw YamlException, with the reason as its message, when the text has a syntax error or a character
+                  outside the YAML character set, a second document, a tag outside the Core schema, a Core tag that does
+                  not match its value, a repeated key in a mapping (however the key is spelled, and through an alias),
+                  or an alias of an anchor that is not defined, and shall otherwise read aliases as the node they name,
+                  scalars as the text that was written, and a merge key as an ordinary key.
                 justification: |
-                  A file that is not valid YAML, or that gives a key twice, must fail the load as a YAML error, in any
-                  document of the file, rather than lose data silently. Scalars keep the text the author wrote, so a
-                  term such as `yes` or `0x1F` stays what it says, and `<<` is not a merge, so a misspelled field is
-                  still reported as an unknown key.
+                  A file that is not valid YAML, or that gives a key twice, must fail the load as a YAML error rather
+                  than lose data silently. A second document would be read and silently ignored, and a tag such as
+                  `!!int` on text would be accepted with its raw text used, so both are refused too. Scalars keep the
+                  text the author wrote, so a term such as `yes` or `0x1F` stays what it says, and `<<` is not a
+                  merge, so a misspelled field is still reported as an unknown key.
                 children:
                   - DictionaryMark-OTS-SharpYaml-Events
                 tests:
@@ -147,7 +149,29 @@ sections:
                   - YamlDictionaryLoader_Load_Aliases_ShareTheNamedNode
                   - YamlDictionaryLoader_Load_ScalarValues_KeepWrittenText
                   - YamlDictionaryLoader_Load_MergeKey_IsNotExpanded
-                  - YamlDictionaryLoader_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest
+                  - YamlDictionaryLoader_Load_SecondDocument_ThrowsYamlExceptionAtItsStart
+                  - YamlDictionaryLoader_Load_DocumentMarkers_AreOneDocument
+                  - YamlDictionaryLoader_Load_TagOutsideCoreSchema_ThrowsYamlException
+                  - YamlDictionaryLoader_Load_CoreTagNotMatchingValue_ThrowsYamlException
+                  - YamlDictionaryLoader_Load_CoreTagMatchingValue_KeepsWrittenText
+                  - YamlDictionaryLoader_Load_CoreTagsOnCollectionsAndKeys_AreAccepted
+
+              - id: DictionaryMarkCore-YamlLoader-CoreScalars
+                title: >-
+                  The YamlDictionaryLoader class shall read `visible` only as a scalar written plain (with no tag or
+                  the `!!bool` tag) that is one of the six booleans of the YAML Core schema, and a null only as a plain
+                  Core null (`~`, `null`, `Null`, `NULL` or empty), and shall report any other spelling as an error
+                  naming the term and file.
+                justification: |
+                  The tool reads strict YAML 1.2, so `yes`, `on`, `tRuE`, a quoted `"false"` and a padded value are not
+                  booleans, `nULL` is text, and a tag never converts a value (`!!str false` is text). Reading them as
+                  booleans would apply a visibility that the author did not write in YAML.
+                children:
+                  - DictionaryMark-OTS-SharpYaml-Events
+                tests:
+                  - YamlDictionaryLoader_Load_VisibleCoreBoolean_IsRead
+                  - YamlDictionaryLoader_Load_VisibleNotCoreBoolean_Throws
+                  - YamlDictionaryLoader_Load_NullSpellings_FollowTheCoreSchema
 
               - id: DictionaryMarkCore-YamlLoader-YamlLimits
                 title: >-

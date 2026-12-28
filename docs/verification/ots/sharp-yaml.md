@@ -95,20 +95,24 @@ invalid YAML naming the file. These scenarios are verified by
 `ConfigFile_Load_InvalidYaml_ThrowsNamingFile` (requirement `DictionaryMark-OTS-SharpYaml-Events`).
 
 **SharpYaml_ReportsRepeatedKeys**: A key given twice in a mapping is refused, whether the repeat is plain, quoted,
-written through an alias, nested, in a flow mapping, in a later document, or a sequence key; keys that differ by tag or
+written through an alias, nested, in a flow mapping, or a sequence key; keys that differ by tag or
 by shape are not repeated keys. These scenarios are verified by
 `YamlDictionaryLoader_Load_RepeatedKey_ThrowsYamlException`,
 `YamlDictionaryLoader_Load_KeysThatDiffer_AreNotRepeatedKeys` and `ConfigFile_Load_RepeatedKey_ThrowsInvalidYaml`
 (requirement `DictionaryMark-OTS-SharpYaml-Events`).
 
-**SharpYaml_ReportsUnknownAlias**: An alias with no matching anchor in its document fails, as a value, as a key, and
-across documents. These scenarios are verified by `YamlDictionaryLoader_Load_UnknownAnchor_ThrowsYamlException` and
+**SharpYaml_ReportsUnknownAlias**: An alias with no matching anchor fails, as a value and as a key. These scenarios are
+verified by `YamlDictionaryLoader_Load_UnknownAnchor_ThrowsYamlException` and
 `ConfigFile_Load_UnknownAnchor_ThrowsInvalidYaml` (requirement `DictionaryMark-OTS-SharpYaml-Events`).
 
-**SharpYaml_ReadsFirstDocumentAndChecksTheRest**: With two documents, the first is used and the second is ignored when
-valid, and a malformed second document fails the load. These scenarios are verified by
-`YamlDictionaryLoader_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest` and
-`ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest` (requirement `DictionaryMark-OTS-SharpYaml-Events`).
+**SharpYaml_RefusesSecondDocumentAndBadTags**: A second document is refused where it starts, whether valid, empty or
+malformed, because SharpYaml's tree loader ignores it; a tag outside the Core schema, and a Core tag that does not fit
+its value, fail with a reason, because the tree loader does not check tags. These scenarios are verified by
+`YamlDictionaryLoader_Load_SecondDocument_ThrowsYamlExceptionAtItsStart`,
+`YamlDictionaryLoader_Load_TagOutsideCoreSchema_ThrowsYamlException`,
+`YamlDictionaryLoader_Load_CoreTagNotMatchingValue_ThrowsYamlException`,
+`ConfigFile_Load_SecondDocument_ThrowsInvalidYaml`, `ConfigFile_Load_TagOutsideCoreSchema_ThrowsInvalidYaml` and
+`ConfigFile_Load_CoreTagNotMatchingValue_ThrowsInvalidYaml` (requirement `DictionaryMark-OTS-SharpYaml-Events`).
 
 **SharpYaml_RefusesControlCharacters**: A control character outside the YAML character set, in plain text and in a
 quoted scalar, fails the load. These scenarios are verified by

@@ -253,12 +253,12 @@ public class YamlDictionaryLoaderTests
         Assert.False(entry.Visible);
     }
 
-    /// <summary>Test that pos may be a single string and visible may be a string.</summary>
+    /// <summary>Test that pos may be a single string.</summary>
     [Fact]
-    public void YamlDictionaryLoader_Load_PosString_VisibleString_Accepted()
+    public void YamlDictionaryLoader_Load_PosString_Accepted()
     {
-        // Act: load an entry with a single pos string and a quoted visible value
-        var entry = Assert.Single(LoadText("Acme:\n  definition: A company.\n  pos: Proper-Noun\n  variants: Acme Corp\n  visible: \"false\"\n"));
+        // Act: load an entry with a single pos string, a single variants string and a plain boolean
+        var entry = Assert.Single(LoadText("Acme:\n  definition: A company.\n  pos: Proper-Noun\n  variants: Acme Corp\n  visible: false\n"));
 
         // Assert: values are normalized
         Assert.Equal(["proper-noun"], entry.Pos);
@@ -496,7 +496,6 @@ public class YamlDictionaryLoaderTests
     [InlineData("&k a: one\n*k : two\n")]
     [InlineData("t:\n  definition: D\n  definition: E\n")]
     [InlineData("t: {definition: D, definition: E}\n")]
-    [InlineData("a: one\n---\nb: 1\nb: 2\n")]
     [InlineData("? [a, b]\n: one\n? [a, b]\n: two\n")]
     [InlineData("? &s [a]\n: one\n? *s\n: two\n")]
     public void YamlDictionaryLoader_Load_RepeatedKey_ThrowsYamlException(string yaml)
@@ -524,7 +523,6 @@ public class YamlDictionaryLoaderTests
     [Theory]
     [InlineData("a: *nope\n")]
     [InlineData("*nope : x\n")]
-    [InlineData("a: &x 1\n---\nb: *x\n")]
     public void YamlDictionaryLoader_Load_UnknownAnchor_ThrowsYamlException(string yaml)
     {
         // Act / Assert: the alias names no anchor of its document
@@ -554,16 +552,173 @@ public class YamlDictionaryLoaderTests
         Assert.Contains("unknown key '<<'", ex.Message);
     }
 
-    /// <summary>Test that only the first document is read, and that a later document must still be valid YAML.</summary>
-    [Fact]
-    public void YamlDictionaryLoader_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest()
+    /// <summary>Test that a second document is a YamlException at the place where it starts, whatever it holds.</summary>
+    /// <param name="yaml">The YAML text.</param>
+    /// <param name="line">The zero-based line where the second document starts.</param>
+    [Theory]
+    [InlineData("a: one\n---\nb: two\n", 1)]
+    [InlineData("a: one\n...\n---\nb: two\n", 2)]
+    [InlineData("a: one\n---\n", 1)]
+    [InlineData("a: one\n---\nb: [\n", 1)]
+    [InlineData("a: one\n---\nb: 1\nb: 2\n", 1)]
+    [InlineData("a: &x 1\n---\nb: *x\n", 1)]
+    public void YamlDictionaryLoader_Load_SecondDocument_ThrowsYamlExceptionAtItsStart(string yaml, int line)
     {
-        // Act: the first document is used, and the later one is ignored
-        var entries = LoadText("a: one\n---\nb: two\n");
+        // Act: load text that holds a second document, valid, empty, malformed, repeating a key or aliasing the first
+        var ex = Assert.Throws<YamlException>(() => LoadText(yaml));
 
-        // Assert: one entry, from the first document
+        // Assert: the reason is the parser's own words, and the failure is where the second document starts
+        Assert.Equal("Expected 'StreamEnd', got 'DocumentStart'", ex.Message);
+        var inner = Assert.IsAssignableFrom<YamlException>(ex.InnerException);
+        Assert.Equal(line, inner.Start.Line);
+        Assert.Throws<YamlException>(() => LoadDeprecatedText(yaml));
+    }
+
+    /// <summary>Test that a document end marker alone does not make a second document.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_DocumentMarkers_AreOneDocument()
+    {
+        // Act: one document with an explicit start and end marker
+        var entries = LoadText("---\na: one\n...\n");
+
+        // Assert: the document is read
         Assert.Equal("a", Assert.Single(entries).Term);
-        Assert.Throws<YamlException>(() => LoadText("a: one\n---\nb: [\n"));
+    }
+
+    /// <summary>Test that a tag outside the Core schema is a YamlException that names the tag.</summary>
+    /// <param name="yaml">The YAML text.</param>
+    /// <param name="tag">The resolved tag that the message names.</param>
+    [Theory]
+    [InlineData("a: !foo x\n", "!foo")]
+    [InlineData("a: !!timestamp 2001-01-01\n", "tag:yaml.org,2002:timestamp")]
+    [InlineData("a: !!binary aGk=\n", "tag:yaml.org,2002:binary")]
+    [InlineData("a: !!set {x}\n", "tag:yaml.org,2002:set")]
+    [InlineData("!!pairs\na: x\n", "tag:yaml.org,2002:pairs")]
+    [InlineData("!custom a: x\n", "!custom")]
+    [InlineData("a:\n  definition: x\n  pos: !local noun\n", "!local")]
+    public void YamlDictionaryLoader_Load_TagOutsideCoreSchema_ThrowsYamlException(string yaml, string tag)
+    {
+        // Act / Assert: the tag is refused, and so is it by the deprecated-terms reader
+        var ex = Assert.Throws<YamlException>(() => LoadText(yaml));
+        Assert.Equal($"Encountered an unresolved tag '{tag}'", ex.Message);
+        Assert.Throws<YamlException>(() => LoadDeprecatedText(yaml));
+    }
+
+    /// <summary>Test that a Core tag that does not match its value is a YamlException, so a tag never converts a value.</summary>
+    /// <param name="value">The tagged value.</param>
+    [Theory]
+    [InlineData("!!int abc")]
+    [InlineData("!!int 1_000")]
+    [InlineData("!!int 0b11")]
+    [InlineData("!!int 1:30")]
+    [InlineData("!!int ''")]
+    [InlineData("!!int 1.5")]
+    [InlineData("!!bool yes")]
+    [InlineData("!!bool on")]
+    [InlineData("!!bool 'tRuE'")]
+    [InlineData("!!float 1_0.5")]
+    [InlineData("!!float abc")]
+    [InlineData("!!null x")]
+    [InlineData("!!seq x")]
+    [InlineData("!!map x")]
+    [InlineData("!!seq {a: b}")]
+    [InlineData("!!map [a]")]
+    public void YamlDictionaryLoader_Load_CoreTagNotMatchingValue_ThrowsYamlException(string value)
+    {
+        // Act / Assert: the tag does not match the value
+        var ex = Assert.Throws<YamlException>(() => LoadText($"a: {value}\n"));
+        Assert.Contains("does not match the value", ex.Message);
+        Assert.StartsWith("The tag 'tag:yaml.org,2002:", ex.Message);
+    }
+
+    /// <summary>Test that a Core tag on a value that fits it is accepted and the written text is kept.</summary>
+    /// <param name="value">The tagged value.</param>
+    /// <param name="expected">The definition that is read.</param>
+    [Theory]
+    [InlineData("!!str 123", "123")]
+    [InlineData("!!str true", "true")]
+    [InlineData("!!str null", "null")]
+    [InlineData("!!str ~", "~")]
+    [InlineData("!!int 123", "123")]
+    [InlineData("!!int 0x1F", "0x1F")]
+    [InlineData("!!bool true", "true")]
+    [InlineData("!!float 1.5e3", "1.5e3")]
+    [InlineData("!!float 12", "12")]
+    [InlineData("!!float .inf", ".inf")]
+    public void YamlDictionaryLoader_Load_CoreTagMatchingValue_KeepsWrittenText(string value, string expected)
+    {
+        // Act: load a definition with a tag that its text fits
+        var entry = Assert.Single(LoadText($"a: {value}\n"));
+
+        // Assert: the tag raised no error and did not convert the text
+        Assert.Equal(expected, entry.Definition);
+    }
+
+    /// <summary>Test that Core tags on a collection and on a key are accepted.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_CoreTagsOnCollectionsAndKeys_AreAccepted()
+    {
+        // Act: tags that fit a mapping, a key, a nested mapping and a sequence
+        var entry = Assert.Single(LoadText("!!map\n!!str a: !!map\n  definition: x\n  pos: !!seq [noun]\n"));
+
+        // Assert: the entry is read
+        Assert.Equal("a", entry.Term);
+        Assert.Equal(["noun"], entry.Pos);
+    }
+
+    /// <summary>Test that a tag turns a null into text, and an untagged null spelling is read as the Core schema says.</summary>
+    [Fact]
+    public void YamlDictionaryLoader_Load_NullSpellings_FollowTheCoreSchema()
+    {
+        // Act / Assert: Null and NULL are nulls (and so are refused as a definition); nULL is text
+        Assert.Throws<InvalidOperationException>(() => LoadText("a: Null\n"));
+        Assert.Throws<InvalidOperationException>(() => LoadText("a: NULL\n"));
+        Assert.Equal("nULL", Assert.Single(LoadText("a: nULL\n")).Definition);
+    }
+
+    /// <summary>Test that visible is read only as a plain Core boolean, and that a tag does not change that.</summary>
+    /// <param name="value">The value of visible, as written.</param>
+    /// <param name="expected">The visibility that is read.</param>
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("True", true)]
+    [InlineData("TRUE", true)]
+    [InlineData("false", false)]
+    [InlineData("False", false)]
+    [InlineData("FALSE", false)]
+    [InlineData("!!bool false", false)]
+    public void YamlDictionaryLoader_Load_VisibleCoreBoolean_IsRead(string value, bool expected)
+    {
+        // Act
+        var entry = Assert.Single(LoadText($"a:\n  definition: x\n  visible: {value}\n"));
+
+        // Assert
+        Assert.Equal(expected, entry.Visible);
+    }
+
+    /// <summary>Test that visible written any other way is an error.</summary>
+    /// <param name="value">The value of visible, as written.</param>
+    [Theory]
+    [InlineData("tRuE")]
+    [InlineData("FaLsE")]
+    [InlineData("yes")]
+    [InlineData("no")]
+    [InlineData("on")]
+    [InlineData("off")]
+    [InlineData("y")]
+    [InlineData("1")]
+    [InlineData("\"false\"")]
+    [InlineData("'true'")]
+    [InlineData("\" false\"")]
+    [InlineData("!!str false")]
+    [InlineData("!!bool \"false\"")]
+    [InlineData("~")]
+    [InlineData("")]
+    public void YamlDictionaryLoader_Load_VisibleNotCoreBoolean_Throws(string value)
+    {
+        // Act / Assert: only the six Core spellings, written plain, are a boolean
+        var ex = Assert.Throws<InvalidOperationException>(() => LoadText($"a:\n  definition: x\n  visible: {value}\n"));
+        Assert.Contains("'visible' must be true or false", ex.Message);
     }
 
     /// <summary>Test that scalars keep the text that was written, whatever their type.</summary>

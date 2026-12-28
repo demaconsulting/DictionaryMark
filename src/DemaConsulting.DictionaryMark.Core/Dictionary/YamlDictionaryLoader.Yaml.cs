@@ -18,7 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using SharpYaml;
 using SharpYaml.Events;
 using SharpYaml.Model;
@@ -45,12 +47,16 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///         file is decoded before it gets here.
 ///     </para>
 ///     <para>
-///         The deserializer reads only the first document and accepts a repeated key, so the whole text is first
-///         read as parsing events (no tree is built): that finds a syntax error anywhere, an alias of an anchor that
-///         its document did not define, and a repeated key in any mapping, which are reported as
-///         <see cref="YamlException"/> with the reason that the loader has always given for them. Only the first
-///         document is used; later documents are checked but otherwise ignored. The class holds no state and is
-///         thread-safe.
+///         The deserializer reads only the first document, accepts a repeated key, and does not check tags, so the
+///         whole text is first read as parsing events (no tree is built): that finds a syntax error, a second
+///         document (refused where it starts, so a file is exactly one document), an alias of an anchor that is not
+///         defined earlier, a repeated key in any mapping, a tag outside the YAML Core schema, and a Core tag that
+///         does not match the value it is written on (<c>!!int abc</c>). These are reported as
+///         <see cref="YamlException"/> with the reason that the loader has always given for them or, for the new
+///         checks, in the words of the parser. The input is read as strict YAML 1.2 and is never relaxed or
+///         pre-processed. The typed readers (<see cref="TryReadBool(YamlElement, out bool)"/>,
+///         <see cref="TryReadInt(YamlElement, out int)"/> and <see cref="IsCoreNull(YamlValue)"/>) accept only a
+///         scalar written plain and matching the Core schema exactly. The class holds no state and is thread-safe.
 ///     </para>
 /// </remarks>
 public static partial class YamlDictionaryLoader
@@ -66,22 +72,62 @@ public static partial class YamlDictionaryLoader
     private const int MaxAliasExpansion = 100_000;
 
     /// <summary>
-    ///     Loads the first document of the text.
+    ///     The reason given for a second document, in the words that the parser itself uses.
+    /// </summary>
+    private const string SecondDocumentReason = "Expected 'StreamEnd', got 'DocumentStart'";
+
+    /// <summary>
+    ///     The prefix of the tags of the YAML Core schema (<c>!!str</c> and its siblings).
+    /// </summary>
+    private const string CoreTagPrefix = "tag:yaml.org,2002:";
+
+    /// <summary>
+    ///     The tag of an explicit boolean.
+    /// </summary>
+    private const string BoolTag = CoreTagPrefix + "bool";
+
+    /// <summary>
+    ///     The tag of an explicit integer.
+    /// </summary>
+    private const string IntTag = CoreTagPrefix + "int";
+
+    /// <summary>
+    ///     The tag of an explicit null.
+    /// </summary>
+    private const string NullTag = CoreTagPrefix + "null";
+
+    /// <summary>
+    ///     The tags of the YAML Core schema, the only tags that a file may carry.
+    /// </summary>
+    private static readonly HashSet<string> CoreTags = new(StringComparer.Ordinal)
+    {
+        NullTag,
+        BoolTag,
+        IntTag,
+        CoreTagPrefix + "float",
+        CoreTagPrefix + "str",
+        CoreTagPrefix + "seq",
+        CoreTagPrefix + "map",
+    };
+
+    /// <summary>
+    ///     Loads the document of the text.
     /// </summary>
     /// <remarks>
     ///     A syntax error anywhere in the text takes precedence over the other failures, because the whole text is
-    ///     read before the first document is used. Stateless and thread-safe.
+    ///     read before the document is used. Stateless and thread-safe.
     /// </remarks>
     /// <param name="yaml">The YAML text. Must not be null.</param>
     /// <returns>
-    ///     The root node of the first document, or null for an empty or comment-only text. A document that holds
+    ///     The root node of the document, or null for an empty or comment-only text. A document that holds
     ///     only a marker (<c>---</c>) is an empty scalar.
     /// </returns>
     /// <exception cref="YamlException">
     ///     Thrown, with the reason alone as its message and the SharpYaml failure as its inner exception, when the text
     ///     is not valid YAML, is nested beyond <see cref="MaxNestingDepth"/> levels, expands
-    ///     aliases beyond <see cref="MaxAliasExpansion"/> nodes, names an anchor that is not defined, or repeats a key
-    ///     within one mapping.
+    ///     aliases beyond <see cref="MaxAliasExpansion"/> nodes, names an anchor that is not defined, repeats a key
+    ///     within one mapping, holds more than one document, or carries a tag outside the Core schema or one that
+    ///     does not match its value.
     /// </exception>
     internal static YamlElement? LoadDocument(string yaml)
     {
@@ -90,7 +136,7 @@ public static partial class YamlDictionaryLoader
             // Read the whole text as events first: this finds what the tree does not check
             CheckEvents(yaml);
 
-            // Build the tree of the first document with the bounded deserializer
+            // Build the tree of the document with the bounded deserializer
             var options = new YamlSerializerOptions
             {
                 MaxDepth = MaxNestingDepth,
@@ -147,22 +193,178 @@ public static partial class YamlDictionaryLoader
     internal static string TextOf(YamlValue scalar) => scalar.Scalar.Value ?? string.Empty;
 
     /// <summary>
+    ///     Determines whether a scalar is a null of the Core schema: written plain, with no tag or the <c>!!null</c>
+    ///     tag, and spelled <c>null</c>, <c>Null</c>, <c>NULL</c>, <c>~</c> or empty.
+    /// </summary>
+    /// <remarks>
+    ///     A quoted scalar is text, and so is a plain scalar with another tag (<c>!!str null</c>). Stateless and
+    ///     thread-safe.
+    /// </remarks>
+    /// <param name="scalar">The scalar node. Must not be null.</param>
+    /// <returns>True when the scalar is a Core null.</returns>
+    internal static bool IsCoreNull(YamlValue scalar) =>
+        IsWrittenAs(scalar, NullTag) && TextOf(scalar) is "" or "~" or "null" or "Null" or "NULL";
+
+    /// <summary>
     ///     Determines whether a scalar is a plain scalar with no text (for example <c>key:</c>).
     /// </summary>
     /// <param name="scalar">The scalar node. Must not be null.</param>
-    /// <returns>True when the scalar is unquoted and empty.</returns>
+    /// <returns>True when the scalar is an untagged, unquoted and empty scalar.</returns>
     internal static bool IsPlainEmpty(YamlValue scalar) =>
-        scalar.Scalar.Style == ScalarStyle.Plain && TextOf(scalar).Length == 0;
+        IsCoreNull(scalar) && TextOf(scalar).Length == 0;
+
+    /// <summary>
+    ///     Reads a scalar as a boolean of the Core schema.
+    /// </summary>
+    /// <remarks>
+    ///     The scalar is a boolean only when it is written plain, with no tag or with the <c>!!bool</c> tag, and is
+    ///     one of <c>true</c>, <c>True</c>, <c>TRUE</c>, <c>false</c>, <c>False</c> or <c>FALSE</c>. A quoted scalar
+    ///     (even with the tag), a scalar with another tag, a padded text, and every other spelling (<c>yes</c>,
+    ///     <c>on</c>, <c>tRuE</c>) are not booleans. Stateless and thread-safe.
+    /// </remarks>
+    /// <param name="node">The node. Must not be null.</param>
+    /// <param name="value">The boolean, when the node is one.</param>
+    /// <returns>True when the node is a Core boolean.</returns>
+    internal static bool TryReadBool(YamlElement node, out bool value)
+    {
+        value = false;
+        if (node is not YamlValue scalar || !IsWrittenAs(scalar, BoolTag))
+        {
+            return false;
+        }
+
+        switch (TextOf(scalar))
+        {
+            case "true" or "True" or "TRUE":
+                value = true;
+                return true;
+
+            case "false" or "False" or "FALSE":
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    ///     Reads a scalar as a decimal integer of the Core schema.
+    /// </summary>
+    /// <remarks>
+    ///     The scalar is an integer only when it is written plain, with no tag or with the <c>!!int</c> tag, as
+    ///     decimal digits only (a sign was never accepted by the settings that are integers, which are all positive),
+    ///     and the number fits. A quoted scalar (even with the tag), a padded text, and the <c>0x</c>, <c>0o</c>,
+    ///     <c>0b</c>, <c>_</c>, sexagesimal and float spellings are not integers. Stateless and thread-safe.
+    /// </remarks>
+    /// <param name="node">The node. Must not be null.</param>
+    /// <param name="value">The integer, when the node is one.</param>
+    /// <returns>True when the node is a decimal Core integer that fits.</returns>
+    internal static bool TryReadInt(YamlElement node, out int value)
+    {
+        value = 0;
+        if (node is not YamlValue scalar || !IsWrittenAs(scalar, IntTag))
+        {
+            return false;
+        }
+
+        var text = TextOf(scalar);
+        return DecimalDigitsRegex().IsMatch(text)
+               && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+    }
+
+    /// <summary>
+    ///     Determines whether a scalar is written as a typed value: plain, with no tag or with the tag of the type.
+    /// </summary>
+    /// <param name="scalar">The scalar node.</param>
+    /// <param name="typeTag">The tag of the type.</param>
+    /// <returns>True when the scalar may be read as the type.</returns>
+    private static bool IsWrittenAs(YamlValue scalar, string typeTag) =>
+        scalar.Scalar.Style == ScalarStyle.Plain
+        && (string.IsNullOrEmpty(scalar.Scalar.Tag) || scalar.Scalar.Tag == typeTag);
+
+    /// <summary>
+    ///     The text of a non-negative decimal integer: digits only.
+    /// </summary>
+    [GeneratedRegex(@"\A[0-9]+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex DecimalDigitsRegex();
+
+    /// <summary>
+    ///     The text of an integer of the Core schema: decimal, octal (<c>0o</c>), or hexadecimal (<c>0x</c>).
+    /// </summary>
+    [GeneratedRegex(@"\A([-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)\z", RegexOptions.CultureInvariant)]
+    private static partial Regex CoreIntRegex();
+
+    /// <summary>
+    ///     The text of a float of the Core schema, including infinity and not-a-number.
+    /// </summary>
+    [GeneratedRegex(@"\A([-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?|[-+]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))\z", RegexOptions.CultureInvariant)]
+    private static partial Regex CoreFloatRegex();
+
+    /// <summary>
+    ///     Checks that the tag of a node is in the YAML Core schema and fits the node.
+    /// </summary>
+    /// <remarks>
+    ///     A tag never converts a value: <c>!!int</c>, <c>!!bool</c>, <c>!!float</c> and <c>!!null</c> are accepted
+    ///     only on a scalar that the Core schema reads as that type (the text of the value is kept as written, as for
+    ///     an untagged scalar), <c>!!seq</c> only on a sequence, <c>!!map</c> only on a mapping, and <c>!!str</c> on
+    ///     any scalar. Any other tag is refused. Stateless and thread-safe.
+    /// </remarks>
+    /// <param name="tag">The resolved tag. Must not be null or empty.</param>
+    /// <param name="node">The node that carries the tag. Must not be null.</param>
+    /// <exception cref="YamlException">Thrown when the tag is not allowed on the node.</exception>
+    private static void CheckTag(string tag, NodeEvent node)
+    {
+        if (!CoreTags.Contains(tag))
+        {
+            throw new YamlException(node.Start, node.End, $"Encountered an unresolved tag '{tag}'");
+        }
+
+        var fits = node switch
+        {
+            Scalar scalar => ScalarFitsTag(tag, scalar.Value ?? string.Empty),
+            MappingStart => tag == CoreTagPrefix + "map",
+            SequenceStart => tag == CoreTagPrefix + "seq",
+            _ => true,
+        };
+
+        if (!fits)
+        {
+            throw new YamlException(node.Start, node.End, $"The tag '{tag}' does not match the value");
+        }
+    }
+
+    /// <summary>
+    ///     Tells whether the text of a scalar is a value of the type that a Core tag names.
+    /// </summary>
+    /// <remarks>
+    ///     The patterns are those of the Core schema of YAML 1.2. A float may be written as an integer. Stateless
+    ///     and thread-safe.
+    /// </remarks>
+    /// <param name="tag">The Core tag.</param>
+    /// <param name="text">The text of the scalar.</param>
+    /// <returns>True when the tag fits the text.</returns>
+    private static bool ScalarFitsTag(string tag, string text) =>
+        tag switch
+        {
+            CoreTagPrefix + "str" => true,
+            NullTag => text is "" or "~" or "null" or "Null" or "NULL",
+            BoolTag => text is "true" or "True" or "TRUE" or "false" or "False" or "FALSE",
+            IntTag => CoreIntRegex().IsMatch(text),
+            CoreTagPrefix + "float" => CoreFloatRegex().IsMatch(text),
+            _ => false,
+        };
 
     /// <summary>
     ///     Reads the whole text as parsing events and checks everything that the tree would not.
     /// </summary>
     /// <remarks>
-    ///     The checks are made document by document in the order of the text, so the first problem found is the one
-    ///     reported. Anchors belong to one document, so an alias is checked against the anchors of its own document
-    ///     only; an anchor is known from the start of the node it marks, so a collection can name itself. An alias is
-    ///     not a <see cref="NodeEvent"/> in SharpYaml, so it is checked explicitly, and an alias used as a mapping key
-    ///     takes part in the repeated-key check as the node it stands for. Stateless and thread-safe.
+    ///     The checks are made in the order of the text, so the first problem found is the one reported. A second
+    ///     document is refused as soon as it starts, before its content is read, so a syntax error inside a second
+    ///     document is not the problem reported. The tag of a node is checked before the node is used. An alias is
+    ///     not a <see cref="NodeEvent"/> in SharpYaml, so it is checked explicitly against the anchors defined
+    ///     earlier, and an alias used as a mapping key takes part in the repeated-key check as the node it stands
+    ///     for; an anchor is known from the start of the node it marks, so a collection can name itself. Stateless
+    ///     and thread-safe.
     /// </remarks>
     /// <param name="yaml">The YAML text. Must not be null.</param>
     /// <exception cref="YamlException">Thrown for the first problem found.</exception>
@@ -174,15 +376,27 @@ public static partial class YamlDictionaryLoader
         var open = new Stack<OpenCollection>();
         var identities = new Identities();
         var nextId = 0;
+        var documents = 0;
 
         while (parser.MoveNext())
         {
             var current = parser.Current;
+
+            // A tag must be in the Core schema and must fit the node that carries it
+            if (current is NodeEvent { Tag: { Length: > 0 } tag } tagged)
+            {
+                CheckTag(tag, tagged);
+            }
+
             switch (current)
             {
-                // A document starts afresh: anchors do not carry from one document to the next
-                case DocumentStart:
-                    anchors.Clear();
+                // Only one document is allowed
+                case DocumentStart documentStart:
+                    if (++documents > 1)
+                    {
+                        throw new YamlException(documentStart.Start, documentStart.End, SecondDocumentReason);
+                    }
+
                     break;
 
                 // An alias must name an anchor that the document defined earlier, and stands for that node

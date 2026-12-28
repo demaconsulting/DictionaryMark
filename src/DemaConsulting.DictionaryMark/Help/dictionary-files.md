@@ -71,7 +71,8 @@ An entry is a definition string, or an object with these keys and no others:
 - pos: Part of speech, one or a list; default noun. Takes noun, verb,
   adjective, adverb, and proper-noun, in any letter case.
 - variants: Other spellings, one or a list.
-- visible: true (default) or false.
+- visible: true (default) or false, written plain. Only true, True, TRUE,
+  false, False, and FALSE count; "false", tRuE, and yes are errors.
 
 An unknown key, a repeated key, or a wrong value is an error that names the
 term and the file.

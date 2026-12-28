@@ -72,8 +72,11 @@ job paths built on this text.
 
 Algorithm:
 
-1. Read the file with `File.ReadAllText` and parse it with `YamlStream`.
-2. Take the first document. It must not be empty and its root must be a `YamlMappingNode`.
+1. Read the file with `File.ReadAllText` and parse it as strict YAML 1.2 (Core schema) through
+   `YamlDictionaryLoader.LoadDocument` (see the *YAML Reading* section of the YAML loader design): a syntax error, a
+   second document, an alias of an unknown anchor, a repeated key, a tag outside the Core schema and a Core tag that
+   does not match its value are reported as `invalid YAML: {reason}`.
+2. Take the one document. It must not be empty and its root must be a `YamlMapping`.
 3. For each top-level key: `tables` is read by `ReadTables`; `root` is read as a non-empty
    string; `input` and `output` throw; command-line-only keys throw; formatting keys are applied
    to the defaults layer by `ApplyFormattingKey` (a `switch` over the key name that returns
@@ -102,9 +105,12 @@ Algorithm:
    found). The root is validated even when `--root` will override it, so a file's validity does not
    depend on the command line.
 
-Value parsing uses the same rules as the command line: choices are case-insensitive; `depth` and
-the `column-widths` items are parsed with `NumberStyles.None` and the invariant culture, which
-rejects signs, decimal points and blanks.
+Value parsing uses the same rules as the command line for choices, which are case-insensitive. `depth` and the
+`column-widths` items are typed values: they are read by `YamlDictionaryLoader.TryReadInt`, which accepts only a scalar
+written plain (with no tag or the matching `!!int` tag) that is decimal digits (no sign, decimal point, blank, `0x`,
+`0o`, `0b`, `_` or sexagesimal form) and fits an `int`. A quoted value (`"3"`), a value with another tag (`!!str 3`)
+and a padded value are text, not integers, and are refused. An empty or null value (`~`, `null`, `Null`, `NULL`) is
+read as a null, so `section: Null` is refused like `section:`.
 
 ### Error Handling
 

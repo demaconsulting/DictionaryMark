@@ -65,7 +65,7 @@ public static partial class YamlDictionaryLoader
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
     /// <exception cref="IOException">Thrown when the file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Thrown when access to the file is denied.</exception>
-    /// <exception cref="YamlException">Thrown when the file is not valid YAML: a syntax error, an unknown anchor, a repeated key, nesting beyond 64 levels, or aliases that expand to more than 100,000 nodes.</exception>
+    /// <exception cref="YamlException">Thrown when the file is not valid strict YAML 1.2 (Core schema): a syntax error, a second document, an unknown anchor, a repeated key, a tag outside the Core schema or not matching its value, nesting beyond 64 levels, or aliases that expand to more than 100,000 nodes.</exception>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
     /// </exception>
@@ -146,7 +146,7 @@ public static partial class YamlDictionaryLoader
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="filePath"/> is null.</exception>
     /// <exception cref="IOException">Thrown when the file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Thrown when access to the file is denied.</exception>
-    /// <exception cref="YamlException">Thrown when the file is not valid YAML: a syntax error, an unknown anchor, a repeated key, nesting beyond 64 levels, or aliases that expand to more than 100,000 nodes.</exception>
+    /// <exception cref="YamlException">Thrown when the file is not valid strict YAML 1.2 (Core schema): a syntax error, a second document, an unknown anchor, a repeated key, a tag outside the Core schema or not matching its value, nesting beyond 64 levels, or aliases that expand to more than 100,000 nodes.</exception>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when the YAML structure or any entry is invalid; the message names the term and file.
     /// </exception>
@@ -278,7 +278,7 @@ public static partial class YamlDictionaryLoader
         {
             case YamlValue scalar:
                 {
-                    var definition = RequireDefinition(term, source, IsNull(scalar) ? null : TextOf(scalar));
+                    var definition = RequireDefinition(term, source, IsCoreNull(scalar) ? null : TextOf(scalar));
                     return new DictionaryEntry(term, definition, null, null, true, source);
                 }
 
@@ -313,7 +313,7 @@ public static partial class YamlDictionaryLoader
             switch (key)
             {
                 case "definition":
-                    if (field.Value is not YamlValue defNode || IsNull(defNode))
+                    if (field.Value is not YamlValue defNode || IsCoreNull(defNode))
                     {
                         throw Invalid(term, source, "'definition' must be a string");
                     }
@@ -402,26 +402,12 @@ public static partial class YamlDictionaryLoader
     }
 
     /// <summary>
-    ///     Parses the <c>visible</c> field: a boolean or the strings true/false.
+    ///     Parses the <c>visible</c> field: a boolean of the Core schema, written plain.
     /// </summary>
-    private static bool ParseVisible(string term, string source, YamlElement node)
-    {
-        if (node is YamlValue scalar && !IsNull(scalar))
-        {
-            var text = TextOf(scalar).Trim();
-            if (text.Equals("true", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (text.Equals("false", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-        }
-
-        throw Invalid(term, source, "'visible' must be true or false");
-    }
+    private static bool ParseVisible(string term, string source, YamlElement node) =>
+        TryReadBool(node, out var visible)
+            ? visible
+            : throw Invalid(term, source, "'visible' must be true or false");
 
     /// <summary>
     ///     Reads a node that must be a single string or a list of strings.
@@ -430,14 +416,14 @@ public static partial class YamlDictionaryLoader
     {
         switch (node)
         {
-            case YamlValue scalar when !IsNull(scalar):
+            case YamlValue scalar when !IsCoreNull(scalar):
                 return [TextOf(scalar)];
 
             case YamlSequence sequence:
                 var items = new List<string>();
                 foreach (var child in sequence)
                 {
-                    if (child is not YamlValue item || IsNull(item))
+                    if (child is not YamlValue item || IsCoreNull(item))
                     {
                         throw Invalid(term, source, $"'{field}' must be {expected}");
                     }
@@ -476,7 +462,7 @@ public static partial class YamlDictionaryLoader
                     $"Deprecated term '{term}' in '{source}' has unknown key '{key}'; allowed keys are {string.Join(", ", DeprecatedKeys)}.");
             }
 
-            if (field.Value is not YamlValue scalar || IsNull(scalar))
+            if (field.Value is not YamlValue scalar || IsCoreNull(scalar))
             {
                 if (key == "where")
                 {
@@ -502,20 +488,6 @@ public static partial class YamlDictionaryLoader
         }
 
         return new DeprecatedEntry(term, use, string.IsNullOrWhiteSpace(where) ? null : where, source);
-    }
-
-    /// <summary>
-    ///     Determines whether a scalar is a YAML null (empty or an unquoted null token).
-    /// </summary>
-    private static bool IsNull(YamlValue scalar)
-    {
-        if (scalar.Scalar.Style != ScalarStyle.Plain)
-        {
-            return false;
-        }
-
-        var text = TextOf(scalar);
-        return text is "" or "~" || string.Equals(text, "null", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

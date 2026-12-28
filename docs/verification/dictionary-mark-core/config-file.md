@@ -143,13 +143,27 @@ an alias of an undefined anchor, and a control character outside the YAML charac
 
 **ConfigFile_Load_Aliases_ReadAsTheNamedNode**, **ConfigFile_Load_DepthWrittenAnotherWay_IsRefused** and
 **ConfigFile_Load_MergeKey_IsNotExpanded**: A scalar alias and a whole job named twice read as the node they name; a
-depth written as `0x3`, `0o3`, `1_0`, `3.0` or `+3` is refused because scalars keep the text that was written; `<<` is
-an ordinary key, so it is reported as an unknown job key. These scenarios are tested by the tests of the same
-names.
+depth written as `0x3`, `0o3`, `0b11`, `1_0`, `3.0`, `+3`, `1:30`, quoted (`"3"`), or tagged `!!str` is refused because
+only a plain decimal integer is an integer; `<<` is an ordinary key, so it is reported as an unknown job key. These
+scenarios are tested by the tests of the same names. **ConfigFile_Load_TopLevelMergeKey_IsUnknownKey** shows the same
+at the top level.
 
-**ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest**: Only the first document is used, and a malformed
-later document is reported as invalid YAML. This scenario is tested by
-`ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest`.
+**ConfigFile_Load_ColumnWidthNotPlainInteger_IsRefused** and **ConfigFile_Load_NullSpellings_AreNullNotText**: A column
+width that is quoted, written as `0x19` or `7_5`, or tagged `!!str` or `!!int` while quoted is refused, and `Null` and
+`NULL` are nulls of the Core schema, so a heading written that way is refused like an empty one. These scenarios are
+tested by the tests of the same names.
+
+**ConfigFile_Load_SecondDocument_ThrowsInvalidYaml** and **ConfigFile_Load_DocumentMarkers_AreOneDocument**: A second
+document, whether valid, empty or malformed, is reported as `Config file '{path}': invalid YAML: Expected 'StreamEnd',
+got 'DocumentStart'` at the line where it starts, and a document with a `---` start marker and a `...` end marker is one
+document. These scenarios are tested by the tests of the same names.
+
+**ConfigFile_Load_TagOutsideCoreSchema_ThrowsInvalidYaml**,
+**ConfigFile_Load_CoreTagNotMatchingValue_ThrowsInvalidYaml** and **ConfigFile_Load_CoreTagMatchingValue_IsAccepted**: A
+tag outside the Core schema (`!foo`, `!!timestamp`) is invalid YAML that names the tag; a Core tag that does not match
+its value (`!!int abc`, `!!bool yes`, `!!int 1_000`, `!!null x`, `!!seq` on a scalar) is invalid YAML saying that the
+tag does not match the value; a Core tag that matches its value is accepted and the text is kept as written. These
+scenarios are tested by the tests of the same names.
 
 **ConfigFile_Load_NestingBeyondLimit_ThrowsInvalidYaml** and **ConfigFile_Load_AliasBomb_ThrowsInvalidYaml**: A
 configuration that is 64 levels deep is read and one that is 65 levels deep is reported as invalid YAML that names the

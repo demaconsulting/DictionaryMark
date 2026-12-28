@@ -133,15 +133,17 @@ sections:
 
           - id: DictionaryMarkCore-ConfigFile-YamlRules
             title: >-
-              The ConfigFile unit shall report, as invalid YAML naming the file, a key repeated in a mapping, an alias of
-              an anchor that its document does not define, a syntax error or a character outside the YAML character set
-              in any document, and shall otherwise read aliases as the node they name, scalars as the text that was
-              written, a merge key as an ordinary key, and only the first document.
+              The ConfigFile unit shall read the configuration file as strict YAML 1.2 with the Core schema and report,
+              as invalid YAML naming the file, a key repeated in a mapping, an alias of an anchor that is not defined,
+              a syntax error or a character outside the YAML character set, a second document, a tag outside the Core
+              schema, and a Core tag that does not match its value, and shall otherwise read aliases as the node they
+              name, scalars as the text that was written, and a merge key as an ordinary key.
             justification: |
-              A configuration that repeats a key would silently use one of the values, and a misspelled alias would
-              silently lose one, so both stop the run with a message that identifies the file. Scalars keep the text the
-              author wrote, so a depth written as `0x3` is refused rather than read as a number, and `<<` is not a
-              merge, so a misspelled key is still reported as an unknown key.
+              A configuration that repeats a key would silently use one of the values, a misspelled alias would
+              silently lose one, a second document would be read and silently ignored, and a tag such as `!!int` on
+              text would be accepted with its raw text used, so all stop the run with a message that identifies the
+              file. Scalars keep the text the author wrote, so a depth written as `0x3` is refused rather than read
+              as a number, and `<<` is not a merge, so a misspelled key is still reported as an unknown key.
             children:
               - DictionaryMark-OTS-SharpYaml-Events
             tests:
@@ -149,9 +151,31 @@ sections:
               - ConfigFile_Load_UnknownAnchor_ThrowsInvalidYaml
               - ConfigFile_Load_ControlCharacter_ThrowsInvalidYaml
               - ConfigFile_Load_Aliases_ReadAsTheNamedNode
-              - ConfigFile_Load_DepthWrittenAnotherWay_IsRefused
               - ConfigFile_Load_MergeKey_IsNotExpanded
-              - ConfigFile_Load_MultipleDocuments_ReadsTheFirstAndChecksTheRest
+              - ConfigFile_Load_TopLevelMergeKey_IsUnknownKey
+              - ConfigFile_Load_SecondDocument_ThrowsInvalidYaml
+              - ConfigFile_Load_DocumentMarkers_AreOneDocument
+              - ConfigFile_Load_TagOutsideCoreSchema_ThrowsInvalidYaml
+              - ConfigFile_Load_CoreTagNotMatchingValue_ThrowsInvalidYaml
+              - ConfigFile_Load_CoreTagMatchingValue_IsAccepted
+
+          - id: DictionaryMarkCore-ConfigFile-CoreScalars
+            title: >-
+              The ConfigFile unit shall read `depth` and each of `column-widths` only as a scalar written plain (with
+              no tag or the `!!int` tag) that is a decimal integer of the YAML Core schema, and a null only as a plain
+              Core null (`~`, `null`, `Null`, `NULL` or empty), and shall report any other spelling as an error naming
+              the key.
+            justification: |
+              The tool reads strict YAML 1.2, so a quoted number (`"3"`), a number with a text tag (`!!str 3`), and a
+              number written as `0x3`, `0o3`, `0b11`, `1_0` or `1:30` are text or another type, not a decimal integer,
+              and a tag never converts a value. A value that is not an integer is refused rather than read as one.
+            children:
+              - DictionaryMark-OTS-SharpYaml-Events
+            tests:
+              - ConfigFile_Load_DepthWrittenAnotherWay_IsRefused
+              - ConfigFile_Load_ColumnWidthNotPlainInteger_IsRefused
+              - ConfigFile_Load_NullSpellings_AreNullNotText
+              - ConfigFile_Load_CoreTagMatchingValue_IsAccepted
 
           - id: DictionaryMarkCore-ConfigFile-YamlLimits
             title: >-

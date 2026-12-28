@@ -17,8 +17,8 @@ dictionary entries; `ConfigFile` traverses it to read formatting defaults, the r
 
 DictionaryMark uses the following APIs, all from the `SharpYaml`, `SharpYaml.Model` and `SharpYaml.Events` namespaces:
 
-- **`YamlSerializer.Deserialize<YamlElement>(string, YamlSerializerOptions)`** — builds the node tree of the first
-  document, with `MaxDepth`, `MaxAliasExpansion`, and `Schema = YamlSchemaKind.Core` set explicitly
+- **`YamlSerializer.Deserialize<YamlElement>(string, YamlSerializerOptions)`** — builds the node tree of the document,
+  with `MaxDepth`, `MaxAliasExpansion`, and `Schema = YamlSchemaKind.Core` set explicitly
 - **`YamlMapping`** — pattern-matched to verify the root is a mapping of terms and to read object-form entries; its
   key and value pairs are enumerated in document order
 - **`YamlSequence`** — pattern-matched for `pos` and `variants` lists by `YamlDictionaryLoader`, and for `tables`,
@@ -27,7 +27,8 @@ DictionaryMark uses the following APIs, all from the `SharpYaml`, `SharpYaml.Mod
   `Scalar.Value` is the text as written and `Scalar.Style` tells a plain scalar from a quoted one
 - **`Parser.CreateParser(TextReader, int)`** and its events (`DocumentStart`, `Scalar`, `AnchorAlias`,
   `MappingStart`, `MappingEnd`, `SequenceStart`, `SequenceEnd`) — read the whole text with the same nesting limit,
-  without building a tree, to find a repeated key, an alias of an unknown anchor, and a syntax error in any document
+  without building a tree, to find a repeated key, an alias of an unknown anchor, a second document, a tag that is not
+  in the Core schema or does not fit its node, and a syntax error
 - **`YamlException`** (`Reason`) — raised by the parser and by the loader itself, and caught by `DictionaryGenerator`
   and `ConfigFile` to report invalid YAML
 
@@ -49,13 +50,16 @@ that the loaders document, and the only one that `DictionaryGenerator` and `Prog
    event parser and on the deserializer, and the alias expansion limit is 100,000 nodes; both are stated explicitly
    because a fresh `YamlSerializerOptions` means the defaults of the library. The nesting limit is the only
    protection between a hostile file and a stack overflow.
-2. `Deserialize` reads the first document and ignores the rest, even a malformed one, and it accepts a repeated key. The
-   loader therefore reads the whole text as events first: a syntax error in any document fails the load, an alias must
-   name an anchor defined in its own document (an anchor is known from the start of its node, so a collection can
+2. `Deserialize` reads the first document and ignores the rest, accepts a repeated key, and does not check tags. The
+   loader therefore reads the whole text as events first, as strict YAML 1.2 with the Core schema: a second document is
+   refused where it starts (`Expected 'StreamEnd', got 'DocumentStart'`), a syntax error fails the load, an alias must
+   name an anchor defined earlier (an anchor is known from the start of its node, so a collection can
    name itself, which the deserializer then refuses), and a repeated key in any mapping is refused. Keys are compared
    by their text and tag, plain or quoted, an alias of a scalar key included (an alias is not a `NodeEvent` in
    SharpYaml, so it is checked explicitly); two sequence keys are the same key when their elements are; a mapping key is
-   the same key only as itself, through an alias. Only the first document is used.
+   the same key only as itself, through an alias. A tag outside the Core schema (`tag:yaml.org,2002:null`, `bool`,
+   `int`, `float`, `str`, `seq`, `map`) is refused as unresolved, and a Core tag must fit the node it is on (`!!int`
+   only on text that is a Core integer, `!!seq` only on a sequence, and so on), so a tag never converts a value.
 3. A failure is raised as a `YamlException` whose message is the SharpYaml `Reason` alone, with the SharpYaml failure,
    which carries the zero-based position, as its inner exception. The reason is used rather than the message because
    the message of SharpYaml starts with a position of its own, which the messages of this tool have never shown. The
@@ -83,8 +87,9 @@ file and the offending element.
 
 - Only the node tree and the parsing events are used; the typed deserializer is not used, avoiding any
   reflection-based type mapping.
-- Multi-document YAML files are accepted by the parser but only the first document is processed; additional documents
-  are checked for syntax and repeated keys, and are otherwise ignored.
+- A file is exactly one YAML document: the parser accepts a multi-document stream, so the loader refuses a second
+  document, and refuses a tag outside the Core schema and a Core tag that does not match its value, before the tree is
+  built.
 - YAML anchors and aliases are resolved transparently by SharpYaml before the loaders traverse the node tree.
 - The YAML text is read as YAML 1.2 within fixed bounds: a document nested deeper than 64 levels, aliases that expand to
   more than 100,000 nodes, a collection that contains itself, and a character outside the YAML character set are YAML

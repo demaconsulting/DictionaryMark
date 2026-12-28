@@ -63,6 +63,7 @@ sections:
           - DictionaryMarkCore-ConfigFile-TablesStructure
           - DictionaryMarkCore-ConfigFile-ValueValidation
           - DictionaryMarkCore-ConfigFile-YamlRules
+          - DictionaryMarkCore-ConfigFile-CoreScalars
           - DictionaryMarkCore-ConfigFile-YamlLimits
           - DictionaryMarkCore-TableJob-ColumnWidthsCount
           - DictionaryMarkCore-TableJob-DeprecatedTermHeader
