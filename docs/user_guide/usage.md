@@ -176,6 +176,25 @@ The same term in several files is fine when the entries are identical. Entries t
 `definition`, `pos`, `variants` or `visible` conflict. DictionaryMark does not check approved terms
 against deprecated terms; Ste100Mark enforces approved-versus-deprecated conflicts.
 
+### Files That Differ Only in Letter Case
+
+Every file that a pattern matches is read, including files whose names differ only in letter case. On a case-sensitive
+file system (Linux, and any case-sensitive folder or volume) `Terms.yaml` and `terms.yaml` are two files, so
+`--input "terms/*.yaml"` reads both, lists the terms of both, and reports a conflict, naming both files, for a term that
+they define differently. Whether two names are one file or two is asked of the file system, not decided from the name of
+the operating system, so it also holds for a case-insensitive folder on Linux or a case-sensitive one on Windows or
+macOS.
+
+On a case-insensitive file system (the default on Windows and macOS) two spellings of one file, such as `--input
+Terms.yaml --input TERMS.YAML`, are one file: it is read once, and the tool says so with a warning on standard error
+that does not change the exit code:
+
+```text
+Warning: Input file 'C:\a\TERMS.YAML' is the same file as 'C:\a\Terms.yaml' on this case-insensitive file system; it is read once.
+```
+
+The same file named twice by the same spelling, or reached by two overlapping patterns, is read once without a warning.
+
 ## Sorted Output
 
 Sort entries alphabetically:
@@ -538,6 +557,34 @@ differing fields and both files:
 ```text
 Error: Conflict: term 'API' differs in definition between C:\a\one.yaml and C:\a\two.yaml.
 ```
+
+A problem that does not stop the run is a warning, written to standard error as `Warning: {message}`. A warning leaves
+the exit code at 0, is hidden by `--silent` like an error, and is written to the log file. The only warning is the
+merge of two spellings of one input file, described under *Files That Differ Only in Letter Case*.
+
+A program that runs the jobs in-process with the DictionaryMark Core library gets the same errors and warnings as
+structured records, so it does not have to parse these messages. Each `GenerationProblem` in `JobResult.Problems` (the
+problems of one job) and in `GenerationResult.Problems` (the problems of the run as a whole) has a `Code`, a `Severity`
+(`Error` or `Warning`), the `Message` that the tool prints after `Error: ` or `Warning: `, the `Files` it concerns
+(`File` is the first; a conflict lists both files), and, where it applies, the one-based `Line` and `Column` and the
+`Term`. `JobResult.Errors` and `GenerationResult.Errors` keep the messages as strings, derived from the same records. A
+path that a configuration file supplies is shown as it was written, as in the tool's messages. The codes are a
+documented, stable set (`GenerationProblemCodes`); the wording of a message is not:
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `no-input-files` | Error | There are no jobs, or a job's patterns resolved to no file. |
+| `input-not-found` | Error | A pattern matched no file, or a literal file or its folder is missing. |
+| `invalid-input-pattern` | Error | An input pattern is malformed, names an undefined variable, or breaks a path rule. |
+| `file-access-denied` | Error | The file-access policy refused an input or the output. |
+| `read-failed` | Error | An input exists but could not be read (an I/O error, not a regular file, over 16 MiB). |
+| `invalid-yaml` | Error | The file is not valid strict YAML 1.2; `Line` and `Column` locate the parser's error. |
+| `invalid-content` | Error | The file is valid YAML but not a valid dictionary; the message names the entry. |
+| `conflict` | Error | Two files define a term differently; `Files` lists both and `Term` names it. |
+| `invalid-output-path` | Error | The output path is malformed or names an undefined variable. |
+| `write-failed` | Error | The output file could not be written. |
+| `table-jobs-failed` | Error | Table jobs failed (a problem of the run, after those of the jobs). |
+| `duplicate-input` | Warning | Two spellings of one input file were read once. |
 
 This behavior enables automated scripts and CI/CD pipelines to detect and surface misconfiguration
 failures automatically.

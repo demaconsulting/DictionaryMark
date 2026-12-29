@@ -20,6 +20,7 @@
 
 using System.Text.RegularExpressions;
 using DemaConsulting.DictionaryMark.Cli;
+using DemaConsulting.DictionaryMark.Tests.Files;
 using DemaConsulting.DictionaryMark.Tests.Helpers;
 using DemaConsulting.DictionaryMark.Utilities;
 using DemaConsulting.HelpCards.Catalog;
@@ -2130,5 +2131,62 @@ public class IntegrationTests
         {
             Directory.Delete(workDir, true);
         }
+    }
+
+    /// <summary>
+    ///     Test that input files that differ only in letter case are all read on a file system that keeps letter case,
+    ///     as the issue reproduces: both terms are in the table, and a term defined differently in the two files is a
+    ///     conflict that names both files.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_CaseDistinctInputs_CaseSensitiveFileSystem_ReadsBothFiles()
+    {
+        // Arrange: terms/Terms.yaml and terms/terms.yaml, as in the issue
+        using var tmpDir = new TemporaryDirectory();
+        FileTestSupport.SkipUnlessCaseSensitive(tmpDir.DirectoryPath);
+        var upper = tmpDir.GetFilePath(Path.Combine("terms", "Terms.yaml"));
+        var lower = tmpDir.GetFilePath(Path.Combine("terms", "terms.yaml"));
+        File.WriteAllText(upper, "API: Application Programming Interface\n");
+        File.WriteAllText(lower, "CLI: Command-Line Interface\n");
+
+        // Act: run the tool with the glob, then with the second file redefining a term of the first
+        var tableExit = Runner.RunInDirectory(
+            out var table, tmpDir.DirectoryPath, "dotnet", _dllPath, "--input", "terms/*.yaml", "--format", "table");
+        File.WriteAllText(lower, "API: Advanced Peripheral Interface\n");
+        var conflictExit = Runner.RunInDirectory(
+            out var conflict, tmpDir.DirectoryPath, "dotnet", _dllPath, "--input", "terms/*.yaml", "--format", "table");
+
+        // Assert: both files are read, and the conflict names both
+        Assert.Equal(0, tableExit);
+        Assert.Contains("| API | Application Programming Interface |", table);
+        Assert.Contains("| CLI | Command-Line Interface |", table);
+        Assert.Equal(1, conflictExit);
+        Assert.Contains("Conflict: term 'API' differs in definition between", conflict);
+        Assert.Contains(upper, conflict);
+        Assert.Contains(lower, conflict);
+    }
+
+    /// <summary>
+    ///     Test that two spellings of one input file on a file system that ignores letter case are read once, and the
+    ///     tool warns about the merge and still exits with code 0.
+    /// </summary>
+    [Fact]
+    public void DictionaryMark_SpellingsOfOneInput_CaseInsensitiveFileSystem_WarnsAndExitsZero()
+    {
+        // Arrange: one file, named by two spellings
+        using var tmpDir = new TemporaryDirectory();
+        FileTestSupport.SkipUnlessCaseInsensitive(tmpDir.DirectoryPath);
+        var file = tmpDir.GetFilePath("Terms.yaml");
+        var other = tmpDir.GetFilePath("TERMS.YAML");
+        File.WriteAllText(file, "API: Application Programming Interface\n");
+
+        // Act: run the tool with both spellings
+        var exitCode = Runner.RunInDirectory(
+            out var output, tmpDir.DirectoryPath, "dotnet", _dllPath, "--input", file, "--input", other);
+
+        // Assert: the term is listed once, with a warning that names both spellings
+        Assert.Equal(0, exitCode);
+        Assert.Equal(1, output.Split("**API**").Length - 1);
+        Assert.Contains($"Warning: Input file '{other}' is the same file as '{file}'", output);
     }
 }

@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.DictionaryMark.Core.Tests.Files;
 using DemaConsulting.DictionaryMark.Utilities;
 
 namespace DemaConsulting.DictionaryMark.Core.Tests.Utilities;
@@ -220,7 +221,7 @@ public class GlobMatcherTests
         var pattern = Path.Combine(tmpDir.DirectoryPath, "*.yaml");
 
         // Act / Assert
-        var ex = Assert.Throws<InvalidOperationException>(() => GlobMatcher.Resolve([pattern]));
+        var ex = Assert.Throws<InputNotFoundException>(() => GlobMatcher.Resolve([pattern]));
         Assert.Contains($"Input pattern '{pattern}' matched no files", ex.Message);
     }
 
@@ -234,8 +235,8 @@ public class GlobMatcherTests
         var missingDir = Path.Combine(tmpDir.DirectoryPath, "missing-dir", "x.yaml");
 
         // Act
-        var fileEx = Assert.Throws<InvalidOperationException>(() => GlobMatcher.Resolve([missingFile]));
-        var dirEx = Assert.Throws<InvalidOperationException>(() => GlobMatcher.Resolve([missingDir]));
+        var fileEx = Assert.Throws<InputNotFoundException>(() => GlobMatcher.Resolve([missingFile]));
+        var dirEx = Assert.Throws<InputNotFoundException>(() => GlobMatcher.Resolve([missingDir]));
 
         // Assert
         Assert.Contains($"Input file '{missingFile}' was not found", fileEx.Message);
@@ -398,5 +399,97 @@ public class GlobMatcherTests
 
         // Assert
         Assert.Equal([Path.GetFullPath(shared)], result);
+    }
+
+    /// <summary>
+    ///     Test that two files that differ only in letter case are both resolved, by a glob and by literal names, on a
+    ///     file system that keeps letter case.
+    /// </summary>
+    [Fact]
+    public void GlobMatcher_Resolve_CaseDistinctFiles_CaseSensitiveFileSystem_ReturnsBoth()
+    {
+        // Arrange: two files whose names differ only in letter case, on a file system that holds them apart
+        using var tmpDir = new TemporaryDirectory();
+        FileTestSupport.SkipUnlessCaseSensitive(tmpDir.DirectoryPath);
+        var upper = tmpDir.GetFilePath("Terms.yaml");
+        var lower = tmpDir.GetFilePath("terms.yaml");
+        File.WriteAllText(upper, "API: Application Programming Interface\n");
+        File.WriteAllText(lower, "CLI: Command-Line Interface\n");
+
+        // Act: resolve them by one glob, and by the two literal names
+        var set = new InputFileSet();
+        var byGlob = GlobMatcher.Resolve(["*.yaml"], tmpDir.DirectoryPath);
+        GlobMatcher.Resolve(["Terms.yaml", "terms.yaml"], tmpDir.DirectoryPath, set);
+
+        // Assert: both files are found each way, in a fixed order, and nothing is reported as merged
+        Assert.Equal([upper, lower], byGlob);
+        Assert.Equal([upper, lower], set.Paths);
+        Assert.Empty(set.Merged);
+    }
+
+    /// <summary>
+    ///     Test that two spellings of one file are resolved once and the merge is recorded, on a file system that
+    ///     ignores letter case.
+    /// </summary>
+    [Fact]
+    public void GlobMatcher_Resolve_SpellingsOfOneFile_CaseInsensitiveFileSystem_ReturnsOneAndRecordsMerge()
+    {
+        // Arrange: one file, on a file system where another letter case names the same file
+        using var tmpDir = new TemporaryDirectory();
+        FileTestSupport.SkipUnlessCaseInsensitive(tmpDir.DirectoryPath);
+        var file = tmpDir.GetFilePath("Terms.yaml");
+        File.WriteAllText(file, "API: Application Programming Interface\n");
+
+        // Act: resolve it by its name and by another letter case of its name
+        var set = new InputFileSet();
+        GlobMatcher.Resolve(["Terms.yaml", "TERMS.YAML"], tmpDir.DirectoryPath, set);
+
+        // Assert: it is resolved once, under the first spelling, and the other spelling is recorded as merged
+        Assert.Equal([file], set.Paths);
+        var merge = Assert.Single(set.Merged);
+        Assert.Equal(file, merge.Kept);
+        Assert.Equal(tmpDir.GetFilePath("TERMS.YAML"), merge.Spelling);
+    }
+
+    /// <summary>
+    ///     Test that the same name given twice is one input and is not reported as a merge, on any file system.
+    /// </summary>
+    [Fact]
+    public void GlobMatcher_Resolve_SameNameTwice_ReturnsOneWithoutMerge()
+    {
+        // Arrange: one file
+        using var tmpDir = new TemporaryDirectory();
+        var file = tmpDir.GetFilePath("a.yaml");
+        File.WriteAllText(file, "A: a\n");
+
+        // Act: resolve it by a literal name, a glob and the literal name again
+        var set = new InputFileSet();
+        GlobMatcher.Resolve(["a.yaml", "*.yaml", "a.yaml"], tmpDir.DirectoryPath, set);
+
+        // Assert: one file and no merge, because the spelling never differed
+        Assert.Equal([file], set.Paths);
+        Assert.Empty(set.Merged);
+    }
+
+    /// <summary>
+    ///     Test that a missing literal file or directory and a glob without a match are reported as an input that was
+    ///     not found, and an undefined variable is not.
+    /// </summary>
+    [Fact]
+    public void GlobMatcher_Resolve_MissingInput_ThrowsInputNotFoundException()
+    {
+        // Arrange: a folder with no files
+        using var tmpDir = new TemporaryDirectory();
+        var missing = tmpDir.GetFilePath("missing.yaml");
+
+        // Act: resolve a missing file, a file in a missing folder and a glob without a match
+        var file = Assert.Throws<InputNotFoundException>(() => GlobMatcher.Resolve(["missing.yaml"], tmpDir.DirectoryPath));
+        var folder = Assert.Throws<InputNotFoundException>(() => GlobMatcher.Resolve(["none/a.yaml"], tmpDir.DirectoryPath));
+        var glob = Assert.Throws<InputNotFoundException>(() => GlobMatcher.Resolve(["*.yaml"], tmpDir.DirectoryPath));
+
+        // Assert: only the missing file names its path
+        Assert.Equal(missing, file.Path);
+        Assert.Null(folder.Path);
+        Assert.Null(glob.Path);
     }
 }

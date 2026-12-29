@@ -1426,4 +1426,62 @@ public class DictionaryGeneratorTests
         Assert.False(File.Exists(Path.Combine(root, "a.md")));
         Assert.Contains("- **Beta**: Second", File.ReadAllText(Path.Combine(root, "b.md")));
     }
+
+    /// <summary>
+    ///     Test that input files differing only in letter case are all read on a file system that keeps letter case:
+    ///     the table lists the terms of both files, and a term defined differently in the two is reported as a conflict
+    ///     naming both files.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_Generate_CaseDistinctInputsOnCommandLine_CaseSensitiveFileSystem_ListsBothFilesAndNamesConflict()
+    {
+        // Arrange: Terms.yaml and terms.yaml define different terms
+        using var tmpDir = new TemporaryDirectory();
+        FileTestSupport.SkipUnlessCaseSensitive(tmpDir.DirectoryPath);
+        var upper = tmpDir.GetFilePath(Path.Combine("terms", "Terms.yaml"));
+        var lower = tmpDir.GetFilePath(Path.Combine("terms", "terms.yaml"));
+        File.WriteAllText(upper, "API: Application Programming Interface\n");
+        File.WriteAllText(lower, "CLI: Command-Line Interface\n");
+        var pattern = tmpDir.GetFilePath(Path.Combine("terms", "*.yaml"));
+
+        // Act: generate the table, then define a term differently in the two files and generate again
+        var (table, tableErr, tableExit) = Run("--input", pattern, "--format", "table");
+        File.WriteAllText(lower, "API: Advanced Peripheral Interface\n");
+        var (_, conflictErr, conflictExit) = Run("--input", pattern, "--format", "table");
+
+        // Assert: both files' terms are listed; the conflict names both files
+        Assert.Equal(0, tableExit);
+        Assert.Equal(string.Empty, tableErr);
+        Assert.Contains("API", table);
+        Assert.Contains("CLI", table);
+        Assert.Equal(1, conflictExit);
+        Assert.Contains("Conflict: term 'API' differs in definition between", conflictErr);
+        Assert.Contains(upper, conflictErr);
+        Assert.Contains(lower, conflictErr);
+    }
+
+    /// <summary>
+    ///     Test that two spellings of one input file on a file system that ignores letter case are read once, and the
+    ///     tool says so with a warning on stderr that leaves the exit code at 0.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_WarnsAndExitsZero()
+    {
+        // Arrange: one file named by two spellings
+        using var tmpDir = new TemporaryDirectory();
+        FileTestSupport.SkipUnlessCaseInsensitive(tmpDir.DirectoryPath);
+        var file = tmpDir.GetFilePath("Terms.yaml");
+        var other = tmpDir.GetFilePath("TERMS.YAML");
+        File.WriteAllText(file, "API: Application Programming Interface\n");
+
+        // Act: generate from both spellings
+        var (output, err, exitCode) = Run("--input", file, "--input", other);
+
+        // Assert: the term is listed once, the merge is a warning, and the run succeeded
+        Assert.Equal(0, exitCode);
+        Assert.Equal(1, output.Split("**API**").Length - 1);
+        Assert.Equal(
+            $"Warning: Input file '{other}' is the same file as '{file}' on this case-insensitive file system; it is read once.",
+            err.Trim());
+    }
 }

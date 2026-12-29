@@ -40,6 +40,57 @@ internal static class FileTestSupport
     /// <summary>The reason given when a permission test runs where permissions are not enforced (as root).</summary>
     public const string PermissionsNotEnforced = "Folder permissions are not enforced for this user (running as root).";
 
+    /// <summary>The reason given when a test needs a case-sensitive file system on a case-insensitive one.</summary>
+    public const string CaseSensitiveOnly = "This scenario needs a case-sensitive file system, and this one ignores letter case.";
+
+    /// <summary>The reason given when a test needs a case-insensitive file system on a case-sensitive one.</summary>
+    public const string CaseInsensitiveOnly = "This scenario needs a case-insensitive file system, and this one keeps letter case.";
+
+    /// <summary>
+    ///     Determines whether the file system of a folder tells names that differ only in letter case apart, by asking it:
+    ///     a probe file is created and looked up under another letter case. The operating system's name does not decide,
+    ///     because a Linux mount can ignore case, and a Windows folder or macOS volume can keep it.
+    /// </summary>
+    /// <param name="directory">The full path of an existing, writable folder.</param>
+    /// <returns><see langword="true"/> when the folder is case-sensitive.</returns>
+    public static bool IsCaseSensitive(string directory)
+    {
+        var probe = Path.Combine(directory, "case-probe.tmp");
+        File.WriteAllText(probe, string.Empty);
+        try
+        {
+            return !File.Exists(Path.Combine(directory, "CASE-PROBE.TMP"));
+        }
+        finally
+        {
+            File.Delete(probe);
+        }
+    }
+
+    /// <summary>
+    ///     Skips the test, with a reason, unless the file system of a folder is case-sensitive.
+    /// </summary>
+    /// <param name="directory">The full path of an existing, writable folder.</param>
+    public static void SkipUnlessCaseSensitive(string directory)
+    {
+        if (!IsCaseSensitive(directory))
+        {
+            Assert.Skip(CaseSensitiveOnly);
+        }
+    }
+
+    /// <summary>
+    ///     Skips the test, with a reason, unless the file system of a folder is case-insensitive.
+    /// </summary>
+    /// <param name="directory">The full path of an existing, writable folder.</param>
+    public static void SkipUnlessCaseInsensitive(string directory)
+    {
+        if (IsCaseSensitive(directory))
+        {
+            Assert.Skip(CaseInsensitiveOnly);
+        }
+    }
+
     /// <summary>
     ///     Makes a folder execute-only for its owner (mode 0100: it may be searched but not listed) on Linux and macOS.
     /// </summary>

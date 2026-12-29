@@ -7,7 +7,8 @@
 `Context` is created once per tool invocation via the `Create` factory method. It parses the argument list using the
 inner `ArgumentParser` helper, resolves the root directory, builds the file access of the run, loads the
 configuration file, builds the generation jobs, opens any requested log file, and exposes the parsed flags as read-only
-properties. It owns the two output channels — console and log file — through `WriteLine` and `WriteError`. It signals
+properties. It owns the two output channels — console and log file — through `WriteLine`, `WriteError` and
+`WriteWarning`. It signals
 errors both at construction time (exceptions) and at runtime (via `_hasErrors` flag).
 
 #### Data Model
@@ -22,8 +23,8 @@ once `true`, remains `true` for the lifetime of the instance.
 
 **Help**: `bool` — `true` when `-?`, `-h`, or `--help` was passed; default `false`.
 
-**Silent**: `bool` — `true` when `--silent` was passed; default `false`. When `true`, neither
-`WriteLine` nor `WriteError` writes to the console.
+**Silent**: `bool` — `true` when `--silent` was passed; default `false`. When `true`, none of
+`WriteLine`, `WriteError` and `WriteWarning` writes to the console.
 
 **Validate**: `bool` — `true` when `--validate` was passed; default `false`.
 
@@ -181,6 +182,15 @@ positive integers (e.g. 25,75)")`. The count is checked against the table shape 
 - *Returns*: `void`.
 - *Preconditions*: None.
 - *Postconditions*: `_hasErrors` is `true`; `ExitCode` will return `1`; message written to stderr
+  and log.
+
+**WriteWarning**: Writes `message` to `Console.Error` in yellow (unless `Silent`), and to `_logWriter` (if open),
+without touching `_hasErrors`.
+
+- *Parameters*: `string message` — warning to write.
+- *Returns*: `void`.
+- *Preconditions*: None.
+- *Postconditions*: `ExitCode` is unchanged; message written to stderr (never stdout, so it cannot mix into Markdown)
   and log.
 
 **Dispose**: Disposes `_logWriter` and sets it to `null`.

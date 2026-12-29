@@ -11,7 +11,11 @@ package DictionaryMarkCore_DictionaryGenerator {
             sourceFiles = (
                 "src/DemaConsulting.DictionaryMark.Core/Dictionary/DictionaryGenerator.cs",
                 "src/DemaConsulting.DictionaryMark.Core/Dictionary/JobResult.cs",
-                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationResult.cs");
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationResult.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationProblem.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationProblemCodes.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/GenerationProblems.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/ProblemSeverity.cs");
             testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/DictionaryGeneratorTests.cs");
             designFiles = ("docs/design/dictionary-mark-core/dictionary/dictionary-generator.md");
             verificationFiles = ("docs/verification/dictionary-mark-core/dictionary/dictionary-generator.md");

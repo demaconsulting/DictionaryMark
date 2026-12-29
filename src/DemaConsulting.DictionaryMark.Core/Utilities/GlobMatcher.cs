@@ -46,8 +46,9 @@ internal static partial class GlobMatcher
     ///     non-null and non-empty.
     /// </param>
     /// <returns>
-    ///     Sorted (ordinal, case-insensitive), deduplicated list of absolute file paths matching the
-    ///     supplied patterns; an empty list when no patterns produce a match.
+    ///     Sorted (ordinal, ignoring case, then ordinal), deduplicated list of absolute file paths matching the
+    ///     supplied patterns; an empty list when no patterns produce a match. Paths that differ only in letter case
+    ///     are all kept when the file system holds them as different files (see <see cref="InputFileSet"/>).
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="patterns"/> is null.</exception>
     /// <exception cref="ArgumentException">
@@ -58,7 +59,7 @@ internal static partial class GlobMatcher
         // Validate input
         ArgumentNullException.ThrowIfNull(patterns);
 
-        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = new InputFileSet();
 
         foreach (var pattern in patterns)
         {
@@ -89,7 +90,7 @@ internal static partial class GlobMatcher
             MatchRelativeGlob(pattern, files);
         }
 
-        return [.. files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase)];
+        return files.Paths;
     }
 
     /// <summary>
@@ -101,7 +102,7 @@ internal static partial class GlobMatcher
     ///     command-line behavior when no root directory is given.
     /// </remarks>
     /// <param name="patterns">Patterns to resolve. Must not be null; elements must be non-empty.</param>
-    /// <returns>Sorted (ordinal, case-insensitive), deduplicated list of absolute file paths.</returns>
+    /// <returns>Sorted (ordinal, ignoring case, then ordinal), deduplicated list of absolute file paths.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="patterns"/> is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when an element is null or empty, a literal path is malformed (for example it contains a
@@ -135,7 +136,7 @@ internal static partial class GlobMatcher
     ///     Directory that relative patterns are resolved against (the working directory, the
     ///     configuration file's directory, or a root directory). Must not be null.
     /// </param>
-    /// <returns>Sorted (ordinal, case-insensitive), deduplicated list of absolute file paths.</returns>
+    /// <returns>Sorted (ordinal, ignoring case, then ordinal), deduplicated list of absolute file paths.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when an element is null or empty, a literal path is malformed (for example it contains a
@@ -143,17 +144,46 @@ internal static partial class GlobMatcher
     ///     after a wildcard).
     /// </exception>
     /// <exception cref="PathTooLongException">Thrown when a literal path exceeds the platform's maximum length.</exception>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when an environment variable is undefined or empty, a glob matches no files, or a
-    ///     literal directory or file does not exist; the message names the pattern or full path.
+    /// <exception cref="InputNotFoundException">
+    ///     Thrown when a glob matches no files, or a literal directory or file does not exist; the message names the
+    ///     pattern or full path.
     /// </exception>
+    /// <exception cref="InvalidOperationException">Thrown when an environment variable is undefined or empty.</exception>
     public static IReadOnlyList<string> Resolve(IEnumerable<string> patterns, string baseDirectory)
+    {
+        var files = new InputFileSet();
+        Resolve(patterns, baseDirectory, files);
+        return files.Paths;
+    }
+
+    /// <summary>
+    ///     Resolves input patterns strictly against a base directory into an existing set of input files, so that the
+    ///     caller sees which spellings the set merged.
+    /// </summary>
+    /// <remarks>
+    ///     Resolves exactly as <see cref="Resolve(IEnumerable{string}, string)"/>; every file is added to
+    ///     <paramref name="files"/>, which keeps the files of case-sensitive file systems that differ only in letter
+    ///     case apart and records the merges of the others (see <see cref="InputFileSet"/>). When a pattern fails, the
+    ///     files of the patterns before it are already in the set.
+    /// </remarks>
+    /// <param name="patterns">Patterns to resolve. Must not be null; elements must be non-empty.</param>
+    /// <param name="baseDirectory">Directory that relative patterns are resolved against. Must not be null.</param>
+    /// <param name="files">The set the files are added to. Must not be null.</param>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown as for <see cref="Resolve(IEnumerable{string}, string)"/>.
+    /// </exception>
+    /// <exception cref="PathTooLongException">Thrown when a literal path exceeds the platform's maximum length.</exception>
+    /// <exception cref="InputNotFoundException">
+    ///     Thrown when a glob matches no files, or a literal directory or file does not exist.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">Thrown when an environment variable is undefined or empty.</exception>
+    public static void Resolve(IEnumerable<string> patterns, string baseDirectory, InputFileSet files)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(patterns);
         ArgumentNullException.ThrowIfNull(baseDirectory);
-
-        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        ArgumentNullException.ThrowIfNull(files);
 
         foreach (var pattern in patterns)
         {
@@ -170,7 +200,7 @@ internal static partial class GlobMatcher
                 var matches = GetFiles([expanded]);
                 if (matches.Count == 0)
                 {
-                    throw new InvalidOperationException($"Input pattern '{pattern}' matched no files.");
+                    throw new InputNotFoundException($"Input pattern '{pattern}' matched no files.");
                 }
 
                 foreach (var match in matches)
@@ -185,18 +215,16 @@ internal static partial class GlobMatcher
             var directory = Path.GetDirectoryName(fullPath);
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
             {
-                throw new InvalidOperationException($"Input directory '{directory}' was not found (pattern '{pattern}').");
+                throw new InputNotFoundException($"Input directory '{directory}' was not found (pattern '{pattern}').");
             }
 
             if (!File.Exists(fullPath))
             {
-                throw new InvalidOperationException($"Input file '{fullPath}' was not found.");
+                throw new InputNotFoundException($"Input file '{fullPath}' was not found.", fullPath);
             }
 
             files.Add(fullPath);
         }
-
-        return [.. files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>
@@ -204,7 +232,7 @@ internal static partial class GlobMatcher
     /// </summary>
     /// <param name="pattern">Absolute path pattern containing wildcards.</param>
     /// <param name="files">Set to add matching file paths to.</param>
-    private static void MatchAbsoluteGlob(string pattern, HashSet<string> files)
+    private static void MatchAbsoluteGlob(string pattern, InputFileSet files)
     {
         // Normalize to forward slashes so all subsequent index arithmetic is consistent
         var normalizedPattern = pattern.Replace('\\', '/');
@@ -263,7 +291,7 @@ internal static partial class GlobMatcher
     /// </summary>
     /// <param name="pattern">Relative glob pattern.</param>
     /// <param name="files">Set to add matching file paths to.</param>
-    private static void MatchRelativeGlob(string pattern, HashSet<string> files)
+    private static void MatchRelativeGlob(string pattern, InputFileSet files)
     {
         var matcher = new Matcher();
         matcher.AddInclude(pattern);

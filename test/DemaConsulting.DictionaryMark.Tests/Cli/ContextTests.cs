@@ -495,6 +495,72 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test WriteWarning writes the message to the error console without changing the exit code, and is suppressed
+    ///     in silent mode.
+    /// </summary>
+    [Fact]
+    public void Context_WriteWarning_WritesToErrorConsoleWithoutChangingExitCode()
+    {
+        // Arrange: a normal context and a silent one, with stderr and stdout captured
+        var originalError = Console.Error;
+        var originalOut = Console.Out;
+        try
+        {
+            using var errWriter = new StringWriter();
+            using var outWriter = new StringWriter();
+            Console.SetError(errWriter);
+            Console.SetOut(outWriter);
+            using var context = Context.Create([]);
+            using var silent = Context.Create(["--silent"]);
+
+            // Act: write a warning to each context
+            context.WriteWarning("Test warning message");
+            silent.WriteWarning("Silent warning message");
+
+            // Assert: the warning is on stderr only, not on stdout, and the exit code stays 0; silent mode suppresses it
+            Assert.Contains("Test warning message", errWriter.ToString());
+            Assert.DoesNotContain("Silent warning message", errWriter.ToString());
+            Assert.Equal(string.Empty, outWriter.ToString());
+            Assert.Equal(0, context.ExitCode);
+            Assert.Equal(0, silent.ExitCode);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+            Console.SetOut(originalOut);
+        }
+    }
+
+    /// <summary>
+    ///     Test WriteWarning writes message to log file when logging is enabled.
+    /// </summary>
+    [Fact]
+    public void Context_WriteWarning_WritesToLogFile()
+    {
+        // Arrange: setup test conditions
+        var logFile = Path.GetTempFileName();
+        try
+        {
+            // Act - use silent to avoid console output; verify the warning still goes to the log
+            using (var context = Context.Create(["--silent", "--log", logFile]))
+            {
+                context.WriteWarning("Test warning in log");
+                Assert.Equal(0, context.ExitCode);
+            }
+
+            // Assert - log file should contain the warning message
+            Assert.Contains("Test warning in log", File.ReadAllText(logFile));
+        }
+        finally
+        {
+            if (File.Exists(logFile))
+            {
+                File.Delete(logFile);
+            }
+        }
+    }
+
+    /// <summary>
     ///     Test creating a context with --log flag pointing to an invalid path throws InvalidOperationException.
     /// </summary>
     [Fact]

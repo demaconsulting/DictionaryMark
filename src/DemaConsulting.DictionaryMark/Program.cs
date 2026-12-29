@@ -262,9 +262,10 @@ internal static class Program
     /// </summary>
     /// <param name="context">The context containing the jobs and output channels. Must not be null.</param>
     /// <remarks>
-    ///     As each job finishes, its errors are written to <c>context.WriteError</c> as <c>Error: {message}</c> (which
-    ///     sets the exit code to 1), or, for a job without an output file, its Markdown is written to
-    ///     <c>context.WriteLine</c>. The errors of the run follow, in the same form.
+    ///     As each job finishes, its problems are written in the order they were found: an error to
+    ///     <c>context.WriteError</c> as <c>Error: {message}</c> (which sets the exit code to 1), a warning to
+    ///     <c>context.WriteWarning</c> as <c>Warning: {message}</c> (which does not); then, for a job without an output
+    ///     file, its Markdown is written to <c>context.WriteLine</c>. The problems of the run follow, in the same form.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/> is null.</exception>
     internal static void Generate(Context context)
@@ -272,13 +273,10 @@ internal static class Program
         // Validate input
         ArgumentNullException.ThrowIfNull(context);
 
-        // Write the outcome of each job as it finishes, then the errors of the run
+        // Write the outcome of each job as it finishes, then the problems of the run
         var result = DictionaryGenerator.Generate(context.Jobs, context.FileAccess, context.ConfigFilePath, job =>
         {
-            foreach (var error in job.Errors)
-            {
-                context.WriteError($"Error: {error}");
-            }
+            WriteProblems(context, job.Problems);
 
             if (job.Succeeded && job.Job.OutputFile == null)
             {
@@ -286,9 +284,26 @@ internal static class Program
             }
         });
 
-        foreach (var error in result.Errors)
+        WriteProblems(context, result.Problems);
+    }
+
+    /// <summary>
+    ///     Writes problems to the error channels of the context, each with the prefix of its severity.
+    /// </summary>
+    /// <param name="context">The context that writes the problems.</param>
+    /// <param name="problems">The problems to write, in order.</param>
+    private static void WriteProblems(Context context, IReadOnlyList<GenerationProblem> problems)
+    {
+        foreach (var problem in problems)
         {
-            context.WriteError($"Error: {error}");
+            if (problem.Severity == ProblemSeverity.Warning)
+            {
+                context.WriteWarning($"Warning: {problem.Message}");
+            }
+            else
+            {
+                context.WriteError($"Error: {problem.Message}");
+            }
         }
     }
 }

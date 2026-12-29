@@ -813,6 +813,31 @@ internal sealed partial class Context : IDisposable
     }
 
     /// <summary>
+    ///     Writes a warning to the error console and log file (if logging is enabled).
+    /// </summary>
+    /// <param name="message">The warning to write.</param>
+    /// <remarks>
+    ///     Unlike <see cref="WriteError"/>, a warning does not change <see cref="ExitCode"/>: the run succeeded, but
+    ///     the author should know. It goes to stderr, never stdout, so it cannot mix into Markdown written to stdout.
+    ///     Stderr output is suppressed when <see cref="Silent"/> is <c>true</c>, but the message is still written to
+    ///     the log file when one is open.
+    /// </remarks>
+    public void WriteWarning(string message)
+    {
+        // Write to error console unless silent mode is enabled
+        if (!Silent)
+        {
+            var previousColor = Console.ForegroundColor;
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.Error.WriteLine(message);
+            Console.ForegroundColor = previousColor;
+        }
+
+        // Write to log file if logging is enabled
+        _logWriter?.WriteLine(message);
+    }
+
+    /// <summary>
     ///     Disposes resources used by the Context.
     /// </summary>
     public void Dispose()

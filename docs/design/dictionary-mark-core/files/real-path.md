@@ -141,6 +141,8 @@ names are kept); a policy that calls it is denied by the resolver when it throws
 
 #### Callers
 
-`FileReferenceResolver` (open and handle facts, and the real location of the deepest existing folder of an output) and
-`FileAccessPolicy` (comparison, stored-case spelling, real folder locations, short names). The tests reach the unit
+`FileReferenceResolver` (open and handle facts, and the real location of the deepest existing folder of an output),
+`FileAccessPolicy` (comparison, stored-case spelling, real folder locations, short names) and, from the Utilities
+subsystem, `InputFileSet` of `GlobMatcher` (the stored-case spelling of two input paths that differ only in letter case,
+to tell one file with two spellings from two files). The tests reach the unit
 through the assembly's `InternalsVisibleTo` grant to the test project.

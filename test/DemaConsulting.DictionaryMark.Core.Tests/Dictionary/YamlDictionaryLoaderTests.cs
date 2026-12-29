@@ -781,4 +781,25 @@ public class YamlDictionaryLoaderTests
         // Act / Assert: the recursive reference is refused
         Assert.Throws<YamlException>(() => LoadText("a: &x [*x]\n"));
     }
+
+    /// <summary>
+    ///     Test that the position of a YamlException is available as a one-based line and column, whether the parser or
+    ///     one of the loader's own checks found the problem.
+    /// </summary>
+    [Theory]
+    [InlineData("a: b\n  c: d\n", 2, 4)]
+    [InlineData("a: b\nc: [1, 2\n", 3, 1)]
+    [InlineData("a: 1\nb: 2\nb: 3\n", 3, 1)]
+    [InlineData("a: x\n---\nb: y\n", 2, 1)]
+    public void YamlDictionaryLoader_LocationOf_YamlException_ReturnsOneBasedLineAndColumn(string yaml, int line, int column)
+    {
+        // Arrange: a file with a syntax error, a repeated key and a second document
+        var ex = Assert.Throws<YamlException>(() => LoadText(yaml));
+
+        // Act: read the position of the failure
+        var location = YamlDictionaryLoader.LocationOf(ex);
+
+        // Assert: the position is one-based
+        Assert.Equal((line, column), location);
+    }
 }

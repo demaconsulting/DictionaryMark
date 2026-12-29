@@ -188,3 +188,13 @@ sections:
                   - YamlDictionaryLoader_Load_NestingBeyondLimit_ThrowsYamlException
                   - YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException
                   - YamlDictionaryLoader_Load_RecursiveAlias_ThrowsYamlException
+
+              - id: DictionaryMarkCore-YamlLoader-ErrorLocation
+                title: >-
+                  The YamlDictionaryLoader class shall give the one-based line and column of a YamlException that
+                  its loading raised, for a syntax error, a repeated key and a second document alike.
+                justification: |
+                  The parser's own position is zero-based and is kept out of the message; an in-process host that shows
+                  the failure in an editor needs the position as an editor counts it.
+                tests:
+                  - YamlDictionaryLoader_LocationOf_YamlException_ReturnsOneBasedLineAndColumn

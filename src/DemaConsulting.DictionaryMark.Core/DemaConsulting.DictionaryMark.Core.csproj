@@ -52,7 +52,7 @@
          - ApiMarkPackDocs ships the generated api/ tree inside the NuGet package.
          - ApiMarkEnforceDocs fails the build on any public API member lacking an XML doc summary. -->
     <ApiMarkOutputDir>$(MSBuildProjectDirectory)/generated/api</ApiMarkOutputDir>
-    <ApiMarkLibraryDescription>Generates Markdown dictionaries from YAML files in-process, as the dictionarymark tool does: load dictionary and deprecated-terms files (YamlDictionaryLoader), detect conflicts (ConflictDetector), format bullets and tables (MarkdownFormatter), and run the table jobs of a configuration file (ConfigFile, TableJob, DictionaryGenerator) with the file access of FileAccessOptions. Generation errors are returned in GenerationResult; other failures are the documented exceptions.</ApiMarkLibraryDescription>
+    <ApiMarkLibraryDescription>Generates Markdown dictionaries from YAML files in-process, as the dictionarymark tool does: load dictionary and deprecated-terms files (YamlDictionaryLoader), detect conflicts (ConflictDetector), format bullets and tables (MarkdownFormatter), and run the table jobs of a configuration file (ConfigFile, TableJob, DictionaryGenerator) with the file access of FileAccessOptions. Generation errors are returned in GenerationResult and JobResult, as strings (Errors) and as structured GenerationProblem records with a stable code from GenerationProblemCodes (Problems); other failures are the documented exceptions.</ApiMarkLibraryDescription>
     <ApiMarkPackDocs>true</ApiMarkPackDocs>
     <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>

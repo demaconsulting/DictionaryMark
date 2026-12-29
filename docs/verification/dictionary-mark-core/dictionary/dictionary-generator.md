@@ -21,7 +21,9 @@ tests. No other environment setup is required beyond the standard test runner.
 
 - All unit tests in `DictionaryGeneratorTests.cs` of the Core test project pass with zero failures.
 - Every `DictionaryMarkCore-DictionaryGenerator-*` requirement has at least one passing test scenario.
-- No tests are skipped or marked as expected failures.
+- No tests are skipped or marked as expected failures, except the scenarios on input files that differ only in letter
+  case (see *Input files that differ only in letter case* below), which skip themselves, with a reason, on a file
+  system that cannot present them.
 
 #### Test Scenarios
 
@@ -99,6 +101,42 @@ input whose base directory is the configuration `root` key, outside the only all
 `file-access-denied` without its content being read, while the same job with a trusted base directory is read and
 generated. This scenario is tested by `DictionaryGenerator_Generate_ConfigRootRelocatedInputOutsideRoots_Denied`.
 
+**Structured problems**: Each failure of a job or of the run is a `GenerationProblem` whose message is the error string,
+so the strings are checked through the problems. Every code of `GenerationProblemCodes` has a scenario that causes the
+failure it names and asserts the code, the severity, the files and, where it applies, the position:
+`no-input-files` by `DictionaryGenerator_Generate_NoJobs_ReportsNoInputFilesProblem`; `input-not-found` by
+`DictionaryGenerator_Generate_MissingInput_ReportsInputNotFoundProblem` (a literal file, naming its full path, and a
+glob without a match, naming no file) and
+`DictionaryGenerator_Generate_ConfigLiteralMissing_ReportsInputNotFoundNamingWrittenPath` (a judged file, named as
+written and never by its full path); `invalid-input-pattern` by
+`DictionaryGenerator_Generate_UndefinedVariableInInput_ReportsInvalidInputPatternProblem` and
+`DictionaryGenerator_Generate_ConfigNetworkPattern_ReportsInvalidInputPatternProblem`; `file-access-denied` by
+`DictionaryGenerator_Generate_ConfigInputOutsideRoots_ReportsFileAccessDeniedProblem` and
+`DictionaryGenerator_Generate_ConfigOutputOutsideRoots_ReportsFileAccessDeniedProblem`; `read-failed` by
+`DictionaryGenerator_Generate_ConfigInputIsDirectory_ReportsReadFailedProblem`; `invalid-yaml` by
+`DictionaryGenerator_Generate_MalformedYaml_ReportsInvalidYamlProblemWithLocation` (file, line 2, column 4);
+`invalid-content` by `DictionaryGenerator_Generate_InvalidEntry_ReportsInvalidContentProblem`; `conflict` by
+`DictionaryGenerator_Generate_ConflictingInputs_ReportsConflictProblemListingBothFiles` (the term, both files with
+full paths for a command-line job, and as written for a configuration-table job); `invalid-output-path` by
+`DictionaryGenerator_Generate_UndefinedVariableInOutput_ReportsInvalidOutputPathProblem`; `write-failed` by
+`DictionaryGenerator_Generate_OutputParentIsFile_ReportsWriteFailedProblem`; `table-jobs-failed` by
+`DictionaryGenerator_Generate_TableJobFails_ReportsTableJobsFailedProblemOfTheRun`, which also checks that the run
+holds only the summary and that the strings of the job and of the run are derived from the problems; and
+`duplicate-input` by `DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns`.
+
+**Input files that differ only in letter case**: Where the file system keeps letter case,
+`DictionaryGenerator_Generate_CaseDistinctInputs_CaseSensitiveFileSystem_ReadsBothFiles` runs a glob over `Terms.yaml`
+and `terms.yaml` and expects the terms of both in the Markdown, and
+`DictionaryGenerator_Generate_CaseDistinctInputsConflict_CaseSensitiveFileSystem_NamesBothFiles` gives the files one
+term with two definitions and expects a conflict that lists both, naming each by its own text for a command-line job and
+for a configuration-table job. Where the file system ignores letter case,
+`DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns` names one file by two
+spellings and expects one entry, a successful job, and a `duplicate-input` warning that is not in `Errors`. Each of
+these tests decides whether it applies from the file system under its temporary folder (a probe file looked up in
+another letter case), not from the operating system, and skips itself with a reason where it does not: the first two run
+on the Linux job of CI, the third on the Windows and macOS jobs, and requirement source filters (`ubuntu@`, `windows@`,
+`macos@`) name the platform whose result is the evidence.
+
 The tool's own `DictionaryGeneratorTests.cs`, which run the generator through `Context` and `Program.Generate` with
 many further file-access scenarios, remain in the tool test project as evidence that the tool prints these results
-unchanged.
+unchanged, and that it writes a warning to standard error without changing the exit code.

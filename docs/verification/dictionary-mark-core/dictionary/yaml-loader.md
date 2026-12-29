@@ -145,3 +145,9 @@ levels deep is a `YamlException` that names the limit; forty levels of aliases t
 scenarios are tested by `YamlDictionaryLoader_Load_NestingBeyondLimit_ThrowsYamlException`,
 `YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException` and
 `YamlDictionaryLoader_Load_RecursiveAlias_ThrowsYamlException`.
+
+**YamlDictionaryLoader_LocationOf_YamlException_ReturnsOneBasedLineAndColumn**: A syntax error (a mapping value that is
+not allowed, and an unclosed flow sequence), a repeated key and a second document each raise a `YamlException` whose
+`LocationOf` is the one-based line and column of the failure (`2:4`, `3:1`, `3:1` and `2:1` for the four inputs of the
+theory), whether the parser or one of the loader's own checks found it. This scenario is tested by
+`YamlDictionaryLoader_LocationOf_YamlException_ReturnsOneBasedLineAndColumn`.

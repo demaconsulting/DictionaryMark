@@ -34,9 +34,6 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 /// </remarks>
 public static class DictionaryGenerator
 {
-    /// <summary>The hint added to every <c>file-access-denied</c> error.</summary>
-    private const string FileAccessDeniedHint = "Allow the file in the file-access policy, or reference a file it allows.";
-
     /// <summary>
     ///     Generates the Markdown output of every job.
     /// </summary>
@@ -60,7 +57,12 @@ public static class DictionaryGenerator
     ///     <c>{failed} of {total} table jobs failed.</c>, where both counts include only the jobs with an index; a job
     ///     without an index is never counted, and its failure alone adds no run error. When there are no jobs, the run
     ///     reports an error. Expected failures (missing or unreadable files, invalid YAML, conflicts, refused files) are
-    ///     reported in the result, not thrown.
+    ///     reported in the result, not thrown. Every error and warning is a <see cref="GenerationProblem"/> with a code
+    ///     from <see cref="GenerationProblemCodes"/> in <see cref="JobResult.Problems"/> or
+    ///     <see cref="GenerationResult.Problems"/>, and the strings of <c>Errors</c> are derived from them. Input files
+    ///     that differ only in letter case are all read when the file system holds them as different files; when it
+    ///     holds them as one file, the file is read once and a <see cref="GenerationProblemCodes.DuplicateInput"/>
+    ///     warning is reported.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="jobs"/> or <paramref name="fileAccess"/> is null.</exception>
     /// <exception cref="ArgumentException">
@@ -85,7 +87,7 @@ public static class DictionaryGenerator
         // Nothing to generate is an error
         if (jobs.Count == 0)
         {
-            return new GenerationResult([], ["No input files found matching the specified patterns."]);
+            return new GenerationResult([], [GenerationProblems.NoInputFiles()]);
         }
 
         // Run every job, rather than stopping at the first failure, reporting each one as it finishes
@@ -102,7 +104,7 @@ public static class DictionaryGenerator
         var tableResults = results.Where(result => result.Job.Index != null).ToList();
         var failed = tableResults.Count(result => !result.Succeeded);
         return failed > 0
-            ? new GenerationResult(results, [$"{failed} of {tableResults.Count} table jobs failed."])
+            ? new GenerationResult(results, [GenerationProblems.TableJobsFailed(failed, tableResults.Count)])
             : new GenerationResult(results, []);
     }
 
@@ -146,24 +148,24 @@ public static class DictionaryGenerator
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(fileAccess);
 
-        // Run the job, collecting its errors
-        var errors = new List<string>();
-        var markdown = RunJob(errors, job, fileAccess, configFilePath);
-        return new JobResult(job, markdown, errors);
+        // Run the job, collecting its problems; its error strings are derived from them
+        var problems = new List<GenerationProblem>();
+        var markdown = RunJob(problems, job, fileAccess, configFilePath);
+        return new JobResult(job, markdown, problems);
     }
 
     /// <summary>
     ///     Runs one job (see <see cref="GenerateJob"/>).
     /// </summary>
-    /// <param name="errors">The error list of the job.</param>
+    /// <param name="problems">The problem list of the job.</param>
     /// <param name="job">The job to run.</param>
     /// <param name="fileAccess">The policy that judges the judged paths of the job.</param>
     /// <param name="configFilePath">The full path of the configuration file, or null.</param>
     /// <returns>The Markdown when the job produced its output; null after reporting an error.</returns>
-    private static string? RunJob(List<string> errors, TableJob job, FileAccessPolicy fileAccess, string? configFilePath)
+    private static string? RunJob(List<GenerationProblem> problems, TableJob job, FileAccessPolicy fileAccess, string? configFilePath)
     {
         // The judged patterns of the job are checked against the never list before any folder is listed
-        if (job.HasJudgedPaths && !CheckPatterns(errors, job))
+        if (job.HasJudgedPaths && !CheckPatterns(problems, job))
         {
             return null;
         }
@@ -171,33 +173,46 @@ public static class DictionaryGenerator
         // Resolve input files (strict: every pattern must match)
         IReadOnlyList<string> files;
         IReadOnlyDictionary<string, string> judged;
+        IReadOnlyList<MergedInput> merged;
         try
         {
-            (files, judged) = ResolveInputs(job);
+            (files, judged, merged) = ResolveInputs(job);
         }
         catch (Exception ex) when (PathResolver.IsInvalidPathException(ex))
         {
             // Literal patterns are normalized, which rejects malformed (for example a null character)
             // or overlong paths; the globbing library rejects unsupported glob syntax
-            Report(errors, job, $"Invalid input pattern: {ex.Message}");
+            Report(problems, job, GenerationProblems.InvalidInputPattern($"Invalid input pattern: {ex.Message}"));
+            return null;
+        }
+        catch (InputNotFoundException ex)
+        {
+            Report(problems, job, GenerationProblems.InputNotFound(ex.Message, ex.Path));
             return null;
         }
         catch (InvalidOperationException ex)
         {
-            Report(errors, job, ex.Message);
+            // An undefined or empty environment variable
+            Report(problems, job, GenerationProblems.InvalidInputPattern(ex.Message));
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Glob matching enumerates directories, which can fail on unreadable or vanished directories
-            Report(errors, job, $"Failed to resolve input patterns: {ex.Message}");
+            Report(problems, job, GenerationProblems.ResolveFailed(ex.Message));
             return null;
         }
 
         if (files.Count == 0)
         {
-            Report(errors, job, "No input files found matching the specified patterns.");
+            Report(problems, job, GenerationProblems.NoInputFiles());
             return null;
+        }
+
+        // Two spellings that are one file here were read once: say so, so no input is dropped silently
+        foreach (var merge in merged)
+        {
+            Report(problems, job, Shown(GenerationProblems.DuplicateInput(merge.Kept, merge.Spelling), judged));
         }
 
         var options = job.Options;
@@ -218,28 +233,29 @@ public static class DictionaryGenerator
             : null;
 
         // Load the input files as the selected kind
-        if (!LoadFiles(errors, job, resolver, judged, files, deprecatedKind, approved, deprecated))
+        if (!LoadFiles(problems, job, resolver, judged, files, deprecatedKind, approved, deprecated))
         {
             return null;
         }
 
         // Check for conflicts between this job's files
-        var conflicts = ConflictDetector.Detect(approved, deprecated);
+        var conflicts = ConflictDetector.FindConflicts(approved, deprecated);
         if (conflicts.Count > 0)
         {
             foreach (var conflict in conflicts)
             {
                 // A conflict names the two files by full path; a judged file is named as it was written
-                Report(errors, job, Redact(conflict, judged));
+                Report(problems, job, Shown(
+                    GenerationProblems.Conflict(conflict.Message, conflict.Term, conflict.Sources), judged));
             }
 
             return null;
         }
 
-        // Format output
+        // Format output: every entry came from one of the job's input files
         var output = deprecatedKind
-            ? MarkdownFormatter.FormatDeprecated(DeprecatedForOutput(deprecated, files), options)
-            : MarkdownFormatter.Format(approved.Where(e => files.Contains(e.Source, StringComparer.OrdinalIgnoreCase)).ToList(), options);
+            ? MarkdownFormatter.FormatDeprecated(deprecated, options)
+            : MarkdownFormatter.Format(approved, options);
 
         // Write output
         if (job.OutputFile == null)
@@ -247,7 +263,7 @@ public static class DictionaryGenerator
             return output;
         }
 
-        return WriteOutputFile(errors, job, resolver, output) ? output : null;
+        return WriteOutputFile(problems, job, resolver, output) ? output : null;
     }
 
     /// <summary>
@@ -258,12 +274,12 @@ public static class DictionaryGenerator
     ///     is checked by the resolver on that text, before normalization, and the normalized path is used only for the
     ///     write.
     /// </remarks>
-    /// <param name="errors">The error list of the job.</param>
+    /// <param name="problems">The problem list of the job.</param>
     /// <param name="job">The job whose output file is written.</param>
     /// <param name="resolver">The resolver that judges the judged paths of the job, or null for a trusted job.</param>
     /// <param name="output">The formatted Markdown.</param>
     /// <returns>True when the file was written; false after reporting an error.</returns>
-    private static bool WriteOutputFile(List<string> errors, TableJob job, FileReferenceResolver? resolver, string output)
+    private static bool WriteOutputFile(List<GenerationProblem> problems, TableJob job, FileReferenceResolver? resolver, string output)
     {
         var outputFile = job.OutputFile!;
 
@@ -283,7 +299,7 @@ public static class DictionaryGenerator
         }
         catch (InvalidOperationException ex)
         {
-            Report(errors, job, ex.Message);
+            Report(problems, job, GenerationProblems.InvalidOutputPath(ex.Message));
             return false;
         }
 
@@ -299,7 +315,8 @@ public static class DictionaryGenerator
             catch (FileReferenceException ex)
             {
                 // The refusal is shown with the output as written, never the absolute path it was checked as
-                Report(errors, job, DescribeRefusal(ex, outputFile, $"Failed to write output file '{outputFile}'"));
+                Report(problems, job, GenerationProblems.Refusal(
+                    ex, outputFile, $"Failed to write output file '{outputFile}'", GenerationProblemCodes.WriteFailed));
                 return false;
             }
         }
@@ -325,19 +342,35 @@ public static class DictionaryGenerator
             var text = judged
                 ? Redact(ex.Message, new Dictionary<string, string> { [fullPath] = FileReferenceException.Printable(outputFile) })
                 : ex.Message;
-            Report(errors, job, $"Failed to write output file '{outputFile}': {text}");
+            Report(problems, job, GenerationProblems.WriteFailed(outputFile, text));
             return false;
         }
     }
 
     /// <summary>
-    ///     Reports a job error, prefixed with the job label when the job has one.
+    ///     Reports a job problem, prefixed with the job label when the job has one.
     /// </summary>
-    /// <param name="errors">The error list of the job.</param>
-    /// <param name="job">The job that failed.</param>
-    /// <param name="text">The error text without the <c>Error:</c> prefix.</param>
-    private static void Report(List<string> errors, TableJob job, string text) =>
-        errors.Add(job.Label == null ? text : $"{job.Label}: {text}");
+    /// <param name="problems">The problem list of the job.</param>
+    /// <param name="job">The job that has the problem.</param>
+    /// <param name="problem">The problem, whose message has no job label yet.</param>
+    private static void Report(List<GenerationProblem> problems, TableJob job, GenerationProblem problem) =>
+        problems.Add(job.Label == null ? problem : problem.With($"{job.Label}: {problem.Message}"));
+
+    /// <summary>
+    ///     Shows a problem that names judged files the way the author wrote them.
+    /// </summary>
+    /// <remarks>
+    ///     The conflict detector and the duplicate-input check name each file by its full path; this replaces the full
+    ///     path of each judged file in the message (see <see cref="Redact"/>) and in the list of files with the text to
+    ///     show for it, and keeps the full path of a file that is not judged.
+    /// </remarks>
+    /// <param name="problem">The problem.</param>
+    /// <param name="judged">The map from the full path of each judged file to the text to show for it.</param>
+    /// <returns>The problem with its message and files shown.</returns>
+    private static GenerationProblem Shown(GenerationProblem problem, IReadOnlyDictionary<string, string> judged) =>
+        problem.With(
+            Redact(problem.Message, judged),
+            [.. problem.Files.Select(file => judged.TryGetValue(file, out var shown) ? shown : file)]);
 
     /// <summary>
     ///     Resolves the input patterns of a job to the files to read.
@@ -358,27 +391,31 @@ public static class DictionaryGenerator
     ///     absolute path: a literal input is shown as written, a glob match relative to the job's base directory
     ///     (with <c>/</c> separators), or in full when the pattern itself is absolute. When two judged patterns reach
     ///     the same file, the first one's text is kept. Each judged glob is resolved on its own, with the same strict
-    ///     semantics as the batch, so that its matches can be attributed to it.
+    ///     semantics as the batch, so that its matches can be attributed to it. The files are collected in one
+    ///     <see cref="InputFileSet"/>, so two files that differ only in letter case are both kept on a case-sensitive
+    ///     file system, and two spellings of one file on a case-insensitive one are read once and reported as merged.
     /// </remarks>
     /// <param name="job">The job whose patterns are resolved.</param>
     /// <returns>
-    ///     The sorted (ordinal, case-insensitive), deduplicated list of absolute file paths, and the map
-    ///     (case-insensitive) from each file that a judged pattern named to the text to show for it.
+    ///     The sorted (ordinal ignoring case, then ordinal), deduplicated list of absolute file paths; the map from
+    ///     each file that a judged pattern named (and from each spelling that was merged into it) to the text to show
+    ///     for it; and the spellings that were merged into another.
     /// </returns>
     /// <exception cref="ArgumentException">
     ///     Thrown when a pattern is empty or malformed, or a glob is rejected by the globbing library.
     /// </exception>
     /// <exception cref="PathTooLongException">Thrown when a literal path exceeds the platform's maximum length.</exception>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when an environment variable is undefined or empty, a glob matches no files, or (trusted pattern
-    ///     only) a literal directory or file does not exist.
+    /// <exception cref="InputNotFoundException">
+    ///     Thrown when a glob matches no files, or (trusted pattern only) a literal directory or file does not exist.
     /// </exception>
-    private static (IReadOnlyList<string> Files, IReadOnlyDictionary<string, string> Judged) ResolveInputs(TableJob job)
+    /// <exception cref="InvalidOperationException">Thrown when an environment variable is undefined or empty.</exception>
+    private static (IReadOnlyList<string> Files, IReadOnlyDictionary<string, string> Judged, IReadOnlyList<MergedInput> Merged)
+        ResolveInputs(TableJob job)
     {
         // Split the patterns: trusted ones go to the strict glob matcher; judged literal paths are resolved as text
         // and judged wildcard patterns are listed
-        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var judged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var files = new InputFileSet();
+        var judged = new Dictionary<string, string>(StringComparer.Ordinal);
         var trusted = new List<string>();
         var globs = new List<(string Pattern, bool Absolute)>();
         foreach (var pattern in job.InputPatterns)
@@ -398,16 +435,14 @@ public static class DictionaryGenerator
             else
             {
                 // A literal is shown as written
-                var full = Path.GetFullPath(expanded);
-                files.Add(full);
-                judged.TryAdd(full, FileReferenceException.Printable(pattern));
+                AddJudged(files, judged, Path.GetFullPath(expanded), FileReferenceException.Printable(pattern));
             }
         }
 
         // The trusted patterns are resolved strictly, exactly as a fully trusted command-line job always was
         if (trusted.Count > 0)
         {
-            files.UnionWith(GlobMatcher.Resolve(trusted, job.BaseDirectory));
+            GlobMatcher.Resolve(trusted, job.BaseDirectory, files);
         }
 
         // List the judged wildcard patterns (they passed the never-list check before this call), one at a time so
@@ -416,12 +451,29 @@ public static class DictionaryGenerator
         {
             foreach (var match in GlobMatcher.Resolve([pattern], job.BaseDirectory))
             {
-                files.Add(match);
-                judged.TryAdd(match, ShownMatch(match, job.BaseDirectory, absolute));
+                AddJudged(files, judged, match, ShownMatch(match, job.BaseDirectory, absolute));
             }
         }
 
-        return ([.. files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase)], judged);
+        return (files.Paths, judged, files.Merged);
+    }
+
+    /// <summary>
+    ///     Adds a file that a judged pattern named, and records the text to show for it.
+    /// </summary>
+    /// <remarks>
+    ///     The file is judged whichever spelling the set keeps, so the kept spelling is recorded; the spelling that was
+    ///     given is recorded too, so a message about a merge never shows its full path. When two judged patterns reach
+    ///     the same file, the first one's text is kept.
+    /// </remarks>
+    /// <param name="files">The input files.</param>
+    /// <param name="judged">The map from full path to the text to show.</param>
+    /// <param name="path">The full path of the file.</param>
+    /// <param name="shown">The text to show for it.</param>
+    private static void AddJudged(InputFileSet files, Dictionary<string, string> judged, string path, string shown)
+    {
+        judged.TryAdd(files.Add(path), shown);
+        judged.TryAdd(path, shown);
     }
 
     /// <summary>
@@ -456,7 +508,10 @@ public static class DictionaryGenerator
     /// <remarks>
     ///     Messages written by the YAML loader, the conflict detector and the operating system quote the full path of
     ///     the file they concern; this keeps that text from reaching the user for a judged file. Longer paths are
-    ///     replaced first so that a path that is a prefix of another cannot garble it. Text that names other paths
+    ///     replaced first so that a path that is a prefix of another cannot garble it. Paths are matched by ordinal
+    ///     comparison,
+    ///     because a message quotes a path exactly as the library was given it, and on a case-sensitive file system
+    ///     two files that differ only in letter case must keep their own text. Text that names other paths
     ///     (for example a missing parent directory in an operating system message) is left as is.
     /// </remarks>
     /// <param name="text">The message text.</param>
@@ -464,7 +519,7 @@ public static class DictionaryGenerator
     /// <returns>The text with each judged full path replaced.</returns>
     private static string Redact(string text, IReadOnlyDictionary<string, string> shown) =>
         shown.OrderByDescending(pair => pair.Key.Length)
-            .Aggregate(text, (current, pair) => current.Replace(pair.Key, pair.Value, StringComparison.OrdinalIgnoreCase));
+            .Aggregate(text, (current, pair) => current.Replace(pair.Key, pair.Value, StringComparison.Ordinal));
 
     /// <summary>
     ///     Checks the judged input patterns of a job against the resolver's never list before any folder is
@@ -480,10 +535,10 @@ public static class DictionaryGenerator
     ///     Problems other than a never-list rule (an undefined variable, a malformed path) are left to the pattern
     ///     resolution that follows, which reports them as before. A trusted pattern is not checked.
     /// </remarks>
-    /// <param name="errors">The error list of the job.</param>
+    /// <param name="problems">The problem list of the job.</param>
     /// <param name="job">The job with judged paths.</param>
     /// <returns><see langword="true"/> when every judged pattern passes; <see langword="false"/> when one is refused.</returns>
-    private static bool CheckPatterns(List<string> errors, TableJob job)
+    private static bool CheckPatterns(List<GenerationProblem> problems, TableJob job)
     {
         foreach (var pattern in job.InputPatterns)
         {
@@ -505,7 +560,8 @@ public static class DictionaryGenerator
             {
                 // The refusal is shown with the pattern as written, not the expanded, rooted text it was checked as
                 var shown = FileReferenceException.Printable(pattern);
-                Report(errors, job, DescribeRefusal(ex, shown, $"Failed to resolve input pattern '{shown}'"));
+                Report(problems, job, GenerationProblems.Refusal(
+                    ex, shown, $"Failed to resolve input pattern '{shown}'", GenerationProblemCodes.InvalidInputPattern));
                 return false;
             }
             catch (Exception ex) when (ex is InvalidOperationException || PathResolver.IsInvalidPathException(ex))
@@ -515,30 +571,6 @@ public static class DictionaryGenerator
         }
 
         return true;
-    }
-
-    /// <summary>
-    ///     Describes a refusal of the file-access resolver: a policy denial (or a policy that cannot be
-    ///     applied) is a <c>file-access-denied</c> error with its hint; any other refusal is an ordinary
-    ///     read or write error.
-    /// </summary>
-    /// <remarks>
-    ///     The resolver reports the path it was given, which for a judged path is an absolute host path. The refusal
-    ///     is therefore rebuilt around the path as the user wrote it, so a message never reveals where the base
-    ///     directory or the root sits on the host; the policy name and the rule text are kept (a policy's own reason is
-    ///     never part of the message).
-    /// </remarks>
-    /// <param name="ex">The refusal.</param>
-    /// <param name="written">The path as the user wrote it (or the text to show for it).</param>
-    /// <param name="prefix">The text that introduces an ordinary read or write error.</param>
-    /// <returns>The error text without the <c>Error:</c> prefix.</returns>
-    private static string DescribeRefusal(FileReferenceException ex, string written, string prefix)
-    {
-        // Same failure, but naming the path as written
-        var message = new FileReferenceException(ex.Kind, written, ex.Reason) { PolicyName = ex.PolicyName }.Message;
-        return ex.Kind is FileReferenceFailureKind.AccessDenied or FileReferenceFailureKind.RealPathUnavailable
-            ? $"file-access-denied: {message} {FileAccessDeniedHint}"
-            : $"{prefix}: {message}";
     }
 
     /// <summary>
@@ -552,7 +584,7 @@ public static class DictionaryGenerator
     /// </remarks>
     /// <returns>True when every file loaded; false after writing an error.</returns>
     private static bool LoadFiles(
-        List<string> errors,
+        List<GenerationProblem> problems,
         TableJob job,
         FileReferenceResolver? resolver,
         IReadOnlyDictionary<string, string> judged,
@@ -575,7 +607,7 @@ public static class DictionaryGenerator
                     var read = resolver!.Resolve(file);
                     if (read == null)
                     {
-                        Report(errors, job, $"Input file '{shown}' was not found.");
+                        Report(problems, job, GenerationProblems.InputNotFound(shown));
                         return false;
                     }
 
@@ -599,33 +631,29 @@ public static class DictionaryGenerator
             }
             catch (FileReferenceException ex)
             {
-                Report(errors, job, DescribeRefusal(ex, shown, $"Failed to read file '{shown}'"));
+                Report(problems, job, GenerationProblems.Refusal(
+                    ex, shown, $"Failed to read file '{shown}'", GenerationProblemCodes.ReadFailed));
                 return false;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException || PathResolver.IsInvalidPathException(ex))
             {
-                Report(errors, job, $"Failed to read file '{shown}': {Redact(ex.Message, judged)}");
+                Report(problems, job, GenerationProblems.ReadFailed(shown, Redact(ex.Message, judged)));
                 return false;
             }
             catch (YamlException ex)
             {
                 // Syntactically malformed YAML is rejected by the parser before structural checks run
-                Report(errors, job, $"Invalid YAML in file '{shown}': {Redact(ex.Message, judged)}");
+                Report(problems, job, GenerationProblems.InvalidYaml(shown, ex, Redact(ex.Message, judged)));
                 return false;
             }
             catch (InvalidOperationException ex)
             {
-                Report(errors, job, $"Invalid YAML in file '{shown}': {Redact(ex.Message, judged)}");
+                // Valid YAML that is not a valid dictionary
+                Report(problems, job, GenerationProblems.InvalidContent(shown, Redact(ex.Message, judged)));
                 return false;
             }
         }
 
         return true;
     }
-
-    /// <summary>
-    ///     Selects the deprecated entries that came from the primary input files .
-    /// </summary>
-    private static List<DeprecatedEntry> DeprecatedForOutput(List<DeprecatedEntry> deprecated, IReadOnlyList<string> files) =>
-        [.. deprecated.Where(e => files.Contains(e.Source, StringComparer.OrdinalIgnoreCase))];
 }

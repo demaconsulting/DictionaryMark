@@ -76,3 +76,9 @@ not conflicts. This scenario is tested by
 
 **ConflictDetector_Detect_NoSource_RendersUnknown**: A missing source renders as `<unknown>`. This
 scenario is tested by `ConflictDetector_Detect_NoSource_RendersUnknown`.
+
+**ConflictDetector_FindConflicts_ConflictingSources_ReturnsTermAndBothSources**: Two approved entries and two
+deprecated entries that conflict, and an entry without a source, are found with their term and sources: one conflict
+per message, in the order of the messages that `Detect` returns for the same input, each with the term and the sources
+that differ in the order the message names them (an empty source is left out). This
+scenario is tested by `ConflictDetector_FindConflicts_ConflictingSources_ReturnsTermAndBothSources`.

@@ -125,8 +125,23 @@ var result = DictionaryGenerator.Generate(
     TableJob.FromConfigFile(config), FileAccessOptions.Roots(["."]), config.FilePath);
 ```
 
-Errors of the table jobs are returned in `result` (`result.Succeeded`, `result.Jobs[i].Errors`, `result.Errors`)
-instead of being printed. The package includes its API reference in its `api` folder.
+Errors of the table jobs are returned in `result` instead of being printed. Each failure is also a structured
+`GenerationProblem` next to the strings (`result.Problems`, `result.Jobs[i].Problems`), so a host does not have to
+parse text: a stable `Code` (`conflict`, `input-not-found`, `invalid-yaml`, `file-access-denied`, and the others of
+`GenerationProblemCodes`), a `Severity`, the `Message`, the `Files` (a conflict lists both), and where it applies the
+`Line`, `Column` and `Term`. `result.Succeeded`, `result.Jobs[i].Errors` and `result.Errors` keep the strings the tool
+prints, derived from the same records:
+
+```csharp
+foreach (var problem in result.Jobs.SelectMany(job => job.Problems))
+{
+    Console.Error.WriteLine($"{problem.Code} ({problem.Severity}): {problem.File}:{problem.Line} {problem.Message}");
+}
+```
+
+Files that differ only in letter case, such as `Terms.yaml` and `terms.yaml`, are all read on a case-sensitive file
+system; two spellings of one file on a case-insensitive one are read once and reported as a `duplicate-input` warning.
+The package includes its API reference in its `api` folder.
 
 ## Learn More
 

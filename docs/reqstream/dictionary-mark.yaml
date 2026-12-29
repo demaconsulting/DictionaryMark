@@ -889,3 +889,22 @@ sections:
           - DictionaryMarkCore-System-FileAccess
         tests:
           - DictionaryMark_FileAccess_DeniedAndMissingConfigPathsAsProcess_ShowNoHostPath
+
+      - id: DictionaryMark-System-CaseDistinctInputs
+        title: >-
+          The tool shall read every input file that a pattern matches when files differ only in letter case on a file
+          system that keeps letter case, and shall read one file once, with a warning that leaves the exit code at 0,
+          when two spellings name it on a file system that ignores letter case.
+        justification: |
+          On Linux, Terms.yaml and terms.yaml are two files, and dropping one silently loses its terms and hides
+          conflicts. Whether two spellings are one file is a property of the file system, so the tool asks it.
+        tags: [system]
+        children:
+          - DictionaryMark-Program-CaseDistinctInputs
+          - DictionaryMark-Program-GenerationWarnings
+          - DictionaryMark-Context-WriteWarning
+          - DictionaryMarkCore-System-CaseDistinctInputs
+        tests:
+          - ubuntu@DictionaryMark_CaseDistinctInputs_CaseSensitiveFileSystem_ReadsBothFiles
+          - windows@DictionaryMark_SpellingsOfOneInput_CaseInsensitiveFileSystem_WarnsAndExitsZero
+          - macos@DictionaryMark_SpellingsOfOneInput_CaseInsensitiveFileSystem_WarnsAndExitsZero

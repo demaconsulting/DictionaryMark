@@ -121,3 +121,13 @@ This scenario is tested by `Program_IsExpectedError_ExpectedFailure_ReturnsTrue`
 a `NullReferenceException`. It must not be classed as expected, so a defect stays on the
 unexpected-error path.
 This scenario is tested by `Program_IsExpectedError_UnexpectedFailure_ReturnsFalse`.
+
+**Generation warnings and case-distinct inputs**: `Program.Generate` writes each problem of a job and of the run in the
+order the generator found it, an error as `Error: {message}` and a warning as `Warning: {message}` on standard error,
+and a warning leaves the exit code at 0. It is verified through the tool's `DictionaryGeneratorTests.cs`, which run it
+through `Context`: `DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_WarnsAndExitsZero` names
+one file by two spellings on a file system that ignores letter case and expects one entry, exactly one `Warning:` line,
+and exit code 0 (it skips itself, with a reason, where the file system keeps letter case; it runs on Windows and macOS);
+`DictionaryGenerator_Generate_CaseDistinctInputsOnCommandLine_CaseSensitiveFileSystem_ListsBothFilesAndNamesConflict`
+runs a glob over `Terms.yaml` and `terms.yaml` and expects both terms, and then a conflict naming both files with exit
+code 1 (it skips itself, with a reason, where the file system ignores letter case; it runs on Linux).

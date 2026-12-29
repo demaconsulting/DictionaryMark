@@ -24,8 +24,8 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 ///     The outcome of a <see cref="DictionaryGenerator.Generate"/> run.
 /// </summary>
 /// <remarks>
-///     Holds the result of every job, in job order, and the errors of the run as a whole. Instances are immutable and
-///     therefore thread-safe.
+///     Holds the result of every job, in job order, and the problems of the run as a whole, as text (<see cref="Errors"/>)
+///     and as structured records (<see cref="Problems"/>). Instances are immutable and therefore thread-safe.
 /// </remarks>
 public sealed class GenerationResult
 {
@@ -33,12 +33,14 @@ public sealed class GenerationResult
     ///     Initializes a new instance of the <see cref="GenerationResult"/> class.
     /// </summary>
     /// <param name="jobs">The results of the jobs.</param>
-    /// <param name="errors">The errors of the run.</param>
-    internal GenerationResult(IReadOnlyList<JobResult> jobs, IReadOnlyList<string> errors)
+    /// <param name="problems">The problems of the run.</param>
+    internal GenerationResult(IReadOnlyList<JobResult> jobs, IReadOnlyList<GenerationProblem> problems)
     {
-        // Keep read-only copies so the result stays immutable
+        // Keep read-only copies so the result stays immutable, and derive the strings from the records so the two
+        // cannot differ
         Jobs = Array.AsReadOnly([.. jobs]);
-        Errors = Array.AsReadOnly([.. errors]);
+        Problems = Array.AsReadOnly([.. problems]);
+        Errors = Array.AsReadOnly([.. Problems.Where(p => p.Severity == ProblemSeverity.Error).Select(p => p.Message)]);
     }
 
     /// <summary>Gets the result of every job, in job order.</summary>
@@ -49,9 +51,17 @@ public sealed class GenerationResult
     ///     specified patterns.</c> when there were no jobs, and <c>{n} of {m} table jobs failed.</c> when
     ///     configuration-file jobs failed, counting only the configuration-file jobs (those with a
     ///     <see cref="TableJob.Index"/>); empty otherwise. The <c>dictionarymark</c> tool writes each one as
-    ///     <c>Error: {message}</c>.
+    ///     <c>Error: {message}</c>. They are the <see cref="GenerationProblem.Message"/> of the <see cref="Problems"/>
+    ///     with <see cref="ProblemSeverity.Error"/>.
     /// </summary>
     public IReadOnlyList<string> Errors { get; }
+
+    /// <summary>
+    ///     Gets the problems of the run as a whole as structured records, with the codes
+    ///     <see cref="GenerationProblemCodes.NoInputFiles"/> and <see cref="GenerationProblemCodes.TableJobsFailed"/>;
+    ///     empty otherwise. The problems of each job are in <see cref="JobResult.Problems"/>, never repeated here.
+    /// </summary>
+    public IReadOnlyList<GenerationProblem> Problems { get; }
 
     /// <summary>Gets a value indicating whether every job succeeded and the run reported no error.</summary>
     public bool Succeeded => Errors.Count == 0 && Jobs.All(job => job.Succeeded);
