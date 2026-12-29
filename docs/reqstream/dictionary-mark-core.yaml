@@ -107,3 +107,37 @@ sections:
           - DictionaryMarkCore-DictionaryGenerator-Results
         tests:
           - DictionaryMarkCore_Generate_RootsDenyOutside_ReportsErrorsInResult
+
+      - id: DictionaryMarkCore-System-StructuredProblems
+        title: >-
+          The library shall return the errors and warnings of generation jobs and of the run as structured problems,
+          next to the error strings, each with a stable code, a severity, the files, and where it applies the line,
+          the column and the term.
+        justification: |
+          A program in-process must learn the kind of a failure, the file, the position and the term without parsing
+          text; the strings stay for the tool, and are derived from the problems so the two cannot differ.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-DictionaryGenerator-Problems
+          - DictionaryMarkCore-DictionaryGenerator-ProblemCodes
+          - DictionaryMarkCore-ConflictDetector-StructuredConflicts
+          - DictionaryMarkCore-YamlLoader-ErrorLocation
+          - DictionaryMarkCore-YamlLoader-InvalidEntryTerm
+          - DictionaryMarkCore-GlobMatcher-InputNotFound
+        tests:
+          - DictionaryMarkCore_Generate_FailingJobs_ReturnsStructuredProblems
+
+      - id: DictionaryMarkCore-System-CaseDistinctInputs
+        title: >-
+          The library shall read every input file when files differ only in letter case on a file system that keeps
+          letter case, and shall read one file once when two spellings name it on a file system that ignores letter
+          case, reporting the merge as a warning.
+        justification: |
+          Dropping one of two case-distinct files silently loses its terms; whether two spellings are one file is a
+          property of the file system, not of the operating system.
+        tags: [system]
+        children:
+          - DictionaryMarkCore-DictionaryGenerator-CaseDistinctInputs
+          - DictionaryMarkCore-GlobMatcher-CaseDistinctFiles
+        tests:
+          - ubuntu@DictionaryMarkCore_Generate_CaseDistinctFiles_CaseSensitiveFileSystem_ReadsBothFiles

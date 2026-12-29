@@ -212,3 +212,70 @@ sections:
                 tests:
                   - DictionaryGenerator_Generate_OneJobFails_OtherJobsRunAndResultsReported
                   - DictionaryGenerator_Generate_JudgedJobsWithoutConfigPath_ThrowsArgumentException
+
+              - id: DictionaryMarkCore-DictionaryGenerator-Problems
+                title: >-
+                  The DictionaryGenerator shall return every error and warning of a job and of the run as a structured
+                  problem with a code, a severity, a message, the files, and, where it applies, a line, a column and a
+                  term, shall list both files of a conflict, shall show the files of a judged path as the author wrote
+                  them, and shall derive the error strings of the job and of the run from the problems, so that the two
+                  cannot differ.
+                justification: |
+                  An in-process host must learn the kind of a failure, the file, the position and the term without
+                  parsing text. Creating the strings from the records, and nothing else creating a record, keeps the
+                  tool's messages and the structured form the same, and showing a judged path as written keeps a host
+                  path out of data that may reach the author of an untrusted configuration file.
+                tests:
+                  - DictionaryGenerator_Generate_NoJobs_ReportsNoInputFilesProblem
+                  - DictionaryGenerator_Generate_ConflictingInputs_ReportsConflictProblemListingBothFiles
+                  - DictionaryGenerator_Generate_MalformedYaml_ReportsInvalidYamlProblemWithLocation
+                  - DictionaryGenerator_Generate_InvalidEntry_ReportsInvalidContentProblem
+                  - DictionaryGenerator_Generate_InvalidDeprecatedEntryAndRepeatedTerm_ReportsTermOfProblem
+                  - DictionaryGenerator_Generate_ConfigLiteralMissing_ReportsInputNotFoundNamingWrittenPath
+                  - DictionaryGenerator_Generate_TableJobFails_ReportsTableJobsFailedProblemOfTheRun
+
+              - id: DictionaryMarkCore-DictionaryGenerator-ProblemCodes
+                title: >-
+                  The DictionaryGenerator shall report each failure with the code that names its kind, from the
+                  documented stable set no-input-files, input-not-found, invalid-input-pattern, file-access-denied,
+                  read-failed, invalid-yaml, invalid-content, conflict, invalid-output-path, write-failed,
+                  table-jobs-failed and duplicate-input.
+                justification: |
+                  A host branches on a code, so a code must keep its meaning and must not depend on the wording of a
+                  message; each code in the set is therefore verified by a test of the failure it names.
+                tests:
+                  - DictionaryGenerator_Generate_NoJobs_ReportsNoInputFilesProblem
+                  - DictionaryGenerator_Generate_MissingInput_ReportsInputNotFoundProblem
+                  - DictionaryGenerator_Generate_UndefinedVariableInInput_ReportsInvalidInputPatternProblem
+                  - DictionaryGenerator_Generate_ConfigNetworkPattern_ReportsInvalidInputPatternProblem
+                  - DictionaryGenerator_Generate_ConfigInputOutsideRoots_ReportsFileAccessDeniedProblem
+                  - DictionaryGenerator_Generate_ConfigOutputOutsideRoots_ReportsFileAccessDeniedProblem
+                  - DictionaryGenerator_Generate_ConfigInputIsDirectory_ReportsReadFailedProblem
+                  - DictionaryGenerator_Generate_MalformedYaml_ReportsInvalidYamlProblemWithLocation
+                  - DictionaryGenerator_Generate_InvalidEntry_ReportsInvalidContentProblem
+                  - DictionaryGenerator_Generate_ConflictingInputs_ReportsConflictProblemListingBothFiles
+                  - DictionaryGenerator_Generate_UndefinedVariableInOutput_ReportsInvalidOutputPathProblem
+                  - DictionaryGenerator_Generate_OutputParentIsFile_ReportsWriteFailedProblem
+                  - DictionaryGenerator_Generate_TableJobFails_ReportsTableJobsFailedProblemOfTheRun
+                  - windows@DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns
+                  - macos@DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns
+
+              - id: DictionaryMarkCore-DictionaryGenerator-CaseDistinctInputs
+                title: >-
+                  The DictionaryGenerator shall read every input file, and detect conflicts between them, when files
+                  differ only in letter case on a file system that keeps letter case, shall name each such file by its
+                  own text in its messages, and shall, when the file system ignores letter case and two spellings name
+                  one file, read the file once and report the merge as a warning that does not fail the job, and that
+                  stays in the problems of the job when a later input fails.
+                justification: |
+                  Dropping one of two case-distinct files silently loses its terms and hides conflicts between the files.
+                  Whether two spellings are one file depends on the file system, not on the operating system. Reading
+                  one file twice under two spellings is harmless but reporting it tells the author that two inputs were
+                  not separate files.
+                tests:
+                  - ubuntu@DictionaryGenerator_Generate_CaseDistinctInputs_CaseSensitiveFileSystem_ReadsBothFiles
+                  - ubuntu@DictionaryGenerator_Generate_CaseDistinctInputsConflict_CaseSensitiveFileSystem_NamesBothFiles
+                  - windows@DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns
+                  - macos@DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns
+                  - windows@DictionaryGenerator_Generate_SpellingsOfOneInputThenFailingPattern_CaseInsensitiveFileSystem_KeepsWarning
+                  - macos@DictionaryGenerator_Generate_SpellingsOfOneInputThenFailingPattern_CaseInsensitiveFileSystem_KeepsWarning

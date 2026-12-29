@@ -55,6 +55,36 @@ file. No real dictionary or configuration file known to DEMA Consulting uses any
 A key repeated within one mapping was already an error, and a `<<` merge key is not expanded: it is reported as an
 unknown key.
 
+### Input Files That Differ Only in Letter Case (#120)
+
+Input files whose names differ only in letter case, such as `Terms.yaml` and `terms.yaml`, were silently reduced to one
+on case-sensitive file systems (Linux): the matched files were collected in a set that ignored letter case, so the
+terms of the other file disappeared from the output and its conflicts were never reported. They are all read now, and a
+term defined differently in two of them is a conflict that names both files.
+
+Where the file system ignores letter case (the default on Windows and macOS), two spellings of one file are still one
+input. Whether two names are one file or two is now asked of the file system rather than decided from the name of the
+operating system, so it also holds for a case-insensitive Linux mount or a case-sensitive Windows or macOS folder. A
+merge is no longer silent: the tool writes `Warning: Input file '...' is the same file as '...'` to standard error, and
+the exit code stays 0. The messages of a table job name each of two case-distinct files by its own text. The order of
+the input files is unchanged (ordinal, ignoring case), with files that differ only in case in ordinal order.
+
+### Structured Problems for In-Process Hosts (#126)
+
+`JobResult` and `GenerationResult` have a new `Problems` list of `GenerationProblem` records next to the `Errors`
+strings, which are unchanged and now derived from the records: a stable `Code` (the documented set in
+`GenerationProblemCodes`: `no-input-files`, `input-not-found`, `invalid-input-pattern`, `file-access-denied`,
+`read-failed`, `invalid-yaml`, `invalid-content`, `conflict`, `invalid-output-path`, `write-failed`, `table-jobs-failed`
+and `duplicate-input`), a `Severity` (`ProblemSeverity`), the `Message`, the `Files` (a conflict lists both files;
+`File` is the first), the one-based `Line` and `Column` of a YAML error, and the `Term` of a conflict or of an invalid
+entry. The loader's new public `InvalidEntryException` (an `InvalidOperationException`, so existing handlers keep
+working) carries that term; code that asserts the exact exception type of an invalid entry must expect it. The messages
+the tool prints are unchanged, except for the warning above. `Problems` also holds the warnings found while a job ran,
+also those of a job that then failed; `Errors` holds only errors. A path from a configuration file is shown as written
+in `Problems`, as it is in the messages.
+
+The tool has a new `Warning:` line, written to standard error without changing the exit code.
+
 ## References
 
 - [DictionaryMark releases](https://github.com/demaconsulting/DictionaryMark/releases)

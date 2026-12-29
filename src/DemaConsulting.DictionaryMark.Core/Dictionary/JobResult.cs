@@ -25,8 +25,10 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 /// </summary>
 /// <remarks>
 ///     A job either produced its Markdown (<see cref="Markdown"/> is set and <see cref="Errors"/> is empty) or failed
-///     (<see cref="Markdown"/> is null and <see cref="Errors"/> holds at least one message). Instances are immutable
-///     and therefore thread-safe.
+///     (<see cref="Markdown"/> is null and <see cref="Errors"/> holds at least one message). <see cref="Problems"/>
+///     holds the same failures as structured records, and also the warnings found while the job ran, whether or not it
+///     went on to succeed: a warning found before a failure stays next to the error. Instances are
+///     immutable and therefore thread-safe.
 /// </remarks>
 public sealed class JobResult
 {
@@ -35,13 +37,15 @@ public sealed class JobResult
     /// </summary>
     /// <param name="job">The job.</param>
     /// <param name="markdown">The Markdown, or null when the job failed.</param>
-    /// <param name="errors">The error messages of the job.</param>
-    internal JobResult(TableJob job, string? markdown, IReadOnlyList<string> errors)
+    /// <param name="problems">The problems of the job, in the order they were found.</param>
+    internal JobResult(TableJob job, string? markdown, IReadOnlyList<GenerationProblem> problems)
     {
         Job = job;
         Markdown = markdown;
-        // Keep a read-only copy so the result stays immutable
-        Errors = Array.AsReadOnly([.. errors]);
+        // Keep a read-only copy so the result stays immutable, and derive the strings from the records so the two
+        // cannot differ
+        Problems = Array.AsReadOnly([.. problems]);
+        Errors = Array.AsReadOnly([.. Problems.Where(p => p.Severity == ProblemSeverity.Error).Select(p => p.Message)]);
     }
 
     /// <summary>Gets the job.</summary>
@@ -56,9 +60,19 @@ public sealed class JobResult
     /// <summary>
     ///     Gets the error messages of the job, in the order they were found; empty when the job succeeded. The
     ///     messages of a configuration-file job start with its <see cref="TableJob.Label"/>. The <c>dictionarymark</c>
-    ///     tool writes each one as <c>Error: {message}</c>.
+    ///     tool writes each one as <c>Error: {message}</c>. They are the <see cref="GenerationProblem.Message"/> of the
+    ///     <see cref="Problems"/> with <see cref="ProblemSeverity.Error"/>.
     /// </summary>
     public IReadOnlyList<string> Errors { get; }
+
+    /// <summary>
+    ///     Gets the problems of the job as structured records, in the order they were found: its errors, which are
+    ///     also in <see cref="Errors"/> as text, and the warnings found while the job ran, also those of a job that
+    ///     then failed. Empty when the job found
+    ///     nothing to report. The <c>dictionarymark</c> tool writes each one as <c>Error: {message}</c> or
+    ///     <c>Warning: {message}</c>.
+    /// </summary>
+    public IReadOnlyList<GenerationProblem> Problems { get; }
 
     /// <summary>Gets a value indicating whether the job produced its Markdown.</summary>
     public bool Succeeded => Markdown != null;

@@ -50,12 +50,14 @@ written.
     `GenerationResult` of `JobResult` values.
   - `FileAccessOptions.Any`, `NoSymlinks` and `Roots(allowedRoots, noSymlinks)` choose the file access.
   - `PathResolver.ResolvePath` and `ResolveExistingDirectory` resolve paths in the configuration-file syntax.
-- *Constraints*: The library writes nothing to the console. The errors of generation jobs are returned in the
-  results, with the text the tool prints after `Error: `. Invalid arguments, configuration files and dictionary files
-  passed to the other members are reported with the exceptions documented on each member (`ArgumentException`,
-  `InvalidOperationException`, `IOException`, `UnauthorizedAccessException`, `YamlException`). Messages name the
-  tool's command-line options where they apply. Everything else (the file-access policy and resolver, real-path
-  handling, glob matching) is internal.
+- *Constraints*: The library writes nothing to the console. The errors of generation jobs are returned in the results,
+  with the text the tool prints after `Error: `, and as structured `GenerationProblem` records next to them
+  (`JobResult.Problems`, `GenerationResult.Problems`): a stable code from `GenerationProblemCodes`, a severity, the
+  message, the files (both files of a conflict), and where it applies the line, the column and the term. Invalid
+  arguments, configuration files and dictionary files passed to the other members are reported with the exceptions
+  documented on each member (`ArgumentException`, `InvalidOperationException`, `IOException`,
+  `UnauthorizedAccessException`, `YamlException`). Messages name the tool's command-line options where they apply.
+  Everything else (the file-access policy and resolver, real-path handling, glob matching) is internal.
 
 ## Dependencies
 
@@ -81,7 +83,8 @@ takes the place of the tool's command line: the `FileAccessOptions`, the `rootDi
 3. `DictionaryGenerator.Generate` runs every job in turn, continuing after a failed job; for each job it resolves the
    inputs, loads them (judged files through the Files subsystem), detects conflicts, formats the Markdown, and writes
    the output file. Each `JobResult` is passed to the caller's callback as the job finishes.
-4. The caller reads the `GenerationResult`: the Markdown or the errors of each job, and the errors of the run.
+4. The caller reads the `GenerationResult`: the Markdown or the problems of each job (`Errors` as text, `Problems` as
+   records, with the warnings found while a job ran, also those of a job that then failed), and the problems of the run.
 
 Programs that only format glossaries call `YamlDictionaryLoader`, `ConflictDetector` and `MarkdownFormatter`
 directly.

@@ -26,6 +26,15 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 public static class ConflictDetector
 {
     /// <summary>
+    ///     A conflict between two sources: its message, and the parts of it that a caller needs without parsing the
+    ///     message.
+    /// </summary>
+    /// <param name="Message">The conflict message that <see cref="Detect"/> returns.</param>
+    /// <param name="Term">The term of the first entry.</param>
+    /// <param name="Sources">The first and the other source, in the order the message names them, without an empty source.</param>
+    internal readonly record struct Conflict(string Message, string Term, IReadOnlyList<string> Sources);
+
+    /// <summary>
     ///     Detects conflicts among dictionary entries and, optionally, deprecated entries.
     /// </summary>
     /// <remarks>
@@ -43,12 +52,31 @@ public static class ConflictDetector
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="entries"/> is null.</exception>
     public static IReadOnlyList<string> Detect(
         IEnumerable<DictionaryEntry> entries,
+        IEnumerable<DeprecatedEntry>? deprecated = null) =>
+        [.. FindConflicts(entries, deprecated).Select(conflict => conflict.Message)];
+
+    /// <summary>
+    ///     Finds conflicts among dictionary entries and, optionally, deprecated entries, with the term and sources of
+    ///     each.
+    /// </summary>
+    /// <remarks>
+    ///     The one place that finds conflicts: <see cref="Detect"/> returns the messages of these conflicts, so the two
+    ///     never differ. Compared and sorted exactly as <see cref="Detect"/> describes. Thread-safe; all state is
+    ///     method-local.
+    /// </remarks>
+    /// <param name="entries">The approved entries to check. Must not be null.</param>
+    /// <param name="deprecated">Optional deprecated entries to check.</param>
+    /// <returns>The conflicts, sorted by ordinal comparison of their messages (empty if no conflicts).</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="entries"/> is null.</exception>
+    internal static IReadOnlyList<Conflict> FindConflicts(
+        IEnumerable<DictionaryEntry> entries,
         IEnumerable<DeprecatedEntry>? deprecated = null)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(entries);
 
-        var messages = new HashSet<string>(StringComparer.Ordinal);
+        // Keyed and sorted by message, so the same conflict is reported once
+        var messages = new SortedDictionary<string, Conflict>(StringComparer.Ordinal);
 
         var approvedGroups = entries
             .GroupBy(e => e.Term, StringComparer.OrdinalIgnoreCase)
@@ -74,13 +102,13 @@ public static class ConflictDetector
             DetectDeprecatedConflicts(group, messages);
         }
 
-        return [.. messages.Order(StringComparer.Ordinal)];
+        return [.. messages.Values];
     }
 
     /// <summary>
     ///     Compares every entry of a same-term group with the first one.
     /// </summary>
-    private static void DetectApprovedConflicts(List<DictionaryEntry> group, HashSet<string> messages)
+    private static void DetectApprovedConflicts(List<DictionaryEntry> group, SortedDictionary<string, Conflict> messages)
     {
         var first = group[0];
         foreach (var other in group.Skip(1))
@@ -108,8 +136,12 @@ public static class ConflictDetector
 
             if (fields.Count > 0)
             {
-                messages.Add(
-                    $"Conflict: term '{first.Term}' differs in {string.Join(", ", fields)} between {Name(first.Source)} and {Name(other.Source)}.");
+                Add(
+                    messages,
+                    $"Conflict: term '{first.Term}' differs in {string.Join(", ", fields)} between {Name(first.Source)} and {Name(other.Source)}.",
+                    first.Term,
+                    first.Source,
+                    other.Source);
             }
         }
     }
@@ -117,7 +149,7 @@ public static class ConflictDetector
     /// <summary>
     ///     Compares every deprecated entry of a same-term group with the first one.
     /// </summary>
-    private static void DetectDeprecatedConflicts(List<DeprecatedEntry> group, HashSet<string> messages)
+    private static void DetectDeprecatedConflicts(List<DeprecatedEntry> group, SortedDictionary<string, Conflict> messages)
     {
         var first = group[0];
         foreach (var other in group.Skip(1))
@@ -135,11 +167,24 @@ public static class ConflictDetector
 
             if (fields.Count > 0)
             {
-                messages.Add(
-                    $"Conflict: deprecated term '{first.Term}' differs in {string.Join(", ", fields)} between {Name(first.Source)} and {Name(other.Source)}.");
+                Add(
+                    messages,
+                    $"Conflict: deprecated term '{first.Term}' differs in {string.Join(", ", fields)} between {Name(first.Source)} and {Name(other.Source)}.",
+                    first.Term,
+                    first.Source,
+                    other.Source);
             }
         }
     }
+
+    /// <summary>
+    ///     Adds a conflict, unless the same message is already there.
+    /// </summary>
+    private static void Add(
+        SortedDictionary<string, Conflict> messages, string message, string term, string first, string other) =>
+        messages.TryAdd(
+            message,
+            new Conflict(message, term, [.. new[] { first, other }.Where(source => !string.IsNullOrEmpty(source))]));
 
     /// <summary>
     ///     Renders a source path for a message.

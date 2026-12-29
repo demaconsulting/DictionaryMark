@@ -5,9 +5,12 @@
 ### Overview
 
 The Utilities subsystem of the library provides the path services shared by its units. It contains two units:
-`GlobMatcher`, which resolves glob patterns to sorted, deduplicated file-path lists; and `PathResolver`, which
-resolves user-supplied paths against a base directory with `${VAR}` expansion and `..` support. Neither unit depends
-on any other library subsystem.
+`GlobMatcher`, which resolves glob patterns to sorted, deduplicated file-path lists (keeping files that differ only in
+letter case apart when the file system does, and merging two spellings of one file when it does not); and
+`PathResolver`, which
+resolves user-supplied paths against a base directory with `${VAR}` expansion and `..` support. `PathResolver` depends
+on no other library subsystem; `GlobMatcher` depends on the Files subsystem's `RealPath` only, to tell two spellings of
+one file from two files.
 
 ### Interfaces
 
@@ -18,7 +21,8 @@ on any other library subsystem.
 - *Contract*: `GetFiles(IEnumerable<string> patterns)` returns a sorted, deduplicated
   `IReadOnlyList<string>` of absolute file paths. Throws `ArgumentNullException` when `patterns`
   is null; throws `ArgumentException` when any pattern is null or empty.
-- *Constraints*: Results are sorted with `StringComparer.OrdinalIgnoreCase`.
+- *Constraints*: Results are sorted with `StringComparer.OrdinalIgnoreCase`, then ordinal. Paths that differ only in
+  letter case are all kept when the file system holds them as different files.
 
 **GlobMatcher.Resolve**: Strictly resolves input patterns against a base directory.
 
@@ -26,8 +30,10 @@ on any other library subsystem.
 - *Role*: Provider — `DictionaryGenerator` consumes this to resolve each job's input patterns
 - *Contract*: `Resolve(IEnumerable<string> patterns, string baseDirectory)` (and
   `Resolve(patterns)`, which uses the working directory) returns the sorted, deduplicated absolute
-  paths; every pattern must match. Throws `InvalidOperationException` naming the pattern or path
-  when a pattern matches nothing or a variable is undefined.
+  paths; every pattern must match. `Resolve(patterns, baseDirectory, InputFileSet files)` adds them to a caller's set
+  instead, so the caller can read `files.Merged`. Throws `InputNotFoundException` (an `InvalidOperationException`)
+  naming the pattern or path when a pattern matches nothing or a file or directory is missing, and
+  `InvalidOperationException` when a variable is undefined.
 - *Constraints*: `..` segments are supported anywhere before the first wildcard.
 
 **PathResolver**: Resolves user-supplied paths against a base directory.
@@ -62,5 +68,6 @@ matching, so every glob is matched as an absolute glob whose literal base direct
 wildcards — checks `File.Exists` directly; (2) absolute path with wildcards — extracts the
 deepest wildcard-free directory segment as the base, constructs a `Matcher` with the remaining
 relative pattern; (3) relative path — constructs a `Matcher` against `Environment.CurrentDirectory`.
-Results accumulate in a case-insensitive `HashSet<string>` for deduplication, then sorted before
-returning.
+Results accumulate in an `InputFileSet` for deduplication, then are sorted before
+returning. The set compares two spellings that differ only in letter case by asking the file system
+(`RealPath.GetExactPathName`), not the operating system, so the files of a case-sensitive folder are all kept.

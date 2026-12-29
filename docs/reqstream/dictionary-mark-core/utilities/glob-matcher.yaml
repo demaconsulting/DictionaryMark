@@ -79,3 +79,32 @@ sections:
                   - GlobMatcher_Resolve_LeadingParentSegmentGlob_ReturnsFiles
                   - GlobMatcher_Resolve_NestedParentSegmentGlob_ReturnsFiles
                   - GlobMatcher_Resolve_ParentSegmentLiteral_ReturnsFile
+
+              - id: DictionaryMarkCore-GlobMatcher-CaseDistinctFiles
+                title: >-
+                  The GlobMatcher shall keep every file when files differ only in letter case on a file system that
+                  keeps letter case, and shall merge two spellings of one file, recording the merge, when the file
+                  system ignores letter case, deciding from the file system itself rather than from the name of the
+                  operating system.
+                justification: |
+                  A set keyed by path that ignores letter case silently drops one of two files that differ only in
+                  case on Linux and on case-sensitive volumes elsewhere, so its terms vanish and its conflicts are
+                  never reported. A set that always keeps letter case would read one file twice under two spellings
+                  on Windows and macOS. A Linux mount can ignore case, and a Windows folder or macOS volume can keep
+                  it, so only the file system can tell. A merge is recorded so that no input is dropped silently.
+                tests:
+                  - ubuntu@GlobMatcher_Resolve_CaseDistinctFiles_CaseSensitiveFileSystem_ReturnsBoth
+                  - windows@GlobMatcher_Resolve_SpellingsOfOneFile_CaseInsensitiveFileSystem_ReturnsOneAndRecordsMerge
+                  - macos@GlobMatcher_Resolve_SpellingsOfOneFile_CaseInsensitiveFileSystem_ReturnsOneAndRecordsMerge
+                  - GlobMatcher_Resolve_SameNameTwice_ReturnsOneWithoutMerge
+
+              - id: DictionaryMarkCore-GlobMatcher-InputNotFound
+                title: >-
+                  The GlobMatcher shall report a glob that matches no file, a missing directory and a missing file as
+                  an input that was not found, naming the full path of a missing file, so that a caller can tell them
+                  from an undefined variable without reading the message.
+                justification: |
+                  The generator reports a missing input with its own code; it must not infer the kind of failure from
+                  the wording of a message.
+                tests:
+                  - GlobMatcher_Resolve_MissingInput_ThrowsInputNotFoundException

@@ -279,4 +279,39 @@ public class ConflictDetectorTests
         // Assert
         Assert.Equal(["Conflict: term 'a' differs in definition between <unknown> and <unknown>."], result);
     }
+
+    /// <summary>
+    ///     Test that a conflict is also returned with its term and the sources that differ, with the same message that
+    ///     <see cref="ConflictDetector.Detect"/> returns.
+    /// </summary>
+    [Fact]
+    public void ConflictDetector_FindConflicts_ConflictingSources_ReturnsTermAndBothSources()
+    {
+        // Arrange: an approved and a deprecated term, each defined differently in two files, and an entry without a source
+        DictionaryEntry[] entries =
+        [
+            new("API", "Application Programming Interface", null, null, true, "b.yaml"),
+            new("api", "Advanced Peripheral Interface", null, null, true, "a.yaml"),
+            new("Term", "One", null, null, true, string.Empty),
+            new("Term", "Two", null, null, true, "c.yaml"),
+        ];
+        DeprecatedEntry[] deprecated =
+        [
+            new("old", "new", null, "x.yaml"),
+            new("OLD", "newer", null, "y.yaml"),
+        ];
+
+        // Act: find the conflicts, and detect them as messages
+        var conflicts = ConflictDetector.FindConflicts(entries, deprecated);
+        var messages = ConflictDetector.Detect(entries, deprecated);
+
+        // Assert: one conflict per message, in the order of the messages, each with the term and the sources that differ
+        Assert.Equal(messages, conflicts.Select(conflict => conflict.Message));
+        var api = Assert.Single(conflicts, conflict => conflict.Term == "api");
+        Assert.Equal(["a.yaml", "b.yaml"], api.Sources);
+        var term = Assert.Single(conflicts, conflict => conflict.Term == "Term");
+        Assert.Equal(["c.yaml"], term.Sources);
+        var old = Assert.Single(conflicts, conflict => conflict.Term == "old");
+        Assert.Equal(["x.yaml", "y.yaml"], old.Sources);
+    }
 }

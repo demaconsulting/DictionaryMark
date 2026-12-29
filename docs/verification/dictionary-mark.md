@@ -361,3 +361,16 @@ This scenario is tested by `DictionaryMark_OutputFlag_FolderCannotBeCreated_Repo
 in an empty folder. Exit code must be 1, the output must be exactly `Error: --log requires a filename
 argument`, and no file may be created.
 This scenario is tested by `DictionaryMark_LogFlag_FollowedByOption_ReportsMissingValue`.
+
+**DictionaryMark_CaseDistinctInputs_CaseSensitiveFileSystem_ReadsBothFiles**: The tool runs with
+`--input "terms/*.yaml" --format table` over `terms/Terms.yaml` and `terms/terms.yaml`, as the issue reproduces. Exit
+code must be 0 and the table must list the terms of both files; when the second file then defines `API` differently,
+exit code must be 1 and the conflict must name both files. The test skips itself, with a reason, when the file system
+under its temporary folder ignores letter case; it runs on Linux. This scenario is tested by
+`DictionaryMark_CaseDistinctInputs_CaseSensitiveFileSystem_ReadsBothFiles`.
+
+**DictionaryMark_SpellingsOfOneInput_CaseInsensitiveFileSystem_WarnsAndExitsZero**: The tool runs with one file named by
+two spellings (`--input Terms.yaml --input TERMS.YAML`). Exit code must be 0, the term must be listed once, and a
+`Warning:` line must name both spellings. The test skips itself, with a reason, when the file system keeps letter case;
+it runs on Windows and macOS.
+This scenario is tested by `DictionaryMark_SpellingsOfOneInput_CaseInsensitiveFileSystem_WarnsAndExitsZero`.

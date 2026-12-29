@@ -145,3 +145,18 @@ levels deep is a `YamlException` that names the limit; forty levels of aliases t
 scenarios are tested by `YamlDictionaryLoader_Load_NestingBeyondLimit_ThrowsYamlException`,
 `YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException` and
 `YamlDictionaryLoader_Load_RecursiveAlias_ThrowsYamlException`.
+
+**YamlDictionaryLoader_LocationOf_YamlException_ReturnsOneBasedLineAndColumn**: A syntax error (a mapping value that is
+not allowed, and an unclosed flow sequence), a repeated key and a second document each raise a `YamlException` whose
+`LocationOf` is the one-based line and column of the failure (`2:4`, `3:1`, `3:1` and `2:1` for the four inputs of the
+theory), whether the parser or one of the loader's own checks found it. This scenario is tested by
+`YamlDictionaryLoader_LocationOf_YamlException_ReturnsOneBasedLineAndColumn`.
+
+**YamlDictionaryLoader_Load_InvalidEntry_ExceptionCarriesTerm**: A theory over every way the loader names a term for an
+invalid entry, for approved and deprecated files: an empty definition, a repeated term (the second spelling is named),
+an unknown key, a missing definition, a value of the wrong shape, an invalid `visible`, a deprecated entry that is not
+an object, has an unknown key, has no `use` or an empty one, and a repeated deprecated term. Each throws an
+`InvalidEntryException` whose `Term` is the term, and whose message names it. This scenario is tested by
+`YamlDictionaryLoader_Load_InvalidEntry_ExceptionCarriesTerm`; the failures that name no single term (an empty term, a
+root that is not a mapping, a key that is not a scalar) are plain `InvalidOperationException`s, tested by
+`YamlDictionaryLoader_Load_EmptyTerm_Throws` and `YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException`.

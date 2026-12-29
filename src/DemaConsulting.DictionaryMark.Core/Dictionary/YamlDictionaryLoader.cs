@@ -124,7 +124,7 @@ public static partial class YamlDictionaryLoader
             var term = ReadTerm(child.Key, source, "Glossary");
             if (!seenTerms.Add(term))
             {
-                throw new InvalidOperationException($"File '{source}' contains duplicate key '{term}'.");
+                throw new InvalidEntryException(term, $"File '{source}' contains duplicate key '{term}'.");
             }
 
             entries.Add(ParseEntry(term, child.Value, source));
@@ -204,7 +204,7 @@ public static partial class YamlDictionaryLoader
             var term = ReadTerm(child.Key, source, "Deprecated-terms file");
             if (!seenTerms.Add(term))
             {
-                throw new InvalidOperationException($"File '{source}' contains duplicate key '{term}'.");
+                throw new InvalidEntryException(term, $"File '{source}' contains duplicate key '{term}'.");
             }
 
             entries.Add(ParseDeprecated(term, child.Value, source));
@@ -306,7 +306,8 @@ public static partial class YamlDictionaryLoader
             var key = field.Key is YamlValue keyScalar ? TextOf(keyScalar) : string.Empty;
             if (!TermKeys.Contains(key) || !seenKeys.Add(key))
             {
-                throw new InvalidOperationException(
+                throw new InvalidEntryException(
+                    term,
                     $"Term '{term}' in '{source}' has unknown key '{key}'; allowed keys are {string.Join(", ", TermKeys)}.");
             }
 
@@ -445,7 +446,8 @@ public static partial class YamlDictionaryLoader
     {
         if (value is not YamlMapping map)
         {
-            throw new InvalidOperationException(
+            throw new InvalidEntryException(
+                term,
                 $"Deprecated term '{term}' in '{source}' is invalid: a deprecated entry must be an object with 'use' and optional 'where'.");
         }
 
@@ -458,7 +460,8 @@ public static partial class YamlDictionaryLoader
             var key = field.Key is YamlValue keyScalar ? TextOf(keyScalar) : string.Empty;
             if (!DeprecatedKeys.Contains(key) || !seenKeys.Add(key))
             {
-                throw new InvalidOperationException(
+                throw new InvalidEntryException(
+                    term,
                     $"Deprecated term '{term}' in '{source}' has unknown key '{key}'; allowed keys are {string.Join(", ", DeprecatedKeys)}.");
             }
 
@@ -469,7 +472,7 @@ public static partial class YamlDictionaryLoader
                     continue;
                 }
 
-                throw new InvalidOperationException($"Deprecated term '{term}' in '{source}' must have a non-empty 'use' value.");
+                throw new InvalidEntryException(term, $"Deprecated term '{term}' in '{source}' must have a non-empty 'use' value.");
             }
 
             if (key == "use")
@@ -484,7 +487,7 @@ public static partial class YamlDictionaryLoader
 
         if (string.IsNullOrWhiteSpace(use))
         {
-            throw new InvalidOperationException($"Deprecated term '{term}' in '{source}' must have a non-empty 'use' value.");
+            throw new InvalidEntryException(term, $"Deprecated term '{term}' in '{source}' must have a non-empty 'use' value.");
         }
 
         return new DeprecatedEntry(term, use, string.IsNullOrWhiteSpace(where) ? null : where, source);
@@ -499,8 +502,8 @@ public static partial class YamlDictionaryLoader
     /// <summary>
     ///     Creates the standard field-error exception.
     /// </summary>
-    private static InvalidOperationException Invalid(string term, string source, string problem) =>
-        new($"Term '{term}' in '{source}' is invalid: {problem}.");
+    private static InvalidEntryException Invalid(string term, string source, string problem) =>
+        new(term, $"Term '{term}' in '{source}' is invalid: {problem}.");
 
     /// <summary>Matches runs of whitespace.</summary>
     [GeneratedRegex(@"\s+")]

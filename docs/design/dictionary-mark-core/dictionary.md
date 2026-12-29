@@ -22,7 +22,8 @@ everything from resolving input file paths through formatting the final Markdown
 - *Contract*: `Generate(jobs, fileAccess, configFilePath, jobCompleted)` runs every job; each job writes its
   output to its output file and returns the Markdown, or returns its errors and stops on its first error; the
   remaining jobs still run. Returns a `GenerationResult` and passes each `JobResult` to `jobCompleted` as the job
-  finishes; nothing is written to the console.
+  finishes; nothing is written to the console. Every error and warning is also a structured `GenerationProblem`
+  (`JobResult.Problems`, `GenerationResult.Problems`) with a stable code, whose message is the string of `Errors`.
 - *Constraints*: A job that fails produces no output.
 
 **OutputFormat**: Enum defining the available output formats.

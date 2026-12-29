@@ -65,6 +65,29 @@ sections:
               - Program_Run_WithInputPatterns_InvokesDictionaryGeneration
               - Program_Run_WithConfigTables_InvokesDictionaryGeneration
 
+          - id: DictionaryMark-Program-GenerationWarnings
+            title: >-
+              The Program unit shall write each warning of a generation job as a Warning: line on standard error,
+              before the job's Markdown, without changing the exit code, and shall write each error and warning in
+              the order the generator found them.
+            justification: |
+              A warning tells the author that an input was not read separately (two spellings of one file on a
+              case-insensitive file system) while the run still succeeded; standard error keeps it out of Markdown
+              written to standard output, and the exit code keeps scripts that only check for failure working.
+            tests:
+              - windows@DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_WarnsAndExitsZero
+              - macos@DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_WarnsAndExitsZero
+
+          - id: DictionaryMark-Program-CaseDistinctInputs
+            title: >-
+              The Program unit shall read every input file matched by a pattern when files differ only in letter case
+              on a file system that keeps letter case, and report a conflict between them naming both files.
+            justification: |
+              On Linux, Terms.yaml and terms.yaml are two files; reading one of them silently drops the other's terms
+              from the glossary.
+            tests:
+              - ubuntu@DictionaryGenerator_Generate_CaseDistinctInputsOnCommandLine_CaseSensitiveFileSystem_ListsBothFilesAndNamesConflict
+
           - id: DictionaryMark-Program-NoInputHint
             title: The Program unit shall display a usage hint when neither action flag nor input patterns are set.
             justification: |

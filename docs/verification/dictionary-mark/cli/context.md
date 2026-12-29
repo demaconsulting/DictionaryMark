@@ -429,3 +429,10 @@ does not exist creates the folder and writes the log file. This scenario is test
 `--log` path whose parent is an existing file throws `InvalidOperationException` starting with
 `Failed to open log file`. This scenario is tested by
 `Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException`.
+
+**Context_WriteWarning_WritesToErrorConsoleWithoutChangingExitCode**: Verifies that `WriteWarning` writes the warning to
+standard error and nothing to standard output, leaves `ExitCode` at 0, and writes nothing to the console in silent
+mode. This scenario is tested by `Context_WriteWarning_WritesToErrorConsoleWithoutChangingExitCode`.
+
+**Context_WriteWarning_WritesToLogFile**: Verifies that `WriteWarning` writes the warning to the log file, also in
+silent mode, and leaves `ExitCode` at 0. This scenario is tested by `Context_WriteWarning_WritesToLogFile`.

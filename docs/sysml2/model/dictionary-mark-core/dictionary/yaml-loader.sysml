@@ -7,7 +7,8 @@ package DictionaryMarkCore_YamlDictionaryLoader {
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.DictionaryMark.Core/Dictionary/YamlDictionaryLoader.cs",
-                "src/DemaConsulting.DictionaryMark.Core/Dictionary/YamlDictionaryLoader.Yaml.cs"
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/YamlDictionaryLoader.Yaml.cs",
+                "src/DemaConsulting.DictionaryMark.Core/Dictionary/InvalidEntryException.cs"
             );
             testFiles = ("test/DemaConsulting.DictionaryMark.Core.Tests/Dictionary/YamlDictionaryLoaderTests.cs");
             designFiles = ("docs/design/dictionary-mark-core/dictionary/yaml-loader.md");

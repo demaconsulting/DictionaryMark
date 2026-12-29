@@ -329,6 +329,7 @@ reviews:
       - "src/**/Dictionary/DeprecatedEntry.cs"
       - "src/**/Dictionary/YamlDictionaryLoader.cs"
       - "src/**/Dictionary/YamlDictionaryLoader.Yaml.cs"
+      - "src/**/Dictionary/InvalidEntryException.cs"
       - "test/**/Dictionary/DictionaryEntryTests.cs"
       - "test/**/Dictionary/YamlDictionaryLoaderTests.cs"
 
@@ -381,6 +382,10 @@ reviews:
       - "src/**/Dictionary/DictionaryGenerator.cs"
       - "src/**/Dictionary/JobResult.cs"
       - "src/**/Dictionary/GenerationResult.cs"
+      - "src/**/Dictionary/GenerationProblem.cs"
+      - "src/**/Dictionary/GenerationProblemCodes.cs"
+      - "src/**/Dictionary/GenerationProblems.cs"
+      - "src/**/Dictionary/ProblemSeverity.cs"
       - "test/**/Dictionary/DictionaryGeneratorTests.cs"
 
   # DictionaryMarkCore-Utilities Review (subsystem)
@@ -408,6 +413,8 @@ reviews:
       - "docs/design/dictionary-mark-core/utilities/glob-matcher.md"
       - "docs/verification/dictionary-mark-core/utilities/glob-matcher.md"
       - "src/**/Utilities/GlobMatcher.cs"
+      - "src/**/Utilities/InputFileSet.cs"
+      - "src/**/Utilities/InputNotFoundException.cs"
       - "test/**/Utilities/GlobMatcherTests.cs"
 
   # DictionaryMarkCore-Utilities-PathResolver Review (unit under a subsystem)

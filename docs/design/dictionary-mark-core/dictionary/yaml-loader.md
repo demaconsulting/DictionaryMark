@@ -55,10 +55,13 @@ and the entry parsers.
 - `InvalidOperationException` — thrown when the YAML root is not a mapping node, a key is
   non-scalar or empty, a value is not a string or object, a field is invalid, an unknown key is
   present, a definition or `use` is missing, or a duplicate key is found within the same file. The
-  message names the term and the file.
+  message names the term and the file. When the failure names a term (every case above except a root that is not a
+  mapping, a key that is non-scalar or empty), the exception is the public `InvalidEntryException`, a sealed subclass
+  whose `Term` is the term as the loader normalized it; `DictionaryGenerator` copies it to `GenerationProblem.Term`
+  without reading the message.
 
-The caller (`DictionaryGenerator`) catches `IOException` and `InvalidOperationException`, adds their
-messages to the errors of the job's `JobResult`, and returns that result without generating output.
+The caller (`DictionaryGenerator`) catches `IOException` and `InvalidOperationException`, adds a problem for each to
+the job's `JobResult`, and returns that result without generating output.
 
 #### YAML Reading
 
@@ -86,7 +89,10 @@ pre-processed:
   `Null`, `NULL` or empty). A quoted scalar is text even when tagged, so `!!str true` and `"true"` are text.
 - Every failure leaves as a `YamlException` whose message is the SharpYaml reason alone (the message of SharpYaml starts
   with a zero-based position that this tool has never shown), with the SharpYaml failure as its inner exception.
-  `DictionaryGenerator` reports it as `Invalid YAML in file '{file}': {reason}`.
+  `DictionaryGenerator` reports it as `Invalid YAML in file '{file}': {reason}`. The position that the message leaves
+  out is available as one-based numbers from the internal `LocationOf(YamlException)`, which reads the `Start` of the
+  inner failure (or of the failure itself when it was not rewrapped); the generator puts it in the `Line` and `Column`
+  of the `invalid-yaml` problem, so only this unit knows how its failures wrap the parser's.
 
 #### Dependencies
 

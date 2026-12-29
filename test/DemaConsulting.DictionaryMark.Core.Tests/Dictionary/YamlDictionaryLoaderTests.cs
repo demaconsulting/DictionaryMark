@@ -106,7 +106,7 @@ public class YamlDictionaryLoaderTests
             File.WriteAllText(tmpFile, "Term1:\n  nested: value\n");
 
             // Act / Assert: loading nested YAML throws InvalidOperationException
-            Assert.Throws<InvalidOperationException>(() => YamlDictionaryLoader.Load(tmpFile));
+            Assert.Throws<InvalidEntryException>(() => YamlDictionaryLoader.Load(tmpFile));
         }
         finally
         {
@@ -126,8 +126,9 @@ public class YamlDictionaryLoaderTests
         {
             File.WriteAllText(tmpFile, "- item1\n- item2\n");
 
-            // Act / Assert: loading a YAML list throws InvalidOperationException
-            Assert.Throws<InvalidOperationException>(() => YamlDictionaryLoader.Load(tmpFile));
+            // Act / Assert: loading a YAML list throws InvalidOperationException, which names no term
+            var ex = Assert.Throws<InvalidOperationException>(() => YamlDictionaryLoader.Load(tmpFile));
+            Assert.IsNotType<InvalidEntryException>(ex);
         }
         finally
         {
@@ -186,7 +187,7 @@ public class YamlDictionaryLoaderTests
             File.WriteAllText(tmpFile, "Term1: Definition1\nterm1: AnotherDefinition\n");
 
             // Act / Assert: loading YAML with duplicate keys throws InvalidOperationException
-            Assert.Throws<InvalidOperationException>(() => YamlDictionaryLoader.Load(tmpFile));
+            Assert.Throws<InvalidEntryException>(() => YamlDictionaryLoader.Load(tmpFile));
         }
         finally
         {
@@ -282,7 +283,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_EmptyDefinitionString_ThrowsNamingTermAndFile()
     {
         // Act / Assert: an empty plain-string definition is rejected naming the term
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText("Zorbix: \"\"\n"));
+        var ex = Assert.Throws<InvalidEntryException>(() => LoadText("Zorbix: \"\"\n"));
         Assert.Contains("Term 'Zorbix'", ex.Message);
         Assert.Contains("'definition' is required", ex.Message);
     }
@@ -295,7 +296,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_NullValue_Throws(string yaml)
     {
         // Act / Assert: a null entry value is an error
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText(yaml));
+        var ex = Assert.Throws<InvalidEntryException>(() => LoadText(yaml));
         Assert.Contains("Term 'Zorbix'", ex.Message);
     }
 
@@ -308,9 +309,32 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_ObjectWithoutDefinition_Throws(string yaml)
     {
         // Act / Assert: definition is required regardless of visibility
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText(yaml));
+        var ex = Assert.Throws<InvalidEntryException>(() => LoadText(yaml));
         Assert.Contains("Term 'prime'", ex.Message);
         Assert.Contains("definition", ex.Message);
+    }
+
+    /// <summary>Test that the failure of an invalid entry carries the term of the entry.</summary>
+    [Theory]
+    [InlineData(false, "Zorbix: \"\"\n", "Zorbix")]
+    [InlineData(false, "Term1: a\nterm1: b\n", "term1")]
+    [InlineData(false, "prime:\n  definition: x\n  visibility: false\n", "prime")]
+    [InlineData(false, "prime:\n  pos: verb\n", "prime")]
+    [InlineData(false, "a: [x, y]\n", "a")]
+    [InlineData(false, "a:\n  definition: x\n  visible: maybe\n", "a")]
+    [InlineData(true, "a: b\n", "a")]
+    [InlineData(true, "a: { use: b, definition: c }\n", "a")]
+    [InlineData(true, "a: { where: Product A }\n", "a")]
+    [InlineData(true, "a: { use: \"\" }\n", "a")]
+    [InlineData(true, "a: { use: b }\nA: { use: c }\n", "A")]
+    public void YamlDictionaryLoader_Load_InvalidEntry_ExceptionCarriesTerm(bool deprecated, string yaml, string term)
+    {
+        // Act: load a file with an entry that is invalid in one of the ways the loader names a term for
+        var ex = Assert.Throws<InvalidEntryException>(() => deprecated ? LoadDeprecatedText(yaml) : LoadText(yaml));
+
+        // Assert: the exception carries the term, and the message names it too
+        Assert.Equal(term, ex.Term);
+        Assert.Contains($"'{term}'", ex.Message);
     }
 
     /// <summary>Test that an unknown key is an error naming the key.</summary>
@@ -318,7 +342,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_UnknownKey_Throws()
     {
         // Act / Assert: a typo'd key is rejected
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText("prime:\n  definition: x\n  visibility: false\n"));
+        var ex = Assert.Throws<InvalidEntryException>(() => LoadText("prime:\n  definition: x\n  visibility: false\n"));
         Assert.Contains("unknown key 'visibility'", ex.Message);
         Assert.Contains("allowed keys are definition, pos, variants, visible", ex.Message);
     }
@@ -334,7 +358,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_InvalidFieldValue_Throws(string yaml, string expected)
     {
         // Act / Assert: the error names the field problem
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText(yaml));
+        var ex = Assert.Throws<InvalidEntryException>(() => LoadText(yaml));
         Assert.Contains(expected, ex.Message);
     }
 
@@ -342,8 +366,9 @@ public class YamlDictionaryLoaderTests
     [Fact]
     public void YamlDictionaryLoader_Load_EmptyTerm_Throws()
     {
-        // Act / Assert
+        // Act / Assert: an empty term is no single term, so the failure carries none
         var ex = Assert.Throws<InvalidOperationException>(() => LoadText("\" \": x\n"));
+        Assert.IsNotType<InvalidEntryException>(ex);
         Assert.Contains("contains an empty term", ex.Message);
     }
 
@@ -352,7 +377,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_SequenceValue_Throws()
     {
         // Act / Assert
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText("a: [x, y]\n"));
+        var ex = Assert.Throws<InvalidEntryException>(() => LoadText("a: [x, y]\n"));
         Assert.Contains("must be a definition string or an object", ex.Message);
     }
 
@@ -379,7 +404,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_LoadDeprecated_Invalid_Throws(string yaml, string expected)
     {
         // Act / Assert
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadDeprecatedText(yaml));
+        var ex = Assert.Throws<InvalidEntryException>(() => LoadDeprecatedText(yaml));
         Assert.Contains("Deprecated term 'a'", ex.Message);
         Assert.Contains(expected, ex.Message);
     }
@@ -514,8 +539,10 @@ public class YamlDictionaryLoaderTests
     [InlineData("? [a]\n: one\na: two\n")]
     public void YamlDictionaryLoader_Load_KeysThatDiffer_AreNotRepeatedKeys(string yaml)
     {
-        // Act / Assert: no YAML error; the entries are rejected later, as before, by the checks of the loader
-        Assert.Throws<InvalidOperationException>(() => LoadText(yaml));
+        // Act / Assert: no YAML error; the entries are rejected later, as before, by the checks of the loader; a key that
+        // is not a scalar names no term, so only the repeated scalar key carries one
+        var ex = Assert.ThrowsAny<InvalidOperationException>(() => LoadText(yaml));
+        Assert.Equal(yaml.StartsWith("!!str", StringComparison.Ordinal), ex is InvalidEntryException);
     }
 
     /// <summary>Test that an alias of an anchor that the document did not define is a YamlException.</summary>
@@ -547,7 +574,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_MergeKey_IsNotExpanded()
     {
         // Act / Assert: the merge key is an unknown field of the entry, so the entry is invalid
-        var ex = Assert.Throws<InvalidOperationException>(() =>
+        var ex = Assert.Throws<InvalidEntryException>(() =>
             LoadText("base: &b\n  definition: D\nderived:\n  <<: *b\n  visible: false\n"));
         Assert.Contains("unknown key '<<'", ex.Message);
     }
@@ -671,8 +698,8 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_NullSpellings_FollowTheCoreSchema()
     {
         // Act / Assert: Null and NULL are nulls (and so are refused as a definition); nULL is text
-        Assert.Throws<InvalidOperationException>(() => LoadText("a: Null\n"));
-        Assert.Throws<InvalidOperationException>(() => LoadText("a: NULL\n"));
+        Assert.Throws<InvalidEntryException>(() => LoadText("a: Null\n"));
+        Assert.Throws<InvalidEntryException>(() => LoadText("a: NULL\n"));
         Assert.Equal("nULL", Assert.Single(LoadText("a: nULL\n")).Definition);
     }
 
@@ -717,7 +744,7 @@ public class YamlDictionaryLoaderTests
     public void YamlDictionaryLoader_Load_VisibleNotCoreBoolean_Throws(string value)
     {
         // Act / Assert: only the six Core spellings, written plain, are a boolean
-        var ex = Assert.Throws<InvalidOperationException>(() => LoadText($"a:\n  definition: x\n  visible: {value}\n"));
+        var ex = Assert.Throws<InvalidEntryException>(() => LoadText($"a:\n  definition: x\n  visible: {value}\n"));
         Assert.Contains("'visible' must be true or false", ex.Message);
     }
 
@@ -753,7 +780,7 @@ public class YamlDictionaryLoaderTests
         static string Nested(int levels) => $"a: {new string('[', levels)}{new string(']', levels)}\n";
 
         // Act / Assert: 64 levels are read (the entry is then invalid on its own terms); 65 levels are a YAML error
-        Assert.Throws<InvalidOperationException>(() => LoadText(Nested(63)));
+        Assert.Throws<InvalidEntryException>(() => LoadText(Nested(63)));
         var ex = Assert.Throws<YamlException>(() => LoadText(Nested(64)));
         Assert.Contains("64", ex.Message);
     }
@@ -780,5 +807,26 @@ public class YamlDictionaryLoaderTests
     {
         // Act / Assert: the recursive reference is refused
         Assert.Throws<YamlException>(() => LoadText("a: &x [*x]\n"));
+    }
+
+    /// <summary>
+    ///     Test that the position of a YamlException is available as a one-based line and column, whether the parser or
+    ///     one of the loader's own checks found the problem.
+    /// </summary>
+    [Theory]
+    [InlineData("a: b\n  c: d\n", 2, 4)]
+    [InlineData("a: b\nc: [1, 2\n", 3, 1)]
+    [InlineData("a: 1\nb: 2\nb: 3\n", 3, 1)]
+    [InlineData("a: x\n---\nb: y\n", 2, 1)]
+    public void YamlDictionaryLoader_LocationOf_YamlException_ReturnsOneBasedLineAndColumn(string yaml, int line, int column)
+    {
+        // Arrange: a file with a syntax error, a repeated key and a second document
+        var ex = Assert.Throws<YamlException>(() => LoadText(yaml));
+
+        // Act: read the position of the failure
+        var location = YamlDictionaryLoader.LocationOf(ex);
+
+        // Assert: the position is one-based
+        Assert.Equal((line, column), location);
     }
 }

@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.DictionaryMark.Core.Tests.Files;
 using DemaConsulting.DictionaryMark.Dictionary;
 using DemaConsulting.DictionaryMark.Files;
 using DemaConsulting.DictionaryMark.Utilities;
@@ -158,5 +159,70 @@ public class DictionaryMarkCoreTests
         Assert.StartsWith("table job 1 ('out.md'): file-access-denied: ", Assert.Single(job.Errors));
         Assert.Equal(["1 of 1 table jobs failed."], result.Errors);
         Assert.False(File.Exists(tmpDir.GetFilePath(Path.Combine("config", "out.md"))));
+    }
+
+    /// <summary>
+    ///     Test that a host that runs jobs in-process learns the kind, files and term of a failure, and the position of
+    ///     a YAML error, from the structured problems, without parsing text.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_FailingJobs_ReturnsStructuredProblems()
+    {
+        // Arrange: a job over two files that conflict, a job over a malformed file, and a job over a missing file
+        using var tmpDir = new TemporaryDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("a.yaml"), "API: Application Programming Interface\n");
+        File.WriteAllText(tmpDir.GetFilePath("b.yaml"), "API: Advanced Peripheral Interface\n");
+        File.WriteAllText(tmpDir.GetFilePath("bad.yaml"), "a: b\n  c: d\n");
+        TableJob[] jobs =
+        [
+            TableJob.Create(null, ["a.yaml", "b.yaml"], null, tmpDir.DirectoryPath, []),
+            TableJob.Create(null, ["bad.yaml"], null, tmpDir.DirectoryPath, []),
+            TableJob.Create(null, ["missing.yaml"], null, tmpDir.DirectoryPath, []),
+        ];
+
+        // Act: run the jobs
+        var result = DictionaryGenerator.Generate(jobs, FileAccessOptions.Any);
+
+        // Assert: each job has one problem whose code, files and position say what failed, and Errors is derived from them
+        var conflict = Assert.Single(result.Jobs[0].Problems);
+        Assert.Equal(GenerationProblemCodes.Conflict, conflict.Code);
+        Assert.Equal("API", conflict.Term);
+        Assert.Equal([tmpDir.GetFilePath("a.yaml"), tmpDir.GetFilePath("b.yaml")], conflict.Files);
+        var yaml = Assert.Single(result.Jobs[1].Problems);
+        Assert.Equal(GenerationProblemCodes.InvalidYaml, yaml.Code);
+        Assert.Equal(tmpDir.GetFilePath("bad.yaml"), yaml.File);
+        Assert.Equal((2, 4), (yaml.Line, yaml.Column));
+        var missing = Assert.Single(result.Jobs[2].Problems);
+        Assert.Equal(GenerationProblemCodes.InputNotFound, missing.Code);
+        Assert.Equal(tmpDir.GetFilePath("missing.yaml"), missing.File);
+        Assert.All(result.Jobs, job =>
+        {
+            Assert.Equal(ProblemSeverity.Error, Assert.Single(job.Problems).Severity);
+            Assert.Equal(job.Problems.Select(problem => problem.Message), job.Errors);
+        });
+    }
+
+    /// <summary>
+    ///     Test that files that differ only in letter case are both read through the library on a file system that keeps
+    ///     letter case.
+    /// </summary>
+    [Fact]
+    public void DictionaryMarkCore_Generate_CaseDistinctFiles_CaseSensitiveFileSystem_ReadsBothFiles()
+    {
+        // Arrange: Terms.yaml and terms.yaml define different terms
+        using var tmpDir = new TemporaryDirectory();
+        FileTestSupport.SkipUnlessCaseSensitive(tmpDir.DirectoryPath);
+        File.WriteAllText(tmpDir.GetFilePath("Terms.yaml"), "API: Application Programming Interface\n");
+        File.WriteAllText(tmpDir.GetFilePath("terms.yaml"), "CLI: Command-Line Interface\n");
+        var job = TableJob.Create(null, ["*.yaml"], null, tmpDir.DirectoryPath, []);
+
+        // Act: run the job
+        var result = DictionaryGenerator.Generate([job], FileAccessOptions.Any);
+
+        // Assert: the terms of both files are in the Markdown
+        Assert.True(result.Succeeded);
+        var markdown = Assert.Single(result.Jobs).Markdown;
+        Assert.Contains("- **API**: Application Programming Interface", markdown);
+        Assert.Contains("- **CLI**: Command-Line Interface", markdown);
     }
 }

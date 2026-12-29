@@ -188,3 +188,27 @@ sections:
                   - YamlDictionaryLoader_Load_NestingBeyondLimit_ThrowsYamlException
                   - YamlDictionaryLoader_Load_AliasBomb_ThrowsYamlException
                   - YamlDictionaryLoader_Load_RecursiveAlias_ThrowsYamlException
+
+              - id: DictionaryMarkCore-YamlLoader-ErrorLocation
+                title: >-
+                  The YamlDictionaryLoader class shall give the one-based line and column of a YamlException that
+                  its loading raised, for a syntax error, a repeated key and a second document alike.
+                justification: |
+                  The parser's own position is zero-based and is kept out of the message; an in-process host that shows
+                  the failure in an editor needs the position as an editor counts it.
+                tests:
+                  - YamlDictionaryLoader_LocationOf_YamlException_ReturnsOneBasedLineAndColumn
+
+              - id: DictionaryMarkCore-YamlLoader-InvalidEntryTerm
+                title: >-
+                  The YamlDictionaryLoader class shall throw an InvalidEntryException, an InvalidOperationException
+                  that carries the term, for every invalid entry that names a term (a repeated term, an unknown key, a
+                  missing or invalid value, and a malformed deprecated entry), and a plain InvalidOperationException
+                  for a failure that names no single term.
+                justification: |
+                  An in-process host must learn the term of an invalid entry without parsing the message; a subclass of
+                  the exception the loader has always thrown carries it without breaking existing handlers.
+                tests:
+                  - YamlDictionaryLoader_Load_InvalidEntry_ExceptionCarriesTerm
+                  - YamlDictionaryLoader_Load_EmptyTerm_Throws
+                  - YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException

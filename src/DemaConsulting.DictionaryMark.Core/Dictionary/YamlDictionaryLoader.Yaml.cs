@@ -156,6 +156,22 @@ public static partial class YamlDictionaryLoader
     }
 
     /// <summary>
+    ///     Gets the position of the failure that <see cref="LoadDocument(string)"/> reported.
+    /// </summary>
+    /// <remarks>
+    ///     The failure that leaves <see cref="LoadDocument(string)"/> carries the reason alone and keeps the SharpYaml
+    ///     failure, with its position, as the inner exception; a failure that was not rewrapped carries its own. The
+    ///     position that SharpYaml gives is zero-based; the result is one-based, as an editor counts.
+    /// </remarks>
+    /// <param name="exception">The failure of <see cref="LoadDocument(string)"/>. Must not be null.</param>
+    /// <returns>The one-based line and column where the failure starts.</returns>
+    internal static (int Line, int Column) LocationOf(YamlException exception)
+    {
+        var start = (exception.InnerException as YamlException ?? exception).Start;
+        return (start.Line + 1, start.Column + 1);
+    }
+
+    /// <summary>
     ///     Gets the name of the kind of a node, as it is named in messages.
     /// </summary>
     /// <param name="node">The node. Must not be null.</param>

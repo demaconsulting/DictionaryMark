@@ -92,10 +92,13 @@ configuration-file tables), calls `Generate(context)`. Otherwise writes a hint d
 
 **Generate** *(internal)*: Runs the jobs with the library's
 `DictionaryGenerator.Generate(context.Jobs, context.FileAccess, context.ConfigFilePath, callback)`. As each job
-finishes, the callback writes each of its errors as `context.WriteError("Error: {message}")` (setting exit code 1), or,
-when it succeeded and has no output file, its Markdown with `context.WriteLine`. Then each run error is written the
-same way. The generator returns these results and writes nothing itself; `Program.Generate` is the only writer, so the
-output text, its order and the exit code are unchanged for the tool's users.
+finishes, the callback writes each of its problems in the order they were found: an error as
+`context.WriteError("Error: {message}")` (setting exit code 1), a warning as
+`context.WriteWarning("Warning: {message}")` (which leaves the exit code alone); then, when the job succeeded and has no
+output file, its Markdown with `context.WriteLine`. Then each problem of the run is written the same way. The generator
+returns these results and writes nothing itself; `Program.Generate` is the only writer, so the output text, its order
+and the exit code are unchanged for the tool's users, who see a `Warning:` line only when two spellings of one input
+file were merged.
 
 - *Parameters*: `Context context` — provides the jobs, the file access and the output channels.
 - *Returns*: `void`.

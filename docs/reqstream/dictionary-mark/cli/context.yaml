@@ -125,6 +125,17 @@ sections:
                   - Context_Create_LogFlag_MissingFolder_CreatesLogFile
                   - Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException
 
+              - id: DictionaryMark-Context-WriteWarning
+                title: >-
+                  The Context class shall write a warning to standard error and the log file without changing the exit
+                  code, and shall suppress it on the console, but not in the log file, when --silent is set.
+                justification: |
+                  A warning reports something the author should know about a run that still succeeded; it must neither
+                  fail the run nor mix into Markdown written to standard output.
+                tests:
+                  - Context_WriteWarning_WritesToErrorConsoleWithoutChangingExitCode
+                  - Context_WriteWarning_WritesToLogFile
+
               - id: DictionaryMark-Context-KindOptions
                 title: >-
                   The Context class shall parse the --kind (terms or deprecated), --use-header,

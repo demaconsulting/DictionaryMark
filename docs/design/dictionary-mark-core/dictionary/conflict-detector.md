@@ -31,12 +31,23 @@ N/A - static class with no instance state.
 
 Thread-safe — all state is method-local.
 
+**FindConflicts** *(internal)*: The one place that finds conflicts; `Detect` returns its messages.
+
+- *Parameters*: as `Detect`.
+- *Returns*: `IReadOnlyList<ConflictDetector.Conflict>` — one internal `Conflict(Message, Term, Sources)` per conflict,
+  sorted by ordinal comparison of the message (a `SortedDictionary` keyed by the message, so the same conflict is
+  reported once): the same message as `Detect`, the term of the first entry, and the first and the other source (a
+  source that is empty is left out). The generator turns each one into a `conflict` problem; the detector creates no
+  problem itself, so it does not depend on the generator's types.
+- *Preconditions*: `entries` is non-null.
+
 #### Error Handling
 
 - `ArgumentNullException` — thrown when `entries` is null; the caller must supply a non-null
   enumerable.
-- Conflicts are not thrown as exceptions; they are returned as strings in the result list. The
-  caller (`DictionaryGenerator`) adds each message to the errors of the job's `JobResult` and returns
+- Conflicts are not thrown as exceptions; they are returned as strings (`Detect`) or conflicts (`FindConflicts`) in the
+  result list. The
+  caller (`DictionaryGenerator`) adds a problem for each conflict to the problems of the job's `JobResult` and returns
   that result without generating output.
 
 #### Dependencies
@@ -46,6 +57,7 @@ Thread-safe — all state is method-local.
 
 #### Callers
 
-- **DictionaryGenerator.Generate** — calls `ConflictDetector.Detect(approved, deprecated)` after all
-  YAML files have been loaded; adds each returned message to the errors of the job's `JobResult`, then
+- **DictionaryGenerator.Generate** — calls `ConflictDetector.FindConflicts(approved, deprecated)` after all
+  YAML files have been loaded; adds a `conflict` problem for each returned conflict to the problems of the job's
+  `JobResult`, then
   returns that result without generating output.

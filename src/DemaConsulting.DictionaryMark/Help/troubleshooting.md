@@ -84,6 +84,11 @@ exits 1.
   argument.
 - `file-access-denied`: The file-access mode refused an input or output of a
   table (more in [[file-access]]).
+- `Warning: Input file '...' is the same file as '...'`: Two spellings of one
+  file were merged, because the file system ignores letter case. The file is
+  read once and the exit code stays 0. Where letter case counts, files that
+  differ only in it, such as `Terms.yaml` and `terms.yaml`, are two files and
+  are both read.
 
 ## Other symptoms
 

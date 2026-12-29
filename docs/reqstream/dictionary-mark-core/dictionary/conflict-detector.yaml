@@ -73,3 +73,13 @@ sections:
                 tests:
                   - ConflictDetector_Detect_DeprecatedDiffer_ReportsUseAndWhere
                   - ConflictDetector_Detect_DeprecatedIdentical_ReturnsEmpty
+
+              - id: DictionaryMarkCore-ConflictDetector-StructuredConflicts
+                title: >-
+                  The ConflictDetector class shall make the term and the two sources that differ available for each
+                  conflict, without parsing text, with the message that Detect returns.
+                justification: |
+                  An in-process host must act on a conflict without parsing text, and the text and the structured form
+                  must not be able to differ, so Detect derives its messages from the same conflicts.
+                tests:
+                  - ConflictDetector_FindConflicts_ConflictingSources_ReturnsTermAndBothSources

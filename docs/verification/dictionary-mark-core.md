@@ -47,3 +47,16 @@ This scenario is tested by `DictionaryMarkCore_Generate_ConfigFileJobs_WritesEac
 `FileAccessOptions.Roots` with only that folder allowed; the job must fail with one `file-access-denied` error that
 starts with its label, the run must report `1 of 1 table jobs failed.`, and no output file may be written.
 This scenario is tested by `DictionaryMarkCore_Generate_RootsDenyOutside_ReportsErrorsInResult`.
+
+**StructuredProblems**: Three command-line jobs are run in-process through the public API: one over two files that
+define `API` differently, one over a malformed file, and one over a missing file. Each job must have exactly one
+problem, with the severity `Error`, whose code, files and position say what failed: `conflict` with the term `API` and
+both full paths, `invalid-yaml` with the file at line 2, column 4, and `input-not-found` with the full path of the
+missing file; and the `Errors` of each job must be the messages of its problems.
+This scenario is tested by `DictionaryMarkCore_Generate_FailingJobs_ReturnsStructuredProblems`.
+
+**CaseDistinctFiles**: `Terms.yaml` and `terms.yaml` define different terms, and a job's glob `*.yaml` matches both; the
+run must succeed with the terms of both files in the Markdown. The test asks the file system under its temporary
+folder whether it keeps letter case and skips itself, with a reason, when it does not; it runs on Linux, which the
+requirement's `ubuntu@` source filter names as the evidence.
+This scenario is tested by `DictionaryMarkCore_Generate_CaseDistinctFiles_CaseSensitiveFileSystem_ReadsBothFiles`.

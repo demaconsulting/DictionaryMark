@@ -25,7 +25,10 @@ fixtures for glob pattern matching.
 
 - All unit tests in `GlobMatcherTests.cs` pass with zero failures.
 - All requirements linked to the `GlobMatcher` unit have at least one passing test scenario.
-- No tests may be skipped or marked as expected failures.
+- No tests may be skipped or marked as expected failures, except the two scenarios that depend on the letter-case
+  behavior of the file system (`GlobMatcher_Resolve_CaseDistinctFiles_CaseSensitiveFileSystem_ReturnsBoth` and
+  `GlobMatcher_Resolve_SpellingsOfOneFile_CaseInsensitiveFileSystem_ReturnsOneAndRecordsMerge`), each of which skips
+  itself with a reason where the file system under its temporary folder has the other behavior.
 
 #### Test Scenarios
 
@@ -109,3 +112,23 @@ globbing library alone rejects) must both match. This scenario is tested by
 **GlobMatcher_Resolve_ParentSegmentLiteral_ReturnsFile**: The literal `../shared/terms.yaml` must
 resolve against the base directory. This scenario is tested by
 `GlobMatcher_Resolve_ParentSegmentLiteral_ReturnsFile`.
+
+**GlobMatcher_Resolve_CaseDistinctFiles_CaseSensitiveFileSystem_ReturnsBoth**: `Terms.yaml` and `terms.yaml` in one
+folder, on a file system that keeps letter case, must both be returned, by the glob `*.yaml` and by the two literal
+names, in a fixed order, with no merge recorded. The test asks the file system under its temporary folder whether it is
+case-sensitive (a probe file looked up in another letter case) and skips itself, with a reason, when it is not; it runs
+on Linux. This scenario is tested by `GlobMatcher_Resolve_CaseDistinctFiles_CaseSensitiveFileSystem_ReturnsBoth`.
+
+**GlobMatcher_Resolve_SpellingsOfOneFile_CaseInsensitiveFileSystem_ReturnsOneAndRecordsMerge**: One file named as
+`Terms.yaml` and `TERMS.YAML`, on a file system that ignores letter case, must be returned once under the first
+spelling, and the other spelling must be recorded as merged. The test skips itself, with a reason, when the file system
+keeps letter case; it runs on Windows and macOS. This scenario is tested by
+`GlobMatcher_Resolve_SpellingsOfOneFile_CaseInsensitiveFileSystem_ReturnsOneAndRecordsMerge`.
+
+**GlobMatcher_Resolve_SameNameTwice_ReturnsOneWithoutMerge**: One file named by a literal, a glob and the literal
+again is one input and no merge, on any file system. This scenario is tested by
+`GlobMatcher_Resolve_SameNameTwice_ReturnsOneWithoutMerge`.
+
+**GlobMatcher_Resolve_MissingInput_ThrowsInputNotFoundException**: A missing file, a file in a missing folder and a glob
+without a match throw `InputNotFoundException`, and only the missing file names its full path. This scenario is tested
+by `GlobMatcher_Resolve_MissingInput_ThrowsInputNotFoundException`.
