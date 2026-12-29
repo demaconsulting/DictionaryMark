@@ -579,7 +579,7 @@ documented, stable set (`GenerationProblemCodes`); the wording of a message is n
 | `file-access-denied` | Error | The file-access policy refused an input or the output. |
 | `read-failed` | Error | An input exists but could not be read (an I/O error, not a regular file, over 16 MiB). |
 | `invalid-yaml` | Error | The file is not valid strict YAML 1.2; `Line` and `Column` locate the parser's error. |
-| `invalid-content` | Error | The file is valid YAML but not a valid dictionary; the message names the entry. |
+| `invalid-content` | Error | The file is valid YAML but not a valid dictionary; `Term` names the entry, if any. |
 | `conflict` | Error | Two files define a term differently; `Files` lists both and `Term` names it. |
 | `invalid-output-path` | Error | The output path is malformed or names an undefined variable. |
 | `write-failed` | Error | The output file could not be written. |

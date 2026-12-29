@@ -198,3 +198,17 @@ sections:
                   the failure in an editor needs the position as an editor counts it.
                 tests:
                   - YamlDictionaryLoader_LocationOf_YamlException_ReturnsOneBasedLineAndColumn
+
+              - id: DictionaryMarkCore-YamlLoader-InvalidEntryTerm
+                title: >-
+                  The YamlDictionaryLoader class shall throw an InvalidEntryException, an InvalidOperationException
+                  that carries the term, for every invalid entry that names a term (a repeated term, an unknown key, a
+                  missing or invalid value, and a malformed deprecated entry), and a plain InvalidOperationException
+                  for a failure that names no single term.
+                justification: |
+                  An in-process host must learn the term of an invalid entry without parsing the message; a subclass of
+                  the exception the loader has always thrown carries it without breaking existing handlers.
+                tests:
+                  - YamlDictionaryLoader_Load_InvalidEntry_ExceptionCarriesTerm
+                  - YamlDictionaryLoader_Load_EmptyTerm_Throws
+                  - YamlDictionaryLoader_Load_ListYaml_ThrowsInvalidOperationException

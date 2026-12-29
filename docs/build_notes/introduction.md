@@ -74,12 +74,14 @@ the input files is unchanged (ordinal, ignoring case), with files that differ on
 `JobResult` and `GenerationResult` have a new `Problems` list of `GenerationProblem` records next to the `Errors`
 strings, which are unchanged and now derived from the records: a stable `Code` (the documented set in
 `GenerationProblemCodes`: `no-input-files`, `input-not-found`, `invalid-input-pattern`, `file-access-denied`,
-`read-failed`, `invalid-yaml`, `invalid-content`, `conflict`, `invalid-output-path`, `write-failed`,
-`table-jobs-failed` and `duplicate-input`), a `Severity` (`ProblemSeverity`), the `Message`, the `Files` (a conflict
-lists both files; `File` is the first), the one-based `Line` and `Column` of a YAML error, and the `Term` of a conflict.
-The messages the tool prints are unchanged, except for the warning above. `Problems` also holds the warnings of a job
-that succeeded; `Errors` holds only errors. A path from a configuration file is shown as written in `Problems`, as it
-is in the messages.
+`read-failed`, `invalid-yaml`, `invalid-content`, `conflict`, `invalid-output-path`, `write-failed`, `table-jobs-failed`
+and `duplicate-input`), a `Severity` (`ProblemSeverity`), the `Message`, the `Files` (a conflict lists both files;
+`File` is the first), the one-based `Line` and `Column` of a YAML error, and the `Term` of a conflict or of an invalid
+entry. The loader's new public `InvalidEntryException` (an `InvalidOperationException`, so existing handlers keep
+working) carries that term; code that asserts the exact exception type of an invalid entry must expect it. The messages
+the tool prints are unchanged, except for the warning above. `Problems` also holds the warnings found while a job ran,
+also those of a job that then failed; `Errors` holds only errors. A path from a configuration file is shown as written
+in `Problems`, as it is in the messages.
 
 The tool has a new `Warning:` line, written to standard error without changing the exit code.
 

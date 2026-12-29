@@ -24,7 +24,8 @@ the same facts as text and as structured records:
 
 **JobResult**: `Job` (`TableJob`); `Markdown` (`string?`) — the formatted output when the job succeeded, also when it
 was written to the output file, `null` on failure; `Problems` (`IReadOnlyList<GenerationProblem>`) — every error, and
-the warnings of a job that went on, in the order they were found; `Errors` (`IReadOnlyList<string>`) — the `Message` of
+the warnings found while the job ran (a warning found before a failure stays next to the error), in the order they were
+found; `Errors` (`IReadOnlyList<string>`) — the `Message` of
 each problem with severity `Error`, without the `Error: ` prefix, empty on success, derived in the constructor so it
 cannot differ from `Problems`; `Succeeded` (`Markdown != null`).
 
@@ -35,17 +36,20 @@ cannot differ from `Problems`; `Succeeded` (`Markdown != null`).
 copies of their collections, so they stay immutable.
 
 **GenerationProblem** (sealed class, immutable, internal constructor): `Code` (`string`, one of the
-`GenerationProblemCodes`); `Severity` (`ProblemSeverity`: `Warning` or `Error`); `Message` (`string`, the text the
-tool writes after `Error: ` or `Warning: `, including the job label of a configuration job); `Files`
+`GenerationProblemCodes`); `Severity` (`ProblemSeverity`: `Warning` or `Error`); `Message` (`string`, the text the tool
+writes after `Error: ` or `Warning: `, including the job label of a configuration job); `Files`
 (`IReadOnlyList<string>`, every file the problem concerns as the message shows it — a conflict lists both files — and
 `File`, its first element or `null`); `Line` and `Column` (`int?`, one-based, set for `invalid-yaml`); `Term`
-(`string?`, set for `conflict`). A path that came from a configuration file is shown as the author wrote it, never as an
-absolute host path (see `Redact`). `GenerationProblemCodes` is a static class of `const string` codes, a documented and
-stable set: `no-input-files`, `input-not-found`, `invalid-input-pattern`, `file-access-denied`, `read-failed`,
-`invalid-yaml` (a syntax error or another parser refusal, with the line and column of the SharpYaml error),
-`invalid-content` (valid YAML that is not a valid dictionary), `conflict`, `invalid-output-path`, `write-failed`,
-`table-jobs-failed` and `duplicate-input` (the one warning). A code never changes its meaning and is never reused; the
-wording of a `Message` is not stable.
+(`string?`, set for `conflict`, and for `invalid-content` when the invalid entry has a term: the loader throws an
+`InvalidEntryException`, an `InvalidOperationException` that carries it, for an unknown key, a missing or invalid value,
+and a repeated term, and a plain `InvalidOperationException` for a root that is not a mapping, a key that is not a
+scalar and an empty term, which have none). A path that came from a configuration file is shown as the author wrote it,
+never as an absolute host path (see `Redact`). `GenerationProblemCodes` is a static class of `const string` codes, a
+documented and stable set: `no-input-files`, `input-not-found`, `invalid-input-pattern`, `file-access-denied`,
+`read-failed`, `invalid-yaml` (a syntax error or another parser refusal, with the line and column of the SharpYaml
+error), `invalid-content` (valid YAML that is not a valid dictionary), `conflict`, `invalid-output-path`,
+`write-failed`, `table-jobs-failed` and `duplicate-input` (the one warning). A code never changes its meaning and is
+never reused; the wording of a `Message` is not stable.
 
 **GenerationProblems** (internal static class): the one place that creates a `GenerationProblem`. Each factory takes the
 parts that vary and formats the text exactly as the tool has always written it, so no error text is composed anywhere
@@ -85,11 +89,13 @@ job whose relative paths the configuration `root` key moves, see `TableJob.IsJud
 configuration `root` key, so a configuration file cannot move its own trusted origin) and `FileAccess` =
 the policy of the run; any other command-line job gets none and is not judged. (0a) For such a job, check
 each judged input pattern before anything is listed (`CheckPatterns`). (1) Resolve input file paths — call
-`ResolveInputs(job)`, which returns the files, a map from each file a judged pattern named to the text shown for it in
-messages, and the spellings that were merged into another file;
-return early on `ArgumentException`, `InvalidOperationException` (`InputNotFoundException` for a missing input),
-`IOException`, `UnauthorizedAccessException` or empty
-result. Each merged spelling is reported as a `duplicate-input` warning and the job goes on. (2) Load entries — with a resolver, read every
+`TryResolveInputs(job, files, judged)`, which fills one `InputFileSet` and one map (from each file a judged pattern
+named, and each spelling merged into it, to the text shown for it in messages) as the patterns are resolved, and returns
+the problem for the failure of a pattern instead of throwing:
+`ArgumentException`, `InvalidOperationException` (`InputNotFoundException` for a missing input),
+`IOException`, `UnauthorizedAccessException`, or an empty
+result. Every spelling the set merged, also before a failing pattern, is reported as a `duplicate-input` warning
+before the failure, and the job goes on unless a pattern failed. (2) Load entries — with a resolver, read every
 judged literal input and every judged matched file with `resolver.Resolve(file)` (every judged file is judged;
 nothing is skipped) and call
 `YamlDictionaryLoader.Load(file, content)` (or `LoadDeprecated(file, content)`) on the bytes it returned; any other file
@@ -113,9 +119,10 @@ and write via `File.WriteAllText`; in both cases return the Markdown. The base
 directory may be a root directory, the configuration file's directory, or the working directory; the generator does
 not distinguish them.
 
-**ResolveInputs** *(private)*: Resolves a job's input patterns to the sorted (ordinal ignoring case, then ordinal)
-list of full file paths to read, the map (ordinal) from each file that a judged pattern named
-to the text to show for it, and the spellings that were merged. Every file goes through one `InputFileSet` (a unit-level
+**ResolveInputs** *(private)*: Resolves a job's input patterns into the `InputFileSet` and the map (ordinal, from each
+file that a judged pattern named to the text to show for it) that the caller passes in, so both hold what was found
+before a pattern that fails; the set also records the spellings that were merged. Every file goes through one
+`InputFileSet` (a unit-level
 helper of `GlobMatcher`), which keeps two files that differ only in letter case apart when the file system holds them
 apart, and merges two spellings of one file when it does not (see *GlobMatcher*); the generator never compares paths
 itself. A pattern is
@@ -231,7 +238,9 @@ brackets):
   failure, with its zero-based position, as the inner exception.
 - **Invalid YAML structure** — `InvalidOperationException` from `YamlDictionaryLoader.Load`;
   reports `"Error: Invalid YAML in file '{file}': {message}"` [`invalid-content`] with the same redaction. It has no
-  position, because the node tree does not keep one.
+  position, because the node tree does not keep one. An `InvalidEntryException` (an unknown key, a missing or invalid
+  value, a repeated term, a malformed deprecated entry) also gives its `Term`, copied to `GenerationProblem.Term`; a
+  plain `InvalidOperationException` (a root that is not a mapping, a key that is not a scalar, an empty term) has none.
 - **Conflict** — `ConflictDetector.FindConflicts`; reports each conflict message [`conflict`] as a problem with `Term`
   and both
   files in `Files` (shown as written for a judged file).

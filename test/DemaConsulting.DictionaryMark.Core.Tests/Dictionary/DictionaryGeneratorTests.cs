@@ -618,15 +618,93 @@ public class DictionaryGeneratorTests
         // Act: generate both jobs
         var result = DictionaryGenerator.Generate([entry, list], FileAccessOptions.Any);
 
-        // Assert: both are invalid content, name their file and have no position
+        // Assert: both are invalid content and name their file, without a position; only the entry names its term
         var entryProblem = OnlyProblemOf(result.Jobs[0]);
         Assert.Equal(GenerationProblemCodes.InvalidContent, entryProblem.Code);
         Assert.Equal(tmpDir.GetFilePath("entry.yaml"), entryProblem.File);
+        Assert.Equal("API", entryProblem.Term);
         Assert.Contains("'API'", entryProblem.Message);
         Assert.Null(entryProblem.Line);
         var listProblem = OnlyProblemOf(result.Jobs[1]);
         Assert.Equal(GenerationProblemCodes.InvalidContent, listProblem.Code);
         Assert.Equal(tmpDir.GetFilePath("list.yaml"), listProblem.File);
+        Assert.Null(listProblem.Term);
+    }
+
+    /// <summary>
+    ///     Test that a deprecated entry that is not valid, and a repeated term, carry their term in the problem.
+    /// </summary>
+    [Fact]
+    public void DictionaryGenerator_Generate_InvalidDeprecatedEntryAndRepeatedTerm_ReportsTermOfProblem()
+    {
+        // Arrange: a deprecated entry without 'use', and an approved file that repeats a term
+        using var tmpDir = new TemporaryDirectory();
+        File.WriteAllText(tmpDir.GetFilePath("old.yaml"), "whitelist: { where: Product A }\n");
+        File.WriteAllText(tmpDir.GetFilePath("dup.yaml"), "API: One\napi: Two\n");
+        var deprecated = TableJob.Create(
+            null, ["old.yaml"], null, tmpDir.DirectoryPath, [new FormattingSettings { Kind = InputKind.Deprecated }]);
+        var repeated = CommandLineJob(["dup.yaml"], null, tmpDir.DirectoryPath);
+
+        // Act: generate both jobs
+        var result = DictionaryGenerator.Generate([deprecated, repeated], FileAccessOptions.Any);
+
+        // Assert: each problem is invalid content that names its term
+        var oldProblem = OnlyProblemOf(result.Jobs[0]);
+        Assert.Equal(GenerationProblemCodes.InvalidContent, oldProblem.Code);
+        Assert.Equal("whitelist", oldProblem.Term);
+        var dupProblem = OnlyProblemOf(result.Jobs[1]);
+        Assert.Equal(GenerationProblemCodes.InvalidContent, dupProblem.Code);
+        Assert.Equal("api", dupProblem.Term);
+    }
+
+    /// <summary>
+    ///     Test that a warning about two spellings of one input is kept, next to the error, when a later pattern of the
+    ///     job fails, for each kind of failure of resolution, for a trusted job and for a configuration-table job.
+    /// </summary>
+    [Theory]
+    [InlineData("missing.yaml", GenerationProblemCodes.InputNotFound)]
+    [InlineData("none*.yaml", GenerationProblemCodes.InputNotFound)]
+    [InlineData("${DICTIONARYMARK_TEST_UNDEFINED_VARIABLE}/a.yaml", GenerationProblemCodes.InvalidInputPattern)]
+    public void DictionaryGenerator_Generate_SpellingsOfOneInputThenFailingPattern_CaseInsensitiveFileSystem_KeepsWarning(
+        string failing, string code)
+    {
+        // Arrange: one file named by two spellings, then a pattern that fails; as a trusted job and as a table job
+        using var tmpDir = new TemporaryDirectory();
+        FileTestSupport.SkipUnlessCaseInsensitive(tmpDir.DirectoryPath);
+        File.WriteAllText(tmpDir.GetFilePath(Path.Combine("config", "Terms.yaml")), "API: Application Programming Interface\n");
+        var configPath = tmpDir.GetFilePath(Path.Combine("config", "dictionarymark.yaml"));
+        File.WriteAllText(
+            configPath, $"tables:\n  - input: [Terms.yaml, TERMS.YAML, \"{failing}\"]\n    output: out.md\n");
+        var config = ConfigFile.Load(configPath, allowEnvironmentVariables: true);
+        var commandLine = CommandLineJob(["Terms.yaml", "TERMS.YAML", failing], null, config.BaseDirectory);
+        TableJob[] jobs = [commandLine, .. TableJob.FromConfigFile(config)];
+
+        // Act: generate the jobs
+        var result = DictionaryGenerator.Generate(jobs, FileAccessOptions.Any, config.FilePath);
+
+        // Assert: each job has the warning before the error, and only the error is in Errors; a trusted job whose
+        // pattern names an undefined variable fails while the patterns are classified, before any file is resolved, so
+        // it has found no merge yet
+        var variable = failing.StartsWith("${", StringComparison.Ordinal);
+        foreach (var job in result.Jobs)
+        {
+            Assert.Null(job.Markdown);
+            var warns = !(variable && job == result.Jobs[0]);
+            Assert.Equal(
+                warns ? [GenerationProblemCodes.DuplicateInput, code] : [code],
+                job.Problems.Select(problem => problem.Code));
+            Assert.Equal([job.Problems[^1].Message], job.Errors);
+        }
+
+        if (!variable)
+        {
+            Assert.Equal(
+                [Path.Combine(config.BaseDirectory, "Terms.yaml"), Path.Combine(config.BaseDirectory, "TERMS.YAML")],
+                result.Jobs[0].Problems[0].Files);
+        }
+
+        Assert.Equal(ProblemSeverity.Warning, result.Jobs[1].Problems[0].Severity);
+        Assert.Equal(["Terms.yaml", "TERMS.YAML"], result.Jobs[1].Problems[0].Files);
     }
 
     /// <summary>

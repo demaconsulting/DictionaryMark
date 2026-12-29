@@ -329,6 +329,7 @@ reviews:
       - "src/**/Dictionary/DeprecatedEntry.cs"
       - "src/**/Dictionary/YamlDictionaryLoader.cs"
       - "src/**/Dictionary/YamlDictionaryLoader.Yaml.cs"
+      - "src/**/Dictionary/InvalidEntryException.cs"
       - "test/**/Dictionary/DictionaryEntryTests.cs"
       - "test/**/Dictionary/YamlDictionaryLoaderTests.cs"
 

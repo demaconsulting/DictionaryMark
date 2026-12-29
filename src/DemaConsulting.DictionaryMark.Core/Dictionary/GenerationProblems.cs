@@ -103,13 +103,15 @@ internal static class GenerationProblems
     /// <summary>Creates the error for an input file that is valid YAML but not a valid dictionary.</summary>
     /// <param name="file">The file, as shown.</param>
     /// <param name="reason">The reason, already safe to show.</param>
+    /// <param name="term">The term the problem is in, or null when it concerns no single term.</param>
     /// <returns>The problem.</returns>
-    internal static GenerationProblem InvalidContent(string file, string reason) =>
+    internal static GenerationProblem InvalidContent(string file, string reason, string? term) =>
         new(
             GenerationProblemCodes.InvalidContent,
             ProblemSeverity.Error,
             $"Invalid YAML in file '{file}': {reason}",
-            [file]);
+            [file],
+            term: term);
 
     /// <summary>Creates the error for two files that define a term differently.</summary>
     /// <param name="message">The text.</param>

@@ -122,6 +122,7 @@ sections:
           - DictionaryMarkCore-DictionaryGenerator-ProblemCodes
           - DictionaryMarkCore-ConflictDetector-StructuredConflicts
           - DictionaryMarkCore-YamlLoader-ErrorLocation
+          - DictionaryMarkCore-YamlLoader-InvalidEntryTerm
           - DictionaryMarkCore-GlobMatcher-InputNotFound
         tests:
           - DictionaryMarkCore_Generate_FailingJobs_ReturnsStructuredProblems

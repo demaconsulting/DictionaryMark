@@ -84,7 +84,7 @@ takes the place of the tool's command line: the `FileAccessOptions`, the `rootDi
    inputs, loads them (judged files through the Files subsystem), detects conflicts, formats the Markdown, and writes
    the output file. Each `JobResult` is passed to the caller's callback as the job finishes.
 4. The caller reads the `GenerationResult`: the Markdown or the problems of each job (`Errors` as text, `Problems` as
-   records, with the warnings of a job that succeeded), and the problems of the run.
+   records, with the warnings found while a job ran, also those of a job that then failed), and the problems of the run.
 
 Programs that only format glossaries call `YamlDictionaryLoader`, `ConflictDetector` and `MarkdownFormatter`
 directly.

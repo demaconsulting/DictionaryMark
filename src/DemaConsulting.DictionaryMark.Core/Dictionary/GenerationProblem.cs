@@ -99,7 +99,8 @@ public sealed class GenerationProblem
 
     /// <summary>
     ///     Gets the term the problem concerns, or null when it concerns no single term. Set for
-    ///     <see cref="GenerationProblemCodes.Conflict"/>.
+    ///     <see cref="GenerationProblemCodes.Conflict"/> and for <see cref="GenerationProblemCodes.InvalidContent"/>
+    ///     when the invalid entry has a term.
     /// </summary>
     public string? Term { get; }
 

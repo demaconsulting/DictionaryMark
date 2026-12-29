@@ -170,49 +170,30 @@ public static class DictionaryGenerator
             return null;
         }
 
-        // Resolve input files (strict: every pattern must match)
-        IReadOnlyList<string> files;
-        IReadOnlyDictionary<string, string> judged;
-        IReadOnlyList<MergedInput> merged;
-        try
+        // Resolve input files (strict: every pattern must match). The set and the map are filled as the patterns are
+        // resolved, so what was found before a failing pattern, including merged spellings, is still reported
+        var inputs = new InputFileSet();
+        var judged = new Dictionary<string, string>(StringComparer.Ordinal);
+        var failure = TryResolveInputs(job, inputs, judged);
+
+        // Two spellings that are one file here were read once: say so, so no input is dropped silently, and keep the
+        // warning when a later pattern fails
+        foreach (var merge in inputs.Merged)
         {
-            (files, judged, merged) = ResolveInputs(job);
+            Report(problems, job, Shown(GenerationProblems.DuplicateInput(merge.Kept, merge.Spelling), judged));
         }
-        catch (Exception ex) when (PathResolver.IsInvalidPathException(ex))
+
+        if (failure != null)
         {
-            // Literal patterns are normalized, which rejects malformed (for example a null character)
-            // or overlong paths; the globbing library rejects unsupported glob syntax
-            Report(problems, job, GenerationProblems.InvalidInputPattern($"Invalid input pattern: {ex.Message}"));
-            return null;
-        }
-        catch (InputNotFoundException ex)
-        {
-            Report(problems, job, GenerationProblems.InputNotFound(ex.Message, ex.Path));
-            return null;
-        }
-        catch (InvalidOperationException ex)
-        {
-            // An undefined or empty environment variable
-            Report(problems, job, GenerationProblems.InvalidInputPattern(ex.Message));
-            return null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Glob matching enumerates directories, which can fail on unreadable or vanished directories
-            Report(problems, job, GenerationProblems.ResolveFailed(ex.Message));
+            Report(problems, job, failure);
             return null;
         }
 
+        var files = inputs.Paths;
         if (files.Count == 0)
         {
             Report(problems, job, GenerationProblems.NoInputFiles());
             return null;
-        }
-
-        // Two spellings that are one file here were read once: say so, so no input is dropped silently
-        foreach (var merge in merged)
-        {
-            Report(problems, job, Shown(GenerationProblems.DuplicateInput(merge.Kept, merge.Spelling), judged));
         }
 
         var options = job.Options;
@@ -396,11 +377,14 @@ public static class DictionaryGenerator
     ///     file system, and two spellings of one file on a case-insensitive one are read once and reported as merged.
     /// </remarks>
     /// <param name="job">The job whose patterns are resolved.</param>
-    /// <returns>
-    ///     The sorted (ordinal ignoring case, then ordinal), deduplicated list of absolute file paths; the map from
-    ///     each file that a judged pattern named (and from each spelling that was merged into it) to the text to show
-    ///     for it; and the spellings that were merged into another.
-    /// </returns>
+    /// <param name="files">
+    ///     The set that receives the absolute file paths and records the spellings it merged. Filled as the patterns are
+    ///     resolved, so it holds what was found before a pattern that fails.
+    /// </param>
+    /// <param name="judged">
+    ///     The map that receives, for each file that a judged pattern named (and for each spelling that was merged into
+    ///     it), the text to show for it.
+    /// </param>
     /// <exception cref="ArgumentException">
     ///     Thrown when a pattern is empty or malformed, or a glob is rejected by the globbing library.
     /// </exception>
@@ -409,13 +393,10 @@ public static class DictionaryGenerator
     ///     Thrown when a glob matches no files, or (trusted pattern only) a literal directory or file does not exist.
     /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when an environment variable is undefined or empty.</exception>
-    private static (IReadOnlyList<string> Files, IReadOnlyDictionary<string, string> Judged, IReadOnlyList<MergedInput> Merged)
-        ResolveInputs(TableJob job)
+    private static void ResolveInputs(TableJob job, InputFileSet files, Dictionary<string, string> judged)
     {
         // Split the patterns: trusted ones go to the strict glob matcher; judged literal paths are resolved as text
         // and judged wildcard patterns are listed
-        var files = new InputFileSet();
-        var judged = new Dictionary<string, string>(StringComparer.Ordinal);
         var trusted = new List<string>();
         var globs = new List<(string Pattern, bool Absolute)>();
         foreach (var pattern in job.InputPatterns)
@@ -454,8 +435,47 @@ public static class DictionaryGenerator
                 AddJudged(files, judged, match, ShownMatch(match, job.BaseDirectory, absolute));
             }
         }
+    }
 
-        return (files.Paths, judged, files.Merged);
+    /// <summary>
+    ///     Resolves the input patterns of a job (see <see cref="ResolveInputs"/>), turning each expected failure into
+    ///     the problem to report.
+    /// </summary>
+    /// <remarks>
+    ///     Returns the failure instead of throwing, and leaves the set and the map as far as they were filled, so the
+    ///     caller can report the merges found before the failing pattern next to the failure.
+    /// </remarks>
+    /// <param name="job">The job whose patterns are resolved.</param>
+    /// <param name="files">The set that receives the files.</param>
+    /// <param name="judged">The map that receives the text to show for judged files.</param>
+    /// <returns>The problem, or null when every pattern resolved.</returns>
+    private static GenerationProblem? TryResolveInputs(TableJob job, InputFileSet files, Dictionary<string, string> judged)
+    {
+        try
+        {
+            ResolveInputs(job, files, judged);
+            return null;
+        }
+        catch (Exception ex) when (PathResolver.IsInvalidPathException(ex))
+        {
+            // Literal patterns are normalized, which rejects malformed (for example a null character)
+            // or overlong paths; the globbing library rejects unsupported glob syntax
+            return GenerationProblems.InvalidInputPattern($"Invalid input pattern: {ex.Message}");
+        }
+        catch (InputNotFoundException ex)
+        {
+            return GenerationProblems.InputNotFound(ex.Message, ex.Path);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // An undefined or empty environment variable
+            return GenerationProblems.InvalidInputPattern(ex.Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Glob matching enumerates directories, which can fail on unreadable or vanished directories
+            return GenerationProblems.ResolveFailed(ex.Message);
+        }
     }
 
     /// <summary>
@@ -648,8 +668,9 @@ public static class DictionaryGenerator
             }
             catch (InvalidOperationException ex)
             {
-                // Valid YAML that is not a valid dictionary
-                Report(problems, job, GenerationProblems.InvalidContent(shown, Redact(ex.Message, judged)));
+                // Valid YAML that is not a valid dictionary; an invalid entry names its term
+                Report(problems, job, GenerationProblems.InvalidContent(
+                    shown, Redact(ex.Message, judged), (ex as InvalidEntryException)?.Term));
                 return false;
             }
         }

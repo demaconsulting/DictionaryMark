@@ -102,9 +102,13 @@ input whose base directory is the configuration `root` key, outside the only all
 generated. This scenario is tested by `DictionaryGenerator_Generate_ConfigRootRelocatedInputOutsideRoots_Denied`.
 
 **Structured problems**: Each failure of a job or of the run is a `GenerationProblem` whose message is the error string,
-so the strings are checked through the problems. Every code of `GenerationProblemCodes` has a scenario that causes the
-failure it names and asserts the code, the severity, the files and, where it applies, the position:
-`no-input-files` by `DictionaryGenerator_Generate_NoJobs_ReportsNoInputFilesProblem`; `input-not-found` by
+so the strings are checked through the problems.
+`DictionaryGenerator_Generate_InvalidDeprecatedEntryAndRepeatedTerm_ReportsTermOfProblem` checks that a deprecated entry
+without `use` and a repeated approved term give an `invalid-content` problem with the term, and
+`DictionaryGenerator_Generate_InvalidEntry_ReportsInvalidContentProblem` that a root that is not a mapping gives none.
+Every code of `GenerationProblemCodes` has a scenario that causes the failure it names and asserts the code, the
+severity, the files and, where it applies, the position: `no-input-files` by
+`DictionaryGenerator_Generate_NoJobs_ReportsNoInputFilesProblem`; `input-not-found` by
 `DictionaryGenerator_Generate_MissingInput_ReportsInputNotFoundProblem` (a literal file, naming its full path, and a
 glob without a match, naming no file) and
 `DictionaryGenerator_Generate_ConfigLiteralMissing_ReportsInputNotFoundNamingWrittenPath` (a judged file, named as
@@ -116,13 +120,13 @@ written and never by its full path); `invalid-input-pattern` by
 `DictionaryGenerator_Generate_ConfigInputIsDirectory_ReportsReadFailedProblem`; `invalid-yaml` by
 `DictionaryGenerator_Generate_MalformedYaml_ReportsInvalidYamlProblemWithLocation` (file, line 2, column 4);
 `invalid-content` by `DictionaryGenerator_Generate_InvalidEntry_ReportsInvalidContentProblem`; `conflict` by
-`DictionaryGenerator_Generate_ConflictingInputs_ReportsConflictProblemListingBothFiles` (the term, both files with
-full paths for a command-line job, and as written for a configuration-table job); `invalid-output-path` by
+`DictionaryGenerator_Generate_ConflictingInputs_ReportsConflictProblemListingBothFiles` (the term, both files with full
+paths for a command-line job, and as written for a configuration-table job); `invalid-output-path` by
 `DictionaryGenerator_Generate_UndefinedVariableInOutput_ReportsInvalidOutputPathProblem`; `write-failed` by
 `DictionaryGenerator_Generate_OutputParentIsFile_ReportsWriteFailedProblem`; `table-jobs-failed` by
-`DictionaryGenerator_Generate_TableJobFails_ReportsTableJobsFailedProblemOfTheRun`, which also checks that the run
-holds only the summary and that the strings of the job and of the run are derived from the problems; and
-`duplicate-input` by `DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns`.
+`DictionaryGenerator_Generate_TableJobFails_ReportsTableJobsFailedProblemOfTheRun`, which also checks that the run holds
+only the summary and that the strings of the job and of the run are derived from the problems; and `duplicate-input` by
+`DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns`.
 
 **Input files that differ only in letter case**: Where the file system keeps letter case,
 `DictionaryGenerator_Generate_CaseDistinctInputs_CaseSensitiveFileSystem_ReadsBothFiles` runs a glob over `Terms.yaml`
@@ -131,10 +135,15 @@ and `terms.yaml` and expects the terms of both in the Markdown, and
 term with two definitions and expects a conflict that lists both, naming each by its own text for a command-line job and
 for a configuration-table job. Where the file system ignores letter case,
 `DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns` names one file by two
-spellings and expects one entry, a successful job, and a `duplicate-input` warning that is not in `Errors`. Each of
+spellings and expects one entry, a successful job, and a `duplicate-input` warning that is not in `Errors`, and
+`DictionaryGenerator_Generate_SpellingsOfOneInputThenFailingPattern_CaseInsensitiveFileSystem_KeepsWarning` names one
+file by two spellings followed by a pattern that fails (a missing file, a glob without a match, an undefined variable),
+for a command-line job and a configuration-table job, and expects the warning before the error in `Problems` and only
+the error in `Errors`; a command-line job whose pattern names an undefined variable fails while the patterns are
+classified, before any file is resolved, so it has found no merge and reports the error alone. Each of
 these tests decides whether it applies from the file system under its temporary folder (a probe file looked up in
 another letter case), not from the operating system, and skips itself with a reason where it does not: the first two run
-on the Linux job of CI, the third on the Windows and macOS jobs, and requirement source filters (`ubuntu@`, `windows@`,
+on the Linux job of CI, the others on the Windows and macOS jobs, and requirement source filters (`ubuntu@`, `windows@`,
 `macos@`) name the platform whose result is the evidence.
 
 The tool's own `DictionaryGeneratorTests.cs`, which run the generator through `Context` and `Program.Generate` with

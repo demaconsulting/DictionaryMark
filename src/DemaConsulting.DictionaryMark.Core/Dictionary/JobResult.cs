@@ -26,7 +26,8 @@ namespace DemaConsulting.DictionaryMark.Dictionary;
 /// <remarks>
 ///     A job either produced its Markdown (<see cref="Markdown"/> is set and <see cref="Errors"/> is empty) or failed
 ///     (<see cref="Markdown"/> is null and <see cref="Errors"/> holds at least one message). <see cref="Problems"/>
-///     holds the same failures as structured records, and also the warnings of a job that succeeded. Instances are
+///     holds the same failures as structured records, and also the warnings found while the job ran, whether or not it
+///     went on to succeed: a warning found before a failure stays next to the error. Instances are
 ///     immutable and therefore thread-safe.
 /// </remarks>
 public sealed class JobResult
@@ -66,7 +67,8 @@ public sealed class JobResult
 
     /// <summary>
     ///     Gets the problems of the job as structured records, in the order they were found: its errors, which are
-    ///     also in <see cref="Errors"/> as text, and the warnings of a job that succeeded. Empty when the job found
+    ///     also in <see cref="Errors"/> as text, and the warnings found while the job ran, also those of a job that
+    ///     then failed. Empty when the job found
     ///     nothing to report. The <c>dictionarymark</c> tool writes each one as <c>Error: {message}</c> or
     ///     <c>Warning: {message}</c>.
     /// </summary>

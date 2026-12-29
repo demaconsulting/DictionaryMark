@@ -71,7 +71,9 @@ public static class GenerationProblemCodes
 
     /// <summary>
     ///     An input file is valid YAML but not a valid dictionary: its root is not a mapping, or an entry has an
-    ///     unsupported shape, key or value. An error; the message names the term and the problem.
+    ///     unsupported shape, key or value. An error; <see cref="GenerationProblem.Term"/> names the term when the
+    ///     problem is in one entry (an unknown key, a missing definition, a repeated term); a root that is not a mapping
+    ///     has none.
     /// </summary>
     public const string InvalidContent = "invalid-content";
 

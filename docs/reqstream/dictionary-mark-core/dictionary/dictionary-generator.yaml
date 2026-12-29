@@ -229,6 +229,8 @@ sections:
                   - DictionaryGenerator_Generate_NoJobs_ReportsNoInputFilesProblem
                   - DictionaryGenerator_Generate_ConflictingInputs_ReportsConflictProblemListingBothFiles
                   - DictionaryGenerator_Generate_MalformedYaml_ReportsInvalidYamlProblemWithLocation
+                  - DictionaryGenerator_Generate_InvalidEntry_ReportsInvalidContentProblem
+                  - DictionaryGenerator_Generate_InvalidDeprecatedEntryAndRepeatedTerm_ReportsTermOfProblem
                   - DictionaryGenerator_Generate_ConfigLiteralMissing_ReportsInputNotFoundNamingWrittenPath
                   - DictionaryGenerator_Generate_TableJobFails_ReportsTableJobsFailedProblemOfTheRun
 
@@ -263,7 +265,8 @@ sections:
                   The DictionaryGenerator shall read every input file, and detect conflicts between them, when files
                   differ only in letter case on a file system that keeps letter case, shall name each such file by its
                   own text in its messages, and shall, when the file system ignores letter case and two spellings name
-                  one file, read the file once and report the merge as a warning that does not fail the job.
+                  one file, read the file once and report the merge as a warning that does not fail the job, and that
+                  stays in the problems of the job when a later input fails.
                 justification: |
                   Dropping one of two case-distinct files silently loses its terms and hides conflicts between the files.
                   Whether two spellings are one file depends on the file system, not on the operating system. Reading
@@ -274,3 +277,5 @@ sections:
                   - ubuntu@DictionaryGenerator_Generate_CaseDistinctInputsConflict_CaseSensitiveFileSystem_NamesBothFiles
                   - windows@DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns
                   - macos@DictionaryGenerator_Generate_SpellingsOfOneInput_CaseInsensitiveFileSystem_ReadsOnceAndWarns
+                  - windows@DictionaryGenerator_Generate_SpellingsOfOneInputThenFailingPattern_CaseInsensitiveFileSystem_KeepsWarning
+                  - macos@DictionaryGenerator_Generate_SpellingsOfOneInputThenFailingPattern_CaseInsensitiveFileSystem_KeepsWarning
