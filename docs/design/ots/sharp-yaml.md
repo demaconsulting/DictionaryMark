@@ -38,12 +38,13 @@ the loader reflection-dependent, and merge keys (`<<` is an ordinary key).
 
 ### Integration Pattern
 
-SharpYaml is consumed as an exact-pin package reference of the library and of the tool. `YamlDictionaryLoader` is the
-only unit that calls it, in its `YamlDictionaryLoader.Yaml.cs` part, and `ConfigFile` loads its text through that part:
-each load reads the text as events once, to find what the tree does not check, and then builds the tree with the bounded
-deserializer, and the rest of each unit reads the nodes by hand. No state is shared between loads and nothing needs
-disposal or initialization. `YamlException` is the only SharpYaml type that appears in a signature, as the exception
-that the loaders document, and the only one that `DictionaryGenerator` and `Program` name.
+SharpYaml is consumed as a package reference with a plain (minimum) version in the library and in the tool.
+`YamlDictionaryLoader` is the only unit that calls it, in its `YamlDictionaryLoader.Yaml.cs` part, and `ConfigFile`
+loads its text through that part: each load reads the text as events once, to find what the tree does not check, and
+then builds the tree with the bounded deserializer, and the rest of each unit reads the nodes by hand. No state is
+shared between loads and nothing needs disposal or initialization. `YamlException` is the only SharpYaml type that
+appears in a signature, as the exception that the loaders document, and the only one that `DictionaryGenerator` and
+`Program` name.
 
 1. The file is decoded before SharpYaml is invoked (`File.ReadAllText`, or the same decoding of the bytes that the
    file-access resolver read) and the text is given to SharpYaml as a string. The nesting limit is 64 levels, on the
