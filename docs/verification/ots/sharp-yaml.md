@@ -11,8 +11,8 @@ from the `YamlDictionaryLoaderTests` and `ConfigFileTests` unit tests rather tha
 tests parse real YAML text with the real library, and each scenario below names a specific test whose outcome can only
 be correct if the library behaves as required. SharpYaml is not mocked anywhere in the tests. A passing run of those
 tests across all supported OS and .NET version matrix combinations confirms that SharpYaml is functioning correctly in
-each environment, and satisfies all three requirements. The version is an exact pin, so an upgrade is a deliberate
-change that re-runs these tests and reviews the evidence below.
+each environment, and satisfies all three requirements. The version is a plain (minimum) version, so a newer
+release is checked by re-running these tests, which fail when the behavior changes.
 
 ### Test Scenarios
 

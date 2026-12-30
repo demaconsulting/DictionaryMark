@@ -22,7 +22,7 @@ Runtime dependency versions are declared in the project file and managed by Depe
 patch upgrades are merged when CI passes without additional review. Major version upgrades are
 reviewed against the OTS integration design before merging, to confirm that the integration
 pattern documented here remains accurate. No version numbers are recorded in this document; the
-SBOM generated during each build is the authoritative source for currently pinned versions.
+SBOM generated during each build is the authoritative source for the resolved versions.
 
 ## General Integration Approach
 

@@ -51,10 +51,7 @@
   <ItemGroup>
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
     <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
-    <!-- SharpYaml 3.x changes behavior between minor releases (nesting limit, merge keys, flow indentation): the
-         reference is an exact pin and is bumped deliberately, in the same change as its OTS requirements, design,
-         and verification evidence. -->
-    <PackageReference Include="SharpYaml" Version="[3.19.1]" />
+    <PackageReference Include="SharpYaml" Version="3.19.1" />
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.14" />
   </ItemGroup>
 
@@ -68,9 +65,9 @@
   <!-- SBOM license conclusions of the shipped third-party packages that only the tool references; the packages that
        both packages ship are concluded in ..\Directory.Build.props -->
   <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
-    <SbomMarkConclude Include="DemaConsulting.HelpCards" Version="[0.1.0, 0.2.0)" Declared="MIT"
+    <SbomMarkConclude Include="DemaConsulting.HelpCards" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
-    <SbomMarkConclude Include="DemaConsulting.TestResults" Version="[1.0.0, 2.0.0)" Declared="MIT"
+    <SbomMarkConclude Include="DemaConsulting.TestResults" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
   </ItemGroup>
 

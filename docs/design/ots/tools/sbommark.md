@@ -30,22 +30,21 @@ SBOMs list each of them; the build-time packages are listed only as components t
 
 ### Integration Pattern
 
-The MSBuild extension is a build-time package reference of both packable projects (`PrivateAssets="all"`), so it
-never becomes a dependency of a package. The SBOM settings that both packages share are in
-`src/Directory.Build.props`: `SbomMarkConformance` is `ntia-2021`, so that `dotnet pack` evaluates the same
-conformance profile as the CI gate; `SbomMarkRandomIdentity` is `true` and `SbomMarkNamespaceBaseUri` is
+The MSBuild extension is a build-time package reference of both packable projects (`PrivateAssets="all"`), so it never
+becomes a dependency of a package. The SBOM settings that both packages share are in `src/Directory.Build.props`:
+`SbomMarkConformance` is `ntia-2021`, so that `dotnet pack` evaluates the same conformance profile as the CI gate;
+`SbomMarkRandomIdentity` is `true` and `SbomMarkNamespaceBaseUri` is
 `https://github.com/demaconsulting/DictionaryMark/sbom`, so that every pack gives its SBOMs a random SPDX document
-namespace and CycloneDX serial number under a namespace base that the project owns (the default identity, derived
-from the package name and version, would be shared by the packages of the three CI operating systems and by every
-rebuild of a version); and `SBM3046` and `SBM3049` are in `WarningsNotAsErrors`, so that a stale license review stays
-a visible warning and does not fail a dependency bump. The identity of each package in its SBOM comes from the nuspec
-of the package, and its supplier defaults to the package authors. The same file states the reviewed license
-conclusions of the shipped third-party packages with `SbomMarkConclude` items (package, reviewed version range,
-declared license, concluded license, and reason), so a changed license or a version outside the reviewed range (the
-next major version, or the next minor version for 0.x packages) surfaces as a build warning until it is reviewed
-again. Each project points `SbomMarkDecorationFile` at its own `sbom-decoration.yaml`, which credits the author of
-Polyfill as its supplier and manufacturer, whose nuspec names only "Polyfill" as its author, and records the source
-repository and a description of that source-only package.
+namespace and CycloneDX serial number under a namespace base that the project owns (the default identity, derived from
+the package name and version, would be shared by the packages of the three CI operating systems and by every rebuild of
+a version); and `SBM3046` and `SBM3049` are in `WarningsNotAsErrors`, so that a stale license review stays a visible
+warning and does not fail a dependency bump. The identity of each package in its SBOM comes from the nuspec of the
+package, and its supplier defaults to the package authors. The same file states the reviewed license conclusions of the
+shipped third-party packages with `SbomMarkConclude` items (package, declared license, concluded license, and reason),
+with no version, so a package that stops declaring the reviewed license surfaces as a build warning (SBM3049) until it
+is reviewed again. Each project points `SbomMarkDecorationFile` at its own `sbom-decoration.yaml`, which credits the
+author of Polyfill as its supplier and manufacturer, whose nuspec names only "Polyfill" as its author, and records the
+source repository and a description of that source-only package.
 
 The tool is multi-targeted, so the package ships one runtime folder per target framework, and every shipped binary is
 recorded under the component that brought it. The tool project references the DictionaryMark.Core library project; a
