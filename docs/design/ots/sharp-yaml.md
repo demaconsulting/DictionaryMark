@@ -38,12 +38,13 @@ the loader reflection-dependent, and merge keys (`<<` is an ordinary key).
 
 ### Integration Pattern
 
-SharpYaml is consumed as an exact-pin package reference of the library and of the tool. `YamlDictionaryLoader` is the
-only unit that calls it, in its `YamlDictionaryLoader.Yaml.cs` part, and `ConfigFile` loads its text through that part:
-each load reads the text as events once, to find what the tree does not check, and then builds the tree with the bounded
-deserializer, and the rest of each unit reads the nodes by hand. No state is shared between loads and nothing needs
-disposal or initialization. `YamlException` is the only SharpYaml type that appears in a signature, as the exception
-that the loaders document, and the only one that `DictionaryGenerator` and `Program` name.
+SharpYaml is consumed as a package reference with a plain (minimum) version in the library and in the tool.
+`YamlDictionaryLoader` is the only unit that calls it, in its `YamlDictionaryLoader.Yaml.cs` part, and `ConfigFile`
+loads its text through that part: each load reads the text as events once, to find what the tree does not check, and
+then builds the tree with the bounded deserializer, and the rest of each unit reads the nodes by hand. No state is
+shared between loads and nothing needs disposal or initialization. `YamlException` is the only SharpYaml type that
+appears in a signature, as the exception that the loaders document, and the only one that `DictionaryGenerator` and
+`Program` name.
 
 1. The file is decoded before SharpYaml is invoked (`File.ReadAllText`, or the same decoding of the bytes that the
    file-access resolver read) and the text is given to SharpYaml as a string. The nesting limit is 64 levels, on the
@@ -69,10 +70,11 @@ that the loaders document, and the only one that `DictionaryGenerator` and `Prog
    has no entries. Scalars are read as the text that was written, whatever their type, and the style of a scalar is
    used to tell an unquoted empty or null value from a quoted one.
 
-The package version is an exact pin because the behavior that the loaders rely on (the limits, the reasons of errors,
-the YAML version) can change between releases. An upgrade is a deliberate change that, in the same change, reviews the
-license in the package SBOM and the license conclusion of the project files, and updates this design, the OTS
-requirements, and the verification evidence.
+The package reference is a plain (minimum) version. The behavior that the loaders rely on (the limits, the reasons
+of errors, the YAML version) can change between releases, so the tests that the OTS requirements name check that
+behavior, and a release that changes it fails them. The license conclusion of the project files carries no version, and
+its declared license is the guard: if a release declares another license, the build warns and the license is reviewed
+again.
 
 ### Error Handling
 

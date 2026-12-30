@@ -4,7 +4,7 @@
 # Requirements for the SharpYaml functionality DictionaryMark relies on to read dictionary files and the
 # configuration file: the node tree with the written text of each scalar, the parsing events that find what the tree
 # does not check, and the nesting and alias limits that make an untrusted file safe to read. SharpYaml is a runtime
-# dependency with an exact version pin; its evidence is the YamlDictionaryLoader and ConfigFile tests that exercise it
+# dependency with a plain (minimum) version; its evidence is the YamlDictionaryLoader and ConfigFile tests that exercise it
 # (see the SharpYaml verification document).
 
 sections:

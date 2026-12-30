@@ -13,8 +13,8 @@ compatibility is required: MIT or Apache 2.0 licenses are preferred, and the lic
 redistribution as a .NET global tool. Community support is evaluated by checking for active
 maintenance, a documented public API, and an established user base. Security is assessed by
 verifying that no known unpatched critical vulnerabilities exist at the time of selection.
-Maturity is confirmed by a stable public API; breaking changes are handled through version
-pinning and Dependabot alerts.
+Maturity is confirmed by a stable public API; breaking changes are caught by the tests that the OTS
+requirements name, which every Dependabot update must pass in CI.
 
 ## Version Management Policy
 
@@ -22,7 +22,7 @@ Runtime dependency versions are declared in the project file and managed by Depe
 patch upgrades are merged when CI passes without additional review. Major version upgrades are
 reviewed against the OTS integration design before merging, to confirm that the integration
 pattern documented here remains accurate. No version numbers are recorded in this document; the
-SBOM generated during each build is the authoritative source for currently pinned versions.
+SBOM generated during each build is the authoritative source for the resolved versions.
 
 ## General Integration Approach
 
